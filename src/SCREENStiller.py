@@ -35,6 +35,7 @@ import src.WDBtiller as WDB
 import src.UTILStiller as UTILS
 import src.RPCtiller as RPC
 import src.PUZZLEtiller as PUZ
+import src.CANDLEtiller as CANDLE
 import src.TYPEStiller as TYPES
 import src.SCANtiller as SCAN
 import src.HEATMAPtiller as HEAT
@@ -248,6 +249,7 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             ('cacheDB', screen_cache_db, ScopeActions.activate_scope, None),
             ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
             ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # TEST: remove (PLAN)
+            ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # TEST: remove (PLAN)
         ]
         print("indiddiie")
         if DEBUGGING:
@@ -5632,6 +5634,52 @@ def puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
             new_scope.parent_scope = activeScope
             activeScope.sub_scopes[name] = new_scope
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+CANDLE_TEST_INFO_MIN = 14  # the columns the tabs leave to the value of the selection (its short form)
+
+
+def screen_candle_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """TEST ONLY (remove, see PLAN): the candle graph (CANDLEtiller) on made up trades, one tab a
+    shape of data (CANDLE.SAMPLE_SETS)"""
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'candle test')
+    P_text = screenState.colorPairs["body"]
+    sets = CANDLE.SAMPLE_SETS
+    tab = main_scope.cursor_x % len(sets)
+    data = main_scope.data
+    if 'trades' not in data:
+        data['trades'] = {kind: CANDLE.sample_trades(kind) for kind in sets}
+    trades = data['trades'][sets[tab]]
+
+    status = f"{len(trades):,} made up trades"
+    if trades:
+        status += (f" | {datetime.fromtimestamp(min(t.timestamp for t in trades)):%Y-%m-%d} → "
+                   f"{datetime.fromtimestamp(max(t.timestamp for t in trades)):%Y-%m-%d}")
+    title_end = 1 + len('candle test') + 4 + 2
+    if title_end + len(status) <= main_win_size.x - 2:
+        put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
+    else:
+        put_text(win, pos, status, P_text, True)
+        pos += UIgraph.Point(0, 1)
+    pos += UIgraph.Point(0, 1)
+
+    # rule 2: the graph 2 lines under the tab titles. On the row of the titles, at the right, the
+    # graph has its top bar (the time frames and the value of the selection), as the heat map: the
+    # titles leave it room (they scroll), and the graph starts its value after them
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 3)
+    size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 1, 8))
+    room = size.x - CANDLE.time_frames_width() - CANDLE.INFO_GAP - CANDLE_TEST_INFO_MIN
+    titles = [f" {kind.upper()} " for kind in sets]
+    tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, max(room, 20))
+    CANDLE.create_candle_graph(win, screenState, keyboardState, main_scope, f"candles_{tab}", pos, size,
+                               trades, quote='XCH', base='CAT', top_left=tabs_end + 2)
 
 
 def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
