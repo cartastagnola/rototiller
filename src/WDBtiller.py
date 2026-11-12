@@ -216,15 +216,17 @@ def create_cache_blockchain_db(conn):
 
         logging(debug_logger, "DEBUG", "WDB cached error C")
         # indexes
-        ## puzzle hash
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_puzzle_hash ON cached_coin_record(puzzle_hash);")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_parent_puzzle_hash ON cached_coin_record(parent_puzzle_hash);")
         # used by the address loaders (inbound and outbound): sort by confirmed_index and apply
         # the filters reading only the index (the first time, on a big existing cache, building them takes a while)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_cache_inbound ON cached_coin_record("
                        "puzzle_hash, confirmed_index, spent_index, is_self);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_cache_outbound ON cached_coin_record("
                        "parent_puzzle_hash, confirmed_index, record_type, spent_index, is_self);")
+        # the old one column indexes: the two above start with the same column and serve the same
+        # lookups (~865 MB on a 5.6 GB cache). Dropped on the DBs made before; the file keeps its
+        # size until a VACUUM, the freed pages are reused by new rows
+        cursor.execute("DROP INDEX IF EXISTS idx_puzzle_hash;")
+        cursor.execute("DROP INDEX IF EXISTS idx_parent_puzzle_hash;")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_confirmed_index ON cached_coin_record(confirmed_index);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_spent_index ON cached_coin_record(spent_index);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_coin_type_metadata ON cached_coin_record(coin_type_metadata);")
@@ -498,11 +500,11 @@ def delete_cache_address(conn, puzzle_hash, vacuum=True):
     puzzle_hash = bytes(puzzle_hash)
     others = "SELECT puzzle_hash FROM cached_address_info WHERE puzzle_hash != ?"
     conn.execute(
-        "DELETE FROM cached_coin_record INDEXED BY idx_puzzle_hash WHERE puzzle_hash = ? "
+        "DELETE FROM cached_coin_record INDEXED BY idx_cache_inbound WHERE puzzle_hash = ? "
         f"AND (parent_puzzle_hash IS NULL OR parent_puzzle_hash NOT IN ({others}));",
         (puzzle_hash, puzzle_hash))
     conn.execute(
-        "DELETE FROM cached_coin_record INDEXED BY idx_parent_puzzle_hash WHERE parent_puzzle_hash = ? "
+        "DELETE FROM cached_coin_record INDEXED BY idx_cache_outbound WHERE parent_puzzle_hash = ? "
         f"AND (puzzle_hash IS NULL OR puzzle_hash NOT IN ({others}));",
         (puzzle_hash, puzzle_hash))
     for table in ("cached_address_info", "cached_memo_progress", "cached_followed"):
