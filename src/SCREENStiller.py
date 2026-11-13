@@ -35,6 +35,7 @@ import src.WDBtiller as WDB
 import src.UTILStiller as UTILS
 import src.RPCtiller as RPC
 import src.PUZZLEtiller as PUZ
+import src.CATNAMEStiller as CATNAME
 import src.CANDLEtiller as CANDLE
 import src.TYPEStiller as TYPES
 import src.SCANtiller as SCAN
@@ -4313,6 +4314,36 @@ def open_spend_bundle(scope: Scope, screenState: ScreenState, tx_id: str = None)
         ScopeActions.open_transaction(scope, screenState, tx_id)
 
 
+# how far ctrl-←→ looks for a transaction block in the loaded chunks (one in ~3 blocks is one)
+TX_BLOCK_JUMP_MAX = 100
+
+
+def jump_to_transaction_block(main_scope: Scope, blocks_loader: WDB.DataChunkLoader, height_last_block: int,
+                              direction: int, keyboardState: KeyboardState):
+    """Select the next transaction block in a direction (+1: higher, as ← on the band; -1: lower).
+    Past the peak (the separator and the mempool blocks) it is a plain one step move. When no
+    transaction block is in the loaded blocks, the selection does not move"""
+    height = main_scope.cursor_x
+    if height_last_block is None:
+        return
+    if height is None or height > height_last_block or height + direction > height_last_block:
+        if direction > 0:
+            keyboardState.moveLeft = True
+        else:
+            keyboardState.moveRight = True
+        return
+    for step in range(1, TX_BLOCK_JUMP_MAX + 1):
+        h = height + direction * step
+        if h < 0 or h > height_last_block:
+            return
+        block = blocks_loader.get_item_by_idx(h)
+        if block is None or block.height != h:
+            return  # not loaded: do not guess
+        if block.is_transaction_block:
+            main_scope.cursor_x = h
+            return
+
+
 def go_to_block(scope_go_to: Scope, main_scope: Scope, block_band_scope: Scope, blocks_loader: WDB.DataChunkLoader,
                 height_last_block: int, screenState: ScreenState):
     """When enter is pressed in the go to block prompt, select the height or the hash written
@@ -4506,6 +4537,13 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             tab_step = int(keyboardState.moveRight) - int(keyboardState.moveLeft)
         keyboardState.moveLeft = False
         keyboardState.moveRight = False
+
+    ### ctrl-←→ (ctrl-h, ctrl-l): to the next transaction block, over the others
+    if blocks_loader is not None and screenState.activeScope is main_scope and not tab_was_selected:
+        screenState.footer_text += "| next tx block=ctrl ←→ "
+        if keyboardState.jumpLeft or keyboardState.jumpRight:
+            jump_to_transaction_block(main_scope, blocks_loader, height_last_block,
+                                      1 if keyboardState.jumpLeft else -1, keyboardState)
 
     ### block band
     block_band_scope = None
@@ -5310,36 +5348,54 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
     pos += UIgraph.Point(0,1)
 
 
-    legend = ['action', 'coin id', 'amount', 'parent coin info', 'puzzle hash']
-    coins = []
-    # removals
-    for rem in tx.removals:
-        #pos += UIgraph.Point(0,2)
-        #ELEMENTS.create_text(tx_win, pos, str(rem), P_text, bold=False)
+    # the rows of the coins table, once per bundle (dicts, see coin_rows_of_bundle)
+    if "coin_rows" not in tx_cache:
+        tx_cache["coin_rows"] = coin_rows_of_bundle(tx)
 
-        coin_id = UTILS.calc_coin_id(rem['parent_coin_info'], rem['puzzle_hash'], uint64(rem['amount']))
-        rem = ['removal', coin_id, rem['amount'], rem['parent_coin_info'], rem['puzzle_hash']]
-        coins.append(rem)
+    # tabs: all coins, only the added ones, only the removed ones (docs/ui-rules.md rule 2)
+    main_scope.update()
+    coin_tabs = [('all', None), ('add', 'add'), ('remove', 'remove')]
+    tab_selected = main_scope.cursor_x % len(coin_tabs)
+    tab_key, tab_action = coin_tabs[tab_selected]
 
-    coins.append([''] * len(legend))
+    C_add = screenState.colors["azure_up"]
+    C_remove = screenState.colors["white"]
+    C_gray = screenState.colors["gray"]
+    legend = ['action', 'puzzle', 'amount', 'asset id', 'created by', 'ephemeral', 'hint',
+              'coin id', 'parent coin info', 'puzzle hash']
+    coins, coin_keys, colors = [], [], []
+    for r in tx_cache["coin_rows"]:
+        if tab_action is not None and r['action'] != tab_action:
+            continue
+        if tab_action is None and r['action'] == 'add' and coins and coins[-1][0] == 'remove':
+            # an empty row between the removed and the added coins
+            coins.append([''] * len(legend))
+            coin_keys.append('')
+            colors.append([None] * len(legend))
+        coins.append([r['action'], r['puzzle'] or 'not revealed', r['amount'], r['asset_id'] or '',
+                      r['created_by'] or '-', 'yes' if r['ephemeral'] else '', r['hint'] or '',
+                      r['coin_id'], r['parent'], r['puzzle_hash']])
+        coin_keys.append(r['coin_id'])
+        row_colors = [None] * len(legend)
+        row_colors[0] = C_add if r['action'] == 'add' else C_remove
+        if not r['puzzle']:
+            row_colors[1] = C_gray
+        colors.append(row_colors)
 
-    # additions
-    for add in tx.additions:
-        coin_id = UTILS.calc_coin_id(add['parent_coin_info'], add['puzzle_hash'], uint64(add['amount']))
-        add = ['addition', coin_id, add['amount'], add['parent_coin_info'], add['puzzle_hash']]
-        coins.append(add)
-
-
+    pos += UIgraph.Point(0,1)
+    pos_tab_title = pos
     pos += UIgraph.Point(0,2)
     tab_size = UIgraph.Point(width - 2, (height - pos.y - 6) // 2)
-    main_scope.update()
+    # fixed widths, the most useful columns first: at 80 columns create_tab drops the last ones;
+    # the hashes are whole from 200 columns
+    hash_width = 66 if width >= 200 else 24
     coin_tab_scope = ELEMENTS.create_tab(tx_win,
                                          screenState,
                                          main_scope,
-                                         "coins_selection",
+                                         f"coins_selection_{tab_key}",
                                          coins,
                                          None,
-                                         None,
+                                         colors,
                                          False,
                                          pos,
                                          tab_size,
@@ -5348,22 +5404,28 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                          True,
                                          False,
                                          legend,
-                                         # fixed widths: create_tab would drop the columns
-                                         # that do not fit, but not from its cached colors
-                                         column_widths=[9, 64, 16, 40, 40])
+                                         column_widths=[8, 24, 18, 18, 24, 11, 20,
+                                                        hash_width, hash_width, hash_width],
+                                         no_cache=True)
+
+    count_remove = sum(1 for r in tx_cache["coin_rows"] if r['action'] == 'remove')
+    count_add = len(tx_cache["coin_rows"]) - count_remove
+    ELEMENTS.create_tab_titles(tx_win, screenState, main_scope, pos_tab_title,
+                               [f" ALL coins ({count_remove + count_add}) ", f" ADDED ({count_add}) ",
+                                f" REMOVED ({count_remove}) "], tab_selected, width - pos_tab_title.x - 1)
 
     sp = tx.spend_bundle
 
     sp_coins = sp['coin_spends']
 
-    selected_id = coins[coin_tab_scope.cursor][1]
+    selected_id = coin_keys[coin_tab_scope.cursor] if coin_keys else None
 
     c_puzzle = "not found"
     c_solution = "not found"
     for c in sp_coins:
         c_coin = c['coin']
         c_id = UTILS.calc_coin_id(c_coin['parent_coin_info'], c_coin['puzzle_hash'], uint64(c_coin['amount']))
-        if c_id == selected_id:
+        if f"0x{c_id.hex()}" == selected_id:
             c_puzzle = PyProgram.fromhex(c['puzzle_reveal'])
             c_solution = PyProgram.fromhex(c['solution'])
 
@@ -5414,6 +5476,77 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
     ### saved spendbundle -> folder with the spend save clearly
     ### save all the mempool...
     ### make sqlite for mempool and puzzle_reveal
+
+
+def coin_rows_of_bundle(tx) -> list:
+    """The coins of a bundle (WDB.MempoolItem), removed first, as dicts for the coins table of
+    screen_transaction. Only facts from the bundle:
+    - puzzle: the name of the spent puzzle; a created coin has it only when its puzzle hash is also
+      spent in the bundle (same hash, same puzzle), else None (not revealed until it is spent);
+    - created by: the puzzle name of the parent when the parent is spent in this bundle;
+    - ephemeral: created and spent in the same bundle;
+    - asset id: from the CAT layer of a spent coin; a coin created by a CAT spend is a CAT of the
+      same asset (the CAT layer wraps every CREATE_COIN of its inner puzzle);
+    - hint: the first memo of the CREATE_COIN, 32 bytes, as an address;
+    - amount: XCH or mojos by its size (UTILS.human_amount), a CAT in its units (1 CAT = 1000
+      mojos) with its ticker when CATNAME knows it"""
+    def norm(h) -> str:
+        return (h.hex() if isinstance(h, (bytes, bytearray)) else str(h)).removeprefix('0x').lower()
+
+    spends = {}  # coin id -> coin spend
+    names_by_puzzle_hash = {}
+    asset_by_puzzle_hash = {}
+    for c in tx.spend_bundle['coin_spends']:
+        coin = c['coin']
+        coin_id = norm(UTILS.calc_coin_id(coin['parent_coin_info'], coin['puzzle_hash'], uint64(coin['amount'])))
+        spends[coin_id] = c
+        puzzle_hash = norm(coin['puzzle_hash'])
+        if puzzle_hash in names_by_puzzle_hash:
+            continue
+        puzzle = PyProgram.fromhex(c['puzzle_reveal'].removeprefix('0x'))
+        fingerprint = SCAN.classify_puzzle(puzzle)[0]
+        names_by_puzzle_hash[puzzle_hash] = SCAN.CATALOG.label(fingerprint)[0] or 'unknown'
+        try:
+            asset_by_puzzle_hash[puzzle_hash] = dict(PUZ.puzzle_data(puzzle)).get('asset_id')
+        except Exception as e:  # a puzzle that does not uncurry as expected: no asset id
+            logging(debug_logger, "DEBUG", f"TRANSACTION no puzzle data: {e}")
+            asset_by_puzzle_hash[puzzle_hash] = None
+
+    def asset_of_spent(coin_id):
+        spend = spends.get(coin_id)
+        return asset_by_puzzle_hash.get(norm(spend['coin']['puzzle_hash'])) if spend else None
+
+    cats = CATNAME.load_cat_names() if any(asset_by_puzzle_hash.values()) else {}
+    rows = []
+    for action, coins_list in (('remove', tx.removals), ('add', tx.additions)):
+        for c in coins_list:
+            coin_id = norm(UTILS.calc_coin_id(c['parent_coin_info'], c['puzzle_hash'], uint64(c['amount'])))
+            puzzle_hash = norm(c['puzzle_hash'])
+            parent = norm(c['parent_coin_info'])
+            asset_id = asset_by_puzzle_hash.get(puzzle_hash) or asset_of_spent(parent) if action == 'add' \
+                else asset_by_puzzle_hash.get(puzzle_hash)
+            if asset_id:
+                known = CATNAME.cat_name(asset_id, cats)
+                ticker = known['ticker'] if known and known.get('ticker') else 'CAT'
+                amount = f"{c['amount'] / 1000:,.3f} {ticker}"
+            else:
+                amount = UTILS.human_amount(c['amount']).strip()
+            parent_spend = spends.get(parent)
+            hint = c.get('hint')
+            rows.append({
+                'action': action,
+                'puzzle': names_by_puzzle_hash.get(puzzle_hash),
+                'amount': amount,
+                'asset_id': f"0x{asset_id}" if asset_id else None,
+                'created_by': names_by_puzzle_hash.get(norm(parent_spend['coin']['puzzle_hash']))
+                if parent_spend else None,
+                'ephemeral': action == 'add' and coin_id in spends or action == 'remove' and parent in spends,
+                'hint': PUZ.puzzle_hash_to_address(hint) if hint and len(hint) == 32 else None,
+                'coin_id': f"0x{coin_id}",
+                'parent': f"0x{parent}",
+                'puzzle_hash': f"0x{puzzle_hash}",
+            })
+    return rows
 
 
 def fit_text(text, max_len: int) -> str:

@@ -1373,6 +1373,7 @@ class MempoolItem:
 
             removals_dict: dict[bytes32, Coin] = {}
             additions_dict: dict[bytes32, Coin] = {}
+            hints: dict[bytes32, bytes] = {}  # the hint of a created coin (its first memo, 32 bytes)
             addition_amount: int = 0
             removal_amount: int = 0
 
@@ -1381,17 +1382,19 @@ class MempoolItem:
                 removals_dict[coin_id] = Coin(spend.parent_id, spend.puzzle_hash, spend.coin_amount)
                 removal_amount += spend.coin_amount
                 spend_additions = []
-                for puzzle_hash, amount, _ in spend.create_coin:
+                for puzzle_hash, amount, hint in spend.create_coin:
                     child_coin = Coin(coin_id, puzzle_hash, uint64(amount))
                     spend_additions.append(child_coin)
                     additions_dict[child_coin.name()] = child_coin
+                    if hint:
+                        hints[child_coin.name()] = bytes(hint)
                     addition_amount += child_coin.amount
 
             # convert to dict for compatibility
             def coin_to_dict(coin):
                 return {'parent_coin_info': f'0x{coin.parent_coin_info}', 'puzzle_hash': f'0x{coin.puzzle_hash}', 'amount': coin.amount}
 
-            self.additions = [coin_to_dict(c) for c in additions_dict.values()]
+            self.additions = [dict(coin_to_dict(c), hint=hints.get(c.name())) for c in additions_dict.values()]
             self.removals = [coin_to_dict(c) for c in removals_dict.values()]
             self.spend_bundle = raw_json_spendbundle
             self.added_coins_count = len(additions_dict)

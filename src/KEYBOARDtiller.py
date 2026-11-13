@@ -10,9 +10,27 @@ import src.TYPEStiller as TYPE
 # and call it when the scope is active
 # key sequences that curses does not turn into a key with the TERM roto uses: inside tmux it is
 # xterm-256color (see rototiller), whose Home is ESC O H, but tmux sends ESC [ 1 ~
+# ctrl-← and ctrl-→ have no curses constant: two codes of our own, outside unicode's characters
+# in use (plane 15, private use). curses gives its own code when the terminfo has kLFT5/kRIT5
+KEY_CTRL_LEFT = 0xF0001
+KEY_CTRL_RIGHT = 0xF0002
 ESCAPE_SEQUENCES = {
     '[1~': curses.KEY_HOME, '[7~': curses.KEY_HOME, '[H': curses.KEY_HOME, 'OH': curses.KEY_HOME,
+    '[1;5D': KEY_CTRL_LEFT, '[1;5C': KEY_CTRL_RIGHT,
 }
+CTRL_H = 8   # the terminals here send ^? (127) for backspace, so ^H is only ctrl-h
+CTRL_L = 12  # ctrl-j is not used: it is the same byte as enter (10)
+
+
+def ctrl_arrow(key: int):
+    """KEY_CTRL_LEFT / KEY_CTRL_RIGHT for a ctrl-arrow decoded by curses itself, else the key"""
+    if key < 0 or key == KEY_CTRL_LEFT or key == KEY_CTRL_RIGHT:
+        return key
+    try:
+        name = curses.keyname(key)
+    except ValueError:
+        return key
+    return {b'kLFT5': KEY_CTRL_LEFT, b'kRIT5': KEY_CTRL_RIGHT}.get(name, key)
 
 
 def escape_sequence(stdscr):
@@ -49,6 +67,7 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
             key = escape_sequence(stdscr)
             if key is None:  # a sequence curses does not know: no key
                 continue
+        key = ctrl_arrow(key)
 
         if key >= 0:
             keyboard_state.key = chr(key)
@@ -91,6 +110,8 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                         pass
                     case 22:  # ctrl-v
                         keyboard_state.paste = True
+                    case k if k in (KEY_CTRL_LEFT, KEY_CTRL_RIGHT):
+                        pass  # not a character for the prompt
                     case _:
                         idx = active_scope.data['cursor']
                         s = active_scope.data['prompt']
@@ -102,7 +123,11 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                 if key == ord('q'):
                     exit_roto = True
 
-                if key == ord('j') or key == curses.KEY_DOWN:
+                if key == KEY_CTRL_LEFT or key == CTRL_H:
+                    keyboard_state.jumpLeft = True
+                elif key == KEY_CTRL_RIGHT or key == CTRL_L:
+                    keyboard_state.jumpRight = True
+                elif key == ord('j') or key == curses.KEY_DOWN:
                     keyboard_state.moveDown = True
                 elif key == ord('k') or key == curses.KEY_UP:
                     keyboard_state.moveUp = True

@@ -385,6 +385,8 @@ class KeyboardState:
     moveDown: bool = False
     moveLeft: bool = False
     moveRight: bool = False
+    jumpLeft: bool = False  # ctrl-← or ctrl-h: e.g. the next transaction block in the block view
+    jumpRight: bool = False  # ctrl-→ or ctrl-l
     yank: bool = False
     paste: bool = False
     mouse: bool = False
