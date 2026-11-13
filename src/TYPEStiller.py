@@ -391,6 +391,8 @@ class KeyboardState:
     enter: bool = False
     esc: bool = False
     home: bool = False
+    pageUp: bool = False
+    pageDown: bool = False
     delete: bool = False
 
 

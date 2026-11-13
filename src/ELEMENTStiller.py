@@ -970,10 +970,21 @@ def create_tab(scr,
 
     ### update scope
     if scope is screenState.activeScope:
+        # page up and down move by the visible rows, 0 or home go to the first row; they stop at
+        # the ends (only ↑↓ go round)
+        if total_item_count and (keyboardState.pageUp or keyboardState.pageDown or keyboardState.home):
+            page_height = min(size.y, scr.getmaxyx()[0] - position.y - 1)
+            page = max(1, page_height - 1 - (3 if data_table_legend is not None else 0))
+            if keyboardState.home:
+                scope.cursor = 0
+            elif keyboardState.pageUp:
+                scope.cursor = max(0, scope.cursor - page)
+            else:
+                scope.cursor = min(total_item_count - 1, scope.cursor + page)
         scope.update_no_sub(total_item_count, circular=circular_selection)
         screenState.scope_exec_args = scope_exec_args
         tab_scope_is_active = True
-        screenState.footer_text += "| copy=y "
+        screenState.footer_text += "| copy=y | page=pgup pgdn | top=0 "
     ### end scope stuff ####
 
     # it needs to be after the scope update

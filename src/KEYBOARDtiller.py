@@ -8,6 +8,34 @@ import src.TYPEStiller as TYPE
 # scope execution. Easier to change a scope behaviuor if needed.
 # EG: func_input_proces_visual, func_input_process_insert
 # and call it when the scope is active
+# key sequences that curses does not turn into a key with the TERM roto uses: inside tmux it is
+# xterm-256color (see rototiller), whose Home is ESC O H, but tmux sends ESC [ 1 ~
+ESCAPE_SEQUENCES = {
+    '[1~': curses.KEY_HOME, '[7~': curses.KEY_HOME, '[H': curses.KEY_HOME, 'OH': curses.KEY_HOME,
+}
+
+
+def escape_sequence(stdscr):
+    """After an esc (27) from getch: the key of the sequence that follows it in the input, 27 for
+    a plain esc (nothing follows, or not a sequence: that key is put back), None for a sequence
+    not in ESCAPE_SEQUENCES (read and dropped, so it does not work as esc and as letters)"""
+    first = stdscr.getch()
+    if first == -1:
+        return 27
+    if first not in (ord('['), ord('O')):
+        curses.ungetch(first)
+        return 27
+    seq = chr(first)
+    while len(seq) < 8:
+        k = stdscr.getch()
+        if k == -1:
+            break
+        seq += chr(k)
+        if 0x40 <= k <= 0x7e and len(seq) > 1:  # the final byte of the sequence
+            break
+    return ESCAPE_SEQUENCES.get(seq)
+
+
 def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.KeyboardState,
                active_scope: TYPE.Scope):
 
@@ -17,6 +45,10 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
         key = stdscr.getch()
         if key == -1:
             break
+        if key == 27:
+            key = escape_sequence(stdscr)
+            if key is None:  # a sequence curses does not know: no key
+                continue
 
         if key >= 0:
             keyboard_state.key = chr(key)
@@ -88,6 +120,10 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                     keyboard_state.yank = True
                 elif key == ord('0') or key == curses.KEY_HOME:
                     keyboard_state.home = True
+                elif key == curses.KEY_PPAGE:
+                    keyboard_state.pageUp = True
+                elif key == curses.KEY_NPAGE:
+                    keyboard_state.pageDown = True
                 elif key == 22 or key == ord('p'):  # ctrl-v
                     keyboard_state.paste = True
                 elif key == curses.KEY_DC or key == curses.KEY_BACKSPACE or key == ord('d'):  # delete
