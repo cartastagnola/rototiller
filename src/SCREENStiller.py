@@ -5257,14 +5257,13 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                              timestamp=mempool_tx.added_at)
             tx_cache["mempool_tx"] = mempool_tx
         else:
-            # not in the mempool anymore: the saved copy (e.g. a watched bundle)
-            conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
-            saved = WDB.load_spend_bundle(conn, spend_bundle_hash)
-            conn.close()
+            # not in the mempool anymore: the saved copy (a trimmed one is rebuilt from its block)
+            saved = SCAN.saved_spend_bundle(spend_bundle_hash)
             if saved:
-                sp: SpendBundle = SpendBundle.from_bytes(saved[0].raw_spend_bundle)
+                sp, state = saved
                 tx_cache["tx"] = WDB.MempoolItem(raw_json_spendbundle=sp.to_json_dict(),
-                                                 timestamp=saved[0].timestamp)
+                                                 timestamp=state.first_seen)
+                tx_cache["saved_state"] = state
             else:
                 tx_cache["tx"] = None
 
@@ -5279,7 +5278,11 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
     # save the bundle, then add it to the group: the group only references saved bundles
     if keyboardState.key == 'w' and not main_scope.data['watch_later']:
         conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
-        WDB.insert_spend_bundle(conn, SpendBundle.from_json_dict(tx.spend_bundle))
+        # the mempool scanner saves every bundle: this one too, unless it came from elsewhere
+        WDB.save_spend_bundle(conn, WDB.PuzzleModCodec(conn), SpendBundle.from_json_dict(tx.spend_bundle),
+                              first_seen=tx_cache['mempool_tx'].added_at if tx_cache.get('mempool_tx') else None,
+                              fee=tx.fee, cost=tx.cost)
+        conn.commit()
         main_scope.data['watch_later'] = WDB.add_spend_bundles_to_watch_later(conn, spend_bundle_hash)
         conn.close()
     P_text = screenState.colorPairs['tab_soft']

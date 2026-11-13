@@ -42,8 +42,10 @@ from dataclasses import dataclass, replace
 import zstd
 from chia.consensus.default_constants import DEFAULT_CONSTANTS
 from chia.types.blockchain_format.program import Program as PyProgram
-from chia_rs import (CoinSpend, FullBlock, G2Element, SpendBundle, get_conditions_from_spendbundle,
+from chia_rs import (Coin, CoinSpend, FullBlock, G2Element, SpendBundle, get_conditions_from_spendbundle,
                      get_spends_for_trusted_block)
+from chia_rs.sized_bytes import bytes32
+from chia_rs.sized_ints import uint64
 
 import src.CONFtiller as CONF
 from src.CONFtiller import logging, debug_logger
@@ -216,6 +218,46 @@ def node_connection():
     """Read-only connection to the node DB"""
     import sqlite3
     return sqlite3.connect(CONF.DB_BLOCKCHAIN_RO, uri=True, timeout=60)
+
+
+def spends_at_height(node_conn, height: int, ref_cache: dict) -> dict:
+    """coin id (bytes) -> coin spend of the block at a height of the node DB (main chain)"""
+    row = node_conn.execute("SELECT block FROM full_blocks WHERE in_main_chain = 1 AND height = ?",
+                            (height,)).fetchone()
+    if row is None:
+        return {}
+    _, spends = block_spends(node_conn, row[0], ref_cache)
+    return {bytes(spend.coin.name()): spend for spend in spends}
+
+
+def saved_spend_bundle(bundle_hash):
+    """(SpendBundle, WDB.BundleState) of a bundle saved in the spend bundle DB, None when it is not
+    there. A trimmed bundle is rebuilt from its block in the node DB (its coins in the saved order and
+    the saved signature)"""
+    import sqlite3
+    conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+    try:
+        states = WDB.load_spend_bundle(conn, bundle_hash)
+        if not states:
+            return None
+        state = states[0]
+        if not state.trimmed:
+            return WDB.spend_bundle_from_db(conn, state.id), state
+        coin_ids = [bytes(r[0]) for r in conn.execute("SELECT coin_id FROM coin_spends WHERE spend_bundle_id = ? "
+                                                      "ORDER BY spend_index;", (state.id,))]
+    finally:
+        conn.close()
+    node_conn = node_connection()
+    try:
+        by_coin = spends_at_height(node_conn, state.block_height, {})
+    finally:
+        node_conn.close()
+    chain = [by_coin.get(c) for c in coin_ids]
+    if any(c is None for c in chain):
+        return None
+    bundle = SpendBundle([CoinSpend(c.coin, c.puzzle_reveal, c.solution) for c in chain],
+                         G2Element.from_bytes(bytes(state.aggregated_signature)))
+    return bundle, state
 
 
 def chain_tip(node_conn) -> int:
@@ -974,6 +1016,10 @@ class MempoolPuzzleScanner:
     # validated transactions kept in memory after the views stop showing them: a block does not
     # say which bundles it contains, these are the ones the block view can recognize
     VALIDATED_KEEP = 100
+    # how often the spend bundle DB is maintained (trim the deep confirmed bundles, resolve the
+    # pending ones not in the mempool anymore, e.g. after a restart)
+    SB_MAINTENANCE_DELAY = 60  # s
+    SB_MAINTENANCE_ROWS = 300  # bundles per pass, so a long backlog does not stop the scans
 
     def __init__(self, catalog: PuzzleCatalog, delay: float, fast_delay: float, validated_delay: float):
         self.catalog = catalog
@@ -988,6 +1034,11 @@ class MempoolPuzzleScanner:
         self.fast_until = 0
         self.wake = threading.Event()  # ends the slow wait when a view asks for fast scans
         self.validated_txs = deque(maxlen=self.VALIDATED_KEEP)
+        # the spend bundle DB (PLAN.md, spend bundles step 1): opened in the scanner thread
+        self.sb_conn = None
+        self.sb_codec = None
+        self.sb_maintained_at = 0
+        self.sb_status = ''
 
     def want_fast(self):
         """Called every frame by the views that show the mempool"""
@@ -1008,6 +1059,13 @@ class MempoolPuzzleScanner:
                 self.status = f'error: {e}'
                 logging(debug_logger, "DEBUG", f"PUZZLE MEMPOOL SCAN error: {e}")
                 UTILS.logging_traceback('PUZZLE MEMPOOL SCAN')
+            if time.time() - self.sb_maintained_at > self.SB_MAINTENANCE_DELAY:
+                self.sb_maintained_at = time.time()
+                try:
+                    self.maintain_spend_bundle_db()
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"SPEND BUNDLE DB maintenance error: {e}")
+                    UTILS.logging_traceback('SPEND BUNDLE DB')
             delay = self.fast_delay if time.time() < self.fast_until else self.delay
             self.wake.wait(delay)
             self.wake.clear()
@@ -1027,14 +1085,27 @@ class MempoolPuzzleScanner:
         # if not it was replaced or expired. Check it again for GONE_HOLD seconds, the block
         # could be not in the DB yet
         validated_tx_ids = self.validated_tx_ids(gone_txs)
+        sb_updates = []  # for the spend bundle DB: (hash, status, height, last seen, replaced by)
         with self.lock:
+            coin_owner = {}  # coin id -> a transaction still in the mempool that spends it
+            for tx_id, tx in self.txs.items():
+                if tx_id in tx_ids:
+                    for coin_id in tx.removal_coin_ids:
+                        coin_owner[coin_id] = tx_id
             for tx in gone_txs:
                 if tx.tx_id in validated_tx_ids:
                     tx.validated_at = now
+                    sb_updates.append((tx.tx_id, 'confirmed', validated_tx_ids[tx.tx_id], tx.gone_at or now, None))
                 elif tx.gone_at is None:
                     tx.gone_at = now
                 elif now - tx.gone_at > self.GONE_HOLD:
                     self.txs.pop(tx.tx_id, None)
+                    # a bundle in the mempool spends one of its coins: a fee bump took its place
+                    replaced_by = next((coin_owner[c] for c in tx.removal_coin_ids if c in coin_owner), None)
+                    sb_updates.append((tx.tx_id, 'replaced' if replaced_by else 'expired', None, tx.gone_at,
+                                       replaced_by))
+        if sb_updates and self.open_spend_bundle_db():
+            WDB.mark_bundles(self.sb_conn, sb_updates)
 
         if len(new_tx_ids) > self.MAX_SINGLE_CALLS:
             items = RPC.call_rpc_node('get_all_mempool_items')
@@ -1055,15 +1126,108 @@ class MempoolPuzzleScanner:
                            time.time())
             with self.lock:
                 self.txs[tx_id] = tx
+            self.save_bundle(tx, item)
+        if items and self.sb_conn is not None:
+            self.sb_conn.commit()
 
         self.status = f'updated at {time.strftime("%H:%M:%S")}'
 
+    # --- the spend bundle DB ---------------------------------------------------------------------
+
+    def open_spend_bundle_db(self) -> bool:
+        if self.sb_conn is None:
+            try:
+                import sqlite3
+                self.sb_conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+                self.sb_codec = WDB.PuzzleModCodec(self.sb_conn)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"SPEND BUNDLE DB not opened: {e}")
+                self.sb_conn = None
+        return self.sb_conn is not None
+
+    def save_bundle(self, tx: MempoolTx, item: dict):
+        """Save a new mempool bundle (not committed: scan commits once for all)"""
+        if not self.open_spend_bundle_db():
+            return
+        try:
+            bundle = SpendBundle.from_json_dict(item['spend_bundle'])
+            created = [Coin(bytes32.fromhex(strip_0x(c['parent_coin_info'])), bytes32.fromhex(strip_0x(c['puzzle_hash'])),
+                            uint64(c['amount'])) for c in item['additions']]
+            WDB.save_spend_bundle(self.sb_conn, self.sb_codec, bundle, first_seen=tx.added_at, fee=tx.fee,
+                                  cost=tx.cost, fingerprints=tx.layered_puzzle_fingerprints, created_coins=created)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"SPEND BUNDLE DB {tx.tx_id} not saved: {e}")
+            UTILS.logging_traceback('SPEND BUNDLE DB')
+
+    def maintain_spend_bundle_db(self):
+        """Resolve the pending bundles that are not in the mempool anymore (e.g. after a restart),
+        then trim the confirmed ones deeper than WDB.SB_TRIM_DEPTH, checked against their block"""
+        if not self.open_spend_bundle_db():
+            return
+        conn = self.sb_conn
+        with self.lock:
+            in_memory = set(self.txs) | {tx.tx_id for tx in self.validated_txs}
+        node_conn = node_connection()
+        try:
+            peak = chain_tip(node_conn)
+            resolved = 0
+            for bundle_id, bundle_hash in conn.execute(
+                    "SELECT id, spend_bundle_hash FROM spend_bundles WHERE status = 'pending' AND first_seen < ? "
+                    "LIMIT ?;", (time.time() - self.SB_MAINTENANCE_DELAY, self.SB_MAINTENANCE_ROWS)).fetchall():
+                if bytes(bundle_hash).hex() in in_memory:
+                    continue
+                coin_ids = [r[0] for r in conn.execute("SELECT coin_id FROM coin_spends WHERE spend_bundle_id = ?;",
+                                                       (bundle_id,))]
+                heights = [r[0] for r in (node_conn.execute("SELECT spent_index FROM coin_record WHERE coin_name = ?;",
+                                                            (bytes(c),)).fetchone() for c in coin_ids) if r and r[0] > 0]
+                status, height = ('confirmed', max(heights)) if heights else ('expired', None)
+                conn.execute("UPDATE spend_bundles SET status = ?, block_height = ?, last_seen = coalesce(last_seen, ?) "
+                             "WHERE id = ?;", (status, height, time.time(), bundle_id))
+                resolved += 1
+            conn.commit()
+
+            trimmed = conflicts = 0
+            rows = conn.execute(
+                "SELECT id, spend_bundle_hash, block_height, aggregated_signature FROM spend_bundles "
+                "WHERE status = 'confirmed' AND trimmed = 0 AND keep = 0 AND block_height <= ? "
+                "ORDER BY block_height LIMIT ?;", (peak - WDB.SB_TRIM_DEPTH, self.SB_MAINTENANCE_ROWS)).fetchall()
+            by_height = {}
+            for row in rows:
+                by_height.setdefault(row[2], []).append(row)
+            ref_cache = {}
+            for height, bundles in by_height.items():
+                block_spends_by_coin = spends_at_height(node_conn, height, ref_cache)
+                for bundle_id, bundle_hash, _, signature in bundles:
+                    saved = conn.execute("SELECT coin_id, solution FROM coin_spends WHERE spend_bundle_id = ? "
+                                         "ORDER BY spend_index;", (bundle_id,)).fetchall()
+                    chain = [block_spends_by_coin.get(bytes(coin_id)) for coin_id, _ in saved]
+                    same = all(c is not None and bytes(c.solution) == bytes(sol) for c, (_, sol) in zip(chain, saved))
+                    if same:
+                        rebuilt = SpendBundle([CoinSpend(c.coin, c.puzzle_reveal, c.solution) for c in chain],
+                                              G2Element.from_bytes(signature))
+                        same = bytes(rebuilt.name()) == bytes(bundle_hash)
+                    if same:
+                        WDB.trim_spend_bundle(conn, bundle_id)
+                        trimmed += 1
+                    else:
+                        # a coin spent with another solution, or the bundle does not rebuild: keep it whole
+                        conn.execute("UPDATE spend_bundles SET status = 'conflict' WHERE id = ?;", (bundle_id,))
+                        conflicts += 1
+            conn.commit()
+            stats = WDB.spend_bundle_db_stats(conn)
+            self.sb_status = (f"bundles saved {stats['full'] + stats['trimmed']:,} ({stats['trimmed']:,} trimmed), "
+                              f"last pass: {trimmed} trimmed, {conflicts} conflicts, {resolved} pending resolved")
+            if trimmed or conflicts or resolved:
+                logging(debug_logger, "DEBUG", f"SPEND BUNDLE DB {self.sb_status}")
+        finally:
+            node_conn.close()
+
     @staticmethod
-    def validated_tx_ids(txs: list):
-        """Ids of the transactions with the first removed coin spent on chain"""
+    def validated_tx_ids(txs: list) -> dict:
+        """Transactions with the first removed coin spent on chain: tx id -> spent height"""
         if not txs:
-            return set()
-        validated = set()
+            return {}
+        validated = {}
         db_conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
         try:
             for tx in txs:
@@ -1072,7 +1236,7 @@ class MempoolPuzzleScanner:
                 row = db_conn.execute("SELECT spent_index FROM coin_record WHERE coin_name = ?",
                                       (bytes.fromhex(tx.removal_coin_ids[0]),)).fetchone()
                 if row is not None and row[0] > 0:
-                    validated.add(tx.tx_id)
+                    validated[tx.tx_id] = row[0]
         finally:
             db_conn.close()
         return validated
@@ -1177,7 +1341,9 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
     the ones in memory (scanner) and the ones saved in the spend bundle DB. Returns a list of
     (bundle hash, coins, cost, fee, source), cost and fee None for the saved ones."""
     def in_block(solutions: dict):
-        return solutions and all(coin_solutions.get(coin_id) == solution for coin_id, solution in solutions.items())
+        # a trimmed bundle has no solutions (None): it was checked against its block when trimmed
+        return solutions and all(coin_id in coin_solutions and (solution is None or coin_solutions[coin_id] == solution)
+                                 for coin_id, solution in solutions.items())
 
     bundles = {}
     for tx in scanner.known_txs():

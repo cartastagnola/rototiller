@@ -853,146 +853,199 @@ def insert_address(conn, pk_state_id, hd_path, address, hardened):
 
 
 ######################## spend bundles db ##########################
+# Every bundle the mempool scanner sees (PLAN.md, "Spend bundles", step 1). A block keeps the
+# spends but not their bundles: only the mempool says which spends went together.
+# Two kinds of rows:
+# - full: pending, never confirmed (replaced, expired, conflict) or confirmed but not deeper than
+#   SB_TRIM_DEPTH. The spends keep the puzzle (as a tree of puzzle mods and args) and the solution,
+#   and the created coins are in created_coins;
+# - trimmed: confirmed and deep, checked against the block. Only the coin ids in order, the
+#   signature and the fingerprints: the node has the puzzles, the solutions and the coins.
+# keep = 1 (a watched bundle) is never trimmed.
 
-# tables whose old schema allowed one bundle per coin and one group per bundle
-_OLD_SPEND_BUNDLE_TABLES = {
-    'coin_spends': ('coin_id BLOB NOT NULL UNIQUE',
-                    'spend_bundle_id, coin_id, parent_id, amount, puzzle_reveal_hash, solution'),
-    'spend_bundle_groups': ('spend_bundle_id BLOB NOT NULL UNIQUE', 'group_id, spend_bundle_id'),
-}
-
-
-def _rename_old_spend_bundle_tables(cursor):
-    """Rename the tables with the old constraints to <table>_old, so they are created again
-    with the new ones. Returns the renamed tables."""
-    renamed = []
-    for table, (old_column, _) in _OLD_SPEND_BUNDLE_TABLES.items():
-        cursor.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?;", (table,))
-        row = cursor.fetchone()
-        if row is not None and old_column in row[0]:
-            cursor.execute(f"ALTER TABLE {table} RENAME TO {table}_old;")
-            renamed.append(table)
-    if 'coin_spends' in renamed:
-        # the indexes move with the renamed table, drop them so they are created on the new one
-        cursor.execute("DROP INDEX IF EXISTS idx_coin_spend_bundle_id;")
-        cursor.execute("DROP INDEX IF EXISTS idx_coin_id;")
-    return renamed
-
-
-def _copy_old_spend_bundle_tables(cursor, renamed):
-    for table in renamed:
-        columns = _OLD_SPEND_BUNDLE_TABLES[table][1]
-        cursor.execute(f"INSERT OR IGNORE INTO {table} ({columns}) SELECT {columns} FROM {table}_old;")
-        cursor.execute(f"DROP TABLE {table}_old;")
+SB_DB_VERSION = 2
+SB_TRIM_DEPTH = 32  # blocks: a reorg deeper than this is not expected
+SB_STATUSES = ('pending', 'confirmed', 'conflict', 'replaced', 'expired')
 
 
 def create_spend_bundle_db(conn):
-    """Creates a database to store spend bundles and puzzles if it doesn't already exist.
-    Puzzle reveals are store in a separate table and referenced by hash. """
-
+    """Create (or migrate) the spend bundle DB. Version 1 kept the whole bundle in
+    raw_spend_bundle and the puzzles whole: its bundles are read and saved again."""
+    old = []
     try:
-        cursor = conn.cursor()
-        if not conn.in_transaction:
-            cursor.execute("BEGIN;")  # the migration renames and copies tables: all or nothing
-        renamed = _rename_old_spend_bundle_tables(cursor)
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        columns = [c[1] for c in conn.execute("PRAGMA table_info(spend_bundles);")]
+        if version < SB_DB_VERSION and 'raw_spend_bundle' in columns:
+            old = _read_v1_bundles(conn)
+            for table in ('spend_bundle_groups', 'coin_spends', 'puzzles', 'spend_bundles'):
+                conn.execute(f"DROP TABLE IF EXISTS {table};")
+            conn.execute("DROP INDEX IF EXISTS idx_coin_spend_bundle_id;")
+            conn.execute("DROP INDEX IF EXISTS idx_coin_id;")
 
-        # puzzle table
-        # i think i shoud get the hash of the first uncurried puzzle. The last curried stuff
-        ## should be always the std transaction and so the puzzle_hash change always because the
-        ## public key is curried in
-        ### i should check the levels of uncurried puzzle, and i lev 1 exist exlude that one
-        cursor.execute(
-            "CREATE TABLE IF NOT EXISTS puzzles("
-            "puzzle_hash BLOB PRIMARY KEY NOT NULL UNIQUE, "
-            "clvm BLOB NOT NULL, "
-            "size INT);"
-        )
-
-        ## coin spend db
-        # parent id, amount and puzzle hash are already on the chain. Could be deleted
-        # puzzle_reveal reference to the puzzles TABLE
-        cursor.execute(
-            "CREATE TABLE IF NOT EXISTS coin_spends("
-            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "spend_bundle_id INT NOT NULL, "
-            "coin_id BLOB NOT NULL, "
-            "parent_id BLOB NOT NULL, "
-            "amount INT NOT NULL, "
-            #"puzzle_hash BLOB NOT NULL,"
-            "puzzle_reveal_hash BLOB NOT NULL, "
-            "solution BLOB NOT NULL, "
-
-            "FOREIGN KEY (puzzle_reveal_hash) REFERENCES puzzles(puzzle_hash), "
-            "FOREIGN KEY (spend_bundle_id) REFERENCES spend_bundles(id), "
-            # a coin can be spent by more bundles (a fee bump, a double spend)
-            "UNIQUE (spend_bundle_id, coin_id));"
-
-        )
-
-        # spend bundle TABLE spend_bundles
-        cursor.execute(
+        conn.execute(
             "CREATE TABLE IF NOT EXISTS spend_bundles("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "spend_bundle_hash BLOB NOT NULL UNIQUE, "  # spend bundle hash
-            "timestamp BIGINT NOT NULL, "  # first appearance
-            "block_height INT, "
-            "status TEXT NOT NULL, "  # change to INT: 0-pending, 1-confirmed, 2-invalid
-            "aggregated_signature BLOB NOT NULL, "
-            "raw_spend_bundle BLOB NOT NULL, "
-            "replaced_by INT REFERENCES spend_bundles(id));"  # the fee bump that took its place
-        )
-        cursor.execute("PRAGMA table_info(spend_bundles);")
-        if 'replaced_by' not in [column[1] for column in cursor.fetchall()]:
-            cursor.execute("ALTER TABLE spend_bundles ADD COLUMN replaced_by INT REFERENCES spend_bundles(id);")
+            "spend_bundle_hash BLOB NOT NULL UNIQUE, "
+            "first_seen REAL NOT NULL, "  # entered the mempool (or saved, for a bundle from elsewhere)
+            "last_seen REAL, "  # left the mempool; NULL while it is there
+            "status TEXT NOT NULL, "  # SB_STATUSES
+            "block_height INT, "  # confirmed: where; conflict: where the other solution won
+            "fee INT, "
+            "cost INT, "
+            "aggregated_signature BLOB NOT NULL, "  # lost on chain: a block has one for all its bundles
+            "replaced_by INT REFERENCES spend_bundles(id), "  # the fee bump that took its place
+            "trimmed INT NOT NULL DEFAULT 0, "
+            "keep INT NOT NULL DEFAULT 0);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_status ON spend_bundles(status, trimmed, block_height);")
 
-        cursor.execute(
+        # the reusable part of the puzzles: what is left after uncurrying (puzzle = puzzle mod + args)
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS puzzle_mods("
+            "id INTEGER PRIMARY KEY, "
+            "mod_hash BLOB NOT NULL UNIQUE, "
+            "mod BLOB NOT NULL);")
+
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS coin_spends("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
+            "spend_index INT NOT NULL, "  # the order of the spends: it changes the bundle hash
+            "coin_id BLOB NOT NULL, "
+            "parent_id BLOB NOT NULL, "
+            "puzzle_hash BLOB NOT NULL, "
+            "amount BLOB NOT NULL, "  # 8 bytes big endian, as in the node DB (a uint64)
+            "puzzle_tree BLOB, "  # PuzzleModCodec; NULL when trimmed or puzzle_full is set
+            "puzzle_full BLOB, "  # the whole puzzle, when the tree does not rebuild it
+            "solution BLOB, "  # NULL when trimmed
+            "fingerprint TEXT, "  # layered puzzle fingerprint
+            # a coin can be spent by more bundles (a fee bump, a double spend)
+            "UNIQUE (spend_bundle_id, spend_index));")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cs_bundle ON coin_spends(spend_bundle_id);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cs_coin_id ON coin_spends(coin_id);")
+
+        # the coins a full row creates (a trimmed row finds them in the node DB, by parent)
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS created_coins("
+            "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
+            "coin_id BLOB NOT NULL, "
+            "puzzle_hash BLOB NOT NULL, "
+            "amount BLOB NOT NULL, "
+            "UNIQUE (spend_bundle_id, coin_id));")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cc_coin_id ON created_coins(coin_id);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cc_puzzle_hash ON created_coins(puzzle_hash);")
+
+        conn.execute(
             "CREATE TABLE IF NOT EXISTS spend_bundle_group_names ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "name TEXT NOT NULL UNIQUE);"
-        )
-
-        # spend bundle groups (eg: watchlater)
-        cursor.execute(
+            "name TEXT NOT NULL UNIQUE);")
+        # spend bundle groups (eg: watch later); a bundle can be in more groups
+        conn.execute(
             "CREATE TABLE IF NOT EXISTS spend_bundle_groups ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "group_id INT NOT NULL, "
-            "spend_bundle_id INT NOT NULL, "
-            "FOREIGN KEY (group_id) REFERENCES spend_bundle_group_names(id), "
-            "FOREIGN KEY (spend_bundle_id) REFERENCES spend_bundles(id), "
-            # a bundle can be in more groups
-            "UNIQUE (group_id, spend_bundle_id));"
-        )
-
-        # Indexing for quick lookups
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_coin_spend_bundle_id ON coin_spends(spend_bundle_id); "
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_coin_id ON coin_spends(coin_id); "
-        )
-
-        _copy_old_spend_bundle_tables(cursor, renamed)
+            "group_id INT NOT NULL REFERENCES spend_bundle_group_names(id), "
+            "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
+            "UNIQUE (group_id, spend_bundle_id));")
+        conn.execute(f"PRAGMA user_version = {SB_DB_VERSION}")
         conn.commit()
 
+        codec = PuzzleModCodec(conn)
+        for b in old:
+            bundle_id = save_spend_bundle(conn, codec, b['bundle'], first_seen=b['timestamp'],
+                                          status=b['status'], block_height=b['block_height'])
+            for group in b['groups']:
+                add_spend_bundle_to_group(conn, bundle_id, group)
+        if old:
+            conn.commit()
+            logging(debug_logger, "DEBUG", f"WDB spend bundle DB: {len(old)} bundles moved to version {SB_DB_VERSION}")
     except sqlite3.Error as e:
         conn.rollback()
-        print(f"Error creating the spend bundle database: {e}")
         logging(debug_logger, "DEBUG", f"WDB error while creating the spend bundle database: {e}")
-        logging(debug_logger, "DEBUG", "WDB error _________________________________________")
-        logging(debug_logger, "DEBUG", "WDB error _________________________________________")
-        logging(debug_logger, "DEBUG", "WDB error _________________________________________")
+        UTILS.logging_traceback("WDB spend bundle DB")
 
 
-def insert_puzzle(contable_namen, puzzle_hash, puzzle, size):
-    cursor = conn.cursor()
+def _read_v1_bundles(conn) -> list:
+    rows = conn.execute("SELECT id, timestamp, block_height, status, raw_spend_bundle FROM spend_bundles;").fetchall()
+    names = dict(conn.execute("SELECT id, name FROM spend_bundle_group_names;").fetchall()) \
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'spend_bundle_group_names'").fetchone() else {}
+    groups = {}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'spend_bundle_groups'").fetchone():
+        for group_id, bundle_id in conn.execute("SELECT group_id, spend_bundle_id FROM spend_bundle_groups;"):
+            groups.setdefault(bundle_id, []).append(names.get(group_id))
+    out = []
+    for bundle_id, timestamp, block_height, status, raw in rows:
+        out.append({'bundle': SpendBundle.from_bytes(raw), 'timestamp': timestamp, 'status': status,
+                    'block_height': block_height, 'groups': [g for g in groups.get(bundle_id, []) if g]})
+    return out
 
-    cursor.execute(
-        "INSERT OR IGNORE INTO puzzles ("
-        "puzzle_hash, clvm, size) VALUES (?, ?, ?);",
-        (puzzle_hash,
-         puzzle,
-         size)
-    )
+
+class PuzzleModCodec:
+    """A puzzle as a tree of puzzle mods and args, the puzzle mods stored once in puzzle_mods.
+    A node is (puzzle mod id . args), an arg is (0 . the arg) or (1 . node) when it is itself a
+    curried puzzle; the tree is saved as CLVM. Uncurrying needs no catalog: any puzzle splits.
+    One codec per connection (the ids are cached)."""
+
+    CACHE_SIZE = 20_000
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.ids = {}  # puzzle mod hash -> id
+        self.mods = {}  # id -> puzzle mod (Program)
+        self.trees = {}  # puzzle hash -> tree bytes or None (not rebuilt: store the whole puzzle)
+
+    def mod_id(self, mod: PyProgram) -> int:
+        mod_hash = bytes(mod.get_tree_hash())
+        mod_id = self.ids.get(mod_hash)
+        if mod_id is None:
+            self.conn.execute("INSERT OR IGNORE INTO puzzle_mods (mod_hash, mod) VALUES (?, ?);",
+                              (mod_hash, bytes(mod)))
+            mod_id = self.conn.execute("SELECT id FROM puzzle_mods WHERE mod_hash = ?;", (mod_hash,)).fetchone()[0]
+            self.ids[mod_hash] = mod_id
+            self.mods[mod_id] = mod
+        return mod_id
+
+    def mod(self, mod_id: int) -> PyProgram:
+        mod = self.mods.get(mod_id)
+        if mod is None:
+            row = self.conn.execute("SELECT mod FROM puzzle_mods WHERE id = ?;", (mod_id,)).fetchone()
+            mod = self.mods[mod_id] = PyProgram.from_bytes(row[0])
+        return mod
+
+    def _node(self, puzzle: PyProgram):
+        mod, args = puzzle.uncurry()
+        if mod == puzzle:  # not curried: a puzzle mod with no args
+            return PyProgram.to((self.mod_id(puzzle), []))
+        items = []
+        for arg in args.as_iter():
+            sub_mod, _ = arg.uncurry()
+            items.append((1, self._node(arg)) if sub_mod != arg else (0, arg))
+        return PyProgram.to((self.mod_id(mod), items))
+
+    def encode(self, puzzle: PyProgram, puzzle_hash: bytes):
+        """Tree bytes of a puzzle, None when the tree does not rebuild it (lossless check)"""
+        puzzle_hash = bytes(puzzle_hash)
+        if puzzle_hash in self.trees:
+            return self.trees[puzzle_hash]
+        tree = bytes(self._node(puzzle))
+        if bytes(self.decode(tree).get_tree_hash()) != puzzle_hash:
+            tree = None
+        if len(self.trees) > self.CACHE_SIZE:
+            self.trees.clear()
+        self.trees[puzzle_hash] = tree
+        return tree
+
+    def _rebuild(self, node: PyProgram) -> PyProgram:
+        mod = self.mod(node.first().as_int())
+        args = []
+        for item in node.rest().as_iter():
+            args.append(self._rebuild(item.rest()) if item.first().as_int() == 1 else item.rest())
+        return mod.curry(*args) if args else mod
+
+    def decode(self, tree: bytes) -> PyProgram:
+        return self._rebuild(PyProgram.from_bytes(tree))
+
+
+def _amount_bytes(amount: int) -> bytes:
+    return int(amount).to_bytes(8, 'big')
 
 
 def _bundle_hash_bytes(spend_bundle_hash) -> bytes:
@@ -1002,44 +1055,86 @@ def _bundle_hash_bytes(spend_bundle_hash) -> bytes:
     return bytes(spend_bundle_hash)
 
 
+def save_spend_bundle(conn, codec: PuzzleModCodec, spend_bundle: SpendBundle, first_seen: float = None,
+                      fee: int = None, cost: int = None, status: str = 'pending', block_height: int = None,
+                      fingerprints: list = None, created_coins: list = None):
+    """Save a bundle as a full row; the id of the row (also when it was already saved).
+    created_coins: the Coins it creates (the mempool item's additions); None: run the bundle to
+    get them. fingerprints: the layered puzzle fingerprint of each spend, in order.
+    Does not commit: the caller commits, once for many bundles."""
+    bundle_hash = bytes(spend_bundle.name())
+    row = conn.execute("SELECT id FROM spend_bundles WHERE spend_bundle_hash = ?;", (bundle_hash,)).fetchone()
+    if row is not None:
+        return row[0]
+    if created_coins is None:
+        created_coins = bundle_additions(spend_bundle)
+    cursor = conn.execute(
+        "INSERT INTO spend_bundles (spend_bundle_hash, first_seen, status, block_height, fee, cost, "
+        "aggregated_signature) VALUES (?, ?, ?, ?, ?, ?, ?);",
+        (bundle_hash, first_seen or time.time(), status, block_height, fee, cost,
+         bytes(spend_bundle.aggregated_signature)))
+    bundle_id = cursor.lastrowid
+    rows = []
+    for i, spend in enumerate(spend_bundle.coin_spends):
+        coin = spend.coin
+        puzzle = PyProgram.from_bytes(bytes(spend.puzzle_reveal))
+        tree = codec.encode(puzzle, coin.puzzle_hash)
+        rows.append((bundle_id, i, bytes(coin.name()), bytes(coin.parent_coin_info), bytes(coin.puzzle_hash),
+                     _amount_bytes(coin.amount), tree, None if tree is not None else bytes(spend.puzzle_reveal),
+                     bytes(spend.solution), fingerprints[i] if fingerprints and i < len(fingerprints) else None))
+    conn.executemany(
+        "INSERT INTO coin_spends (spend_bundle_id, spend_index, coin_id, parent_id, puzzle_hash, amount, "
+        "puzzle_tree, puzzle_full, solution, fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);", rows)
+    conn.executemany(
+        "INSERT OR IGNORE INTO created_coins (spend_bundle_id, coin_id, puzzle_hash, amount) VALUES (?, ?, ?, ?);",
+        [(bundle_id, bytes(c.name()), bytes(c.puzzle_hash), _amount_bytes(c.amount)) for c in created_coins])
+    return bundle_id
+
+
+def bundle_additions(spend_bundle: SpendBundle) -> list:
+    """The coins a bundle creates, by running it (validate_clvm_and_signature: signature too)"""
+    conds = validate_clvm_and_signature(spend_bundle, DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM,
+                                        DEFAULT_CONSTANTS, 1000000000)[0]
+    coins = []
+    for spend in conds.spends:
+        for puzzle_hash, amount, _ in spend.create_coin:
+            coins.append(Coin(bytes32(spend.coin_id), puzzle_hash, uint64(amount)))
+    return coins
+
+
+def spend_bundle_from_db(conn, bundle_id: int, codec: PuzzleModCodec = None):
+    """The SpendBundle of a full row, None for a trimmed row (rebuild it from the node:
+    SCAN.saved_spend_bundle)"""
+    codec = codec or PuzzleModCodec(conn)
+    row = conn.execute("SELECT aggregated_signature, trimmed FROM spend_bundles WHERE id = ?;", (bundle_id,)).fetchone()
+    if row is None or row[1]:
+        return None
+    spends = []
+    for parent, puzzle_hash, amount, tree, full, solution in conn.execute(
+            "SELECT parent_id, puzzle_hash, amount, puzzle_tree, puzzle_full, solution FROM coin_spends "
+            "WHERE spend_bundle_id = ? ORDER BY spend_index;", (bundle_id,)):
+        puzzle = PyProgram.from_bytes(full) if full is not None else codec.decode(tree)
+        coin = Coin(bytes32(parent), bytes32(puzzle_hash), uint64(int.from_bytes(amount, 'big')))
+        spends.append(CoinSpend(coin, RsProgram.from_bytes(bytes(puzzle)), RsProgram.from_bytes(solution)))
+    return SpendBundle(spends, G2Element.from_bytes(row[0]))
+
+
+def add_spend_bundle_to_group(conn, spend_bundle_id: int, group_name: str):
+    """A bundle in a group (e.g. watch later) is kept: never trimmed. Does not commit."""
+    conn.execute("INSERT OR IGNORE INTO spend_bundle_group_names (name) VALUES (?);", (group_name,))
+    group_id = conn.execute("SELECT id FROM spend_bundle_group_names WHERE name = ?;", (group_name,)).fetchone()[0]
+    conn.execute("INSERT OR IGNORE INTO spend_bundle_groups (group_id, spend_bundle_id) VALUES (?, ?);",
+                 (group_id, spend_bundle_id))
+    conn.execute("UPDATE spend_bundles SET keep = 1 WHERE id = ?;", (spend_bundle_id,))
+
+
 def add_spend_bundles_to_watch_later(conn, spend_bundle_hash) -> bool:
-    """Add a bundle already saved with insert_spend_bundle to the watch later group.
-    False if the bundle is not in the DB."""
-    cursor = conn.cursor()
-    group_name = "watch later"
-
-    spend_bundle_hash = _bundle_hash_bytes(spend_bundle_hash)
-
-    # retrive the id of the sb
-    cursor.execute(
-        "SELECT id FROM spend_bundles WHERE spend_bundle_hash = ?;",
-        (spend_bundle_hash,)
-    )
-    item = cursor.fetchone()
-    if item is None:
+    """Add a saved bundle to the watch later group. False if the bundle is not in the DB."""
+    row = conn.execute("SELECT id FROM spend_bundles WHERE spend_bundle_hash = ?;",
+                       (_bundle_hash_bytes(spend_bundle_hash),)).fetchone()
+    if row is None:
         return False
-    spend_bundle_id = item[0]
-
-    # add the group name or retrive the id
-    cursor.execute(
-        "INSERT OR IGNORE INTO spend_bundle_group_names (name) VALUES (?);",
-        (group_name, )
-    )
-
-    if cursor.rowcount == 0:
-        cursor.execute(
-            "SELECT id FROM spend_bundle_group_names WHERE name = ?",
-            (group_name,))
-        group_id = cursor.fetchone()[0]
-    else:
-        group_id = cursor.lastrowid
-
-    # add the sb to the group
-    cursor.execute(
-        "INSERT OR IGNORE INTO spend_bundle_groups (group_id, spend_bundle_id) VALUES (?,?);",
-        (group_id, spend_bundle_id)
-    )
-
+    add_spend_bundle_to_group(conn, row[0], "watch later")
     conn.commit()
     return True
 
@@ -1048,188 +1143,67 @@ def remove_spend_bundle_from_group(spend_bundle_hash):
     pass
 
 
-def insert_spend_bundle(conn, spend_bundle: SpendBundle):
-
-    cursor = conn.cursor()
-
-    # spend_bundle
-    spend_bundle_hash = spend_bundle.get_hash()
-    timestamp = time.time()
-    block_height = None  # added when executer
-    status = 'pending'
-    aggregated_signature = spend_bundle.aggregated_signature.to_bytes()
-    raw_spend_bundle = spend_bundle.to_bytes()
-
-    spend_bundle_id = None  # i should get the id from the execute of the bundle
-    ### cursor.execute() spend bundle
-
-    # puzzles and coin_spend
-    puzzles = {}
-    coin_spends: list[CoinSpend] = spend_bundle.coin_spends
-
-    try:
-        cursor.execute(
-            "INSERT OR IGNORE INTO spend_bundles("
-            "spend_bundle_hash, timestamp, block_height, status, "
-            "aggregated_signature, raw_spend_bundle) "
-            "VALUES (?, ?, ?, ?, ?, ?);",
-            (spend_bundle_hash, timestamp, block_height, status, aggregated_signature, raw_spend_bundle)
-        )
-
-        if cursor.rowcount == 0:
-            return None  # spend bundle already added
-
-        spend_bundle_id = cursor.lastrowid
-
-    except Exception as e:
-        logging(debug_logger, "DEBUG", f"WDB error while inserting the SP in the database: {e}")
-        return None
-
-
-    for spend in coin_spends:
-        puzzle_reveal = spend.puzzle_reveal
-        puzzle_hash = puzzle_reveal.get_tree_hash()
-        if puzzle_hash not in puzzles:
-            puzzles[puzzle_hash] = puzzle_reveal
-
-            ### TODO: here we need to decompose the puzzle in all the sub puzzle, and save the input on the coin_spend table, and all the puzzle in the puzzles table
-
-            try:
-                cursor.execute(
-                    "INSERT OR IGNORE INTO puzzles("
-                    "puzzle_hash, clvm, size) "
-                    "VALUES (?, ?, ?);",
-                    (puzzle_hash, puzzle_reveal.to_bytes(), 0)  # for now the size is 0
-                )
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"WDB error while inserting the "
-                        f" a new puzzle in the database: {e}")
-
-        coin = spend.coin
-        coin_id = coin.name()  # get_hash() is not the coin_it, but the hash of the data
-        # coin_id manual
-        #coin_id_manual = std_hash(coin.parent_coin_info +
-        #    coin.puzzle_hash +
-        #    int_to_bytes(coin.amount)).hex()
-        coin_amount = coin.amount
-        coin_parent = coin.parent_coin_info
-        coin_puzzle_reveal_hash = puzzle_hash
-        coin_solution = spend.solution
-
-        try:
-            cursor.execute(
-                "INSERT OR IGNORE INTO coin_spends("
-                "spend_bundle_id, coin_id, parent_id, amount, puzzle_reveal_hash, solution) "
-                "VALUES (?, ?, ?, ?, ?, ?);",
-                (spend_bundle_id, coin_id, coin_parent, coin_amount,
-                 coin_puzzle_reveal_hash, coin_solution.to_bytes())
-            )
-
-        except Exception as e:
-            logging(debug_logger, "DEBUG", f"WDB error while inserting the SP in the database: {e}")
-
-        # check if the puzzle hash of the coin is the same of the tree hash,
-        # if yes the puzzle is the one with curried in pk
-        # try to do with the first uncurried one
-
-        # saving the puzzles it could be a lit bit more involved. The puzzle shoud be unbcurried
-        # and for each uncurried levele the parameter saved
-
-        # 2 uncurry levels
-        # first puzzle - n. parameter of which one is the second puzzle
-        # second puzzle - n. parameter
-
-        # per adesso salviamo solo il puzzle principale semplice
-
-
-        # Program.get_hash  # it is calculate on the blob data, faster and less costly
-        # Program.get_tree_hash  # the one used in the puzzles
-
-    conn.commit()
-    # aggregated_signature are not needed to be directily accessible...
-
-    return spend_bundle_id
+BUNDLE_COLUMNS = ("id, spend_bundle_hash, first_seen, last_seen, status, block_height, fee, cost, "
+                  "aggregated_signature, replaced_by, trimmed, keep")
 
 
 def load_spend_bundles(conn, group_name=None):
-    """General loader, it loads all the entries"""
-
-    cursor = conn.cursor()
-
-    if group_name is not None:
-
-        cursor.execute(
-            "SELECT id FROM spend_bundle_group_names WHERE name = ?;",
-            (group_name,)
-        )
-
-        fetch = cursor.fetchone()
-        if fetch is None:
-            return None
-
-        group_id = fetch[0]
-
-        cursor. execute(
-            " SELECT s.* FROM "
-            " spend_bundles s JOIN spend_bundle_groups g "
-            " ON s.id = g.spend_bundle_id WHERE g.group_id = ? ",
-            (group_id,))
-
+    """The bundles of a group (all with None), as BundleState; None when the group does not exist"""
+    if group_name is None:
+        rows = conn.execute(f"SELECT {BUNDLE_COLUMNS} FROM spend_bundles;").fetchall()
     else:
-        cursor.execute(
-            "SELECT * FROM spend_bundles;"
-        )
-    raw_spend_bundles = cursor.fetchall()
-
-    bundle_states = []
-    for rsp in raw_spend_bundles:
-        spend_bundle_state: BundleState = BundleState(rsp)
-        bundle_states.append(spend_bundle_state)
-
-    return bundle_states
+        if conn.execute("SELECT id FROM spend_bundle_group_names WHERE name = ?;", (group_name,)).fetchone() is None:
+            return None
+        rows = conn.execute(
+            f"SELECT {', '.join('s.' + c.strip() for c in BUNDLE_COLUMNS.split(','))} FROM spend_bundles s "
+            "JOIN spend_bundle_groups g ON s.id = g.spend_bundle_id "
+            "JOIN spend_bundle_group_names n ON n.id = g.group_id WHERE n.name = ?;", (group_name,)).fetchall()
+    return [BundleState(row) for row in rows]
 
 
 def load_spend_bundle(conn, bundle_hash, group_name=None):
-    """General loader, it loads all the entries"""
-
-    cursor = conn.cursor()
-
-    if group_name is not None:
-
-        cursor.execute(
-            "SELECT id FROM spend_bundle_group_names WHERE name = ?;",
-            (group_name,)
-        )
-        fetch = cursor.fetchone()
-        if fetch is None:
-            return None
-
-        group_id = fetch[0]
+    """[BundleState] of one bundle (in the group, if given), None when it is not there"""
+    bundles = load_spend_bundles(conn, group_name) if group_name else [
+        BundleState(row) for row in conn.execute(f"SELECT {BUNDLE_COLUMNS} FROM spend_bundles "
+                                                 "WHERE spend_bundle_hash = ?;", (_bundle_hash_bytes(bundle_hash),))]
+    if group_name and bundles:
+        wanted = _bundle_hash_bytes(bundle_hash).hex()
+        bundles = [b for b in bundles if b.spend_bundle_hash == wanted]
+    return bundles or None
 
 
-        cursor. execute(
-            " SELECT s.* FROM "
-            " spend_bundles s JOIN spend_bundle_groups g "
-            " ON s.id = g.spend_bundle_id WHERE g.group_id = ? AND s.spend_bundle_hash = ? ",
-            (group_id, _bundle_hash_bytes(bundle_hash))
-        )
+def mark_bundles(conn, updates: list):
+    """Status changes from the mempool scanner: (bundle hash hex, status, block height, last seen,
+    replaced by: a bundle hash hex or None). Commits."""
+    for bundle_hash, status, block_height, last_seen, replaced_by in updates:
+        replaced_id = None
+        if replaced_by:
+            row = conn.execute("SELECT id FROM spend_bundles WHERE spend_bundle_hash = ?;",
+                               (bytes.fromhex(replaced_by),)).fetchone()
+            replaced_id = row[0] if row else None
+        conn.execute("UPDATE spend_bundles SET status = ?, block_height = ?, last_seen = coalesce(last_seen, ?), "
+                     "replaced_by = coalesce(?, replaced_by) WHERE spend_bundle_hash = ? AND trimmed = 0;",
+                     (status, block_height, last_seen, replaced_id, bytes.fromhex(bundle_hash)))
+    conn.commit()
 
-    else:
-        cursor.execute(
-            "SELECT s.* FROM spend_bundles s WHERE spend_bundle_hash = ? ",
-            (_bundle_hash_bytes(bundle_hash),)
-        )
 
-    raw_spend_bundles = cursor.fetchall()
-    if len(raw_spend_bundles) == 0:
-        return None
+def trim_spend_bundle(conn, bundle_id: int):
+    """Drop what the node has (puzzles, solutions, created coins): checked before by the caller.
+    Does not commit."""
+    conn.execute("UPDATE coin_spends SET puzzle_tree = NULL, puzzle_full = NULL, solution = NULL "
+                 "WHERE spend_bundle_id = ?;", (bundle_id,))
+    conn.execute("DELETE FROM created_coins WHERE spend_bundle_id = ?;", (bundle_id,))
+    conn.execute("UPDATE spend_bundles SET trimmed = 1 WHERE id = ?;", (bundle_id,))
 
-    bundle_states = []
-    for rsp in raw_spend_bundles:
-        spend_bundle_state: BundleState = BundleState(rsp)
-        bundle_states.append(spend_bundle_state)
 
-    return bundle_states
+def spend_bundle_db_stats(conn) -> dict:
+    """Counts by status and kind, for a status line"""
+    out = {'full': 0, 'trimmed': 0}
+    for status, trimmed, count in conn.execute(
+            "SELECT status, trimmed, COUNT(*) FROM spend_bundles GROUP BY status, trimmed;"):
+        out[status] = out.get(status, 0) + count
+        out['trimmed' if trimmed else 'full'] += count
+    return out
 
 
 # a block's timestamp is set when the farmer makes it, at a signage point; it reaches the
@@ -1271,7 +1245,8 @@ def block_coins(db_path, height) -> tuple:
 
 def saved_bundles_spending_coins(db_path, coin_ids: list) -> list:
     """Bundles saved in the spend bundle DB that spend at least one of these coins (hex ids):
-    a list of (bundle hash, {coin id: solution}), all in hex, with all the coins of the bundle"""
+    a list of (bundle hash, {coin id: solution}), all in hex, with all the coins of the bundle.
+    A trimmed bundle has no solutions (None): it was checked against its block when trimmed"""
     conn = sqlite3.connect(db_path, timeout=SQL_TIMEOUT)
     try:
         bundle_ids = set()
@@ -1289,7 +1264,8 @@ def saved_bundles_spending_coins(db_path, coin_ids: list) -> list:
                                  (bundle_id,)).fetchall()
             if bundle_hash is not None:
                 bundles.append((bytes(bundle_hash[0]).hex(),
-                                {bytes(coin_id).hex(): bytes(solution).hex() for coin_id, solution in coins}))
+                                {bytes(coin_id).hex(): bytes(solution).hex() if solution is not None else None
+                                 for coin_id, solution in coins}))
         return bundles
     finally:
         conn.close()
@@ -1454,16 +1430,15 @@ class MempoolBlock:
         return f"n. of transaction {len(self.transactions)}, total cost: {self.total_cost}"
 
 class BundleState:
+    """A row of spend_bundles (BUNDLE_COLUMNS)"""
 
-    def __init__(self, raw_data):
-        self.id = raw_data[0]
-        self.spend_bundle_hash = raw_data[1].hex()
-        self.timestamp = raw_data[2]
-        self.block_height = raw_data[3]
-        self.status = raw_data[4]
-        self.aggregated_signature = raw_data[5]
-        self.raw_spend_bundle = raw_data[6]
-        self.replaced_by = raw_data[7] if len(raw_data) > 7 else None
+    def __init__(self, row):
+        (self.id, bundle_hash, self.first_seen, self.last_seen, self.status, self.block_height, self.fee,
+         self.cost, self.aggregated_signature, self.replaced_by, trimmed, keep) = row
+        self.spend_bundle_hash = bytes(bundle_hash).hex()
+        self.timestamp = self.first_seen  # the screens' name for it
+        self.trimmed = bool(trimmed)
+        self.keep = bool(keep)
 
 # block state type
 class BlockState:
