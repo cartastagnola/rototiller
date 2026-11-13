@@ -1754,7 +1754,7 @@ def screen_sb_watch_later(stdscr, keyboardState, screenState, fullNodeState: Ful
     with thread_db_lock:
         watch_later_bundles = main_scope.data['watch_later_cache']
 
-    legend = ["id", "sql-id", "transaction id", "saved at", "status", "height"]
+    legend = ["id", "sql-id", "bundle hash/tx_id", "saved at", "status", "height"]
 
 
     P_text = screenState.colorPairs['tab_soft']
@@ -1825,7 +1825,7 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
     attrs = {
         "id": "id",
         "sql-id": "id",
-        "transaction id": "spend_bundle_hash",
+        "bundle hash/tx_id": "spend_bundle_hash",
         "timestamp": "timestamp"
     }
 
@@ -4192,7 +4192,7 @@ BLOCK_TABS = [('DETAILS', 'current_bloc'),
 BLOCK_TABS_WITH_COUNT = ('block_coins_added', 'block_coins_removed', 'block_spend_bundles')
 BLOCK_COINS_LEGEND = {'block_coins_added': ['coin id', 'amount [mojo]', 'origin', 'spent at', 'puzzle hash'],
                       'block_coins_removed': ['coin id', 'amount [mojo]', 'puzzle type', 'created at', 'puzzle hash']}
-BLOCK_BUNDLES_LEGEND = ['bundle id', 'coins', 'cost', 'fee [XCH]', 'seen in']
+BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'coins', 'cost', 'fee [XCH]', 'seen in']
 BLOCK_PUZZLE_TYPES_LEGEND = ['puzzle type', 'coins', 'execution cost', 'condition cost', 'byte cost (estimate)', 'total cost', 'of the block']
 MEMPOOL_BLOCK_TXS_TAB = 'mempool_block_txs'
 BLOCK_DATA_CACHE_SIZE = 8  # blocks kept in memory
@@ -5298,7 +5298,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         where = 'left the mempool'
     else:
         where = f'in the mempool for {human_age(time.time() - mempool_tx.added_at)}'
-    put_text(tx_win, pos, f"id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {tx.fee / XCH_MOJO:.6f} XCH | "
+    put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {tx.fee / XCH_MOJO:.6f} XCH | "
              f"cost: {tx.cost:,} | coins in/out: {tx.removed_coins_count} / {tx.added_coins_count}", P_body)
     pos += UIgraph.Point(0,1)
     put_text(tx_win, pos, 'in watch later' if main_scope.data['watch_later'] else 'not saved', P_text)
@@ -5554,7 +5554,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
                         prepped_scope=tab_scope)
 
 
-MEMPOOL_TX_LEGEND = ['tx id', 'type', 'cost', 'fee [XCH]', 'fee/cost', 'coins in', 'coins out', 'age']
+MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'type', 'cost', 'fee [XCH]', 'fee/cost', 'coins in', 'coins out', 'age']
 
 
 def mempool_tx_row(tx, now: float) -> list:
