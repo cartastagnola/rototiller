@@ -1,6 +1,8 @@
 from __future__ import annotations
 import contextlib
+import hashlib
 import json
+import math
 import os
 import re  # clvm formatter
 import threading
@@ -97,9 +99,53 @@ def known_base_of(program: PyProgram):
     return None
 
 
-# fingerprints of the puzzles that are not curried and not in the catalog (SCAN.classify_puzzle)
+# fingerprints of the puzzles that are not curried and not in the catalog: the whole puzzle
+# (SCAN.classify_puzzle) or the inner puzzle of a known layer (unroll_puzzle_to_names), where
+# the hash changes with every value written in the code
 QUOTED_CONDITIONS_FINGERPRINT = 'quoted_conditions'  # a puzzle that only returns its conditions: (q . conditions)
 SHAPE_FINGERPRINT_PREFIX = 'shape_'  # code not curried, grouped by shape
+SHAPE_DATA_ATOM_LENGTH = 4  # atoms with this length or more are data (hashes, amounts, keys), not part of the shape
+
+
+def shape_hash(puzzle: PyProgram) -> str:
+    """Hash of the puzzle code with the data atoms (hashes, amounts, keys) replaced by a
+    placeholder: the same code with different data has the same shape hash"""
+    sha = hashlib.sha256()
+    stack = [puzzle]
+    while stack:
+        node = stack.pop()
+        if node.pair is not None:
+            # pre-order walk, like the clvm serialization: the result is not ambiguous
+            sha.update(b'\xff')
+            stack.append(node.pair[1])
+            stack.append(node.pair[0])
+        elif len(node.atom) >= SHAPE_DATA_ATOM_LENGTH:
+            sha.update(b'\xfe')
+        else:
+            sha.update(bytes([len(node.atom)]) + node.atom)
+    return sha.hexdigest()
+
+
+def is_quoted_conditions(program: PyProgram) -> bool:
+    """(q . conditions): a program that only returns its conditions"""
+    return program.pair is not None and program.first().atom == b'\x01'
+
+
+def uncurried_code_fingerprint(program: PyProgram) -> str:
+    """The fingerprint of code that is not curried and not in the catalog: quoted_conditions,
+    else shape_<shape hash>"""
+    if is_quoted_conditions(program):
+        return QUOTED_CONDITIONS_FINGERPRINT
+    return SHAPE_FINGERPRINT_PREFIX + shape_hash(program)
+
+
+def code_fingerprint_name(fingerprint: str):
+    """The readable name of an uncurried code fingerprint, None for a mod hash"""
+    if fingerprint == QUOTED_CONDITIONS_FINGERPRINT:
+        return '(q . conditions)'
+    if fingerprint.startswith(SHAPE_FINGERPRINT_PREFIX):
+        return f"not curried code {fingerprint[len(SHAPE_FINGERPRINT_PREFIX):][:8]}"
+    return None
 
 
 # --- Classification of a layer combination ------------------------------------------
@@ -226,6 +272,13 @@ def walk_custody(puzzle: PyProgram):
         base_hash, args = uncurry_fully(puzzle)
         if base_hash is None:
             mod, curried_args = puzzle.uncurry()
+            if mod == puzzle and origin == 'walk':
+                # the inner puzzle of a known layer is code that is not curried (a program, or
+                # an atom shorter than a hash): as at the top level (classify_fingerprint),
+                # quoted conditions can be spent by anyone
+                if is_quoted_conditions(puzzle):
+                    return 'ANYONE', 'quoted conditions'
+                return 'UNKNOWN', 'unknown code'
             programs = [arg for arg in curried_args.as_iter() if arg.atom is None] if mod != puzzle else []
             if not programs:
                 return 'UNKNOWN', origin
@@ -239,7 +292,7 @@ def walk_custody(puzzle: PyProgram):
             logging(debug_logger, "DEBUG", f"CATALOG inner_arg {inner_arg} of {base['name']} past its {len(args)} args")
             return 'UNKNOWN', origin
         inner = args[inner_arg - 1]
-        if inner.atom is not None:
+        if is_puzzle_hash_atom(inner):
             return 'HIDDEN', origin
         puzzle = inner
     return 'UNKNOWN', origin
@@ -428,9 +481,18 @@ def layer_hashes(layered_puzzle_fingerprint: str) -> list:
 
 
 def all_layers_known(layered_puzzle_fingerprint: str) -> bool:
-    if layered_puzzle_fingerprint == QUOTED_CONDITIONS_FINGERPRINT:
-        return True
-    return all(h in CONF.KNOWN_PUZZLES for h in layer_hashes(layered_puzzle_fingerprint))
+    """Every layer is in catalog/puzzles.json; quoted conditions count as known, the shape
+    fingerprint of other code not curried does not"""
+    return all(h in CONF.KNOWN_PUZZLES or h == QUOTED_CONDITIONS_FINGERPRINT
+               for h in layer_hashes(layered_puzzle_fingerprint))
+
+
+def unknown_layer_hashes(layered_puzzle_fingerprint: str) -> list:
+    """The layers not in catalog/puzzles.json that an entry of the catalog could name: mod
+    hashes, not the fingerprints of code that is not curried (quoted_conditions, shape_...)"""
+    return [h for h in layer_hashes(layered_puzzle_fingerprint)
+            if h not in CONF.KNOWN_PUZZLES and h != QUOTED_CONDITIONS_FINGERPRINT
+            and not h.startswith(SHAPE_FINGERPRINT_PREFIX)]
 
 
 def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = None, overrides: bool = True) -> dict:
@@ -707,7 +769,7 @@ def harvest_unknown(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, pu
     see first; a known or named combination, or one already harvested, is skipped.
     Return True if something was added."""
     if (layered_puzzle_fingerprint in CONF.KNOWN_LAYERED_PUZZLES or layered_puzzle_fingerprint in CONF.UNKNOWN_LAYERED_PUZZLES
-            or layered_puzzle_fingerprint.startswith((QUOTED_CONDITIONS_FINGERPRINT, SHAPE_FINGERPRINT_PREFIX)) or all_layers_known(layered_puzzle_fingerprint)):
+            or not unknown_layer_hashes(layered_puzzle_fingerprint)):
         return False
     unroll_puzzle_to_nodes(puzzle)  # saves the unknown puzzles
     save_layered_puzzle(layered_puzzle_fingerprint, sub_puzzle_hashes, [compare_to_known_puzzles(h) for h in sub_puzzle_hashes])
@@ -721,7 +783,7 @@ def compare_unrolled_puzzle_to_known_layered_puzzles(sub_puzzle_hashes: list, pu
     puzzle: the puzzle reveal, for the custody."""
     layered_puzzle_fingerprint = '|'.join(sub_puzzle_hashes)
     named = layered_puzzle_fingerprint in CONF.KNOWN_LAYERED_PUZZLES and CONF.KNOWN_LAYERED_PUZZLES[layered_puzzle_fingerprint].get('name')
-    if not named and not all_layers_known(layered_puzzle_fingerprint):
+    if not named and unknown_layer_hashes(layered_puzzle_fingerprint):
         harvest_name = CONF.UNKNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint, {}).get('name') or save_layered_puzzle(
             layered_puzzle_fingerprint, sub_puzzle_hashes, [compare_to_known_puzzles(h) for h in sub_puzzle_hashes])
         c = classify_fingerprint(layered_puzzle_fingerprint, puzzle)
@@ -1040,9 +1102,35 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
     return array
 
 
-def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None):
+def is_puzzle_hash_atom(program: PyProgram) -> bool:
+    """An atom of 32 bytes: a puzzle hash (an inner puzzle revealed only in the solution). A
+    shorter atom is code: the program `5` returns the second element of the solution"""
+    return program.atom is not None and len(program.atom) == 32
+
+
+def _inner_uncurried_hash(base_hash: str, args: list):
+    """The hash of the inner puzzle (inner_arg) of a known layer when it is not curried: a
+    known puzzle, or code not in the catalog; None when it is curried (the recursion records
+    it), a puzzle hash, or there is no inner puzzle. base_hash, args: as uncurry_fully gives them"""
+    inner_arg = CONF.KNOWN_PUZZLES[base_hash].get('inner_arg')
+    if not inner_arg or inner_arg > len(args):
+        return None
+    inner = args[inner_arg - 1]
+    if is_puzzle_hash_atom(inner) or inner.uncurry()[0] != inner:
+        return None
+    return inner.get_tree_hash().hex()
+
+
+def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None, inner_uncurried_hash: str = None):
     """Recursive function to uncurry a puzzle to list all the names of the puzzles used
-       output: names, hashes"""
+       output: names, hashes.
+       The inner puzzle of a known layer (inner_arg) that is not curried gets a layer of its
+       own: its hash when it is a known puzzle (Forge's LP mint inner puzzle in a CAT), else
+       uncurried_code_fingerprint ((q . conditions), a contract written without curry), as the
+       whole puzzle does at the top level (SCAN.classify_puzzle). Only at the inner_arg
+       position: a data list that starts with the integer 1 looks exactly like a quoted program,
+       and only there we know it is a puzzle. inner_uncurried_hash: its hash, passed down for a
+       known puzzle curried again (+), where the inner puzzle may sit at either curry level"""
     if array is None:
         array = [[],[]]
 
@@ -1060,7 +1148,8 @@ def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None
 
     if mod != puzzle and not puzzle_is_known:
 
-        if not mod_is_known and known_base_of(mod) is not None:
+        curried_again = not mod_is_known and known_base_of(mod) is not None
+        if curried_again:
             # a known puzzle curried again: the known puzzle is added by the recursion below
             array[0].append(CURRIED_AGAIN_NAME)
             array[1].append(CURRIED_AGAIN)
@@ -1068,11 +1157,18 @@ def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None
             array[0].append(mod_name)
             array[1].append(mod_hash)
 
+        if inner_uncurried_hash is None:
+            if mod_is_known:
+                inner_uncurried_hash = _inner_uncurried_hash(mod_hash, list(curried_args.as_iter()))
+            elif curried_again:
+                base_hash, args = uncurry_fully(puzzle)
+                inner_uncurried_hash = _inner_uncurried_hash(base_hash, args)
+
         # Check if the mod itself can be uncurried further
         mod2, curried_args2 = mod.uncurry()
         if mod2 != mod and not mod_is_known:
             # here we should check if there are multiple
-            unroll_puzzle_to_names(mod, level, array=array)
+            unroll_puzzle_to_names(mod, level, array=array, inner_uncurried_hash=inner_uncurried_hash)
 
         # scan again the args to launch the recursion
         for n, arg in enumerate(curried_args.as_iter()):
@@ -1080,12 +1176,287 @@ def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None
             if sub_mod != arg:
                 # remove last level and fo to the right
                 unroll_puzzle_to_names(arg, level, array=array)
+            elif inner_uncurried_hash is not None and not is_puzzle_hash_atom(arg) and arg.get_tree_hash().hex() == inner_uncurried_hash:
+                if inner_uncurried_hash in CONF.KNOWN_PUZZLES:
+                    array[0].append(CONF.KNOWN_PUZZLES[inner_uncurried_hash]['name'])
+                    array[1].append(inner_uncurried_hash)
+                else:
+                    fingerprint = uncurried_code_fingerprint(arg)
+                    array[0].append(code_fingerprint_name(fingerprint))
+                    array[1].append(fingerprint)
     elif puzzle_is_known:
         # case where a puzzle is use as argument without any curried args
         array[0].append(puzzle_name)
         array[1].append(puzzle_hash)
 
     return array[0], array[1]
+
+
+# --- Trees ------------------------------------------------------------------------------------
+# A system built beside the current one, to compare with it (PLAN.md, "Tree comparison").
+# - the layer tree of a layered puzzle: a node per layer, its children the curried arguments that
+#   are layers, each with its position. The layered puzzle fingerprint is this tree flattened
+#   (its labels in pre-order); the tree fingerprint keeps the structure:
+#   singleton(2=nft_state(4=nft_ownership(3=transfer_program,4=p2))), with hashes as labels;
+# - the code tree of a puzzle mod (a normal puzzle: one program, not curried): every node of the
+#   clvm tree has a hash, computed like a puzzle hash. Two builds of the same source share most
+#   of their subtrees, so two mods are compared by the subtrees they share.
+# The scan that counts the spends by tree is in SCANtiller (the tree_scan job).
+
+MOD_POSITION = 'm'  # the position of the known puzzle under a '+', or of the mod of an unknown curried mod
+
+
+def layer_tree(puzzle: PyProgram, inner_uncurried_hash: str = None, mods: dict = None):
+    """(label, [(position, child), ...]) of a puzzle, or None when it is not curried and not
+    known. The same walk as unroll_puzzle_to_names, so the labels in pre-order are the
+    layered puzzle fingerprint. label: a mod hash, '+' (a known puzzle curried again),
+    quoted_conditions or shape_...; position: the curried argument, from 1, or MOD_POSITION.
+    mods: filled with label -> the program of every mod met (the code of a layer, not curried)"""
+    puzzle_hash = puzzle.get_tree_hash().hex()
+    if puzzle_hash in CONF.KNOWN_PUZZLES:
+        return (puzzle_hash, [])
+    mod, curried_args = puzzle.uncurry()
+    if mod == puzzle:
+        return None
+    mod_hash = mod.get_tree_hash().hex()
+    mod_is_known = mod_hash in CONF.KNOWN_PUZZLES
+    mod_is_curried = mod.uncurry()[0] != mod
+    curried_again = not mod_is_known and known_base_of(mod) is not None
+    label = CURRIED_AGAIN if curried_again else mod_hash
+    if mods is not None and not mod_is_known and not mod_is_curried:
+        mods.setdefault(mod_hash, mod)
+    if inner_uncurried_hash is None:
+        if mod_is_known:
+            inner_uncurried_hash = _inner_uncurried_hash(mod_hash, list(curried_args.as_iter()))
+        elif curried_again:
+            inner_uncurried_hash = _inner_uncurried_hash(*uncurry_fully(puzzle))
+    children = []
+    if mod_is_curried and not mod_is_known:
+        children.append((MOD_POSITION, layer_tree(mod, inner_uncurried_hash, mods)))
+    for n, arg in enumerate(curried_args.as_iter()):
+        if arg.uncurry()[0] != arg:
+            child = layer_tree(arg, mods=mods)
+            if child is not None:
+                children.append((n + 1, child))
+        elif (inner_uncurried_hash is not None and not is_puzzle_hash_atom(arg)
+              and arg.get_tree_hash().hex() == inner_uncurried_hash):
+            if inner_uncurried_hash in CONF.KNOWN_PUZZLES:
+                children.append((n + 1, (inner_uncurried_hash, [])))
+            else:
+                children.append((n + 1, (uncurried_code_fingerprint(arg), [])))
+    return (label, children)
+
+
+def tree_of_puzzle(puzzle: PyProgram, mods: dict = None):
+    """The layer tree of any puzzle: a puzzle that is not curried and not known is one node,
+    its uncurried code fingerprint (as SCAN.classify_puzzle)"""
+    tree = layer_tree(puzzle, mods=mods)
+    if tree is None or (not tree[1] and tree[0] not in CONF.KNOWN_PUZZLES and tree[0] != CURRIED_AGAIN
+                        and tree[0] == puzzle.get_tree_hash().hex()):
+        return (uncurried_code_fingerprint(puzzle), [])
+    return tree
+
+
+def flat(tree) -> list:
+    """The labels in pre-order: the layers of the layered puzzle fingerprint"""
+    return [tree[0]] + [label for _, child in tree[1] for label in flat(child)]
+
+
+def nodes(tree):
+    yield tree
+    for _, child in tree[1]:
+        yield from nodes(child)
+
+
+def tree_fingerprint(tree, positions: bool = True) -> str:
+    """The tree as text: label(position=child,...)"""
+    label, children = tree
+    if not children:
+        return label
+    return label + '(' + ','.join((f"{p}=" if positions else '') + tree_fingerprint(c, positions) for p, c in children) + ')'
+
+
+def parse_tree_fingerprint(text: str):
+    """The tree of a tree fingerprint"""
+    def node(i):
+        j = i
+        while j < len(text) and text[j] not in '(),':
+            j += 1
+        label, children = text[i:j], []
+        if j < len(text) and text[j] == '(':
+            j += 1
+            while True:
+                k = text.index('=', j)
+                position = text[j:k]
+                child, j = node(k + 1)
+                children.append((position if position == MOD_POSITION else int(position), child))
+                if text[j] == ')':
+                    j += 1
+                    break
+                j += 1  # ','
+        return (label, children), j
+    return node(0)[0]
+
+
+def label_name(label: str) -> str:
+    """A short readable name of a tree label"""
+    if label == CURRIED_AGAIN:
+        return '+'
+    if label.startswith(CURRIED_AGAIN):
+        return '+' + label_name(label[1:])
+    name = code_fingerprint_name(label)
+    if name:
+        return name
+    if label in CONF.KNOWN_PUZZLES:
+        return CONF.KNOWN_PUZZLES[label]['name'].lstrip('-').split('-')[-1]
+    return '?' + label[:8]
+
+
+def tree_text(tree) -> str:
+    """The tree with names in place of hashes, to read"""
+    label, children = tree
+    return label_name(label) + ('(' + ', '.join(f"{p}={tree_text(c)}" for p, c in children) + ')' if children else '')
+
+
+def collapse_curried_mods(tree):
+    """The tree with an unknown mod curried twice or more as one node, '+<the mod not curried>',
+    as '+' does for a known puzzle. The current walk records the once-curried program as a layer
+    of its own, and its hash changes with the data: two instances of the same contract get
+    different labels. Collapsed, they are the same tree"""
+    label, children = tree
+    while children and children[0][0] == MOD_POSITION and label != CURRIED_AGAIN:
+        mod_label, mod_children = children[0][1]
+        label = mod_label if mod_label.startswith(CURRIED_AGAIN) else CURRIED_AGAIN + mod_label
+        children = mod_children + children[1:]
+    return (label, [(p, collapse_curried_mods(c)) for p, c in children])
+
+
+def tree_distance(a, b) -> int:
+    """Edit distance between two layer trees (ordered trees: insert, delete or relabel a node,
+    1 each; the position of a child counts as part of its label). The trees have a few nodes,
+    so the simple recursion on forests with a memo is enough"""
+    memo = {}
+
+    def key(forest):
+        return tuple(forest)
+
+    def size(forest):
+        return sum(1 + size(tuple(c for c in t[1])) for t in forest)
+
+    def dist(f1, f2):
+        if not f1:
+            return size(f2)
+        if not f2:
+            return size(f1)
+        k = (f1, f2)
+        if k in memo:
+            return memo[k]
+        t1, t2 = f1[-1], f2[-1]
+        d = min(dist(f1[:-1] + t1[1], f2) + 1,   # delete the root of the last tree of f1
+                dist(f1, f2[:-1] + t2[1]) + 1,   # insert the root of the last tree of f2
+                dist(f1[:-1], f2[:-1]) + dist(t1[1], t2[1]) + (t1[0] != t2[0]))  # match them
+        memo[k] = d
+        return d
+
+    def frozen(tree, position=None):
+        # (label with its position, children as a tuple): hashable
+        return ((position, tree[0]), tuple(frozen(c, p) for p, c in tree[1]))
+
+    return dist((frozen(a),), (frozen(b),))
+
+
+def tree_similarity(a, b) -> float:
+    """1 - distance / (nodes of both): 1.0 for the same tree"""
+    total = sum(1 for _ in nodes(a)) + sum(1 for _ in nodes(b))
+    return 1 - tree_distance(a, b) / total
+
+
+# --- the code tree of a puzzle mod ------------------------------------------------------------
+
+SUBTREE_MIN_NODES = 12  # a smaller subtree says nothing: (c 2 (c 5 ())) is in every mod
+
+
+def code_subtrees(program: PyProgram) -> tuple:
+    """(exact, shape): two sets of subtree hashes of a program's code tree, for the subtrees of
+    SUBTREE_MIN_NODES nodes or more. exact: the tree hash of the subtree; shape: the same with
+    the data atoms (SHAPE_DATA_ATOM_LENGTH bytes or more: hashes, keys, amounts) replaced by a
+    placeholder, so two builds that differ only in their constants share them.
+    One pass, bottom up, without recursion (a long list is a deep tree)"""
+    exact, shape = set(), set()
+    values = []  # (exact hash, shape hash, nodes) of the subtrees done, the last one on top
+    stack = [program]  # a node to visit, or None: combine the two values on top into their pair
+    while stack:
+        node = stack.pop()
+        if node is None:
+            right, left = values.pop(), values.pop()
+            e = hashlib.sha256(b'\x02' + left[0] + right[0]).digest()
+            s = hashlib.sha256(b'\x02' + left[1] + right[1]).digest()
+            n = 1 + left[2] + right[2]
+            values.append((e, s, n))
+            if n >= SUBTREE_MIN_NODES:
+                exact.add(e)
+                shape.add(s)
+            continue
+        pair = node.pair
+        if pair is None:
+            atom = node.atom
+            e = hashlib.sha256(b'\x01' + atom).digest()
+            values.append((e, b'\xfe' * 32 if len(atom) >= SHAPE_DATA_ATOM_LENGTH else e, 1))
+        else:
+            stack.append(None)
+            stack.append(pair[1])
+            stack.append(pair[0])
+    return exact, shape
+
+
+class CodeIndex:
+    """The subtrees of a set of mods, to compare one mod with all the others. A subtree found
+    in many mods (library code: sha256tree, the curry helpers) weighs little: log(mods / mods
+    that have it)"""
+
+    def __init__(self):
+        self.mods = {}  # mod id -> (exact set, shape set)
+        self.count = [{}, {}]  # subtree -> how many mods have it (exact, shape)
+        self.owners = [{}, {}]  # subtree -> [mod ids]
+
+    def add(self, mod_id: str, program: PyProgram):
+        if mod_id in self.mods:
+            return
+        sets = code_subtrees(program)
+        self.mods[mod_id] = sets
+        for kind in (0, 1):
+            for h in sets[kind]:
+                self.owners[kind].setdefault(h, []).append(mod_id)
+
+    def weight(self, kind: int, subtree) -> float:
+        return math.log(len(self.mods) / len(self.owners[kind][subtree])) + 0.01
+
+    def similar(self, mod_id: str, kind: int = 1, top: int = 3, among=None) -> list:
+        """[(other mod, jaccard, share of this mod found in the other)], weighted, the biggest
+        share first (measured on the catalog's own versions: the share tells a new build of a
+        puzzle from the rest, 70% against 25%; the jaccard is low when the sizes differ).
+        kind: 0 exact subtrees, 1 shapes. among: only these mods (e.g. the known ones)"""
+        mine = self.mods[mod_id][kind]
+        if not mine:
+            return []
+        weights = {h: self.weight(kind, h) for h in mine}
+        total = sum(weights.values())
+        shared = {}
+        for h, w in weights.items():
+            for other in self.owners[kind][h]:
+                if other != mod_id and (among is None or other in among):
+                    shared[other] = shared.get(other, 0.0) + w
+        out = []
+        for other, w in shared.items():
+            other_total = sum(self.weight(kind, h) for h in self.mods[other][kind])
+            out.append((other, w / (total + other_total - w), w / total))
+        return sorted(out, key=lambda x: -x[2])[:top]
+
+
+def catalog_program(puzzle_hash: str):
+    """The program of a catalog puzzle (its bytecode), or None for a hashes_only source"""
+    bytecode = CONF.KNOWN_PUZZLES.get(puzzle_hash, {}).get('bytecode')
+    return PyProgram.fromhex(bytecode[2:] if bytecode.startswith('0x') else bytecode) if bytecode else None
 
 
 def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):

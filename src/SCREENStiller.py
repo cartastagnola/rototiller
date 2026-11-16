@@ -7196,7 +7196,7 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
 FROM_THE_LAYERS = '(from the layers)'  # the first value of a list: no override
 
 
-PUZZLE_DETAIL_PAGES = ['structure', 'spends', 'example spend', 'edit']
+PUZZLE_DETAIL_PAGES = ['structure', 'tree', 'spends', 'example spend', 'edit']
 
 
 def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -7247,6 +7247,8 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
     match page:
         case 'structure':
             puzzle_detail_layers(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
+        case 'tree':
+            puzzle_detail_tree(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
         case 'spends':
             puzzle_detail_spends(win, screenState, keyboardState, main_scope, entry, c, pos, main_win_size,
                                  pos.x + tabs_width + HEAT_TOP_GAP)
@@ -7427,6 +7429,82 @@ EXAMPLE_SPEND_MAX_COST = 11_000_000_000  # a block
 
 def mojos(amount: int) -> str:
     return f"{amount:,} {'mojo' if amount == 1 else 'mojos'}"
+
+
+def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
+                       pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The tree page: what the tree system (PUZ "Trees", built beside the current one to compare)
+    says of the puzzle, next to the structure page of the current one: the layer tree with the
+    position of each layer, the spends the tree scan counted, the nearest known tree and, for
+    an unknown layer, the catalog puzzles its code is shared with (SCAN.tree_view, DB_TREES)"""
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    data = main_scope.data
+    if not entry.example_puzzle_reveal:
+        put_text(win, pos + UIgraph.Point(0, 1), "no puzzle reveal for this puzzle: no tree", P_text, bold=True)
+        return
+    # the trees DB and the walk, in a thread, once (rule 6)
+    if 'tree_view' not in data:
+        data['tree_view'] = None
+
+        def load():
+            try:
+                data['tree_view'] = SCAN.tree_view(entry.example_puzzle_reveal)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"PUZZLE DETAIL tree: {e}")
+                data['tree_view'] = {'failed': str(e)}
+        thread = threading.Thread(target=load, daemon=True)
+        thread.start()
+        screenState.running_threads.append(thread)
+    view = data['tree_view']
+    if view is None:
+        put_text(win, pos + UIgraph.Point(0, 1), "building the tree...", P_text, bold=True)
+        return
+    if 'failed' in view:
+        put_text(win, pos + UIgraph.Point(0, 1), f"the tree was not built: {view['failed']}", P_error, bold=True)
+        return
+
+    scanned = view['scanned']
+    if view['error']:
+        tree_spends = view['error']
+    elif not scanned or not scanned[2]:
+        tree_spends = 'the tree scan has not run yet'
+    elif view['seen'] is None:
+        tree_spends = f"not seen by the tree scan (heights {scanned[0]:,}-{scanned[1]:,}, {scanned[2]} chunks)"
+    else:
+        tree_spends = f"{view['seen']:,} (tree scan: {scanned[2]} chunks in {scanned[0]:,}-{scanned[1]:,})"
+    same = view['collapsed_seen']
+    nearest = view['nearest']
+    layers = entry.sub_puzzle_names()
+    left = [['current', f"{len(layers)} layers: " + ' | '.join(PUZ.label_name(h) for h in entry.sub_puzzle_hashes)],
+            ['tree', view['collapsed']],
+            ['nearest known', f"{nearest[1] or 'no name'}, {nearest[2]} {'edit' if nearest[2] == 1 else 'edits'} away" if nearest else '-'],
+            ['tree fp', view['tree_fingerprint']]]
+    right = [['spends', f"{entry.seen_count:,} (current scan)"],
+             ['spends, tree', tree_spends],
+             ['nearest tree', nearest[0] if nearest else '-'],
+             ['same tree', f"{same[0]:,} fingerprints, {same[1]:,} spends (any data curried)" if same else '-']]
+    max_y = main_win_size.y - 2
+    used = field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_tree_info", left, right,
+                             ['tree system', '', '', ''], pos, max_y)
+    pos += UIgraph.Point(0, used + 2)
+
+    if pos.y + 7 > max_y:
+        return  # no room for the nodes
+    rows = [[str(n), '  ' * row['depth'] + ('└ ' if row['depth'] else '') + row['name'], row['role'],
+             'known' if row['known'] else 'unknown', row['code'] or ('-' if row['known'] else 'no code match'),
+             row['label']]
+            for n, row in enumerate(view['rows'])]
+    size = UIgraph.Point(main_win_size.x - 2, max(min(len(rows) + 4, max_y - pos.y), 6))
+    # the layer and the code columns share what the others leave (with the separators)
+    free = size.x - 3 - 30 - 7 - 10 - 26
+    layer_width = max(free * 45 // 100, 14)
+    code_width = max(free - layer_width, 12)
+    ELEMENTS.create_tab(win, screenState, main_scope, "puzzle_tree_nodes", rows,
+                        [str(n) for n in range(len(rows))], fresh_table_colors(rows), False,
+                        pos, size, keyboardState, scopeAction_nothing, True, False,
+                        ['#', 'layer', 'where', 'catalog', 'code shared with', 'hash'],
+                        column_widths=[3, layer_width, 30, 7, code_width, 10], no_cache=True)
 
 
 def puzzle_detail_example(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,

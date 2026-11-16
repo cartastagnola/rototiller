@@ -18,10 +18,27 @@ jobs:
   settlement coin not read yet, in chunks, each saved in DB_PRICES as it is read (resumable).
   Started by roto from the chain scanners view (PRICEtiller.FullScanJob).
   python -m src.LAUNCHtiller price_scan DB_PRICES --to END [--workers N] [--chunk N]
+- refingerprint: compute the fingerprint of every puzzle of DB_PUZZLES again from its example
+  reveal, with the current catalog and unroll (a puzzle added to the catalog or a change of the
+  unroll changes the layers); rows that get the same fingerprint are merged. Run it with roto
+  closed: roto keeps its own copy of the DB in memory.
+  python -m src.LAUNCHtiller refingerprint DB_PUZZLES [--write]
+- tree_scan: the scan with trees, built beside the current one to compare with it (PUZZLEtiller "Trees", SCANtiller):
+  every spend of the heights [START, END) counted by layer tree, the current fingerprint beside
+  it, and the code of the puzzle mods met. It writes its own DB (db/DBiller_trees.db), in chunks,
+  and can be resumed. Then: resources/puzzles/chain_scan/tree_compare.py
+  python -m src.LAUNCHtiller tree_scan --to END [--from START] [--workers N] [--chunk N] [--db DB_TREES]
+- tree_index: after a tree scan (tree_scan runs it at its end) or a change of the catalog: the code
+  tree of every puzzle mod (its fingerprint: the hashes of its subtrees), the catalog puzzles each
+  unknown mod shares code with, the known tree nearest to each tree with an unknown layer.
+  python -m src.LAUNCHtiller tree_index [--db DB_TREES]
 """
 import argparse
+import json
 import multiprocessing as mp
 import time
+
+from chia.types.blockchain_format.program import Program as PyProgram
 
 import src.SCANtiller as SCAN
 
@@ -55,6 +72,82 @@ def price_scan(a):
     PRICE.full_scan(a.end, a.workers, a.chunk, db_path=a.db, log=lambda text: print(text, flush=True))
 
 
+def tree_scan(a):
+    conn = SCAN.PuzzleCatalog(a.db or SCAN.DB_TREES).connection()
+    SCAN.create_trees_db(conn)
+    done = {row[0] for row in conn.execute("SELECT start FROM scan_chunks")}
+    first = a.start - a.start % a.chunk
+    todo = [(max(s, a.start), min(s + a.chunk, a.end)) for s in range(first, a.end, a.chunk) if max(s, a.start) not in done]
+    print(f"{len(todo)} chunks to scan, heights {a.start:,}..{a.end:,}, {a.workers} workers", flush=True)
+    t0, n = time.time(), 0
+    with mp.Pool(a.workers) as pool:
+        for start, end, result, seconds in pool.imap_unordered(SCAN.tree_scan_chunk, todo):
+            with conn:
+                SCAN.write_tree_scan_result(conn, result)
+                conn.execute("INSERT OR REPLACE INTO scan_chunks VALUES (?,?,?,?,?,?,?)",
+                             (start, end, result.tx_blocks, result.spends, result.errors, seconds, time.time()))
+            n += 1
+            elapsed = time.time() - t0
+            print(f"[{n}/{len(todo)}] {start:,}-{end:,}: {result.tx_blocks} tx blocks, {result.spends:,} spends, "
+                  f"{len(result.found)} trees, {result.errors} errors, {seconds:.0f}s | elapsed {elapsed / 60:.0f} min, "
+                  f"eta {elapsed / n * (len(todo) - n) / 60:.0f} min", flush=True)
+    SCAN.build_tree_index(conn)
+    conn.close()
+    print("done", flush=True)
+
+
+def tree_index(a):
+    conn = SCAN.PuzzleCatalog(a.db or SCAN.DB_TREES).connection()
+    SCAN.build_tree_index(conn)
+    conn.close()
+    print("done", flush=True)
+
+
+def refingerprint(a):
+    conn = SCAN.PuzzleCatalog(a.db).connection()
+    rows = conn.execute("SELECT id, layered_puzzle_fingerprint, seen_count, example_puzzle_reveal FROM puzzles").fetchall()
+    existing = {fp: pid for pid, fp, _, _ in rows}
+    # new fingerprint -> [(id, old fingerprint, seen_count, sub_puzzle_hashes)]
+    groups, changed, no_reveal = {}, 0, 0
+    for pid, old_fp, seen, reveal in rows:
+        if not reveal:
+            no_reveal += 1
+            continue
+        fp, subs = SCAN.classify_puzzle(PyProgram.from_bytes(bytes(reveal)))
+        changed += fp != old_fp
+        groups.setdefault(fp, []).append((pid, old_fp, seen, subs))
+    print(f"{len(rows):,} rows ({no_reveal} without a reveal, kept), {changed:,} with a new fingerprint, "
+          f"{len(groups) + no_reveal:,} after merging", flush=True)
+    for fp, members in groups.items():
+        if len(members) == 1 and members[0][1] == fp:
+            continue
+        # the target row: the one that already has this fingerprint, else the one seen most
+        target = next((m for m in members if m[0] == existing.get(fp)), max(members, key=lambda m: m[2]))
+        print(f"  {fp[:52]}… <- " + ', '.join(f"{m[1][:20]}… ({m[2]:,})" for m in members), flush=True)
+        if not a.write:
+            continue
+        with conn:
+            conn.execute("UPDATE puzzles SET layered_puzzle_fingerprint = ?, sub_puzzle_hashes = ? WHERE id = ?",
+                         (fp, json.dumps(target[3]), target[0]))
+            for pid, _, _, _ in members:
+                if pid == target[0]:
+                    continue
+                conn.execute("""UPDATE puzzles SET
+                    seen_count = seen_count + (SELECT seen_count FROM puzzles WHERE id = :old),
+                    first_seen = min(coalesce(first_seen, 1e18), coalesce((SELECT first_seen FROM puzzles WHERE id = :old), 1e18)),
+                    last_seen = max(coalesce(last_seen, 0), coalesce((SELECT last_seen FROM puzzles WHERE id = :old), 0)),
+                    first_height = min(coalesce(first_height, 1e18), coalesce((SELECT first_height FROM puzzles WHERE id = :old), 1e18)),
+                    last_height = max(coalesce(last_height, 0), coalesce((SELECT last_height FROM puzzles WHERE id = :old), 0))
+                    WHERE id = :new""", {'old': pid, 'new': target[0]})
+                conn.execute("""INSERT INTO puzzle_spends_blocks (puzzle_id, height, spends)
+                    SELECT ?, height, spends FROM puzzle_spends_blocks WHERE puzzle_id = ?
+                    ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends""", (target[0], pid))
+                conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,))
+                conn.execute("DELETE FROM puzzles WHERE id = ?", (pid,))
+    conn.close()
+    print("written" if a.write else "dry run: nothing written (--write to save)", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     jobs = ap.add_subparsers(dest='job', required=True)
@@ -72,6 +165,23 @@ def main():
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--chunk', type=int, default=2_000)
     p.set_defaults(run=price_scan)
+
+    p = jobs.add_parser('refingerprint', help='compute every fingerprint again from its example reveal')
+    p.add_argument('db')
+    p.add_argument('--write', action='store_true', help='save; without it, only print what would change')
+    p.set_defaults(run=refingerprint)
+
+    p = jobs.add_parser('tree_scan', help='count every spend by layer tree, in its own DB')
+    p.add_argument('--db', help='default: db/DBiller_trees.db')
+    p.add_argument('--from', dest='start', type=int, default=0)
+    p.add_argument('--to', dest='end', type=int, required=True, help='scan the heights [START, END)')
+    p.add_argument('--workers', type=int, default=12)
+    p.add_argument('--chunk', type=int, default=SCAN.FULL_SCAN_CHUNK)
+    p.set_defaults(run=tree_scan)
+
+    p = jobs.add_parser('tree_index', help='the code tree of every mod and the matches, from the trees DB')
+    p.add_argument('--db', help='default: db/DBiller_trees.db')
+    p.set_defaults(run=tree_index)
 
     a = ap.parse_args()
     a.run(a)
