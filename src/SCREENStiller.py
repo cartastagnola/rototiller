@@ -2887,12 +2887,30 @@ def hinted_table(win, screenState: ScreenState, keyboardState: KeyboardState, ma
 
     match tab:
         case 'CAT':
+            # the names from CATNAME (read once: a few thousand rows of the wallet DB)
+            if 'cat_names' not in main_scope.data:
+                main_scope.data['cat_names'] = CATNAME.load_cat_names()
+            cat_names = main_scope.data['cat_names']
+
+            def known(r):
+                return cat_names.get(bytes(r['metadata']).hex()) if r['metadata'] else None
+
             # 1 CAT = 1000 mojos
-            legend = ['asset', 'coins', 'unspent', 'amount', 'hint', 'last height']
-            table = [[short_hex(r['metadata']) if r['metadata'] else '?', f"{r['coins']:,}", f"{r['unspent']:,}",
-                      f"{r['unspent_amount'] / 1000:,.3f}", 'checked' if r['verified'] else 'not checked', last(r)]
-                     for r in rows]
-            column_widths = [15, None, None, None, None, None]
+            legend = ['ticker', 'name', 'amount', 'asset id', 'coins', 'unspent', 'hint', 'name check',
+                      'last height']
+            table = []
+            for r in rows:
+                c = known(r)
+                table.append([
+                    (c['ticker'] or '-') if c else '?', (c['name'] or '-') if c else 'unknown CAT',
+                    f"{r['unspent_amount'] / 1000:,.3f}",
+                    bytes(r['metadata']).hex() if r['metadata'] else '?', f"{r['coins']:,}", f"{r['unspent']:,}",
+                    'checked' if r['verified'] else 'not checked',
+                    ('checked' if c['checked'] else 'not checked') + (', shared ticker' if c['shared_ticker'] else '')
+                    if c else 'no source', last(r)])
+            # the asset id whole when the screen is wide enough (from 156 columns)
+            id_width = round(13 + (64 - 13) * min(max((win.getmaxyx()[1] - 80) / 76, 0), 1))
+            column_widths = [10, 20, None, id_width, None, None, None, None, None]
         case 'NFT':
             legend = ['launcher', 'held', 'coins', 'last height']
             table = [[short_hex(r['metadata']) if r['metadata'] else '?', 'yes' if r['unspent'] else 'no',
@@ -7075,7 +7093,7 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
         main_scope.data['clvm'] = PUZ.rs_disassemble(reveal) if reveal else ''
 
     if 'cat_names' not in main_scope.data:
-        main_scope.data['cat_names'] = WDB.retrive_asset_names(CONF.DB_WDB)
+        main_scope.data['cat_names'] = CATNAME.display_names()
     cat_names = main_scope.data['cat_names']
 
     # the 32 byte args that are not a known puzzle or CAT: look them up on chain, once, in a

@@ -20,38 +20,6 @@ def dexieRequest(dexieCall):
     return r
 
 
-def fetch_all_CAT_names_from_spacescan():
-    """Fetch all CAT names from spaceScan.io"""
-    # Response Schema
-    # Field	Type	Description
-    # status	string	Success or failure status
-    # cats	array	Array of CAT objects
-    # CAT Object Fields
-    # Field	Type	Description
-    # asset_id	string	The unique identifier of the CAT
-    # token_id	string	Token ID in tkn format
-    # name	string	The name of the CAT
-    # description	string	Description of the CAT
-    # symbol	string	Trading symbol of the CAT
-    # preview_url	string	URL to the CAT's logo image
-    # tags	array	Array of category tags
-    # twitter	string	Twitter profile URL (null if not set)
-    # discord	string	Discord server URL (null if not set)
-    # website	string	Official website URL (null if not set)
-    # price_xch	number	Price in XCH (only if include_price=true)
-
-    # Construct the API URL
-    url = "https://api.spacescan.io/tokens"
-    # Send the request
-    response = requests.get(url)
-    data = response.json()
-
-    if data['status'] == 'success':
-        return data['cats']
-    else:
-        return None
-
-
 def fetchDexiNameFromTail(tail):
     """Fetch Dexi name for Cat using its tail"""
 

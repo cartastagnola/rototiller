@@ -15,6 +15,7 @@ import websockets
 
 import src.UTILStiller as UTILS
 import src.DEXtiller as DEX
+import src.CATNAMEStiller as CATNAME
 import src.WDBtiller as WDB
 import src.RPCtiller as RPC
 import src.CONFtiller as CONF
@@ -696,20 +697,16 @@ def get_spendable_coin(wallet_id):
 
 
 def fetch_cat_assets():
-
+    """The CAT names for the wallet tables (asset_name, they point to it): from CATNAME, the
+    only place that asks the name sources (asked again after CATNAME.REFRESH_AFTER)"""
+    CATNAME.refresh()
     conn = sqlite3.connect(DB_WDB, timeout=SQL_TIMEOUT)
-    last_update = WDB.retrive_table_timestamp(conn, 'asset_name')
-    cats_data = None
-    min_time_elapsed = 1 * 60 * 60
-    now = datetime.now().timestamp()
-    if (now - last_update) > min_time_elapsed:
-        # insert the chia asset on
-        cats_data = DEX.fetch_all_CAT_names_from_spacescan()
-
-    if cats_data:
-        for cat in cats_data:
-            WDB.insert_asset(conn, cat['asset_id'], cat['name'], cat['symbol'])
+    try:
+        for asset_id, c in CATNAME.load_cat_names().items():
+            WDB.insert_asset(conn, asset_id, c['name'], c['ticker'])
         WDB.insert_table_timestamp(conn, 'asset_name')
+    finally:
+        conn.close()
 
 
 # wallet fetcher
@@ -898,8 +895,10 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
                     tail = balance['asset_id']  # it is the tail...
                     cat_wallet.data = tail
                     #print(f'cata wallet data: ', cat_wallet.data)
-                    cat_name_sym = DEX.fetchDexiNameFromTail(cat_wallet.data)
-                    #print(f"dexi data: ", cat_name_sym)
+                    # the names from CATNAME, the only place that asks the name sources
+                    known = CATNAME.cat_name(cat_wallet.data)
+                    cat_name_sym = {'name': known['name'] if known else 'unknown CAT',
+                                    'symbol': known['ticker'] if known else None}
                     # fetch prices from dexi
                     WDB.insert_asset(conn, cat_wallet.data,
                                      cat_name_sym['name'],
