@@ -28,6 +28,7 @@ import src.CONFtiller as CONF
 import src.TYPEStiller as TYPES
 import src.UTILStiller as UTILS
 import src.SCANtiller as SCAN
+import src.PRICEtiller as PRICE
 import src.CHIALOGtiller as CHIALOG
 
 import src.DEBUGtiller as DEBUGtiller
@@ -199,6 +200,12 @@ def interFace(stdscr):
             SCAN.start_scanners()
         except Exception as e:
             print("puzzle scanners failed to start")
+            print(e)
+            traceback.print_exc()
+        try:
+            PRICE.LIVE_SCANNER.start()  # the CAT trades of the new blocks
+        except Exception as e:
+            print("price scanner failed to start")
             print(e)
             traceback.print_exc()
 

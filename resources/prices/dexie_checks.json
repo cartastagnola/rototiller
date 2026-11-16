@@ -1,0 +1,341 @@
+[
+ {
+  "run_at": "2026-11-16 09:45",
+  "days": 30.0,
+  "heights": [
+   9443740,
+   9581980
+  ],
+  "dates": [
+   "2026-10-17 11:54",
+   "2026-11-16 09:10"
+  ],
+  "offers": {
+   "checked": 2694,
+   "found": 2687,
+   "counts": {
+    "nft or other": 1841,
+    "found": 2687,
+    "gave differs": 6,
+    "not found": 1
+   },
+   "misses": [
+    "9570937 GDGfBAGDL5afGqyDd9zuUobj2ZogtTHruTMCtbNhJr8R: offered {'fa4a180a': 113000} for {'xch': 97000000000000}, ours gave {'fa4a180a': 113900}",
+    "9562985 61vR1kipjpBevAQ2BffJ4nZ8D9JTBzzkPJ16K2n2rEZw: offered {'fa4a180a': 4646} for {'xch': 4000000000000}, ours gave {'fa4a180a': 4757}",
+    "9562985 J9sDgKV3QwHYpiFM6mm8nbyTbjLNZvt7RtJbNrXyjh5p: offered {'fa4a180a': 4729} for {'xch': 4000000000000}, ours gave {'fa4a180a': 4757}",
+    "9538937 HCwz7e1VdHSofP4UPDiiBCEWS8njXyQV36aWK65BzNWr: offered {'xch': 18778068692772} for {'fa4a180a': 23325}",
+    "9483256 H1NKs1xnqzqL1NgkC2DeuXDiRe2TeteWbgF6dqoZkm5T: offered {'xch': 5007686997810, 'e335003c': 8786841550} for {'6bb8e6fe': 7686997810}, ours gave {'xch': 5007686997810}",
+    "9483219 2orYLgJY2dddakVzC7RLYURqnjqzHvSk1HkkV8gHGxNV: offered {'xch': 5000031323596, '70010d83': 22961825} for {'dd04b207': 31323596}, ours gave {'xch': 5000031323596}",
+    "9469855 888SAHMSL7gwZVVkAYWsaDstH53u4VAuHB63Nkq3PkRW: offered {'xch': 10000043481651, '70010d83': 22012567} for {'dd04b207': 43481651}, ours gave {'xch': 10000043481651}"
+   ]
+  },
+  "trades": {
+   "checked": 2547,
+   "found": 2544,
+   "counts": {
+    "found offer": 2494,
+    "found forge": 50,
+    "not found": 3,
+    "lp legs": 0
+   },
+   "misses": [
+    "BEPE ccda69ff 66428.287 for 0.477984 XCH at 2026-11-13 17:01 (sell) 9b8136f78e557ba87e71a51e64716c55c9e72fca3971fa77656db2ef059f6f3a",
+    "wUSDC.b fa4a180a 113 for 97 XCH at 2026-11-14 00:48 (buy) f95fe89446c3a391a0152edc06affe9617a29f6a7c6bfc09b0a90e01e6e73b8d",
+    "wUSDC.b fa4a180a 23.325 for 18.778068692772 XCH at 2026-11-07 02:08 (sell) 5975c7d3445baac2d05d95773069500772b5d7041fb90fb1146f8362ed29a1cb"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-16 09:59",
+  "days": 30.0,
+  "heights": [
+   9183003,
+   9321243
+  ],
+  "dates": [
+   "2026-08-22 02:07",
+   "2026-09-21 00:41"
+  ],
+  "offers": {
+   "checked": 2818,
+   "found": 2775,
+   "counts": {
+    "found": 2775,
+    "nft or other": 389,
+    "not found": 9,
+    "gave differs": 34
+   },
+   "misses": [
+    "9245441 HSYyB3ydtiZTC3z6MA7ziUYJ8ncRrmeyBhyuUPAr9Yjw: offered {'xch': 1000000000000} for {'ae1536f5': 1630}",
+    "9226975 62y8Jn9EAry35WkqFgGRQR6fpMb7y14n25v3BizhxWjc: offered {'3c6da5ae': 263000} for {'xch': 446500000000}, ours gave {}",
+    "9210163 8DPmfH3B9TETbfgYwzHdNE9bQePUnmwBndm19ibCRfr3: offered {'ec25b77b': 1000} for {'xch': 500042000000}",
+    "9195217 udqzXkP1RbwKv7n5ReDb7A9HafVEpq2wuE6FHDto1nR: offered {'cf62db95': 4000} for {'xch': 19725119446}",
+    "9195236 FxfgR2ZT5HGBYPSshM41LLaHSScJavfX5TedhtqBwibR: offered {'xch': 1000000000} for {'a18d1996': 943}",
+    "9195097 2NQvo4LhfDKscrobZqvo3M7VBFB9ShNwNgNDD6kyAeQz: offered {'8fac6c37': 60000000} for {'xch': 4613414953731}",
+    "9195119 5KK4xLMrYZYyUFN9SGmiR7cBuwXRj2ghpctHHJNQcamm: offered {'xch': 1000000000} for {'a18d1996': 943}",
+    "9195068 CyJB3UPiNsmv4z3cekxUPDKqUFPacGa7WxKybyQU8q84: offered {'xch': 8700000000000} for {'8fac6c37': 137011729}",
+    "9194908 6DZmb2bgKVUiwr7e1uR97ZSasd2gT88E1HBuLCYUBAz3: offered {'a628c1c2': 27000000} for {'xch': 10255946040037}, ours gave {}",
+    "9193794 HKKCdNdyCxEGKYMfwzr4Kj7BaXBg9r9zGPWWB2jybh4z: offered {'6d113dc5': 484808} for {'xch': 212575471295683, 'ae1536f5': 334612}, ours gave {}",
+    "9193234 J7N8HLiJQC6fsnpEaSovqZSPkkdkPaHztG1PV7JDJ1Yf: offered {'83314b07': 23000000} for {'xch': 2405157179859}, ours gave {}",
+    "9193224 7aFhtfbg2zxeYjkghSWijefQkegwZEEbXJ3Vb24wnnZp: offered {'ce3be095': 100000} for {'xch': 8007689327818}, ours gave {}",
+    "9193032 872rffBnWULg5GP31a3P8xaCXURiH4X1rcQf6oUVmzet: offered {'1ad673d2': 3000} for {'xch': 17496738503535}, ours gave {}",
+    "9191582 GpH8nFNXfghE5L3WYu4tUnYkjgJRaXahS3311tcHixPC: offered {'ea3ace55': 3538571} for {'xch': 11462980597676}, ours gave {}",
+    "9191558 2pwMPYYX2kzATC4yq6j34UUt42qsWcr1ZzNCJtDLrqf6: offered {'fa4a180a': 25331} for {'xch': 15774163107983}, ours gave {}",
+    "9189890 EznwzHsTwZvB8hwgPgPLLTg3xCQENqcVE6hWv2LVp3oo: offered {'ae1536f5': 28028} for {'xch': 15988950906960}, ours gave {}",
+    "9189724 C1LncgDTjxpWT9YLv869JA13ifqRG43NRoao98WQunH2: offered {'xch': 45627806991552, 'ae1536f5': 74134} for {'6d113dc5': 105888}, ours gave {'xch': 45627806991552}",
+    "9189324 HRi6P8H8x3tffSBvjWrm9B5S3c1XtoeATBBHDRSnUfPf: offered {'3057c3ec': 10000000} for {'xch': 4200000000000}, ours gave {}",
+    "9189320 ApySRCP8LGHsyAGb3y7fhyNksSL2AdNTEyfzRf191xuF: offered {'3057c3ec': 10000000} for {'xch': 4200000000000}, ours gave {}",
+    "9189320 9vJK4eMEc23bFovCzxv632hXsJMSvRmWrzJpr8vgpEiE: offered {'3057c3ec': 10000000} for {'xch': 4200000000000}, ours gave {}",
+    "9189234 2eqoxXYhC8ukehJJcw2yUsEh1cMReKMKE3ANUFiKWrVi: offered {'cc9dac03': 321} for {'xch': 51795714516}, ours gave {}",
+    "9189221 5iPz3RLVCfTmxmjrbVTpbxaQCLy9t9J5JUUKCrWJ42Th: offered {'f7800c19': 2000000} for {'xch': 706268182}, ours gave {}",
+    "9189221 FGoaFHEGAJSAEfuE8FNbQWUvMbXLWvWAMgyZmBkDsB8A: offered {'46ec3dc2': 2521999} for {'xch': 14874012796}, ours gave {}",
+    "9189217 4P2YuuEHE2eLnfkm8Cne9iRDaTtijZZgoLfsPq788oNR: offered {'a09af8b0': 6} for {'xch': 17469701800}, ours gave {}",
+    "9189208 ETcsrSf2dnFWNXnhYAYsyfFhcfmXktGLyagiYhrp2G6N: offered {'aa937ec8': 1200} for {'xch': 853537485}, ours gave {}",
+    "9189208 5GJx6sKkX5m6sFWMngdkMREwffFjuwm9fXtw1w94gVtc: offered {'7e0353e3': 36000} for {'xch': 63030869}, ours gave {}",
+    "9189442 AKMbPjJi5hCVgvDgqJU5gvHHE5e1Rhxf5Rhm4wmzHMzf: offered {'ae1536f5': 1764} for {'xch': 1000000000000}",
+    "9189110 8N3h34aVh29UcS6skF777yLx5m8KzUcSukcJUqj6s5sp: offered {'4748eed0': 24000} for {'xch': 111869666}, ours gave {}",
+    "9189110 CouKQ5TtS6M3JP8rijUo4SyiY2jyuw9Ua86HD1vjApm5: offered {'339e9512': 10719} for {'xch': 3784651905}, ours gave {}",
+    "9189104 AADb2fxQ3sacGfhP1PCCtb5EG3UQEWz5HPn14oTo14AF: offered {'563c883b': 3179511} for {'xch': 517884967}, ours gave {}",
+    "9189082 619ttKKk7ChRsQ69PozswkPmuiV9e1rLWerwQJPzXDYu: offered {'fa4a180a': 79634} for {'xch': 46377354393826}, ours gave {}",
+    "9188679 BocNhvGs79XfAdtQpyfZ1Td55E4v9XFuEdFxi4Wtjaed: offered {'xch': 48778389199086, 'ccda69ff': 1333333000} for {'ba9750db': 4805152393}, ours gave {'xch': 48778389199086}",
+    "9188613 G7d771TP4pdrdK2fsynEgbyNVkRZyxFszwC6ef6SPzQf: offered {'9f81bc1e': 359577171} for {'xch': 206117035890}, ours gave {}",
+    "9188613 ACLKDwg3sZWX5Th26QzmHWFtYZ6EoMFYePeD54GaaHhq: offered {'a910a3cc': 4874} for {'xch': 236013082948}, ours gave {}",
+    "9188582 488c5kzZ2SJiqBuQuixPRyNdVvA8CHYe7RSgsogKnpSj: offered {'46ec3dc2': 8187827000} for {'xch': 50581007967475}, ours gave {}",
+    "9188580 6jY4aysPh9YcLqzNaUG5ngALSbDhe1sXannqaHk4a8hd: offered {'e335003c': 1601077538} for {'xch': 3903436949091}, ours gave {}",
+    "9188565 HH15pmFxvaEruC5RZMkCLwwqBCn4tLc8dPKzoqmJQ5J4: offered {'cc9dac03': 6017} for {'xch': 979839546487}, ours gave {}",
+    "9185861 EYkPqLTnLSiiTks5xfbgsjkk1Yusd9oYaGLQ69NWywHz: offered {'086287ba': 424242000} for {'xch': 7148132214154}, ours gave {}",
+    "9185818 CXL4qSmYgXEJFPrzaZTes4Yzsr4nBWCaVFtrWZo7Px1t: offered {'xch': 1000000000000} for {'ae1536f5': 1672}",
+    "9185170 14dd6izNA5bXTkmWP8hgK2oPhoB9xVFR9G8aBMZfd6eK: offered {'a406d3a9': 93223} for {'xch': 3152806493081}, ours gave {}",
+    "9184328 6RD4RJ9J6ZZDKTRtpftYYTRsm4kwAkatf77AFu53zJoF: offered {'fa4a180a': 1560} for {'xch': 1000000000000}, ours gave {}",
+    "9184025 67Fuzu5EQShcKVAi2DLF2xsjVEXoJNjBFG12eZeX3FW7: offered {'xch': 1157594303} for {'3c6da5ae': 699}, ours gave {'xch': 1157592230}",
+    "9183748 2L5egXq69n8ozhRjkDM3GDgJZX54eqifVi7wZWUE9Hf9: offered {'xch': 1608753690922, 'f322a205': 981} for {'75832d4f': 3389}, ours gave {'xch': 1608753690922}"
+   ]
+  },
+  "trades": {
+   "checked": 3004,
+   "found": 2967,
+   "counts": {
+    "found offer": 2386,
+    "found tibet": 581,
+    "not found": 37,
+    "lp legs": 12
+   },
+   "misses": [
+    "ASON 7e0353e3 3.228 for 0.000000000001 XCH at 2026-08-24 06:23 (buy) fe4f70a0c1adabb77e8ccbbd19222fa1d30062d523c22df51f74d93253052cc4",
+    "AZZ aa937ec8 0.074 for 0.000000000001 XCH at 2026-08-24 06:57 (buy) 2c55e2889563b7a3a6b1afc6fb39016d98cceecefb9fae5366d66431c8fe9fa7",
+    "BYC ae1536f5 1.63 for 1 XCH at 2026-09-04 15:32 (sell) 08e209fbbd1ade64b63fd728f82df58b3edcb95df753b1afd395c10a0441f073",
+    "BYC ae1536f5 209.785 for 155.4 XCH at 2026-08-27 03:32 (buy) f66dae3d037cb9dfb6d4dd85364791ba51d5d1ed62014c3ee3a7db06a4328435",
+    "BYC ae1536f5 1.684 for 1 XCH at 2026-08-24 01:28 (buy) 6971b65355b32bc3909f104e3df96693fc2f251792c4dfa2b9f69ba52d52f65c",
+    "BYC ae1536f5 50 for 27.705100822792 XCH at 2026-08-23 15:53 (buy) 09515def7eaf88f6d0aa364ed0e517ca4c1425b44ee38d4fc962e212d8b6f878",
+    "BYC ae1536f5 1.525 for 1 XCH at 2026-08-22 09:40 (sell) 880c7697afda5004c7edae3881da9d4250a6dc324be3ef6f04e1add6d93a2d35",
+    "BYC ae1536f5 9 for 3.853 XCH at 2026-08-22 09:24 (buy) 332890d8be5e4c6873cd547b186bbad95cbf3227bbd29cbda1a8a3d6752c3a03",
+    "BYC ae1536f5 20 for 13.083537514459 XCH at 2026-08-22 08:37 (buy) 19195d1ab2017104fbd007be1cd4da28c213c35b3bdcc67fbdee3545fbdc58f2",
+    "CHAD 0941dc17 6.004 for 1.0776 XCH at 2026-08-23 11:03 (buy) b56d5c8df8beddbc370f959c1c07906a0b7875b073de68587a747a91620b3454",
+    "Clouds 4740f094 5000 for 0.01 XCH at 2026-08-23 03:28 (buy) 9b6d6118e1b3e1f1a60ef472df440feeff5bd51ec7d4903fe34d3d8f1ec4d04c",
+    "FDB bae62a38 40824 for 0.353 XCH at 2026-08-23 11:12 (sell) 8edd2b80823690514d4d37cca69c3e165b8b46fb164ee7fecea0798e146645f0",
+    "FMX ab1634e5 20 for 21.218 XCH at 2026-09-15 11:54 (buy) 1807c8519fd6720565f310f47f85127c38fcfd4b0d56804474524511de80a845",
+    "FMX ab1634e5 20 for 21.218 XCH at 2026-09-15 11:50 (buy) b07eec5f981f2424b3e0c71d7b5f61a69cd4f4af0dc9e5e7206a3a568aedf26f",
+    "FMX ab1634e5 15 for 14.8125 XCH at 2026-09-05 18:08 (sell) 97a6c460daa9563ae2fcdae2f540307596f67dba223a0c581dcb38e4b4bdc214",
+    "FMX ab1634e5 15 for 14.506551 XCH at 2026-08-31 16:36 (buy) eddb272f8d9ef3c867ec540b073eb0edcd26156502d1298d9dba22ca169510fb",
+    "FMX ab1634e5 15 for 14.8125 XCH at 2026-08-31 16:36 (sell) ccd86498819ea721799d5bdaff5a7970066a42ec726204869de7cfd1bc615306",
+    "FMX ab1634e5 20 for 20 XCH at 2026-08-31 16:34 (sell) 4a0f3ff718752e74de303887bfc97ec0b754acfce735fb0f23f8f45d9da5b94a",
+    "FMX ab1634e5 20 for 18.761806 XCH at 2026-08-31 16:34 (buy) 48706d3e607f1526cef004504487eb5262cab0e784c4f963e6935b70efb89791",
+    "GOON a18d1996 0.943 for 0.001 XCH at 2026-08-24 19:37 (sell) e770a5ed0339737fbdb689be6cf6643def9176055ecbd5e8c881af9ae23ceebc",
+    "GOON a18d1996 0.943 for 0.001 XCH at 2026-08-24 19:05 (sell) 05dc82bcb687806a3445b66b7ff0134976fbc60a9b8fd55e5b63c61ba5f1667e",
+    "LBSS cf62db95 4 for 0.019725119446 XCH at 2026-08-24 19:29 (buy) c75136ece2b183a7dc36ed9e851fe512662fbb425d048fb15d9d2da0de8823ad",
+    "MINUTES 8fac6c37 60000 for 4.613414953731 XCH at 2026-08-24 19:01 (buy) f195bacef79072c3ee7590df1215208496362ca5568bd5889710a437bb65134e",
+    "MINUTES 8fac6c37 137011.729 for 8.7 XCH at 2026-08-24 18:52 (sell) c0aa7d24d58fed57849f55deda83b25737bf192b75b1f847d89d0ca83500b18f",
+    "MZ b8edcc6a 30930.561 for 2.081900000003 XCH at 2026-08-23 17:24 (buy) 5fbbfa959b5925774f80424ff09dbee799cf439fcb669b4ea5ec2ff7afc6615c",
+    "MZ b8edcc6a 30953.614 for 2.081900000002 XCH at 2026-08-23 17:24 (buy) 3ba1507aebd997d1a87664e4c2865b29675aa0c7ee75f6d995113ebf2ddd1494",
+    "MZ b8edcc6a 30976.701 for 2.0819 XCH at 2026-08-23 17:17 (buy) 7115aa58076ec49c39859886309f2db79304542ac76afeba340daeb7ab526a6f",
+    "WESO 3057c3ec 12000 for 6.985 XCH at 2026-08-28 20:01 (buy) c151d52e35a909f094efcfd2c2386717113636acc6c2e78873234881af5ad92a",
+    "WESO 3057c3ec 14180.304 for 6 XCH at 2026-08-23 20:45 (buy) 5c74b6dbeedfc8a55dc1eac0a91a783bce488905fdc7f8c544ac0d1d2e8703c8",
+    "WESO 3057c3ec 10000 for 4.2 XCH at 2026-08-23 14:59 (buy) da7bb962b18273cf8f2fcfa5c41abe4dc1447c7d4c4c25ceb797f51f74317b2f",
+    "WESO 3057c3ec 10000 for 4.2 XCH at 2026-08-23 14:56 (buy) 0baaf8593408178b4f209bb8c55c78e81790a5c6a3a4ffd474db54b6029be154",
+    "WESO 3057c3ec 10000 for 4.2 XCH at 2026-08-23 14:56 (buy) 5d77b6826b0afc39ed32c9b528a77af90a50f6a807e946f8098629068c30e81e",
+    "WITCHER 78b0c79c 300 for 300 XCH at 2026-08-31 19:54 (sell) 0dd7e33b1360524ea7848cd56742a1fa517acdebfd1df7a14b41b7eb8d61c8ed",
+    "WITCHER 78b0c79c 100 for 100 XCH at 2026-08-28 18:56 (sell) 2856af491f10da1fca559c0413bff6dd7b8b881bbba8dcb2b379c3b54d028fcb",
+    "wUSDC.b fa4a180a 30 for 10 XCH at 2026-08-24 04:28 (sell) d2722839c3051ee54a7041ce7e91ac6343b6b9e4d38c00e3239038b460437ddd",
+    "wUSDC.b fa4a180a 28 for 10 XCH at 2026-08-24 04:26 (sell) cc5d6b993e4906280d25b28fa33b091907ad3788971a0cd611f3671ddb8fe686",
+    "wUSDC.b fa4a180a 8.045 for 5 XCH at 2026-08-23 14:48 (buy) 2c3f4d3ffe65f88785f8e7bb21c31e8e7a025cfccab2ea468f1744c15bcae30f"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-16 10:02",
+  "days": 7.0,
+  "heights": [
+   6806058,
+   6838314
+  ],
+  "dates": [
+   "2025-03-24 00:24",
+   "2025-03-31 00:10"
+  ],
+  "trades": {
+   "checked": 1563,
+   "found": 1549,
+   "counts": {
+    "found tibet": 1059,
+    "found offer": 490,
+    "not found": 14,
+    "lp legs": 81
+   },
+   "misses": [
+    "\ud83c\udf31 ab558b1b 100000 for 3.186140991427 XCH at 2025-03-28 21:36 (sell) cf9a7890e873cabd9217df020ec1afac4bda03611628911ec026720d955f184f",
+    "ACID 91154f25 23934 for 0.396 XCH at 2025-03-26 11:03 (sell) 0da4a533aed0161194defe56173b3ff07532d4601aef2c538af3355ca6ba5009",
+    "ENIGMA c2cd1406 150 for 0.09 XCH at 2025-03-27 19:52 (sell) fb3eff9f07d5897faf3a6cafbe6e4e4f3ae0b77e8e433c0d0f0ab424282db5bc",
+    "HERB e2edfac6 420000 for 2 XCH at 2025-03-27 14:15 (sell) 11829fceb2deef0e9cbc6da56d41f7440440c0630ce927e44e5780725538edb7",
+    "HOA e816ee18 20000 for 10.613952356935 XCH at 2025-03-30 13:23 (sell) 0d111887e1b1176b1628bd347348c3f82f6fb3b0cea41cc06d2bc5188ebaed28",
+    "HOA e816ee18 20000 for 13.738150369431 XCH at 2025-03-24 13:31 (sell) 3e078769c5098c99148f89370ad37cdde2682e0061a93761af338795aa23825a",
+    "INCL1 a30ce607 4838404 for 0.2 XCH at 2025-03-29 07:21 (sell) 0f259abcfccd93ac47bb18b4f58f235de429b02c5ff055e6b0455df969fd7326",
+    "OXC d93a7f55 20000 for 0.44 XCH at 2025-03-26 09:53 (sell) 3de8d5794934fbde25a3f6700c05b95ed340c6d1fcb33c8fb54df69e857ade9b",
+    "PP 84d31c80 58 for 0.37 XCH at 2025-03-25 18:04 (sell) 2e6ca928001fc6a693ab51b89df506f2c22af0c6f4e0983d8d4c7ef7c9e99bb9",
+    "STNK bf96d9d1 700000 for 4.2 XCH at 2025-03-26 10:51 (sell) 135efb7f15d5ec3029c98abca7e4c9edd33e9a2f1b06e6aad7fe571478188ca9",
+    "STNK bf96d9d1 700000 for 4.2 XCH at 2025-03-26 10:51 (sell) ccb11c89b4f853d3906b7a69351747b8c64e0740eb62f91defd9d8bf756ebb9b",
+    "STNK bf96d9d1 700000 for 4.2 XCH at 2025-03-26 10:51 (sell) 79845befe743064b948df2f4313b743460442e2c7ca521d44cd0c9160d1eecaa",
+    "wUSDC bbb51b24 3.536 for 0.25 XCH at 2025-03-25 12:58 (sell) 5435ec97463754993bc344c2204fa5661d4477930a3c5826c7aeb060550872e4",
+    "wUSDC bbb51b24 3.539 for 0.25 XCH at 2025-03-25 12:47 (sell) 87aa34b7e3b6066f68ed27920e6a94677739b4223fd8020a8381a277adcb8adf"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-16 10:04",
+  "days": 7.0,
+  "heights": [
+   5542653,
+   5574909
+  ],
+  "dates": [
+   "2024-06-23 00:40",
+   "2024-06-30 00:05"
+  ],
+  "trades": {
+   "checked": 2795,
+   "found": 2755,
+   "counts": {
+    "found tibet": 2086,
+    "not found": 40,
+    "found offer": 669,
+    "lp legs": 92
+   },
+   "misses": [
+    "\u2764\ufe0f 70010d83 33333 for 1 XCH at 2024-06-25 08:51 (sell) f93c7e22f6b5a00790408dc1b7021c33c62dcd9502a2808f8dcb5c2a39d3581e",
+    "ACID 91154f25 5000 for 0.1 XCH at 2024-06-27 00:33 (sell) fe2d5d832a50003deb37f638e3dbb6c823706c2b0aa0172d640bd6c645bb4031",
+    "BEATS 791b0bd5 69000 for 1.040904268856 XCH at 2024-06-26 06:57 (sell) 992c37f5f1e20a66f2b8828ff14dc56754d157d626b579629c0c17a65a7f3ac0",
+    "BEATS 791b0bd5 69000 for 1.040766240701 XCH at 2024-06-26 06:54 (sell) c925e0dce90bfcb716ac01c148d3e5f90a5db349a6b49bec010706b15ffa9a4c",
+    "BEATS 791b0bd5 69000 for 1.021234893251 XCH at 2024-06-26 06:52 (sell) aa084d86e07999e443369edcfd3aefbf78be8869092a14fe741e2d8ee72b2495",
+    "CC ea830317 1337 for 0.1 XCH at 2024-06-27 00:44 (sell) 3a3069211469cc7c375e40623494c8ec8b67a4d55a66498bbdefc84dd39384d3",
+    "CC ea830317 2000 for 1.125 XCH at 2024-06-26 06:13 (sell) 6bcba299c2c6a4839f15537f643c826bba6099d8cdd2d11969403ed337f99c0c",
+    "CC ea830317 2000 for 1.04 XCH at 2024-06-23 05:48 (sell) 01d492d4f0a3b1fba6af7766932f159687ab114753d1c4e7a74cdacb5b5dc56a",
+    "CHUMP 7d4de8d6 799000 for 0.12 XCH at 2024-06-27 16:10 (sell) 44cfa30c93f8c364a72ffef5660f78ddd4b4ff57443df0e832e68b589a8897ff",
+    "COOKIES 370b11ff 5005.758 for 1.249999926683 XCH at 2024-06-25 21:35 (sell) 2994ea535eb6e0d2f402aedb53c508683c65c631a938d2bcdd9e316e64dd5961",
+    "DATG 58d525df 2500 for 0.15 XCH at 2024-06-28 06:40 (sell) bef76b609a6342e045b7c3bdd52bb014442af1ac9b5127dc1cf63a7aedeb6c50",
+    "DBX db1a9020 1409 for 1.945693783637 XCH at 2024-06-24 03:02 (sell) 25c54f78ebd9bb1eda32e9a88ab1bbe5b47323c3416ec9ae86304632c7ccbf5c",
+    "DMT bbbedf8b 1000000 for 0.115 XCH at 2024-06-28 14:38 (sell) 1357fe4b01975ebcba021ad487954273e9dc9658b0b23e41144240d276bb8e65",
+    "DMT bbbedf8b 1000000 for 0.12 XCH at 2024-06-28 14:37 (sell) 928cc1d13dd9497742c18a9b229a1def7e91cd0d4b65143a036069a3d1032bfc",
+    "DMT bbbedf8b 1000000 for 0.11 XCH at 2024-06-28 14:36 (sell) 3c66d1e9a6b4b92d7774fbaeaaa05d25f799a1a677b6a7e6fa1c1e767995ef89",
+    "HDT 3ee6ab1c 100000 for 0.01683322012 XCH at 2024-06-24 03:43 (sell) 55aafd19ecbc22b5f5fd7199530e0d86887cc3203124be0350014139b988062f",
+    "HOA e816ee18 6.813 for 0.004 XCH at 2024-06-27 18:29 (sell) 990407efdc3ce67353c0f3209822a7dd492974e63e3764dd84b20ea93f5bfcfa",
+    "HOA e816ee18 1.703 for 0.001 XCH at 2024-06-27 18:21 (sell) 5d4c5ae2bba347a4f1d74bd18c7df8c2d6314e2977feae6b4566bf4c22d17d9d",
+    "HOA e816ee18 1.8 for 0.001 XCH at 2024-06-27 09:19 (sell) 1f0a149f5582bb972b12f926d8aa45efab89af63967cdb25839120f0491b4a44",
+    "HOA e816ee18 10000 for 5.629047976785 XCH at 2024-06-26 16:19 (sell) d100b55caf22fedd7a59144b98d07a3f0f4eb971214db03c2e1f088bbce3f91d",
+    "HOA e816ee18 1.772 for 0.001 XCH at 2024-06-26 12:26 (sell) 2b029bedca5ca647860b3417753a38bfe604ac2343f33821922615fea7e0113d",
+    "HOA e816ee18 1.703 for 0.001002764502 XCH at 2024-06-26 09:01 (sell) 36fcf09a6176aab6a717a0478e7393a3337493034cdbc2b5234dd3a4f162d2e2",
+    "HOA e816ee18 1.658 for 0.001002602346 XCH at 2024-06-25 21:15 (sell) 1b80cb9b4e971aef06f8c0b4646be78b8ee36878f3092c964e371c3f6f3493e7",
+    "HOA e816ee18 6000 for 3.928989762521 XCH at 2024-06-24 17:54 (sell) 2eda70e9215190945c5986d3e468399c3b9501d0ec29eda38db3247c9b13c4f3",
+    "HOA e816ee18 5000 for 3.659603345305 XCH at 2024-06-23 20:44 (sell) f4bc24895cbd9bcaf10b749fe1065f60732a9d166230e09fdf4e3a7e8c2ada71",
+    "HOA e816ee18 754.235 for 0.5 XCH at 2024-06-23 15:19 (sell) 43d139343a5700f46f080c2bc4f2b01e8a41f006458212fd2af55a0d9f7c2c5b",
+    "HOA e816ee18 6500 for 3.459277398348 XCH at 2024-06-23 14:04 (sell) 98e0b82b35497033f3ab5e6acfdb45c6b00c62c802ff3409bfc75b7f9b16321e",
+    "HOA e816ee18 10000 for 4.768295988404 XCH at 2024-06-23 12:09 (sell) 1e0150b8b44734b3a6aaae73eda8c406a67d567f609937dfc072fab344a092fa",
+    "HOA e816ee18 1030.958 for 0.5 XCH at 2024-06-23 04:21 (sell) bb16384c8aa6862a9a551a96a0e586294ccf009bd053db914af289bbbf542273",
+    "HOA e816ee18 1015.722 for 0.5 XCH at 2024-06-23 04:20 (sell) 0818beeb6980ef9ab2d9f86feb2e9b01eb63c668ddb2de09e46d913fe1263a1d",
+    "MOJO dbc10b12 25000 for 0.59 XCH at 2024-06-27 16:29 (sell) f528e11bd259d407c6ebf92caed34e8c92b4357b47c56b5072641c9a7b863f7a",
+    "MZ b8edcc6a 250 for 0.01808 XCH at 2024-06-25 09:28 (sell) 6bf2d6715b185cce0a235fa89b8302059f1e40fb21fbe550b474a3233f92eaa2",
+    "SBX a628c1c2 52800 for 2.021702652336 XCH at 2024-06-28 13:06 (sell) be283f0420aa048b0ff4284407f531d48951ebe4d9176d97ce8306cfaa80fbc2",
+    "WARP 563c883b 1000000 for 1 XCH at 2024-06-26 10:32 (sell) 068544f7aead4ebde3ef4d762dee2c7ce9607d3e3f6e22683f0696c0eafffa5f",
+    "WARP 563c883b 4339353 for 3.897364973221 XCH at 2024-06-24 18:30 (sell) 596bf2645f05251624b4da76fbcf9bcd0743026da32ac75dcbd2931a72ad393d",
+    "WARP 563c883b 1000000 for 0.770318749483 XCH at 2024-06-24 04:29 (sell) 51c678defae86e1162ad6e7d41c8f71122e26d5be5e41189e3a625c2a290a968",
+    "wUSDC.b fa4a180a 9.61 for 0.36 XCH at 2024-06-23 19:34 (sell) f3d1990a981362ad028092c8c38129066ef1d2d65ea3ce70b982d695a1d3794d",
+    "wUSDC.b fa4a180a 100 for 2 XCH at 2024-06-23 19:33 (sell) f9ee6dfc37a62048a4d9ba0e43df542bd0ba298a8d721e82f4f6539209e56dbd",
+    "wUSDC.b fa4a180a 23.2 for 1 XCH at 2024-06-23 17:01 (sell) 963344a9ae641e2e7fecfd37296a8541d637af99b0958106fdd8d4289f322ba5",
+    "wUSDC.b fa4a180a 23.2 for 1 XCH at 2024-06-23 16:40 (sell) d8f8e024e38857a00d02684c375e06bfa21f9ead3d139f30285c678fab04a885"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-16 10:07",
+  "days": 7.0,
+  "heights": [
+   3843089,
+   3875345
+  ],
+  "dates": [
+   "2023-06-23 00:41",
+   "2023-06-30 00:30"
+  ],
+  "trades": {
+   "checked": 1090,
+   "found": 1067,
+   "counts": {
+    "found tibet": 576,
+    "found offer": 491,
+    "not found": 23,
+    "lp legs": 45
+   },
+   "misses": [
+    "BTCS 759f4e05 0.001 for 0.143769977729 XCH at 2023-06-29 08:28 (sell) 87170c283c431646411b860445fd26508599b06107c09f871b1ea92ac4bd72ed",
+    "BTCS 759f4e05 0.005 for 1 XCH at 2023-06-29 08:28 (sell) 1244781d21fb44048a8d556c407c7c426f6586a603588bf74bb1c8081b686065",
+    "BTCS 759f4e05 0.02 for 2.533931121082 XCH at 2023-06-29 08:26 (sell) d43c9fe00537f4176c6f63abc9df579df464ea166b03c9c13bcf128f34ecd9f5",
+    "CBDS 87492d74 1000000 for 0.5 XCH at 2023-06-24 21:19 (sell) 1e1aa1e75be619d8f4c23cd48b23739e56a51be307794ab6a7df052e3e513a5b",
+    "CC ea830317 1337 for 0.5 XCH at 2023-06-29 15:15 (sell) 5fbfe4e4fcb824e1437d0fe2ce98428c85f65ec07d581c8383a5c2a942d0bf48",
+    "CC ea830317 2674 for 1 XCH at 2023-06-25 19:11 (sell) a02fbd98f96a0f7db9f1f29807353e1fccd2962223c42287c64a722b080957cc",
+    "CH21 509deafe 2 for 0.62 XCH at 2023-06-28 05:36 (sell) d30a245a1610a4f13cbba685e385921e3e3a2f73d6087fb62a374655bdaa09e8",
+    "CH21 509deafe 2 for 0.70434930686 XCH at 2023-06-27 22:49 (sell) c91619e379d5b50ffc0ed5f880b2d1124a26acdaa1cfeb4b428b5d35d1939356",
+    "DBX db1a9020 200 for 0.532145214561 XCH at 2023-06-26 23:37 (sell) 85c37453f0af392fa6e2cd4049b6bfda15185fc9052d96dcc1855a2c27887e49",
+    "FHW dc77ba1f 2 for 0.0002 XCH at 2023-06-28 12:33 (sell) 4a2763f8c68af1c4d8f5f70f71e4000ef6d3e12e18bca2ecb3496927eba17af2",
+    "FHW dc77ba1f 30 for 0.003 XCH at 2023-06-28 05:48 (sell) 6d6a0082ef9065997bcf436ff22d71d18e65c14faadc6e2ed7dd3a913cf20e6f",
+    "FHW dc77ba1f 12 for 0.003 XCH at 2023-06-27 15:08 (sell) d5211b9b6a98d14eebde41b135987d5feb5f0ede996c0757a3aab052c181d297",
+    "FHW dc77ba1f 100 for 0.01 XCH at 2023-06-27 02:42 (sell) cbd09b82deeaa549f378430576c71c8d872e51073b8271144c29087723527da2",
+    "GWT 7108b478 1 for 0.000044659404 XCH at 2023-06-27 08:16 (sell) 52bf9a9c65a15b622a7f09ca83aacc9577b276a7a1ba4421b33e56b061e716c9",
+    "MIO 1dadf5b0 216 for 0.025 XCH at 2023-06-27 08:58 (sell) 377892004a9d02d6c5b343a0f2e64d788604f464cd8d61b6d2af1cb35932851d",
+    "MZ b8edcc6a 3182 for 0.573 XCH at 2023-06-25 18:59 (sell) 6eb78f25dd79b552518c78a804ed9be0c41b6fbfb194b6223cd1dd46d54ff6d6",
+    "MZ b8edcc6a 300 for 0.098684210526 XCH at 2023-06-25 08:16 (sell) 294364e046a46bcc4ee278981e0569aaae7462eb66e1ee3938ae0e2b9d651034",
+    "MZ b8edcc6a 100 for 0.0299 XCH at 2023-06-25 08:14 (sell) 52a711b7f2e90d40527a1fc8e23499ab9ee554d581b33d2025c064a7f6440542",
+    "PEPE ec9d874e 40000 for 0.1 XCH at 2023-06-25 16:45 (sell) 7921cf60698a1a0a5cbb3ec811b88854d7938b97ba797b86e32916feb9ddd28c",
+    "SBX a628c1c2 1000 for 1 XCH at 2023-06-29 13:37 (sell) 571db4da0fa780e54e6d9658352f8d22341d8090e44fb0e0bb146aac5f7f90a3",
+    "USDSC 6d95dae3 1250 for 27.5 XCH at 2023-06-28 15:04 (sell) caf574df2f52d48385b754a41e43418aaa4581429f07add583aededf3c8ca00e",
+    "USDSC 6d95dae3 44.1 for 1 XCH at 2023-06-28 08:18 (sell) 60b2169b781974f89c26e7eb8d2025a2a253dfca16de84fc7c214e12a8795282",
+    "WTF2 ef9df6c6 462 for 0.142069 XCH at 2023-06-23 11:04 (sell) 96aa648e1e61c453934755f24c087a8be6fd22bc0adae7bb171f97c54733ba19"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-16 10:10",
+  "days": 7.0,
+  "heights": [
+   2156389,
+   2188645
+  ],
+  "dates": [
+   "2022-06-22 23:35",
+   "2022-06-30 00:11"
+  ],
+  "trades": {
+   "checked": 190,
+   "found": 185,
+   "counts": {
+    "found offer": 185,
+    "not found": 5,
+    "lp legs": 0
+   },
+   "misses": [
+    "CH21 509deafe 2 for 0.89 XCH at 2022-06-29 12:41 (sell) 99c381a15e28f3f7b5de254b08232e2b1e405bcc2edb0cc5b618a30fb0ddf52f",
+    "CH21 509deafe 2 for 1 XCH at 2022-06-28 19:49 (sell) b1cf0af12640cf0da7b00f09d9eb2302828a99617cfccfd51a11c192c8bf1555",
+    "CH21 509deafe 3.72 for 2.1576 XCH at 2022-06-28 01:40 (sell) 2d2ba0b0643a8e8d0da78716bc72a0a40f97616a1d609e6a2a02e62a99ed113c",
+    "USDSC 6d95dae3 220 for 5 XCH at 2022-06-27 03:49 (sell) 66c2e18cfeb636d5c354de44d571a5f5617be742f5b956d9043a07f1bdffd8ce",
+    "USDSC 6d95dae3 131.85 for 3 XCH at 2022-06-27 02:05 (sell) c79f6929d93c0b3393d02b0df2b44504a8831d867ff2016aec21ee215fb662a3"
+   ]
+  }
+ }
+]

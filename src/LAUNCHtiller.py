@@ -9,11 +9,15 @@ usage (from the repo root): python -m src.LAUNCHtiller JOB ...
 
 jobs:
 - full_scan: the full scan of the chain, count every puzzle spent from height 0, in chunks of
-  heights, with several worker processes. Started by roto from the puzzle scanner view (see
+  heights, with several worker processes. Started by roto from the chain scanners view (see
   SCANtiller.FullScanJob). It can be resumed: the chunks done are in the scan_chunks table.
   It writes DB_PUZZLES only (puzzles, puzzle_spends_blocks, block_times, scan_chunks):
   roto reloads its catalog from the DB and harvests the unknown puzzles itself.
   python -m src.LAUNCHtiller full_scan DB_PUZZLES --to END [--workers N] [--chunk N]
+- price_scan: the full scan of the CAT trades (PRICEtiller.full_scan): the heights from the first
+  settlement coin not read yet, in chunks, each saved in DB_PRICES as it is read (resumable).
+  Started by roto from the chain scanners view (PRICEtiller.FullScanJob).
+  python -m src.LAUNCHtiller price_scan DB_PRICES --to END [--workers N] [--chunk N]
 """
 import argparse
 import multiprocessing as mp
@@ -46,6 +50,11 @@ def full_scan(a):
     print("done", flush=True)
 
 
+def price_scan(a):
+    import src.PRICEtiller as PRICE  # only this job needs it
+    PRICE.full_scan(a.end, a.workers, a.chunk, db_path=a.db, log=lambda text: print(text, flush=True))
+
+
 def main():
     ap = argparse.ArgumentParser()
     jobs = ap.add_subparsers(dest='job', required=True)
@@ -56,6 +65,13 @@ def main():
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--chunk', type=int, default=SCAN.FULL_SCAN_CHUNK)
     p.set_defaults(run=full_scan)
+
+    p = jobs.add_parser('price_scan', help='read the CAT trades of the heights not read yet')
+    p.add_argument('db')
+    p.add_argument('--to', dest='end', type=int, required=True, help='scan up to the height END (excluded)')
+    p.add_argument('--workers', type=int, default=12)
+    p.add_argument('--chunk', type=int, default=2_000)
+    p.set_defaults(run=price_scan)
 
     a = ap.parse_args()
     a.run(a)

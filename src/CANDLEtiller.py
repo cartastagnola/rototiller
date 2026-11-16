@@ -63,6 +63,8 @@ class Trade:
     base_amount: float = 0.0  # e.g. the CAT
     quote_amount: float = 0.0  # e.g. the XCH
     side: Optional[str] = None  # 'buy', 'sell' (the base bought or sold) or None (an offer)
+    venue: Optional[str] = None  # where it was traded: 'offer', 'tibet', 'forge' (None: made up)
+    height: Optional[int] = None  # the block
 
 
 @dataclass
@@ -89,24 +91,41 @@ def bucket_start(timestamp: int, tf: int) -> int:
     return (timestamp + offset) // tf * tf - offset
 
 
-def make_candles(trades: List[Trade], tf: int) -> List[Optional[Candle]]:
+def make_candles(trades: List[Trade], tf: int, min_quote: float = 0.0) -> List[Optional[Candle]]:
     """One entry a bucket of tf seconds, from the bucket of the first trade to the one of the
     last: a Candle, or None when the bucket has no trade (a gap). The trades are taken in the order
-    of time, and in their order for the same time (the trades of one block share its time)"""
+    of time, and in their order for the same time (the trades of one block share its time).
+    A trade worth less than min_quote (dust: a 28 mojo sale, a test swap) counts in the volume
+    but does not set the prices; a bucket with only such trades is a gap"""
     trades = sorted(trades, key=lambda t: t.timestamp)  # stable: a block keeps its order
     if not trades:
         return []
     first = bucket_start(trades[0].timestamp, tf)
     last = bucket_start(trades[-1].timestamp, tf)
     out: List[Optional[Candle]] = [None] * ((last - first) // tf + 1)
+    dust = [0.0, 0.0, 0]  # base, quote, trades of the dust before the first priced trade of a bucket
+    dust_at = None
     for t in trades:
         i = (bucket_start(t.timestamp, tf) - first) // tf
-        c = out[i]
-        if c is None:
-            c = out[i] = Candle(first + i * tf, tf, t.price, t.price, t.price, t.price)
-        c.close = t.price
-        c.high = max(c.high, t.price)
-        c.low = min(c.low, t.price)
+        if t.quote_amount < min_quote:
+            if out[i] is None:
+                if dust_at != i:
+                    dust, dust_at = [0.0, 0.0, 0], i
+                dust[0] += t.base_amount
+                dust[1] += t.quote_amount
+                dust[2] += 1
+                continue
+            c = out[i]
+        else:
+            c = out[i]
+            if c is None:
+                c = out[i] = Candle(first + i * tf, tf, t.price, t.price, t.price, t.price)
+                if dust_at == i:  # the dust before it in the bucket
+                    c.base_volume, c.quote_volume, c.trades = dust
+                dust_at = None
+            c.close = t.price
+            c.high = max(c.high, t.price)
+            c.low = min(c.low, t.price)
         c.trades += 1
         c.base_volume += t.base_amount
         c.quote_volume += t.quote_amount
@@ -114,7 +133,11 @@ def make_candles(trades: List[Trade], tf: int) -> List[Optional[Candle]]:
             c.buy_volume += t.quote_amount
         elif t.side == 'sell':
             c.sell_volume += t.quote_amount
-    return out
+    # the gaps at the ends (dust only) are not candles
+    while out and out[-1] is None:
+        out.pop()
+    start = next((k for k, c in enumerate(out) if c is not None), len(out))
+    return out[start:]
 
 
 def from_dexie_trades(dexie_trades: list) -> List[Trade]:
@@ -291,7 +314,8 @@ def put(win, y: int, x: int, text: str, pair: int, bold: bool = False):
 
 def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardState, parent_scope: Scope,
                         name: str, pos: UIgraph.Point, size: UIgraph.Point, trades: List[Trade],
-                        quote: str = 'XCH', base: str = 'CAT', top_left: int = None) -> Scope:
+                        quote: str = 'XCH', base: str = 'CAT', top_left: int = None,
+                        min_quote: float = 0.0) -> Scope:
     """The candle graph of `trades` (prices in `quote` for one `base`), laid out as the heat map
     (ELEMENTS.create_time_heatmap, docs/ui-rules.md 9 and 10):
     - 2 rows above pos (the row of the tab titles), at the right: the value of the selection and
@@ -302,7 +326,8 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
       high, low, close of the selected candle on their rows), the volume bars when there is room;
     - the bottom line, white under the selected candle.
     The right line goes from the top bar to the bottom line, and the bottom line is the frame:
-    both only while the graph is selected. It uses size.y rows from pos. Returns its scope"""
+    both only while the graph is selected. It uses size.y rows from pos. A trade worth less than
+    min_quote does not set the prices (make_candles). Returns its scope"""
     scope_name = f"{parent_scope.id}_{name}"
     if scope_name not in screenState.scopes:
         scope = Scope(scope_name, parent_scope.screen, screenState)
@@ -386,22 +411,28 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
                 put(win, pos.y - 1, x0, ' ' * len(text), P_scale)
                 break
 
-    if not trades:
+    def empty(text):
         for y in range(pos.y, bottom_y):
             put(win, y, pos.x, ' ' * width, P_axis[0])
-        put(win, graph_y + rows // 2, pos.x + 1, "no trades", P_axis[0])
+        put(win, graph_y + rows // 2, pos.x + 1, text, P_axis[0])
         top_bar([], data.get('tf_idx', 3))
         right_line()
         return scope
 
+    if not trades:
+        data['candles'] = []
+        return empty("no trades")
+
     # the time frame and the candles (built again only when the trades or the frame change)
     if 'tf_idx' not in data:
         data['tf_idx'] = default_time_frame(trades, width - 12)
-    key = (id(trades), len(trades), data['tf_idx'])
+    key = (id(trades), len(trades), data['tf_idx'], min_quote)
     if data.get('candles_key') != key:
         data['candles_key'] = key
-        data['candles'] = make_candles(trades, TIME_FRAMES[data['tf_idx']][1])
+        data['candles'] = make_candles(trades, TIME_FRAMES[data['tf_idx']][1], min_quote)
     candles: List[Optional[Candle]] = data['candles']
+    if not candles:
+        return empty(f"only trades under {format_price(min_quote)} {quote}")
     tf_name, tf = TIME_FRAMES[data['tf_idx']]
     if 'sel' not in data or data.get('follow', True):
         data['sel'] = len(candles) - 1
@@ -422,8 +453,8 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
                 sel_time = candles[0].start + min(max(data['sel'], 0), len(candles) - 1) * tf
                 data['tf_idx'] += step
                 tf_name, tf = TIME_FRAMES[data['tf_idx']]
-                data['candles_key'] = (id(trades), len(trades), data['tf_idx'])
-                candles = data['candles'] = make_candles(trades, tf)
+                data['candles_key'] = (id(trades), len(trades), data['tf_idx'], min_quote)
+                candles = data['candles'] = make_candles(trades, tf, min_quote)
                 data['sel'] = (bucket_start(sel_time, tf) - candles[0].start) // tf
         screenState.footer_text += (f"| candle=←→ | time frame=i o | newest=0 "
                                     f"| price lines=g ({'on' if data.get('grid', True) else 'off'}) ")

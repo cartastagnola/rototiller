@@ -39,6 +39,7 @@ import src.CATNAMEStiller as CATNAME
 import src.CANDLEtiller as CANDLE
 import src.TYPEStiller as TYPES
 import src.SCANtiller as SCAN
+import src.PRICEtiller as PRICE
 import src.HEATMAPtiller as HEAT
 import src.CHIALOGtiller as CHIALOG
 import src.PLATFORMtiller as PLAT
@@ -5845,8 +5846,552 @@ def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNode
 def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The puzzles menu: the scanner, all the puzzles seen, the lists that classify them"""
     puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
-                   [('puzzle scanner', screen_puzzle_scanner), ('all puzzles', screen_puzzles_all),
-                    ('lists', screen_puzzle_lists)])
+                   [('chain scanners', screen_chain_scanners), ('all puzzles', screen_puzzles_all),
+                    ('lists', screen_puzzle_lists), ('known CATs', screen_known_cats)])
+
+
+KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'asset id', 'check', 'denom']
+KNOWN_CATS_WIDTHS = [8, 13, 10, 8, 13, 12, None]  # at 80 columns
+KNOWN_CATS_WIDTHS_WIDE = [12, 24, 12, 10, 64, 24, None]  # from 166 columns: the whole asset id
+KNOWN_CATS_WIDE_FROM = 166
+PRICES_RELOAD = 60  # s between two reads of the prices in the known CATs view (the live scanner adds trades)
+
+
+def known_cats_widths(width: int) -> list:
+    """The column widths at this screen width: from the 80 columns ones to the wide ones"""
+    t = min(max((width - 80) / (KNOWN_CATS_WIDE_FROM - 80), 0), 1)
+    return [None if a is None else round(a + (b - a) * t)
+            for a, b in zip(KNOWN_CATS_WIDTHS, KNOWN_CATS_WIDTHS_WIDE)]
+
+
+def price_text(value) -> str:
+    return CANDLE.format_price(value) if value else '-'
+
+
+def volume_text(value) -> str:
+    if not value:
+        return '-'
+    return f"{value:,.0f}" if value >= 100 else f"{value:,.2f}" if value >= 1 else CANDLE.format_price(value, 2)
+
+
+def known_cat_rows(cats: dict, search: str, prices: dict = None):
+    """The rows of the known CATs that match the search (in the ticker, the names of both
+    sources, the asset id), sorted by ticker, with the last price in XCH and the XCH traded in
+    the last 24 h (PRICE.cat_prices). Returns (rows, keys, checked flags)"""
+    prices = prices or {}
+    search = search.strip().casefold().removeprefix('0x')
+    found = []
+    for asset_id, c in cats.items():
+        if search:
+            texts = [asset_id] + [t or '' for pair in c['sources'].values() for t in pair]
+            if not any(search in t.casefold() for t in texts):
+                continue
+        found.append((asset_id, c))
+    found.sort(key=lambda item: ((item[1]['ticker'] or '~').casefold(), item[0]))
+
+    rows, keys, checked = [], [], []
+    for asset_id, c in found:
+        src = c['sources']
+        if c['checked']:
+            check = 'checked'
+        elif len(src) == 1:
+            check = f"only {next(iter(src))}"
+        else:
+            # the tickers the sources give: the first one is shown in the ticker column
+            check = 'differs: ' + ' / '.join(t or '-' for t, _ in src.values())
+        if c['shared_ticker']:
+            check += ', shared ticker'
+        price = prices.get(asset_id) or {}
+        rows.append([c['ticker'] or '-', c['name'] or '-', price_text(price.get('price')),
+                     volume_text(price.get('volume')), asset_id, check, str(c['denom']) if c['denom'] else '-'])
+        keys.append(asset_id)
+        checked.append(c['checked'] and not c['shared_ticker'])
+    return rows, keys, checked
+
+
+def screen_known_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The CATs with a name in the name sources (CATNAME: Dexie and Spacescan today), with a
+    search prompt. Checked: both sources give it the same ticker; the others in gray"""
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'known CATs')
+    P_text = screenState.colorPairs["body"]
+    data = main_scope.data
+
+    # the names: read from the wallet DB, the sources asked again in a thread when they are old
+    if 'cats' not in data:
+        data['cats'] = CATNAME.load_cat_names()
+        data['cats_job'] = None
+        data['cats_errors'] = {}
+
+        def refresh():
+            try:
+                errors = CATNAME.refresh(progress=lambda source: data.update(cats_job=f"asking {source}..."))
+                cats = CATNAME.load_cat_names()
+                with screenState.lock:
+                    data['cats'] = cats
+                    data['cats_errors'] = errors
+            except Exception as e:
+                with screenState.lock:
+                    data['cats_errors'] = {'names': str(e)}
+                UTILS.logging_traceback("KNOWN CATS")
+            finally:
+                with screenState.lock:
+                    data['cats_job'] = None
+
+        data['cats_job'] = "reading the names..."
+        thread = threading.Thread(target=refresh, daemon=True)
+        thread.start()
+        thread.setName("CAT names")
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
+    if not data.get('prices_loading') and time.time() - data.get('prices_time', 0) > PRICES_RELOAD:
+        data['prices_loading'] = True
+
+        def load_prices():
+            try:
+                data['prices'] = PRICE.cat_prices()
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"KNOWN CATS prices error: {e}")
+            finally:
+                data['prices_time'] = time.time()
+                data['prices_loading'] = False
+
+        prices_thread = threading.Thread(target=load_prices, daemon=True, name='CAT prices')
+        prices_thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(prices_thread)
+
+    with screenState.lock:
+        cats = data['cats']
+        job = data['cats_job']
+        errors = dict(data['cats_errors'])
+
+    # status on the title row: the counts, what is running
+    by_source = {}
+    for c in cats.values():
+        for source in c['sources']:
+            by_source[source] = by_source.get(source, 0) + 1
+    status = (f"{len(cats):,} CATs | {sum(c['checked'] for c in cats.values()):,} checked | "
+              + ' · '.join(f"{source} {n:,}" for source, n in by_source.items()))
+    title_end = 1 + len('known CATs') + 4 + 2
+    if title_end + len(status) <= main_win_size.x - 2:
+        put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
+    else:
+        put_text(win, pos, status, P_text, True)
+        pos += UIgraph.Point(0, 1)
+    line = job or ' | '.join(f"{source} failed: {e}" for source, e in errors.items())
+    if line:
+        put_text(win, pos, line[:main_win_size.x - 3],
+                 screenState.colorPairs["error_white"] if not job else P_text)
+        pos += UIgraph.Point(0, 1)
+    pos += UIgraph.Point(0, 1)
+
+    # the search: the table follows the text while it is typed
+    prompt_length = min(60, main_win_size.x - 4)
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'cat_search', pos,
+                                          "search: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=ScopeActions.exit_scope)
+    search = search_scope.data.get('prompt', '')
+    rows, keys, checked = known_cat_rows(cats, search, data.get('prices'))
+    put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), f"{len(rows):,} found", P_text)
+    pos += UIgraph.Point(0, 3)
+
+    if not rows:
+        put_text(win, pos + UIgraph.Point(0, 1), "no CAT found" if cats else (job or "no names yet"), P_text)
+        return
+    colors = fresh_table_colors(rows)
+    for i, ok in enumerate(checked):
+        if not ok:
+            colors[i] = [screenState.colors["gray"]] * len(KNOWN_CATS_LEGEND)
+
+    tab_name = 'known_cats'
+    full_name = f"{main_scope.id}_{tab_name}"
+    if full_name in screenState.scopes:
+        # the columns are sized on the rows: again when the search changes them
+        tab_scope = screenState.scopes[full_name]
+        if tab_scope.data.get('rows_search') != search:
+            tab_scope.data['rows_search'] = search
+            tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            tab_scope.cursor = 0
+        if screenState.activeScope is tab_scope:
+            screenState.footer_text += "| price graph=enter "
+    # the CAT of a row, for its price screen
+    data['cat_of'] = {k: cats[k] for k in keys}
+    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
+                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                        keyboardState, scopeAction_open_cat_price, False, False, list(KNOWN_CATS_LEGEND),
+                        column_widths=known_cats_widths(main_win_size.x), no_cache=True)
+
+
+def scopeAction_open_cat_price(scope: Scope, screenState: ScreenState, asset_id: str = None):
+    """enter on a known CAT: its price screen"""
+    if asset_id is None:
+        return scope
+    cat = scope.parent_scope.data.get('cat_of', {}).get(asset_id) or {}
+    new_scope = Scope(f"cat_price_{asset_id}", screen_cat_price, screenState)
+    new_scope.parent_scope = scope
+    new_scope.data.update(asset=asset_id, ticker=cat.get('ticker'), name=cat.get('name'))
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+# the tabs of the CAT price screen: (title, venue of the trades shown; None: all)
+CAT_PRICE_VENUES = [(' ALL ', None), (' OFFERS ', 'offer'), (' TIBETSWAP ', 'tibet'), (' FORGE ', 'forge')]
+CAT_PRICE_RELOAD = 60  # s between two reads of the trades (the live scanner adds the new ones)
+CAT_PRICE_INFO_MIN = 14  # the columns the tabs leave to the value of the selection
+CAT_TRADES_LEGEND = ['time', 'venue', 'side', 'amount', 'XCH', 'price XCH', 'height']
+CAT_TRADES_WIDTHS = [19, 6, 5, 12, 11, 11, None]
+CAT_TRADES_MIN_ROWS = 5
+CAT_PRICE_POOLS_FROM_ROWS = 26  # the pools line from this terminal height  # the table's header takes 3 rows (create_tab)
+VENUE_NAMES = {'offer': 'offer', 'tibet': 'tibet', 'forge': 'forge'}
+
+
+def ago_text(timestamp) -> str:
+    seconds = max(time.time() - timestamp, 0)
+    for unit, size in (('d', 86400), ('h', 3600), ('min', 60)):
+        if seconds >= size:
+            return f"{int(seconds // size)}{unit} ago"
+    return "now"
+
+
+def amount_text(value: float) -> str:
+    if value >= 1000:
+        return f"{value:,.0f}"
+    return f"{value:,.3f}".rstrip('0').rstrip('.') if value >= 1 else CANDLE.format_price(value, 3)
+
+
+def cat_price_status(trades: list, now: float) -> list:
+    """the parts of the status: the last price (worth PRICE.MIN_PRICE_XCH or more), the XCH of the
+    last 24 h, the trades"""
+    last = next((t for t in reversed(trades) if t.quote_amount >= PRICE.MIN_PRICE_XCH), None)
+    day = [t for t in trades if t.timestamp >= now - PRICE.DAY_SECONDS]
+    out = [f"{len(trades):,} trades"]
+    if last:
+        out = [f"last {CANDLE.format_price(last.price)} XCH ({last.venue}, {ago_text(last.timestamp)})",
+               f"24h {volume_text(sum(t.quote_amount for t in day))} XCH, {len(day):,} trades"] + out
+    return out
+
+
+def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The price of a CAT in XCH (PRICE: the trades read from the chain): the last price and the
+    pools on top, the venues as tabs, the candle graph, the trades of the selected candle"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    data = main_scope.data
+    asset = data['asset']
+    ticker = data.get('ticker') or asset[:8]
+
+    title = f"{ticker} price"
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    P_text = screenState.colorPairs["body"]
+
+    # the trades and the pools: from the price DB, in a thread, again every CAT_PRICE_RELOAD seconds
+    if not data.get('loading') and time.time() - data.get('loaded_at', 0) > CAT_PRICE_RELOAD:
+        data['loading'] = True
+
+        def load():
+            try:
+                trades = PRICE.load_trades(asset)
+                pools = PRICE.pool_prices(asset)
+                by_venue = {venue: [t for t in trades if venue is None or t.venue == venue]
+                            for _, venue in CAT_PRICE_VENUES}
+                with screenState.lock:
+                    data.update(trades=trades, by_venue=by_venue, pools=pools, error=None)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"CAT PRICE load error: {e}")
+                UTILS.logging_traceback('CAT PRICE')
+                data['error'] = f"trades not read: {e}"
+            finally:
+                data['loaded_at'] = time.time()
+                data['loading'] = False
+
+        thread = threading.Thread(target=load, daemon=True, name='CAT price')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    if 'by_venue' not in data:
+        put_text(win, pos, data.get('error') or "reading the trades...", P_text, True)
+        return
+    with screenState.lock:
+        by_venue, pools = data['by_venue'], data['pools']
+
+    # status on the title row (rule 1), the pools under it
+    title_end = 1 + len(title) + 4 + 2
+    put_text(win, UIgraph.Point(title_end, 2),
+             fit_parts(cat_price_status(by_venue[None], time.time()), main_win_size.x - 2 - title_end), P_text, True)
+    # the pools: dropped in a small terminal (rule 7), the graph and the trades need the rows
+    if main_win_size.y >= CAT_PRICE_POOLS_FROM_ROWS:
+        texts = [f"{p['venue']} {CANDLE.format_price(p['price'])} ({volume_text(p['xch'])} XCH"
+                 + ("" if p['exact'] else ", approx") + ")" for p in pools]
+        put_text(win, pos, fit_parts(["pools: " + (texts[0] if texts else "none")] + texts[1:], main_win_size.x - 3)
+                 .replace(' | ', ' · '), P_text)
+        pos += UIgraph.Point(0, 2)
+    else:
+        pos += UIgraph.Point(0, 1)
+
+    # the venue tabs right on the graph (rule 2); the graph's top bar on their row, at the right
+    tab = main_scope.cursor_x % len(CAT_PRICE_VENUES)
+    venue = CAT_PRICE_VENUES[tab][1]
+    trades = by_venue[venue]
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 3)
+    left = main_win_size.y - pos.y - 2  # rule 7: the footer line stays free
+    table_rows = max(CAT_TRADES_MIN_ROWS, int(left * 0.35))
+    graph_rows = max(left - 1 - table_rows, 6)
+    size = UIgraph.Point(main_win_size.x - 2, graph_rows)
+    room = size.x - CANDLE.time_frames_width() - CANDLE.INFO_GAP - CAT_PRICE_INFO_MIN
+    titles = [t for t, _ in CAT_PRICE_VENUES]
+    tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, max(room, 20))
+    graph = CANDLE.create_candle_graph(win, screenState, keyboardState, main_scope, "candles", pos, size,
+                                       trades, quote='XCH', base=ticker, top_left=tabs_end + 2,
+                                       min_quote=PRICE.MIN_PRICE_XCH)
+
+    # the trades of the selected candle, newest first
+    pos += UIgraph.Point(0, graph_rows + 1)
+    table_h = main_win_size.y - pos.y - 2
+    candles = graph.data.get('candles') or []
+    sel = graph.data.get('sel')
+    candle = candles[sel] if candles and sel is not None and 0 <= sel < len(candles) else None
+    if table_h < CAT_TRADES_MIN_ROWS:
+        return
+    if candle is None:
+        put_text(win, pos, "no trades in the selected candle" if candles else "", P_text)
+        return
+    tf = CANDLE.TIME_FRAMES[graph.data['tf_idx']][1]
+    shown = [t for t in trades if candle.start <= t.timestamp < candle.start + tf][::-1]
+    rows = [[UTILS.timestamp_to_date(t.timestamp), VENUE_NAMES.get(t.venue, t.venue or '-'), t.side or '-',
+             amount_text(t.base_amount), amount_text(t.quote_amount), CANDLE.format_price(t.price),
+             f"{t.height:,}" if t.height else '-'] for t in shown]
+    keys = [str(k) for k in range(len(rows))]
+    colors = fresh_table_colors(rows)
+    for k, t in enumerate(shown):
+        if t.quote_amount < PRICE.MIN_PRICE_XCH:  # dust: no part in the prices
+            colors[k] = [screenState.colors["gray"]] * len(CAT_TRADES_LEGEND)
+    tab_name = 'cat_trades'
+    full_name = f"{main_scope.id}_{tab_name}"
+    if full_name in screenState.scopes:
+        tab_scope = screenState.scopes[full_name]
+        rows_key = (tab, candle.start, tf, len(shown))
+        if tab_scope.data.get('rows_key') != rows_key:
+            tab_scope.data['rows_key'] = rows_key
+            tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            tab_scope.cursor = 0
+    legend = list(CAT_TRADES_LEGEND)
+    legend[3] = ticker[:CAT_TRADES_WIDTHS[3]]
+    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
+                        UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, scopeAction_nothing,
+                        False, False, legend, column_widths=list(CAT_TRADES_WIDTHS), no_cache=True)
+
+
+def chain_scanners_tabs() -> list:
+    """The tabs of the chain scanners view: (title, section). A new scanner is a new tab"""
+    return [('PUZZLES', puzzle_scanner_section), ('PRICES', price_scanner_section)]
+
+
+def screen_chain_scanners(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The scanners that read the chain, one tab each (chain_scanners_tabs): ←→ switch the tab,
+    ↑↓ go through its buttons and tables. Each tab keeps its own data, and only the tab shown
+    reads its DB"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()  # ←→ are the tabs (as in the CAT price view)
+    data = main_scope.data
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'chain scanners')
+    tabs = chain_scanners_tabs()
+    tab = main_scope.cursor_x % len(tabs)
+    title, section = tabs[tab]
+    pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
+    section(win, screenState, keyboardState, main_scope, data.setdefault(title, {}), pos_tabs + UIgraph.Point(0, 4),
+            main_win_size)
+    # the titles after the content (rule 2)
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t for t, _ in tabs], tab,
+                               main_win_size.x - 2)
+
+
+def price_scanner_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+                          pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The PRICES tab of the chain scanners: the scans of the CAT trades (PRICE): how much of the
+    chain is read, the full scan (start, stop, resume), the live scanner, the singletons spent
+    with an offer that are no known pool"""
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+
+    # coverage, counts, full scan state: DB queries, in a thread every few seconds
+    if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
+        data['coverage_loading'] = True
+
+        def load_coverage():
+            try:
+                node_conn = SCAN.node_connection()
+                try:
+                    tip = SCAN.chain_tip(node_conn)
+                finally:
+                    node_conn.close()
+                conn = PRICE.connect()
+                try:
+                    cov = PRICE.coverage(conn, tip)
+                    cov['counts'] = PRICE.db_counts(conn)
+                    cov['singletons'] = PRICE.singleton_counts(conn)
+                finally:
+                    conn.close()
+                cov['full'] = PRICE.FULL_SCAN.state()
+                data['coverage'] = cov
+                data['coverage_error'] = None
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"PRICE SCANNER coverage error: {e}")
+                UTILS.logging_traceback('PRICE SCANNER')
+                data['coverage_error'] = f"coverage not read: {e}"
+            finally:
+                data['coverage_time'] = time.time()
+                data['coverage_loading'] = False
+
+        coverage_thread = threading.Thread(target=load_coverage, daemon=True, name='price coverage')
+        coverage_thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(coverage_thread)
+
+    cov = data.get('coverage')
+    if data.get('coverage_error'):
+        put_text(win, pos, data['coverage_error'], P_error, bold=True)
+        pos += UIgraph.Point(0, 2)
+    if cov is None:
+        put_text(win, pos, "loading the coverage...", P_text, bold=True)
+        return
+
+    counts, full = cov['counts'], cov['full']
+    heights = max(cov['heights'], 1)
+    width = main_win_size.x - 3
+    put_text(win, pos, fit_parts([f"coverage: {cov['covered']:,} of {heights:,} heights ({cov['covered'] / heights:.2%})",
+                                  f"from {cov['first']:,}"], width), P_text, bold=True)
+    pos += UIgraph.Point(0, 1)
+    put_text(win, pos, fit_parts([f"trades: {counts['trades']:,}", f"pools: {counts['pools']:,}"]
+                                 + ([f"last trade {UTILS.timestamp_to_date(counts['last_trade'])}"]
+                                    if counts['last_trade'] else []), width), P_text)
+    pos += UIgraph.Point(0, 1)
+    gaps = cov['gaps']
+    gap_text = ', '.join(f"{s:,}-{e - 1:,}" for s, e in gaps[:3]) + (f" and {len(gaps) - 3} more" if len(gaps) > 3 else '')
+    put_text(win, pos, fit_parts([f"not scanned: {gap_text or 'none'}"]
+                                 + ([f"blocks not read: {cov['errors']:,}"] if cov['errors'] else []), width), P_text)
+    pos += UIgraph.Point(0, 2)
+
+    if full['end'] is None:
+        parts = ["full scan: never run"]
+    else:
+        info = full['info']
+        state = 'running' if full['running'] else ('done' if not gaps or gaps[0][0] >= full['end'] else 'stopped')
+        parts = [f"full scan: {state}", f"heights {cov['first']:,}-{full['end'] - 1:,}"]
+        if full['eta'] is not None:
+            parts.append(f"time left ~{format_duration(full['eta'])}")
+        parts += [f"{info.get('workers', '?')} workers", f"started {UTILS.timestamp_to_date(info.get('started_at', 0))}"]
+    put_text(win, pos, fit_parts(parts, width), P_text)
+    pos += UIgraph.Point(0, 1)
+    live = cov['live'] or {}
+    put_text(win, pos, fit_parts([f"live scan: {PRICE.LIVE_SCANNER.status}"]
+                                 + ([f"from height {live['start']:,}"] if live.get('start') is not None else []), width),
+             P_text)
+    pos += UIgraph.Point(0, 2)
+
+    # the buttons: not drawn while their job runs (it can not start twice)
+    if data.get('scan_job'):
+        put_text(win, pos + UIgraph.Point(0, 1), f"{data['scan_job']}...", P_text, bold=True)
+    elif full['running']:
+        stop_button = ELEMENTS.create_button(win, screenState, main_scope, 'stop price scan', pos,
+                                             custom_scope_function=ScopeActions.press_enter, button_type='execution')
+        if stop_button.data.get('pressed_enter'):
+            stop_button.data['pressed_enter'] = False
+            start_price_scan_job(screenState, data, 'stopping the price scan', PRICE.FULL_SCAN.stop)
+    else:
+        scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
+                                             custom_scope_function=ScopeActions.press_enter, button_type='execution')
+        if scan_button.data.get('pressed_enter'):
+            scan_button.data['pressed_enter'] = False
+            banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'price_scan_banner')
+            banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+            screenState.activeScope = banner_scope
+        if gaps:
+            resume_button = ELEMENTS.create_button(win, screenState, main_scope, 'resume price scan',
+                                                   pos + UIgraph.Point(len('scan everything') + 12, 0),
+                                                   custom_scope_function=ScopeActions.press_enter,
+                                                   button_type='execution')
+            if resume_button.data.get('pressed_enter'):
+                resume_button.data['pressed_enter'] = False
+                start_price_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
+                                     False, CONF.PUZZLE_SCAN_WORKERS)
+    message = data.get('scan_job_message') or PRICE.FULL_SCAN.message
+    if message:
+        put_text(win, pos + UIgraph.Point(0, 3), message, P_text)
+    pos += UIgraph.Point(0, 5)
+
+    # the singletons spent with an offer that are no known pool: a pool of a new version would
+    # be one of them (its trades would be missing)
+    singletons = cov['singletons']
+    table_h = main_win_size.y - pos.y - 2
+    if singletons and table_h >= 4:
+        rows = [[(SCAN.catalog_label(fp)[0] or 'unknown'), f"{n:,}", f"{h:,}", fp] for fp, n, h in singletons]
+        keys = [fp for fp, _, _ in singletons]
+        ELEMENTS.create_tab(win, screenState, main_scope, 'price_singletons', rows, keys, fresh_table_colors(rows),
+                            False, pos, UIgraph.Point(main_win_size.x - 2, table_h), keyboardState,
+                            scopeAction_nothing, False, False,
+                            ['singletons with an offer, no pool', 'offers', 'last height', 'fingerprint'],
+                            column_widths=[34, 8, 11, None], no_cache=True)
+    elif not singletons:
+        put_text(win, pos, "singletons with an offer, no pool: none", P_text)
+    elif table_h >= 1:  # a small terminal: the count only (rule 7)
+        put_text(win, pos, f"singletons with an offer, no pool: {len(singletons):,}", P_text)
+
+    counts_text = f"{counts['trades']:,} trades, {counts['actions']:,} actions and the pool states"
+    lines = ["Read all the CAT trades again?",
+             f"The {counts_text} of the price DB are deleted and read again from height {cov['first']:,} to "
+             f"{cov['tip']:,}, with {CONF.PUZZLE_SCAN_WORKERS} worker processes: it takes one or two hours.",
+             "Use it after a change of how the blocks are read; resume reads only the heights not read yet."]
+    if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'price_scan_banner', lines, 'scan everything'):
+        start_price_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
+                             True, CONF.PUZZLE_SCAN_WORKERS)
+
+
+def fit_parts(parts: list, width: int) -> str:
+    """The parts joined by ' | ', as many as fit in width (the first one always, cut)"""
+    out = parts[0]
+    for part in parts[1:]:
+        if len(out) + 3 + len(part) > width:
+            break
+        out += ' | ' + part
+    return out[:width]
+
+
+def start_price_scan_job(screenState: ScreenState, data: dict, job: str, fn, *args):
+    """Run fn (start or stop the price scan) in a thread; the chain scanners view shows the job while it runs"""
+    data['scan_job'] = job
+    data['scan_job_message'] = None
+
+    def run():
+        try:
+            fn(*args)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PRICE SCAN job ERROR {job}: {e}")
+            UTILS.logging_traceback("PRICE SCAN JOB")
+            data['scan_job_message'] = f"{job} error: {e}"
+        finally:
+            data['coverage_time'] = 0  # read the coverage again
+            data['scan_job'] = None
+
+    job_thread = threading.Thread(target=run, daemon=True, name=job)
+    job_thread.start()
+    with screenState.lock:
+        screenState.running_threads.append(job_thread)
 
 
 def puzzle_screen_win(stdscr, screenState: ScreenState, title: str):
@@ -5865,16 +6410,10 @@ def format_duration(seconds: float) -> str:
     return f"{minutes // 60}h {minutes % 60:02d}m" if minutes >= 60 else f"{minutes} min"
 
 
-def screen_puzzle_scanner(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The scans of the puzzles: how much of the chain is counted, the full scan (start, stop,
-    resume), the live and mempool scanners"""
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    main_scope.update_2d()
-    data = main_scope.data
-
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'puzzle scanner')
+def puzzle_scanner_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+                           pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The PUZZLES tab of the chain scanners: the scans of the puzzles: how much of the chain is
+    counted, the full scan (start, stop, resume), the live and mempool scanners"""
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
 
@@ -5916,12 +6455,14 @@ def screen_puzzle_scanner(stdscr, keyboardState, screenState, fullNodeState: Ful
 
     tip, full = cov['tip'], cov['full']
     heights = tip + 1
-    put_text(win, pos, f"coverage: {cov['covered']:,} of {heights:,} heights ({cov['covered'] / heights:.2%}) | "
-                       f"spends counted: {cov['spends']:,} | puzzles: {cov['puzzles']:,}", P_text, bold=True)
+    width = main_win_size.x - 3
+    put_text(win, pos, fit_parts([f"coverage: {cov['covered']:,} of {heights:,} heights ({cov['covered'] / heights:.2%})",
+                                  f"spends counted: {cov['spends']:,}", f"puzzles: {cov['puzzles']:,}"], width),
+             P_text, bold=True)
     pos += UIgraph.Point(0, 1)
     gaps = cov['gaps']
     gap_text = ', '.join(f"{s:,}-{e - 1:,}" for s, e in gaps[:3]) + (f" and {len(gaps) - 3} more" if len(gaps) > 3 else '')
-    put_text(win, pos, f"not scanned: {gap_text or 'none'}", P_text)
+    put_text(win, pos, f"not scanned: {gap_text or 'none'}"[:width], P_text)
     pos += UIgraph.Point(0, 2)
 
     if full['end'] is None:
@@ -5935,13 +6476,15 @@ def screen_puzzle_scanner(stdscr, keyboardState, screenState, fullNodeState: Ful
             full_text += f" | time left ~{format_duration(full['eta'])}"
         elif state == 'done' and full['last_done']:
             full_text += f" | finished {UTILS.timestamp_to_date(full['last_done'])}"
-    put_text(win, pos, full_text, P_text)
+    put_text(win, pos, fit_parts(full_text.split(' | '), width), P_text)
     pos += UIgraph.Point(0, 1)
     live = cov['live'] or {}
-    put_text(win, pos, f"live scan: {SCAN.CHAIN_SCANNER.status}"
-                       + (f" | from height {live['start_height']:,}" if live.get('start_height') is not None else ''), P_text)
+    put_text(win, pos, fit_parts([f"live scan: {SCAN.CHAIN_SCANNER.status}"]
+                                 + ([f"from height {live['start_height']:,}"] if live.get('start_height') is not None else []),
+                                 width), P_text)
     pos += UIgraph.Point(0, 1)
-    put_text(win, pos, f"mempool scan: {SCAN.MEMPOOL_SCANNER.status} | transactions {len(SCAN.MEMPOOL_SCANNER.txs):,}", P_text)
+    put_text(win, pos, fit_parts([f"mempool scan: {SCAN.MEMPOOL_SCANNER.status}",
+                                  f"transactions {len(SCAN.MEMPOOL_SCANNER.txs):,}"], width), P_text)
     pos += UIgraph.Point(0, 2)
 
     # the buttons: not drawn while their job runs (it can not start twice)
@@ -6275,7 +6818,7 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
                             legend, column_widths)
     else:
         put_text(win, pos + UIgraph.Point(0, 1),
-                 "no puzzles: scan the chain in the puzzle scanner view" if not entries else "no puzzles match", P_text)
+                 "no puzzles: scan the chain in the chain scanners view" if not entries else "no puzzles match", P_text)
 
     for draw in sorted(menus, key=lambda draw: draw(True) is screenState.activeScope):
         draw(False)

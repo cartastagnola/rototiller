@@ -1,0 +1,25 @@
+{
+  "about": "Heights where the spends of a venue's pools are not read for prices (PRICEtiller.load_exceptions): an exploit or an event that is not trading. Each entry: venue (tibet, forge, ...), pools (launcher ids; empty: every pool of the venue), start and end heights ([start, end)), what happened, a link. In those heights a spend group with one of these pools gives no pool action, no pool state and no offer side. After a change, read the heights again (price scanner: resume, after removing them from scanned).",
+  "exceptions": [
+    {
+      "name": "TibetSwap v2 exploit: proof of concept",
+      "venue": "tibet",
+      "pools": [],
+      "start": 9193926,
+      "end": 9193927,
+      "date": "2026-08-24 13:23 UTC",
+      "what": "the finder of the bug drained the XCH-PIZZA pair (a swap with a negative amount) before reporting it",
+      "link": "https://blog.kuhi.to/tibetswap-v2-post-mortem"
+    },
+    {
+      "name": "TibetSwap v2 exploit: drain and rescue",
+      "venue": "tibet",
+      "pools": [],
+      "start": 9195065,
+      "end": 9195776,
+      "date": "2026-08-24 18:51-22:16 UTC",
+      "what": "the reserves of all 367 pairs moved out through the same bug (the rescue, and a few pairs to an unknown address, returned), up to TibetSwap's last spend; the 72 swaps before 9,195,065 are real trades",
+      "link": "https://blog.kuhi.to/tibetswap-v2-post-mortem"
+    }
+  ]
+}

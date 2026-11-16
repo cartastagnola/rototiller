@@ -9,7 +9,6 @@ test.py
 *.code-workspace
 media/
 garbage/
-tests/
 docs/
 db/
 
