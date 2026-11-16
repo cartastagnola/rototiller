@@ -26,6 +26,7 @@ from chia_rs.sized_ints import uint16, uint32, uint64, uint128
 from chia.types.blockchain_format.program import Program as PyProgram
 from chia.types.condition_opcodes import ConditionOpcode
 from clvm_tools.binutils import assemble, disassemble
+from clvm.EvalError import EvalError
 
 import src.UIgraph as UIgraph
 import src.KEYBOARDtiller as KEYBOARD
@@ -2544,6 +2545,127 @@ def scopeAction_hinted_address(scope: Scope, screenState: ScreenState, key):
     return new_scope
 
 
+def watchlist_names() -> dict:
+    """address -> name of the address watchlist"""
+    path = CONF.USER_ADDX_WATCHLIST
+    if not path.exists():
+        return {}
+    return {entry[0]: entry[1] for entry in WDB.load_csv_no_comments(path) if len(entry) > 1}
+
+
+def open_nft_lineage(screenState: ScreenState, parent_scope: Scope, puzzle_hash: bytes):
+    """L in the address viewer of an NFT: the lineage of the NFT, read in a thread"""
+    new_scope = Scope(f"{parent_scope.name}_lineage", screen_nft_lineage, screenState)
+    new_scope.parent_scope = parent_scope
+    new_scope.exec = None
+    data = new_scope.data
+    data['puzzle_hash'] = bytes(puzzle_hash)
+    data['lineage'] = None  # (launcher_id, coins) when read
+    data['lineage_error'] = None
+
+    def read_lineage():
+        try:
+            lineage = WDB.FetchMaker.get_singleton_lineage(CONF.DB_BLOCKCHAIN_RO, puzzle_hash)
+            names = watchlist_names()
+            with screenState.lock:
+                data['names'] = names
+                if lineage is None:
+                    data['lineage_error'] = "no launcher found behind this puzzle hash"
+                else:
+                    data['lineage'] = lineage
+        except Exception as e:
+            with screenState.lock:
+                data['lineage_error'] = f"reading the lineage failed: {e}"
+            UTILS.logging_traceback("NFT LINEAGE")
+
+    thread = threading.Thread(target=read_lineage, daemon=True)
+    thread.start()
+    thread.setName("reading the NFT lineage")
+    with screenState.lock:
+        screenState.running_threads.append(thread)
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+NFT_LINEAGE_LEGEND = ['#', 'confirmed', 'spent', 'holder', 'puzzle hash', 'coin id']
+NFT_LINEAGE_WIDTHS = [None, None, None, 24, 13, 13]
+
+
+def screen_nft_lineage(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The coins of an NFT from its launcher to the coin of now, the holder of each (its hint).
+    Enter opens the coin record"""
+
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
+
+    C_background = screenState.colors["background"]
+    P_text = screenState.colorPairs["body"]
+    P_title = screenState.colorPairs["xch"]
+
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, 'NFT lineage', P_title, C_background, 3, True)
+    pos += UIgraph.Point(0, 3)
+
+    with screenState.lock:
+        lineage = main_scope.data['lineage']
+        error = main_scope.data['lineage_error']
+        names = main_scope.data.get('names', {})
+    this_ph = main_scope.data['puzzle_hash']
+
+    if lineage is None:
+        put_text(win, pos, error or "reading the lineage...", P_text)
+        return
+
+    launcher_id, coins = lineage
+
+    def holder(c, n):
+        if n == 0:
+            return 'launcher'
+        if c['hint'] is None:
+            return 'eve' if n == 1 else '?'
+        address = encode_puzzle_hash(bytes32(c['hint']), CONF.ADD_PREFIX)
+        return names.get(address) or f"{address[:10]}…{address[-5:]}"
+
+    current = coins[-1]
+    held = holder(current, len(coins) - 1) if current['spent_index'] <= 0 else 'nobody (burned or melted)'
+    spends = sum(1 for c in coins if c['spent_index'] > 0)
+    put_text(win, pos, f"launcher 0x{launcher_id.hex()}", P_text)
+    pos += UIgraph.Point(0, 1)
+    put_text(win, pos, f"{spends} spends | held by {held}", P_text, True)
+    pos += UIgraph.Point(0, 2)
+
+    rows = []
+    keys = []
+    for n, c in enumerate(coins):
+        spent = f"{c['spent_index']:,}" if c['spent_index'] > 0 else 'unspent'
+        rows.append([str(n), f"{c['confirmed_index']:,}", spent, holder(c, n),
+                     short_hex(c['puzzle_hash']), short_hex(c['coin_name'])])
+        keys.append('0x' + c['coin_name'].hex())
+    # the coins at the puzzle hash the screen was opened from, in yellow
+    colors = fresh_table_colors(rows)
+    for i, c in enumerate(coins):
+        if c['puzzle_hash'] == this_ph:
+            colors[i] = [screenState.colors["yellow_bee"]] * len(NFT_LINEAGE_LEGEND)
+
+    tab_name = 'nft_lineage'
+    # esc goes back to the address viewer
+    tab_scope = list_tab_scope(screenState, main_scope, tab_name, ScopeActions.open_coin_record)
+    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
+                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                        keyboardState, ScopeActions.open_coin_record, True, False,
+                        list(NFT_LINEAGE_LEGEND), column_widths=list(NFT_LINEAGE_WIDTHS),
+                        prepped_scope=tab_scope)
+
+
 def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
 
     path = CONF.USER_ADDX_WATCHLIST
@@ -3374,6 +3496,14 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     if 'w' in keyboardState.keys:
         screenState.activeScope = save_scope
 
+    # an NFT: L opens its lineage (not while a text field takes the keys)
+    with address_loaders.lock:
+        is_nft = address_loaders.layered_puzzle_type == PUZ.value_label('puzzle_type', 'NFT')
+    if is_nft and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        screenState.footer_text += "| lineage=L "
+        if 'L' in keyboardState.keys:
+            open_nft_lineage(screenState, screenState.activeScope, address_loaders.puzzle_hash)
+
     if screenState.activeScope == save_scope or save_scope is not None and screenState.activeScope.name in save_scope.sub_scopes:
         ELEMENTS.create_save_address_banner(add_viewer, screenState, main_scope, address)
 
@@ -3547,7 +3677,11 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             _memo_display = f"0x{bytes(_memo).hex()}"
 
     ## only for DEBUG
-    coin_memo = WDB.FetchMaker.fetch_rpc_coin_memo(coin_name_hex, coin_record)
+    # one RPC per coin, not one per frame
+    if main_scope.data.get('debug_rpc_memo_coin') != coin_name_hex:
+        main_scope.data['debug_rpc_memo'] = WDB.FetchMaker.fetch_rpc_coin_memo(coin_name_hex, coin_record)
+        main_scope.data['debug_rpc_memo_coin'] = coin_name_hex
+    coin_memo = main_scope.data['debug_rpc_memo']
     coin_memo_de = ''
     if coin_memo:
         for i in json.loads(coin_memo):
@@ -4208,7 +4342,7 @@ BLOCK_TABS = [('DETAILS', 'current_bloc'),
               ('COINS ADDED', 'block_coins_added'),
               ('COINS REMOVED', 'block_coins_removed'),
               ('PUZZLE TYPES', 'block_puzzle_types'),
-              ('SPEND BUNDLES', 'block_spend_bundles')]  # only if the block has some
+              ('SPEND BUNDLES', 'block_spend_bundles')]
 BLOCK_TABS_WITH_COUNT = ('block_coins_added', 'block_coins_removed', 'block_spend_bundles')
 BLOCK_COINS_LEGEND = {'block_coins_added': ['coin id', 'amount [mojo]', 'origin', 'spent at', 'puzzle hash'],
                       'block_coins_removed': ['coin id', 'amount [mojo]', 'puzzle type', 'created at', 'puzzle hash']}
@@ -4231,7 +4365,7 @@ def tab_count_text(count: int = None) -> str:
 def block_tab_rows(block: WDB.BlockState) -> dict:
     """Rows of the coin tabs of a block. Slow: the node DB and the node RPC"""
     added, removed = WDB.block_coins(DB_BLOCKCHAIN_RO, block.height)
-    kinds, coin_puzzles, bundles = [], {}, []
+    kinds, coin_puzzles, bundles, coin_solutions = [], {}, [], {}
     if block.is_transaction_block and removed:
         kinds, coin_puzzles, coin_solutions = SCAN.block_spends_by_puzzle(SCAN.CATALOG, block.header_hash,
                                                                           block.height, block.cost)
@@ -4269,7 +4403,24 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
     bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), f"{b[3] / XCH_MOJO:.6f}" if b[3] is not None else '-', b[4]]
                     for b in bundles]
 
-    return {'block_spend_bundles': (bundles_rows, [b[0] for b in bundles]),
+    # a last row says what is missing: the block spends nothing, or some of its spends are in no
+    # bundle seen in the mempool (rototiller was not running, or the bundle was never there)
+    bundles_keys = [b[0] for b in bundles]
+    in_bundles = set().union(*(b[5] for b in bundles))
+    not_in_bundles = sum(1 for coin_id in coin_solutions if coin_id not in in_bundles)
+    bundles_note = None
+    if not coin_solutions:
+        bundles_note = 'no bundles'
+    elif not bundles:
+        bundles_note = 'data not recorded'
+    elif not_in_bundles:
+        bundles_note = f"{not_in_bundles:,} coin{'s' if not_in_bundles > 1 else ''} not in a recorded bundle"
+    if bundles_note:
+        bundles_rows.append([bundles_note] + [''] * (len(BLOCK_BUNDLES_LEGEND) - 1))
+        bundles_keys.append(None)
+
+    return {'block_spend_bundles': (bundles_rows, bundles_keys),
+            'block_spend_bundles_count': len(bundles),  # the note row is not a bundle
             'block_coins_added': (added_rows, [row[0] for row in added_rows]),
             'block_coins_removed': (removed_rows, [row[0] for row in removed_rows]),
             'block_puzzle_types': (kinds_rows, None)}
@@ -4783,11 +4934,8 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
         else:
             tab_rows = selected_block_tab_rows(main_scope, screenState, coins_block)
 
-        ### tabs: ←→ when they are selected, tab also from inside the table. The spend bundles
-        ### tab is only for a block that has some: the choice stays for the next block with some
-        visible_tabs = [(title, name) for title, name in BLOCK_TABS
-                        if name != 'block_spend_bundles' or (tab_rows and tab_rows.get(name, ([],))[0])]
-        tab_names = [name for _, name in visible_tabs]
+        ### tabs: ←→ when they are selected, tab also from inside the table
+        tab_names = [name for _, name in BLOCK_TABS]
         table_name = main_scope.data.get('block_tab', 'current_bloc')
         if table_name not in tab_names:
             table_name = 'current_bloc'
@@ -4863,28 +5011,17 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                 main_scope.sub_scope_selected = tab_scope  # the table of the tab just opened
 
         ### tab titles, after the table: the line under the selected one replaces its top border
-        C_background = screenState.colors["background"]
-        P_tab_selected = screenState.colorPairs["xch"]
-        P_tab_title = screenState.colorPairs["title"]
-        P_tab_soft = screenState.colorPairs["tab_soft"]
-        title_pos = pos_tab_title
-        for title, name in visible_tabs:
+        titles = []
+        for title, name in BLOCK_TABS:
             text = f" {title} "
             if name in BLOCK_TABS_WITH_COUNT:
                 # a fixed width, also while loading: the titles do not move from block to block
-                count = len(tab_rows[name][0]) if tab_rows and name in tab_rows else None
+                count = tab_rows.get(f"{name}_count", len(tab_rows[name][0])) if tab_rows and name in tab_rows else None
                 text = f" {title} {tab_count_text(count)} "
-            selected_tab = name == table_name
-            P_used = P_tab_selected if selected_tab else P_tab_title
-            if title_pos.x + len(text) + 2 >= main_win_size.x:
-                break
-            ELEMENTS.create_text_double_space(node_data, screenState, title_pos, text, P_used, C_background, 3, True)
-            underline_pos = title_pos + UIgraph.Point(0, 2)
-            if selected_tab:
-                ELEMENTS.create_text(node_data, underline_pos, u'\u2580' * (len(text) + 2), P_tab_soft, True)
-            else:
-                ELEMENTS.create_text(node_data, underline_pos, ' ' * (len(text) + 2), P_used, True)
-            title_pos += UIgraph.Point(len(text) + 2, 0)
+            titles.append(text)
+        # 5 tabs need 91 columns: they scroll at 80
+        ELEMENTS.create_tab_titles(node_data, screenState, main_scope, pos_tab_title, titles,
+                                   tab_names.index(table_name), main_win_size.x - pos_tab_title.x - 1)
 
     # a table that is not drawn anymore (a new block took the mempool block, another view of the
     # band) can not stay active: nothing would show it and the keys would go nowhere
@@ -5473,18 +5610,16 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                 result_list = list(result.as_iter())
                 ELEMENTS.create_text(tx_win, pos, "result = " + disassemble(result), P_text, bold=False)
                 pos += UIgraph.Point(0,2)
-                result_list = list(result.as_iter())
-                res = []
-                for rr in result.as_iter():
-                    res.append(disassemble(rr))
-
                 ELEMENTS.create_text(tx_win, pos, f"result -----", P_text, bold=False)
-                for i in res:
+                for condition in result.as_iter():
                     pos += UIgraph.Point(0,1)
-                    i = i.replace(' ', ',')
-                    i = ast.literal_eval(i)
-                    code = PUZ.get_opcode_name(i[0])
-                    ELEMENTS.create_text(tx_win, pos, f"{code}: {i} and type f{type(i)}", P_text, bold=False)
+                    # the opcode comes from the program, not from the disassembled text:
+                    # disassemble prints opcode 1 (REMARK) as the keyword q
+                    try:
+                        code = PUZ.get_opcode_name(condition.first().as_int())
+                    except (ValueError, EvalError):
+                        code = "unknown"
+                    ELEMENTS.create_text(tx_win, pos, f"{code}: {disassemble(condition)}", P_text, bold=False)
             except (curses.error, RecursionError) as e:
                 logging(debug_logger, "DEBUG", f"TRANSACTION spend does not fit on the screen: {e}")
 

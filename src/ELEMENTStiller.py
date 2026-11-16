@@ -1119,6 +1119,16 @@ def create_tab(scr,
     ### update first element
     scope.data["idx_first_element"] = idx_first_element
 
+    # when the visible rows move, ncurses sees the same lines on other rows and scrolls that part
+    # of the terminal, then repaints: between the two the old selected row flashes one row away
+    # from where the new one is. redrawln makes it send the rows again instead (rule 13)
+    if scope.data.get('drawn_first_element', idx_first_element) != idx_first_element:
+        try:
+            scr.redrawln(pos_y, min(y_tabSize + 1, scr.getmaxyx()[0] - pos_y))
+        except curses.error:
+            pass
+    scope.data['drawn_first_element'] = idx_first_element
+
     # needed for lateral bar
     original_idx_first_element = idx_first_element
     if chunk_loader:

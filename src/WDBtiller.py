@@ -35,6 +35,7 @@ from chia_rs import (ELIGIBLE_FOR_DEDUP, ELIGIBLE_FOR_FF, BLSCache, ConsensusCon
 
 from chia.consensus.default_constants import DEFAULT_CONSTANTS
 from chia.util.bech32m import decode_puzzle_hash, encode_puzzle_hash
+from chia.wallet.singleton import SINGLETON_LAUNCHER_PUZZLE_HASH
 
 from src.UTILStiller import timestamp_to_date
 from src.CONFtiller import (
@@ -873,6 +874,8 @@ def create_spend_bundle_db(conn):
     raw_spend_bundle and the puzzles whole: its bundles are read and saved again."""
     old = []
     try:
+        # the scanner writes the whole mempool in one transaction: readers (the screens) must not wait for it
+        conn.execute("PRAGMA journal_mode=WAL;")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         columns = [c[1] for c in conn.execute("PRAGMA table_info(spend_bundles);")]
         if version < SB_DB_VERSION and 'raw_spend_bundle' in columns:
@@ -2919,6 +2922,58 @@ class FetchMaker:
         return sorted(groups.values(), key=lambda g: -g['last_height'])
 
     @staticmethod
+    def get_singleton_lineage(path: str, puzzle_hash: bytes, max_steps: int = 100_000):
+        """The lineage of the singleton (an NFT...) that has a coin at puzzle_hash: back from its
+           newest coin to the launcher, then forward from the launcher to the current coin.
+           Returns (launcher_id, coins), the launcher first: one dict per coin with coin_name,
+           puzzle_hash, confirmed_index, spent_index, amount and hint (its first hint, the
+           holder of an NFT). None when puzzle_hash has no coin or no launcher behind it.
+           Not a fetcher: one lookup by coin name (back) or by parent (forward) per spend"""
+        launcher_hash = bytes(SINGLETON_LAUNCHER_PUZZLE_HASH)
+        columns = "coin_name, confirmed_index, spent_index, puzzle_hash, coin_parent, amount"
+        conn = sqlite3.connect(path, uri=True, timeout=SQL_TIMEOUT)
+        try:
+            row = conn.execute(f"SELECT {columns} FROM coin_record WHERE puzzle_hash = ? "
+                               "ORDER BY confirmed_index DESC LIMIT 1", (bytes(puzzle_hash),)).fetchone()
+            if row is None:
+                return None
+            # back to the launcher: the parent of each coin, by its name
+            launcher = None
+            for _ in range(max_steps):
+                parent = conn.execute(f"SELECT {columns} FROM coin_record WHERE coin_name = ?",
+                                      (bytes(row[4]),)).fetchone()
+                if parent is None:
+                    return None  # a reward coin, or the parent is not a coin: not a singleton
+                if bytes(parent[3]) == launcher_hash:
+                    launcher = parent
+                    break
+                row = parent
+            if launcher is None:
+                return None
+
+            # forward from the launcher: the singleton is the child with an odd amount
+            coins = [launcher]
+            for _ in range(max_steps):
+                children = conn.execute(f"SELECT {columns} FROM coin_record WHERE coin_parent = ?",
+                                        (bytes(coins[-1][0]),)).fetchall()
+                child = next((c for c in children if int_from_bytes(c[5]) % 2 == 1), None)
+                if child is None:
+                    break
+                coins.append(child)
+
+            hints = {}
+            for c in coins:
+                h = conn.execute("SELECT hint FROM hints WHERE coin_id = ? LIMIT 1", (bytes(c[0]),)).fetchone()
+                hints[bytes(c[0])] = bytes(h[0]) if h else None
+        finally:
+            conn.close()
+
+        return bytes(launcher[0]), [
+            {'coin_name': bytes(c[0]), 'confirmed_index': c[1], 'spent_index': c[2],
+             'puzzle_hash': bytes(c[3]), 'amount': int_from_bytes(c[5]), 'hint': hints[bytes(c[0])]}
+            for c in coins]
+
+    @staticmethod
     def get_hinted_amount_and_type_count_from_puzzle_hash(path: str, puzzle_hash: bytes):
         """Not a fetcher"""
 
@@ -3220,6 +3275,9 @@ class FetchMaker:
             logging(debug_logger, "DEBUG", f"fetch_coin_record_by_name failed: {e}")
 
         coin_memo = ''
+        if rpc_result and rpc_result.get('coinbase'):
+            # a farmer or pool reward: its parent is not a coin, there is no spend to read
+            return b'[]'
         if rpc_result and rpc_result is not False:
             try:
                 parent_id = rpc_result['coin']['parent_coin_info']
@@ -3247,10 +3305,7 @@ class FetchMaker:
                                     coin_memo = b'[]'
 
             except Exception as e:
-                logging(debug_logger, "DEBUG", f"cl is {cl}")
-                logging(debug_logger, "DEBUG", f"coin id {bytes32(cp).hex()} amount: {ca} and target puz {target_puz}")
-
-                logging(debug_logger, "DEBUG", f"RPC memo fetch failed: {e}")
+                logging(debug_logger, "DEBUG", f"RPC memo fetch failed for {coin_name_hex}: {e}")
                 UTILS.logging_traceback("RPC MEMO FETCH")
 
         return coin_memo
