@@ -44,7 +44,8 @@ for fp, (subs, count, first, last, coin, ex_h, _, reveal) in sorted(merged.items
     layers = [SCAN.sub_puzzle_name(h) for h in subs]
     # unknown layers: first 8 hex of the mod hash, also the ones named in puzzle_harvesting/
     # (unknown_puzz_NN: local to each user, not part of the catalog)
-    layers = [f"?{h[:8]}" if l == CONF.UNKNOWN_PUZZLE or h in CONF.UNKNOWN_PUZZLES else l for l, h in zip(layers, subs)]
+    layers = [f"?{h[:8]}" if l == CONF.UNKNOWN_PUZZLE or (h in CONF.UNKNOWN_PUZZLES and h not in CONF.KNOWN_PUZZLES) else l
+              for l, h in zip(layers, subs)]
     if fp.startswith(SCAN.SHAPE_FINGERPRINT_PREFIX): kind = 'not curried'
     elif fp == SCAN.QUOTED_CONDITIONS_FINGERPRINT: kind = 'quoted'
     elif len(subs) == 1: kind = '1 layer'

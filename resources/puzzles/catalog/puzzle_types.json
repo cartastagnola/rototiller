@@ -39,6 +39,7 @@
         "circuit": {"label": "circuit"},
         "dig_datalayer": {"label": "dig_datalayer"},
         "forge": {"label": "forge", "sources": ["forge_v14", "forge_v15", "forge_v16", "forge_clsp"]},
+        "pot_potato": {"label": "pot_potato"},
         "reward_distributor": {"label": "reward_distributor", "sources": ["reward_distributor", "reward_distributor_rue"]},
         "slot_machine": {"label": "slot_machine", "role": "framework", "sources": ["slot_machine", "slot_machine_rue"]},
         "solslot": {"label": "solslot"},

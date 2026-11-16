@@ -17,7 +17,8 @@ from clvm_tools.binutils import disassemble as bu_disassemble
 # contains the .clsp files (use "" for repo root).
 # Optional fields:
 #   "language": "chialisp" (default, the .clsp files are compiled here), "rue" (the
-#               compiled .rue.hex committed in the repo is read, see parse_rue_puzzles) or
+#               compiled .rue.hex committed in the repo is read, see parse_rue_puzzles; with
+#               "history" the .rue files are compiled here, see parse_history_puzzles) or
 #               "chialisp-23" (modern Chialisp with modules, compiled with the chialisp
 #               package, see parse_chialisp23_puzzles)
 #   "repo":     folder of the clone in CACHE_DIR (default: "name"), two sources of the
@@ -43,7 +44,8 @@ from clvm_tools.binutils import disassemble as bu_disassemble
 #               They can end in .clvm (old repos), not only .clsp
 #   "history":  every version of the puzzles in the whole history of the repo (every branch
 #               and tag) is compiled, not only the latest one, see parse_history_puzzles.
-#               The clone is a full one, not shallow. Chialisp only
+#               The clone is a full one, not shallow. Chialisp, or Rue with "language": "rue"
+#               (compiled with the rue-cli version each commit pins, see rue_compiler)
 #   "hashes_only": the catalog gets only the name, puzzle hash and sources of each puzzle,
 #               not its code (CODE_FIELDS): for repos whose license does not allow copying
 #               the code. Rototiller never reads the code from the catalog (the coin screen
@@ -243,7 +245,8 @@ SOURCES = [
         # copies of old versions. They change often (13 versions of vault_singleton_inner), so
         # every version of the history is built.
         # The repo is public but its LICENSE is proprietary, all rights reserved (no copying,
-        # no disassembling): the catalog gets only the names, hashes and sources, not the code.
+        # no disassembling). The catalog has its code for now (2026-11-15): what to do about
+        # the license is decided later ("hashes_only": True takes the code out again).
         # sgt_tail (pgt_tail before) is genesis_by_coin_id and eip712_member_v2 is the sdk
         # eip712_member: those two entries keep project "chia" (set by hand). The test fixtures
         # are excluded (test_fixture_bls_member is the cni bls_member)
@@ -251,11 +254,35 @@ SOURCES = [
         "url": "https://github.com/MattHintz/solslot-protocol.git",
         "subdir": "",
         "history": True,
-        "hashes_only": True,
         "exclude": ["populis_puzzles/test_fixture_bls_member.clsp",
                     "populis_puzzles/test_fixture_eip712_member.clsp",
                     "solslot_puzzles/test_fixture_bls_member.clsp",
                     "solslot_puzzles/test_fixture_eip712_member.clsp"],
+    },
+    {
+        # XKV8 (by trgarrett): a mineable CAT. The "lode" coin holds the whole 21M supply and
+        # pays a reward to who finds a proof of work nonce, then recreates itself; 3 halvings,
+        # genesis height 8,521,888. The puzzle is the inner puzzle of the CAT and wraps no
+        # inner puzzle. The repo has no LICENSE file
+        "name": "xkv8",
+        "url": "https://github.com/trgarrett/xkv8.git",
+        "subdir": "clsp",
+        "files": ["puzzle.clsp"],
+    },
+    {
+        # Pot Potato (by Cameron Cooper): a hot potato game on mainnet, one coin is the pot.
+        # Before a 24 h deadline anyone can snatch it by adding 1 XCH and paying a royalty to
+        # every earlier holder. The next potato is a ClawbackV2 (cni p2_1_of_n and
+        # augmented_condition), the royalty coins are quoted conditions. One puzzle, potato.rue:
+        # the CLI compiles it when it starts (rue-compiler 0.4.0 in Cargo.lock), the repo has
+        # no .rue.hex. 2 versions: d9787a5d (2026-07-18, on mainnet) and 85c2a1c6 (2026-11-12,
+        # new_owner must be 32 bytes). PR #1 (refs/pull/1, not in the clone) only hardcodes
+        # the bytecode of the first one. License 0BSD
+        "name": "pot_potato",
+        "url": "https://github.com/cameroncooper/pot-potato.git",
+        "subdir": "",
+        "language": "rue",
+        "history": True,
     },
 ]
 
@@ -689,9 +716,12 @@ def parse_puzzles(path, store, prefix="-", puzzles_root_folder=None, include_dir
 
 
 # TODO (step 2): compile the Rue puzzles here instead of trusting the committed .rue.hex.
-#   - install the compiler of the version in the repo Rue.toml ([compiler] version, 0.9.0
-#     for slot-machine): cargo install rue-cli --version 0.9.0 (repo: github.com/xch-dev/rue)
-#   - find the build command and where it writes the output (rue build? per file?)
+#   - the compiler of the version in the repo Rue.toml ([compiler] version, 0.9.0 for
+#     slot-machine): rue_version_of and rue_compiler (they install it, used by the Rue
+#     history sources)
+#   - rue-cli 0.4.0 compiles a single file (rue build --hex <file>, see compile_rue);
+#     0.9.0 has projects (Rue.toml "entrypoint"): find its build command and where it
+#     writes the output
 #   - compile into a temporary folder (like load_clvm_from_file) and compare with the
 #     committed .rue.hex: a difference means the committed output is out of date
 #   - if rue is not installed, or its version differs from Rue.toml, use the committed
@@ -891,15 +921,97 @@ def git_output(repo_path: pathlib.Path, *args, text=True):
 # the files of a commit written to a temporary folder to compile its puzzles: the .clsp files
 # and the files they can include
 HISTORY_SUFFIXES = (".clsp", ".clib", ".clinc")
+# the files of a commit that pin the version of the Rue compiler, see rue_version_of
+RUE_VERSION_FILES = ("Rue.toml", "Cargo.lock")
+# the compiled versions of each Rue history source, <source>.json (committed, unlike the cache
+# of the chialisp ones): a version in it is built without the compiler, the fallback when
+# rue-cli can not be installed (no cargo)
+COMPILED_DIR = SCRIPT_DIR / "compiled"
+
+
+def rue_version_of(repo_path, files, subdir, parsed):
+    """The version of the Rue compiler a commit pins: [compiler] version of its Rue.toml, else
+    the rue-compiler package of its Cargo.lock (a Rust program that compiles its .rue files
+    itself, like pot-potato); the file in subdir first, then the one at the repo root. None
+    when nothing pins it. files is {path: blob} of the commit, parsed caches the files read
+    (by blob)"""
+    import tomllib
+
+    for file_name in RUE_VERSION_FILES:
+        for folder in dict.fromkeys([subdir, ""]):
+            blob = files.get(f"{folder}/{file_name}" if folder else file_name)
+            if blob is None:
+                continue
+            if blob not in parsed:
+                try:
+                    parsed[blob] = tomllib.loads(git_output(repo_path, "cat-file", "-p", blob))
+                except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+                    parsed[blob] = {}
+            if file_name == "Rue.toml":
+                version = parsed[blob].get("compiler", {}).get("version")
+            else:
+                version = next((package.get("version") for package in parsed[blob].get("package", [])
+                                if package.get("name") == "rue-compiler"), None)
+            if version:
+                return version
+    return None
+
+
+_rue_compilers = {}  # version -> its rue program, None if it can not be installed
+
+
+def rue_compiler(version: str):
+    """The rue program of rue-cli <version>, installed with cargo into build/rue/<version> the
+    first time a source needs it (about 20 s, 3 MB; it needs cargo and the internet). rue-cli
+    has no --version, the folder tells the version. None when cargo is missing or the install
+    fails: a warning is printed, once"""
+    import shutil
+
+    if version not in _rue_compilers:
+        root = BUILD_DIR / "rue" / version
+        program = root / "bin" / "rue"
+        if not program.exists():
+            cargo = shutil.which("cargo")
+            if cargo is None:
+                print(f"  [warn] cargo (Rust) not found: rue-cli {version} can not be installed", file=sys.stderr)
+            else:
+                print(f"  installing rue-cli {version} with cargo into {root} …")
+                result = subprocess.run(
+                    [cargo, "install", "--quiet", "--locked", "--root", str(root), "rue-cli", "--version", version],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                if result.returncode != 0:
+                    print(f"  [warn] cargo install rue-cli {version} failed: {result.stderr.strip()[-500:]}",
+                          file=sys.stderr)
+        _rue_compilers[version] = program if program.exists() else None
+    return _rue_compilers[version]
+
+
+def compile_rue(program, file_name: str, code: bytes):
+    """Compile one .rue file on its own (rue build --hex) in a temporary folder, so the result
+    depends only on the file and the compiler version (the key of the cache): the Program, or
+    None for a library (no main). Raises ValueError with the compiler's errors"""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        (pathlib.Path(tmp_dir) / file_name).write_bytes(code)
+        result = subprocess.run([str(program), "build", "--hex", file_name], cwd=tmp_dir,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if result.returncode == 0 and result.stdout.split():
+        return Program.fromhex(result.stdout.split()[-1])
+    if "No `main` function" in result.stderr:
+        return None
+    errors = [line for line in result.stderr.splitlines() if line.startswith("Error")]
+    raise ValueError("; ".join(errors) or result.stderr.strip() or f"rue exited with {result.returncode}")
 
 
 def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=None):
-    """Compile every version of the .clsp files under src["subdir"] in the whole history of the
-    clone, every branch and tag (see "history" in SOURCES), into *store* keyed by puzzle hash.
+    """Compile every version of the .clsp files (.rue with "language": "rue") under
+    src["subdir"] in the whole history of the clone, every branch and tag (see "history" in
+    SOURCES), into *store* keyed by puzzle hash.
     - a version of a file is a puzzle hash: a commit that changes only its comments, or files
       it does not include, gives no new version. A commit is compiled in a temporary folder
       (its .clsp, .clib and .clinc files); a file is compiled again only when it or an
       include file changed
+    - Rue: each file is compiled on its own (compile_rue) with the rue-cli version the commit
+      pins (rue_version_of, installed by rue_compiler); a file without main is a library
     - the version of a file at HEAD gets the name parse_puzzles gives (<prefix>-<folders>-<stem>),
       a file deleted before HEAD gives it to its last version. Its other versions are
       <name>_CHANGED_FOUND_ON_<yy_mm_dd>, the date of the first commit that has them (the
@@ -908,9 +1020,12 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
       A puzzle hash of more files (a copied or moved file) takes the name of the file where it
       is the HEAD version, else the last version of a deleted file, else an old version; among
       equals, of the file that had it last (then first)
-    - a committed <file>.clsp.hex that is another puzzle is printed (the repo did not rebuild it)
+    - a committed <file>.clsp.hex (.rue.hex) that is another puzzle is printed (the repo did
+      not rebuild it)
     - the compiled versions are cached between runs in build/<source>_compiled.json (git-ignored,
-      dropped when the compiler version changes): a run compiles only the new versions
+      dropped when the compiler version changes): a run compiles only the new versions. Rue:
+      in compiled/<source>.json (committed, the compiler version is in the key), so without
+      rue-cli the versions in it are still built; the others are printed as not compiled
     The paths in *exclude* (files or folders, relative to src["subdir"]) are skipped."""
     import hashlib
     import io
@@ -920,55 +1035,100 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
     if git_output(repo_path, "rev-parse", "--is-shallow-repository").strip() == "true":
         raise ValueError(f"{repo_path} is a shallow clone: delete it, a history source needs the whole history")
     subdir = src.get("subdir", "").strip("/")
+    rue = src.get("language") == "rue"
+    suffix = ".rue" if rue else ".clsp"
 
-    compiler = f"chia-blockchain {version('chia-blockchain')}, clvm_tools_rs {version('clvm_tools_rs')}"
-    cache_file = BUILD_DIR / f"{src['name']}_compiled.json"
-    cache = {"compiler": compiler, "programs": {}}
-    if cache_file.exists():
-        with open(cache_file) as f:
-            saved = json.load(f)
-        if saved.get("compiler") == compiler:
-            cache = saved
-        else:
-            print(f"  compiler changed ({saved.get('compiler')} -> {compiler}): every version is compiled again")
+    if rue:
+        cache_file = COMPILED_DIR / f"{src['name']}.json"
+        cache = {"programs": {}}
+        if cache_file.exists():
+            with open(cache_file) as f:
+                cache = json.load(f)
+    else:
+        compiler = f"chia-blockchain {version('chia-blockchain')}, clvm_tools_rs {version('clvm_tools_rs')}"
+        cache_file = BUILD_DIR / f"{src['name']}_compiled.json"
+        cache = {"compiler": compiler, "programs": {}}
+        if cache_file.exists():
+            with open(cache_file) as f:
+                saved = json.load(f)
+            if saved.get("compiler") == compiler:
+                cache = saved
+            else:
+                print(f"  compiler changed ({saved.get('compiler')} -> {compiler}): every version is compiled again")
 
-    def cache_key(blob, includes):
-        return f"{blob}|{hashlib.sha256(json.dumps(includes).encode()).hexdigest()}"
+    def cache_key(blob, context):
+        """context: the include files of a .clsp file, the compiler version of a .rue file"""
+        if rue:
+            return f"{blob}|rue-cli {context}"
+        return f"{blob}|{hashlib.sha256(json.dumps(context).encode()).hexdigest()}"
 
     def save_cache():
-        BUILD_DIR.mkdir(exist_ok=True)
+        cache_file.parent.mkdir(exist_ok=True)
         tmp_file = cache_file.with_name(cache_file.name + ".tmp")
         with open(tmp_file, "w") as f:
-            json.dump(cache, f)
+            json.dump(cache, f, indent=4 if rue else None, sort_keys=rue)  # rue: committed, readable diffs
         os.replace(tmp_file, cache_file)
 
     def is_puzzle(path):
-        if not path.endswith(".clsp") or (subdir and not path.startswith(subdir + "/")):
+        if not path.endswith(suffix) or (subdir and not path.startswith(subdir + "/")):
             return False
         rel = path[len(subdir) + 1:] if subdir else path
         return not any(rel == x or rel.startswith(x.rstrip("/") + "/") for x in exclude)
 
-    compiled = {}       # (.clsp blob, include files) -> (puzzle hash, Program), None if it does not compile
-    hex_hashes = {}     # blob of a committed .clsp.hex -> its puzzle hash
-    programs = {}       # puzzle hash -> (Program, .clsp blob)
+    compiled = {}       # (blob, context) -> (puzzle hash, Program), None if it does not compile (or is a library)
+    hex_hashes = {}     # blob of a committed .clsp.hex (.rue.hex) -> its puzzle hash
+    programs = {}       # puzzle hash -> (Program, blob of its .clsp or .rue file)
     stale_hex = set()   # (path, compiled puzzle hash, puzzle hash of the committed hex)
+    parsed = {}         # blob of a Rue.toml or Cargo.lock -> its content, see rue_version_of
+    missing = set()     # Rue: (path, commit, version) not compiled: no compiler, not in the cache
 
     def compile_commit(sha, files):
         """{path: puzzle hash} of the puzzles of a commit; files is {path: blob}"""
-        includes = tuple(sorted((p, b) for p, b in files.items() if p.endswith((".clib", ".clinc"))))
+        if rue:
+            context = rue_version_of(repo_path, files, subdir, parsed)
+        else:
+            context = tuple(sorted((p, b) for p, b in files.items() if p.endswith((".clib", ".clinc"))))
         puzzles = [p for p in files if is_puzzle(p)]
         todo = []
         for p in puzzles:
-            key = (files[p], includes)
+            key = (files[p], context)
             if key in compiled:
                 continue
-            hex_text = cache["programs"].get(cache_key(*key))  # compiled in an earlier run
-            if hex_text is None:
+            if cache_key(*key) not in cache["programs"]:
                 todo.append(p)
+                continue
+            hex_text = cache["programs"][cache_key(*key)]  # compiled in an earlier run
+            if hex_text is None:  # a Rue library
+                compiled[key] = None
             else:
                 prog = Program.fromhex(hex_text)
                 compiled[key] = (str(prog.get_tree_hash()), prog)
-        if todo:
+        if todo and rue:
+            program = rue_compiler(context) if context else None
+            cached = len(cache["programs"])
+            for p in todo:
+                key = (files[p], context)
+                if key in compiled:  # the same file in two folders
+                    continue
+                compiled[key] = None
+                if program is None:
+                    missing.add((p, sha, context or ""))
+                    continue
+                print(f"  compiling {p} at {sha[:10]} with rue-cli {context} …")
+                try:
+                    prog = compile_rue(program, p.split("/")[-1],
+                                       git_output(repo_path, "cat-file", "-p", files[p], text=False))
+                except ValueError as exc:
+                    print(f"  [ERROR] skipped {p} at {sha[:10]}: {exc}", file=sys.stderr)
+                    continue
+                cache["programs"][cache_key(*key)] = None if prog is None else bytes(prog).hex()
+                if prog is None:
+                    print(f"  library (no main), skipped: {p}")
+                else:
+                    compiled[key] = (str(prog.get_tree_hash()), prog)
+            if len(cache["programs"]) > cached:  # (a committed file: written only when it changes)
+                save_cache()
+        elif todo:
             with tempfile.TemporaryDirectory() as tmp_dir:
                 root = pathlib.Path(tmp_dir)
                 paths = [p for p in files if p.endswith(HISTORY_SUFFIXES)]
@@ -977,7 +1137,7 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
                     tar.extractall(root, filter="data")
                 search_paths = [root / subdir] + resolve_include_dirs(src, root)
                 for p in todo:
-                    key = (files[p], includes)
+                    key = (files[p], context)
                     if key in compiled:  # the same file in two folders
                         continue
                     print(f"  compiling {p} at {sha[:10]} …")
@@ -992,7 +1152,7 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
             save_cache()  # an interrupted run keeps what it compiled
         versions = {}
         for p in puzzles:
-            result = compiled[(files[p], includes)]
+            result = compiled[(files[p], context)]
             if result is None:
                 continue
             puzzle_hash, prog = result
@@ -1018,12 +1178,17 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
     commits = [line.split() for line in
                git_output(repo_path, "log", "--all", "--reverse", "--date-order", "--format=%H %cs").splitlines()]
     print(f"  {len(commits)} commits")
+    if rue:  # the .rue files, their committed hex and the files that pin the compiler version
+        version_files = {f"{folder}/{name}" if folder else name for folder in (subdir, "") for name in RUE_VERSION_FILES}
+        wanted = lambda path: path.endswith((".rue", ".rue.hex")) or path in version_files
+    else:
+        wanted = lambda path: path.endswith(HISTORY_SUFFIXES) or path.endswith(".clsp.hex")
     for index, (sha, day) in enumerate(commits):
         files = {}
         for item in git_output(repo_path, "ls-tree", "-r", "-z", sha).split("\0"):
             if item:
                 meta, path = item.split("\t", 1)
-                if path.endswith(HISTORY_SUFFIXES) or path.endswith(".clsp.hex"):
+                if wanted(path):
                     files[path] = meta.split()[2]
         tree = tuple(sorted(files.items()))
         if tree not in tree_versions:
@@ -1043,7 +1208,7 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
     for path, hashes in lineages.items():
         rel = path[len(subdir) + 1:] if subdir else path
         *folders, file_name = rel.split("/")
-        name = "-".join([prefix, *folders, file_name[:-len(".clsp")]])
+        name = "-".join([prefix, *folders, file_name[:-len(suffix)]])
         at_head = path in head_versions
         current = head_versions[path] if at_head else max(hashes, key=lambda h: last[(path, h)])
         used = set()
@@ -1083,6 +1248,10 @@ def parse_history_puzzles(src, repo_path, store, prefix, exclude=(), source_of=N
         print(f"  → {entry['name']} ({entry['puzzle_hash']})")
     for path, puzzle_hash, hex_hash in sorted(stale_hex):
         print(f"  [warn] committed {path}.hex is {hex_hash}, the file compiles to {puzzle_hash}",
+              file=sys.stderr)
+    for path, sha, rue_version in sorted(missing):
+        why = f"rue-cli {rue_version} not available" if rue_version else "the commit pins no Rue version"
+        print(f"  [warn] not compiled ({why}) and not in {cache_file.name}: {path} at {sha[:10]}",
               file=sys.stderr)
     print(f"  {len(store)} puzzle hashes from {len(lineages)} files, {len(commits)} commits")
 
@@ -1235,8 +1404,14 @@ def merge_into_catalog(catalog: dict, new_puzzles: dict, found_date: str):
     for puzzle_hash, puzzle in new_puzzles.items():
         if puzzle_hash in catalog:
             skipped.append(puzzle["name"])
-            if merge_sources(catalog[puzzle_hash], puzzle.get("sources", [])):
-                sources_updated.append(catalog[puzzle_hash]["name"])
+            entry = catalog[puzzle_hash]
+            changed = merge_sources(entry, puzzle.get("sources", []))
+            if "bytecode" not in entry and "bytecode" in puzzle:
+                # an entry added without code (a hashes_only source) gets it once its source has it
+                entry.update({field: puzzle[field] for field in CODE_FIELDS if field in puzzle})
+                changed = True
+            if changed:
+                sources_updated.append(entry["name"])
             continue
         puzzle = dict(puzzle)
         if puzzle["name"] in names:

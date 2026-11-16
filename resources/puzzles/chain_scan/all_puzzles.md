@@ -7,13 +7,13 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 `?abcd1234` = layer not in any catalog (first 8 hex of its mod hash). `(curried again)` = a known puzzle curried in two steps, the known puzzle follows. In variant groups, `*` = an unknown layer seen in only one layered puzzle fingerprint (per-instance data read as a layer), and `fingerprints` = how many layered puzzle fingerprints are in the group.
 
 - 1 layer, unknown: 124
-- 1 layer, known: 32
+- 1 layer, known: 28
 - 2+ layers, unknown: 985
-- 2+ layers, known: 77
+- 2+ layers, known: 81
 - not curried, unknown: 4
 - quoted, known: 1
 
-## Variant groups with 2+ layers (184)
+## Variant groups with 2+ layers (189)
 
 | spends | first | last | fingerprints | known names | layers |
 |---:|---:|---:|---:|---|---|
@@ -31,10 +31,11 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 258,336 | 7,527,616 | 9,471,698 | 13 |  | * / ?2d55c090 / ?58006121 |
 | 186,916 | 8,135,445 | 9,472,275 | 1 |  | (curried again) / --circuit-circuit_puzzles-atom_announcer |
 | 129,141 | 710,169 | 9,471,006 | 131 |  | * / * |
-| 128,156 | 3,255,497 | 9,472,275 | 8 |  | --cni-cat_puzzles-cat_v2 / * / * |
+| 125,910 | 8,521,893 | 9,472,275 | 1 |  | --cni-cat_puzzles-cat_v2 / --xkv8-puzzle |
 | 114,631 | 2,312,817 | 8,684,688 | 1 |  | --cni-cat_puzzles-cat_v2 / ?9a6c5ff6 |
 | 107,755 | 2,812,757 | 9,464,022 | 1 |  | ?1b08dc6c / ?f992d595 |
 | 99,263 | 3,237,645 | 9,471,006 | 12 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / * / * |
+| 96,243 | 2,312,322 | 9,472,205 | 1 |  | --cni-cat_puzzles-cat_v2 / (q . conditions) |
 | 81,141 | 2,178,297 | 7,841,416 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / ?9a6c5ff6 |
 | 55,783 | 2,174,316 | 9,471,467 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-p2_delegated_puzzle_or_hidden_puzzle |
 | 47,010 | 6,758,689 | 9,471,923 | 1 |  | --sdk-mips-index_wrapper / --cni-mips_puzzles-architecture_puzzles-delegated_puzzle_feeder / --cni-mips_puzzles-member_puzzles-singleton_member |
@@ -64,12 +65,14 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 3,459 | 2,771,831 | 8,917,675 | 1 |  | ?c01ab057 / ?f992d595 |
 | 3,204 | 4,978,804 | 8,609,815 | 1 |  | ?00323215 / ?a3c21438 |
 | 2,369 | 4,987,064 | 8,647,306 | 1 |  | --cni-cat_puzzles-cat_v2 / ?00323215 / ?a3c21438 |
-| 1,938 | 3,651,612 | 9,471,621 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties |
+| 2,246 | 3,255,497 | 9,343,428 | 7 |  | --cni-cat_puzzles-cat_v2 / * / * |
+| 1,938 | 3,651,612 | 9,471,621 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / (q . conditions) |
 | 1,869 | 9,036,761 | 9,472,275 | 1 |  | --cni-cat_puzzles-cat_v2 / --slot_machine_rue-singleton-p2_delegated_by_singleton |
 | 1,851 | 8,135,372 | 9,466,980 | 1 |  | --cni-cat_puzzles-cat_v2 / (curried again) / --circuit-circuit_puzzles-treasury |
 | 1,620 | 5,392,107 | 9,468,854 | 1 |  | --cni-cat_puzzles-cat_v2 / --warp-wrapped_assets-cat_mint_and_payout |
 | 1,562 | 9,236,083 | 9,461,427 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / --slot_machine_rue-singleton-p2_delegated_by_singleton |
 | 1,555 | 5,392,149 | 9,467,195 | 1 |  | --cni-cat_puzzles-cat_v2 / (curried again) / --warp-wrapped_assets-burn_inner_puzzle |
+| 1,545 | 1,146,819 | 2,490,318 | 1 |  | --chia_blockchain_cat_v1-cat / (q . conditions) |
 | 1,450 | 6,187,788 | 8,609,815 | 1 |  | ?f36f91db / ?be055d94 |
 | 1,293 | 5,799,968 | 9,467,635 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --dig_datalayer-delegation_layer |
 | 1,116 | 6,187,326 | 8,624,236 | 1 |  | --cni-cat_puzzles-cat_v2 / ?f36f91db / ?be055d94 |
@@ -112,6 +115,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 78 | 4,322,996 | 4,423,200 | 2 |  | * / ?f151a226 |
 | 74 | 916,428 | 1,128,450 | 1 |  | ?e9bf0503 / ?b11155ab |
 | 68 | 8,658,318 | 8,663,077 | 58 |  | --cni-cat_puzzles-cat_v2 / --slot_machine_rue-singleton-action / * / ?5b4289f5 |
+| 67 | 2,216,122 | 7,179,193 | 1 |  | --cni-singleton_top_layer / not curried code c183bd63 |
 | 61 | 4,291,275 | 4,662,284 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / ?0b1a2cfa / ?e4ca85aa |
 | 61 | 8,135,362 | 9,182,184 | 1 |  | --cni-cat_puzzles-cat_v2 / (curried again) / --circuit-circuit_puzzles-governance |
 | 60 | 3,135,017 | 3,420,768 | 1 |  | --cni-singleton_top_layer_v1_1 / * / * / --cni-p2_delegated_puzzle_or_hidden_puzzle |
@@ -132,6 +136,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 24 | 5,790,274 | 5,792,237 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / * / * |
 | 22 | 916,703 | 1,127,633 | 1 |  | ?4485b963 / ?37e340b9 |
 | 21 | 9,310,509 | 9,379,313 | 2 |  | --cni-cat_puzzles-cat_v2 / * / ?d744b1ce |
+| 20 | 3,429,804 | 9,309,811 | 1 |  | --cni-singleton_top_layer_v1_1 / --clvm-identity |
 | 18 | 8,039,436 | 8,259,827 | 1 |  | (curried again) / --circuit-circuit_puzzles-announcer_registry |
 | 18 | 9,037,793 | 9,047,215 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / --sdk-mips-index_wrapper / --slot_machine_rue-singleton-p2_delegated_by_singleton |
 | 17 | 3,560,549 | 3,575,110 | 1 |  | --cni-singleton_top_layer_v1_1 / --tibet_v1_beta-router |
@@ -148,7 +153,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 8 | 1,165,352 | 1,373,636 | 1 |  | ?2859f5d6 / ?5c554c87 |
 | 7 | 7,701,523 | 7,838,927 | 1 |  | --cni-singleton_top_layer_v1_1 / --tibet-v2r_router |
 | 7 | 8,230,897 | 8,975,964 | 1 |  | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / --sdk-mips-index_wrapper / --cni-mips_puzzles-architecture_puzzles-delegated_puzzle_feeder / --cni-mips_puzzles-architecture_puzzles-1_of_n |
-| 7 | 9,047,770 | 9,061,243 | 1 |  | --cni-singleton_top_layer_v1_1 / --chip_0045-option_contract |
+| 7 | 9,047,770 | 9,061,243 | 1 |  | --cni-singleton_top_layer_v1_1 / --chip_0045-option_contract / (q . conditions) |
 | 7 | 7,959,302 | 7,976,207 | 2 |  | * / ?5f5eb85d / ?d16bbd9e |
 | 6 | 1,165,352 | 1,371,224 | 1 |  | --chia_blockchain_cat_v1-cat / ?6dcdbf2a / ?4bc34f7c |
 | 6 | 2,123,088 | 2,243,839 | 1 |  | ?f1e8350c / ?7302d5c2 / ?31f5e810 / ?3dad4a24 / --cni-p2_delegated_puzzle_or_hidden_puzzle |
@@ -219,9 +224,10 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 315,288 | 6,632,156 | 6,636,200 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?94bb8d5d |
 | 241,458 | 7,537,628 | 9,398,616 |  |  |  | unknown | unknown | ?5d968e2b / ?2d55c090 / ?58006121 |
 | 186,916 | 8,135,445 | 9,472,275 | yes | circuit: atom_announcer |  | contract | circuit | (curried again) / --circuit-circuit_puzzles-atom_announcer |
-| 125,910 | 8,521,893 | 9,472,275 |  |  |  | unknown | unknown | --cni-cat_puzzles-cat_v2 / ?6bf273ca / ?6a686612 |
+| 125,910 | 8,521,893 | 9,472,275 | yes | xkv8: puzzle |  | contract | xkv8 | --cni-cat_puzzles-cat_v2 / --xkv8-puzzle |
 | 114,631 | 2,312,817 | 8,684,688 |  |  |  | unknown | unknown | --cni-cat_puzzles-cat_v2 / ?9a6c5ff6 |
 | 107,755 | 2,812,757 | 9,464,022 |  |  |  | unknown | unknown | ?1b08dc6c / ?f992d595 |
+| 96,243 | 2,312,322 | 9,472,205 | yes | CAT (anyone) | CAT | anyone | unknown | --cni-cat_puzzles-cat_v2 / (q . conditions) |
 | 81,141 | 2,178,297 | 7,841,416 |  | NFT (unknown) | NFT | unknown | unknown | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / ?9a6c5ff6 |
 | 59,194 | 6,278,514 | 9,085,265 |  |  |  | unknown | unknown | ?e5c40e23 / ?a68bf288 |
 | 55,783 | 2,174,316 | 9,471,467 | yes | NFT (key) | NFT | key | chia | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-p2_delegated_puzzle_or_hidden_puzzle |
@@ -265,7 +271,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 2,411 | 8,179,800 | 8,278,732 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?88425a14 / ?34b1f957 / ?c5d05613 |
 | 2,369 | 4,987,064 | 8,647,306 |  |  |  | unknown | unknown | --cni-cat_puzzles-cat_v2 / ?00323215 / ?a3c21438 |
 | 2,070 | 6,136,681 | 9,277,079 |  |  |  | unknown | unknown | --cni-cat_puzzles-cat_v2 / ?32a03a8b / ?11b78a8a |
-| 1,938 | 3,651,612 | 9,471,621 | yes | NFT (unknown) | NFT | unknown | chia | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties |
+| 1,938 | 3,651,612 | 9,471,621 | yes | NFT (anyone) | NFT | anyone | unknown | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / (q . conditions) |
 | 1,869 | 9,036,761 | 9,472,275 | yes | CAT (singleton) | CAT | singleton | slot_machine | --cni-cat_puzzles-cat_v2 / --slot_machine_rue-singleton-p2_delegated_by_singleton |
 | 1,851 | 8,135,372 | 9,466,980 | yes | circuit: treasury |  | contract | circuit | --cni-cat_puzzles-cat_v2 / (curried again) / --circuit-circuit_puzzles-treasury |
 | 1,763 | 9,066,204 | 9,467,812 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?86361d36 / ?2576e15e |
@@ -273,6 +279,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 1,596 | 5,776,209 | 9,452,251 |  | NFT (unknown) | NFT | unknown | unknown | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / ?9f6f4a9b / ?6b41e2f6 |
 | 1,562 | 9,236,083 | 9,461,427 | yes | NFT (singleton) | NFT | singleton | slot_machine | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / --slot_machine_rue-singleton-p2_delegated_by_singleton |
 | 1,555 | 5,392,149 | 9,467,195 | yes | warp: burn_inner_puzzle |  | contract | warp | --cni-cat_puzzles-cat_v2 / (curried again) / --warp-wrapped_assets-burn_inner_puzzle |
+| 1,545 | 1,146,819 | 2,490,318 | yes | CAT (anyone) | CAT | anyone | unknown | --chia_blockchain_cat_v1-cat / (q . conditions) |
 | 1,450 | 6,187,788 | 8,609,815 |  |  |  | unknown | unknown | ?f36f91db / ?be055d94 |
 | 1,312 | 7,284,177 | 7,526,294 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?c0eabcd1 / ?2576e15e |
 | 1,293 | 5,799,968 | 9,467,635 | yes | DataLayer store (contract) | DataLayer store | contract | dig_datalayer | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --dig_datalayer-delegation_layer |
@@ -346,6 +353,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 74 | 8,487,682 | 8,488,426 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?3f3ef22e / ?34b1f957 / ?c5d05613 |
 | 71 | 2,490,103 | 6,606,975 |  |  |  | unknown | unknown | ?40c3ea3e / ?0c316100 |
 | 69 | 6,921,575 | 6,934,690 |  |  |  | unknown | unknown | ?b27f4657 / ?a7f84333 |
+| 67 | 2,216,122 | 7,179,193 |  |  |  | unknown | unknown | --cni-singleton_top_layer / not curried code c183bd63 |
 | 67 | 7,536,686 | 7,537,439 |  |  |  | unknown | unknown | ?610f1f99 / ?2d55c090 / ?58006121 |
 | 67 | 8,481,678 | 8,483,320 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?ab85f84b / ?34b1f957 / ?c5d05613 |
 | 61 | 4,291,275 | 4,662,284 |  | NFT (unknown) | NFT | unknown | unknown | --cni-singleton_top_layer_v1_1 / --cni-nft_puzzles-nft_state_layer / --cni-nft_puzzles-nft_ownership_layer / --cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties / ?0b1a2cfa / ?e4ca85aa |
@@ -402,6 +410,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 21 | 7,537,587 | 9,217,420 |  |  |  | unknown | unknown | ?73ce559e / ?2d55c090 / ?58006121 |
 | 21 | 7,973,288 | 7,977,700 |  |  |  | unknown | unknown | --cni-cat_puzzles-cat_v2 / ?83276e28 / ?e186ab63 / ?693e0175 |
 | 21 | 8,274,927 | 8,275,408 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?ca34a5ed / ?34b1f957 / ?c5d05613 |
+| 20 | 3,429,804 | 9,309,811 | yes | singleton (anyone) | singleton | anyone | chia | --cni-singleton_top_layer_v1_1 / --clvm-identity |
 | 20 | 4,291,275 | 4,662,284 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?cb12785f / ?4e3b68e8 |
 | 20 | 8,251,574 | 8,253,486 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?3a5a3eee / ?34b1f957 / ?c5d05613 |
 | 20 | 9,310,509 | 9,361,020 |  |  |  | unknown | unknown | --cni-cat_puzzles-cat_v2 / ?ed4648a2 / ?d744b1ce |
@@ -482,7 +491,7 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 7 | 8,249,217 | 8,251,395 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?fc479574 / ?34b1f957 / ?c5d05613 |
 | 7 | 8,251,585 | 8,253,486 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?4b7293fd / ?34b1f957 / ?c5d05613 |
 | 7 | 8,255,890 | 8,256,106 |  |  |  | unknown | unknown | --cni-singleton_top_layer_v1_1 / ?2ad6e558 / ?06e3f924 / ?e3d092f7 / ?34b1f957 / ?c5d05613 |
-| 7 | 9,047,770 | 9,061,243 | yes | option (unknown) | option | unknown | chip_0045 | --cni-singleton_top_layer_v1_1 / --chip_0045-option_contract |
+| 7 | 9,047,770 | 9,061,243 | yes | option (anyone) | option | anyone | chip_0045 | --cni-singleton_top_layer_v1_1 / --chip_0045-option_contract / (q . conditions) |
 | 6 | 856,020 | 1,731,827 |  |  |  | unknown | unknown | ?65b47100 / ?89f600d1 |
 | 6 | 832,085 | 2,249,672 |  |  |  | unknown | unknown | --cni-singleton_top_layer / ?ef41902d / ?ebc2069a |
 | 6 | 1,165,352 | 1,371,224 |  |  |  | unknown | unknown | --chia_blockchain_cat_v1-cat / ?6dcdbf2a / ?4bc34f7c |
@@ -1281,7 +1290,6 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 329,083 | 3,663,922 | 9,195,775 | yes | XCH (singleton) | XCH | singleton | tibet | --tibet-p2_singleton_flashloan |
 | 179,867 | 1,243,725 | 7,579,005 |  |  |  | unknown | unknown | ?9a6c5ff6 |
 | 111,847 | 847,079 | 9,472,086 | yes | XCH (key) | XCH | key | chia | --cni-p2_delegated_conditions |
-| 96,243 | 2,312,322 | 9,472,205 | yes |  |  | unknown | chia | --cni-cat_puzzles-cat_v2 |
 | 13,114 | 3,228,272 | 9,471,923 | yes | XCH (keys) | XCH | keys | chia | --cni-p2_1_of_n |
 | 10,512 | 5,392,149 | 9,467,195 | yes | warp: bridging_puzzle |  | contract | warp | --warp-bridging_puzzle |
 | 8,966 | 5,392,187 | 9,466,700 | yes | warp: locker |  | contract | warp | --warp-wrapped_cats-locker |
@@ -1296,7 +1304,6 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 1,731 | 9,209,497 | 9,232,341 |  |  |  | unknown | unknown | ?d5132bfd |
 | 1,620 | 5,392,107 | 9,468,854 | yes | warp: cat_minter |  | contract | warp | --warp-wrapped_assets-cat_minter |
 | 1,555 | 5,392,149 | 9,467,195 | yes | warp: cat_burner |  | contract | warp | --warp-wrapped_assets-cat_burner |
-| 1,545 | 1,146,819 | 2,490,318 | yes |  |  | unknown | chia | --chia_blockchain_cat_v1-cat |
 | 852 | 3,180,127 | 7,290,633 |  |  |  | unknown | unknown | ?911d904f |
 | 563 | 3,563,949 | 3,603,036 | yes | XCH (singleton) | XCH | singleton | tibet | --tibet_v1_beta-p2_singleton_flashloan |
 | 375 | 9,413,404 | 9,471,729 | yes | XCH (singleton) | XCH | singleton | slot_machine | --slot_machine_rue-singleton-p2_delegated_by_singleton |
@@ -1305,7 +1312,6 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 152 | 984,533 | 9,264,287 | yes | XCH (anyone) | XCH | anyone | chia | --clvm-identity |
 | 143 | 7,884,039 | 8,331,529 |  |  |  | unknown | unknown | ?e52ad402 |
 | 119 | 1,820,016 | 8,027,986 | yes | XCH (key) | XCH | key | chia | --cni-mips_puzzles-member_puzzles-bls_member |
-| 67 | 2,216,122 | 7,179,193 | yes |  |  | unknown | chia | --cni-singleton_top_layer |
 | 66 | 8,214,868 | 8,278,732 |  |  |  | unknown | unknown | ?fcdf9e9c |
 | 53 | 3,222,629 | 3,629,512 |  |  |  | unknown | unknown | ?aa031d83 |
 | 53 | 8,432,172 | 8,515,280 |  |  |  | unknown | unknown | ?1660c5bb |
@@ -1315,7 +1321,6 @@ A layered puzzle fingerprint is the list of layer mod hashes of a puzzle, joined
 | 34 | 8,031,665 | 8,661,414 | yes | chia_gaming: unroll_puzzle_state_channel_unrolling_v1 |  | contract | chia_gaming | --chia_gaming-unroll_puzzle_state_channel_unrolling_v1 |
 | 31 | 8,188,627 | 8,196,773 |  |  |  | unknown | unknown | ?6016e8eb |
 | 25 | 7,543,676 | 7,563,377 |  |  |  | unknown | unknown | ?7d3e3229 |
-| 20 | 3,429,804 | 9,309,811 | yes |  |  | hidden | chia | --cni-singleton_top_layer_v1_1 |
 | 16 | 9,412,345 | 9,445,847 | yes | launcher (contract) | launcher | contract | forge | --forge_v16-forge_reserve_launcher |
 | 15 | 552,112 | 851,153 |  |  |  | unknown | unknown | ?e6f53ce9 |
 | 15 | 865,324 | 930,405 |  |  |  | unknown | unknown | ?fbd76059 |
