@@ -1,0 +1,31 @@
+{
+    "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2": {
+        "file_name": null,
+        "name": "--clvm-identity",
+        "puzzle_hash": "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2",
+        "bytecode": "0x01",
+        "bytecode_disassembled": "1",
+        "clvm": "(mod args args)",
+        "sources": [
+            {
+                "project": "clvm",
+                "hardcoded": true
+            }
+        ],
+        "custody": "ANYONE"
+    },
+    "57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9": {
+        "file_name": null,
+        "name": "--clvm-third_argument",
+        "puzzle_hash": "57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9",
+        "bytecode": "0x0b",
+        "bytecode_disassembled": "11",
+        "clvm": "(mod (first second third) third)",
+        "sources": [
+            {
+                "project": "clvm",
+                "hardcoded": true
+            }
+        ]
+    }
+}
