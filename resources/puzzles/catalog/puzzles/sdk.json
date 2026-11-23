@@ -1,23 +1,4 @@
 {
-    "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657": {
-        "file_name": null,
-        "name": "--sdk-mips-index_wrapper",
-        "puzzle_hash": "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657",
-        "bytecode": "0xff02ff05ff0780",
-        "bytecode_disassembled": "(a 5 7)",
-        "clvm": "(mod (INDEX INNER_PUZZLE . inner_solution) (a INNER_PUZZLE inner_solution))",
-        "sources": [
-            {
-                "project": "sdk",
-                "hardcoded": true,
-                "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
-                "commit": "ed584e3",
-                "path": "crates/chia-sdk-types/src/puzzles/mips/index_wrapper.rs"
-            }
-        ],
-        "inner_arg": 2,
-        "inner_arg_from": "source parameter INNER_PUZZLE"
-    },
     "aaf5d0676da9c06b02ae94acc7f226c6b583205d42f5b350bec43df7fcd09ea7": {
         "file_name": null,
         "name": "--sdk-mips-eip712_member",
@@ -27,22 +8,26 @@
         "clvm": "; eip712_member_v2.clsp -- CHIP-0043 member for EIP-712 daily keys.\n;\n; This is the Authority V3 variant of the historical integration fixture.\n; It preserves the CHIP-0037 signed payload while emitting the consensus\n; ASSERT_MY_COIN_ID opcode (70). The old fixture emitted opcode 73\n; (ASSERT_MY_AMOUNT) and remains unchanged for V2 audit reproducibility.\n\n(mod (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH PUBKEY\n      delegated_puzzle_hash\n      my_id signed_hash signature)\n\n  (defconstant ASSERT_MY_COIN_ID 70)\n\n  (if (all\n        (not (secp256k1_verify PUBKEY signed_hash signature))\n        (not (softfork\n                (q . 2745)\n                (q . 1)\n                (mod\n                  (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id\n                   delegated_puzzle_hash signed_hash)\n                  (if (= (keccak256 PREFIX_AND_DOMAIN_SEPARATOR\n                                    (keccak256 TYPE_HASH my_id\n                                               delegated_puzzle_hash))\n                         signed_hash)\n                      ()\n                      (x)))\n                (list PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id\n                      delegated_puzzle_hash signed_hash))))\n      (list (list ASSERT_MY_COIN_ID my_id))\n      (x)))\n",
         "sources": [
             {
-                "project": "sdk",
+                "name": "--solslot-solslot_puzzles-eip712_member_v2",
+                "source": "solslot",
+                "repo": "https://github.com/MattHintz/solslot-protocol.git",
+                "commit": "3967adb44600ce968b10b6303d92722ab3e04b38",
+                "path": "solslot_puzzles/eip712_member_v2.clsp",
+                "language": "chialisp",
+                "compiled_hash": "aaf5d0676da9c06b02ae94acc7f226c6b583205d42f5b350bec43df7fcd09ea7",
+                "committed_hex_hash": "aaf5d0676da9c06b02ae94acc7f226c6b583205d42f5b350bec43df7fcd09ea7",
+                "compiled": "solslot_puzzles/eip712_member_v2.clsp.hex"
+            },
+            {
+                "name": "--sdk-mips-eip712_member",
+                "source": "sdk",
                 "hardcoded": true,
                 "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
                 "commit": "ed584e3",
                 "path": "crates/chia-sdk-types/src/puzzles/mips/members/eip712_member.rs",
                 "url": "https://github.com/MattHintz/solslot-protocol/blob/108ac023d836cf0198775eebd377880d0f8d6aef/solslot_puzzles/eip712_member_v2.clsp"
-            },
-            {
-                "project": "solslot",
-                "repo": "https://github.com/MattHintz/solslot-protocol.git",
-                "commit": "3967adb44600ce968b10b6303d92722ab3e04b38",
-                "path": "solslot_puzzles/eip712_member_v2.clsp",
-                "language": "chialisp"
             }
-        ],
-        "project": "chia"
+        ]
     },
     "63e04374ced7e7f9ab0f46e9bad1b4e82bf3edf671ea355cd60113c7a947ee1e": {
         "file_name": null,
@@ -53,11 +38,30 @@
         "clvm": "(mod (conditions)\n    (defconstant ASSERT_MY_AMOUNT 73)\n    (defconstant CREATE_COIN 51)\n\n    ; info is (asserted_amount . odd_create_coin_amount)\n    (defun add_condition (condition info)\n        (if (= (f condition) CREATE_COIN)\n            (if (logand (f (r (r condition))) 1)\n                (c (f info) (f (r (r condition))))\n                info\n            )\n            (if (= (f condition) ASSERT_MY_AMOUNT)\n                (c (f (r condition)) (r info))\n                info\n            )\n        )\n    )\n\n    (defun collect_info (conditions)\n        (if conditions\n            (add_condition (f conditions) (collect_info (r conditions)))\n            (q ())\n        )\n    )\n\n    (defun verify_info (info conditions)\n        (if (= (f info) (r info))\n            conditions\n            (x)\n        )\n    )\n\n    (verify_info (collect_info conditions) conditions)\n)\n",
         "sources": [
             {
-                "project": "sdk",
+                "name": "--sdk-mips-force_singleton_recreation",
+                "source": "sdk",
                 "hardcoded": true,
                 "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
                 "commit": "ed584e3",
                 "path": "crates/chia-sdk-types/src/puzzles/mips/wrappers/force_singleton_recreation.rs"
+            }
+        ]
+    },
+    "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657": {
+        "file_name": null,
+        "name": "--sdk-mips-index_wrapper",
+        "puzzle_hash": "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657",
+        "bytecode": "0xff02ff05ff0780",
+        "bytecode_disassembled": "(a 5 7)",
+        "clvm": "(mod (INDEX INNER_PUZZLE . inner_solution) (a INNER_PUZZLE inner_solution))",
+        "sources": [
+            {
+                "name": "--sdk-mips-index_wrapper",
+                "source": "sdk",
+                "hardcoded": true,
+                "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
+                "commit": "ed584e3",
+                "path": "crates/chia-sdk-types/src/puzzles/mips/index_wrapper.rs"
             }
         ]
     }

@@ -77,8 +77,13 @@ UNKNOWN_PUZZLE = 'unknown_puzzle'
 PUZZLE_CATALOG_DIR = './resources/puzzles/catalog'
 PUZZLE_HARVESTING_DIR = './resources/puzzles/puzzle_harvesting'
 UNKNOWN_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/puzzles.json'
-KNOWN_PUZZLES_PATH = f'{PUZZLE_CATALOG_DIR}/puzzles.json'
-KNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_CATALOG_DIR}/layered_puzzles.json'
+# the known puzzle mods: one <project>.json per source of resources/puzzles/PUZZLECATALOGiller.py
+# (the project tag of their names), keyed by puzzle hash
+KNOWN_PUZZLES_DIR = f'{PUZZLE_CATALOG_DIR}/puzzles'
+# the fields set by hand on some catalog puzzles (family, puzzle_type, custody, project, inner_arg),
+# keyed by puzzle hash: merged into KNOWN_PUZZLES when it is loaded
+PUZZLE_HAND_FIELDS_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_hand_fields.json'
+KNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_CATALOG_DIR}/layered_puzzle_hand_fields.json'
 PUZZLE_TYPES_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_types.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
 # the behaviour hints, made by resources/puzzles/chain_scan/behaviour.py (docs/classification.md)
@@ -92,11 +97,45 @@ for _old_path, _new_path in (('./resources/puzzles/unknown_puzzles.json', UNKNOW
     if Path(_old_path).exists() and not Path(_new_path).exists():
         Path(_old_path).replace(_new_path)
 
-KNOWN_PUZZLES = None
+
+
+# the keys of a hand entry (catalog/puzzle_hand_fields.json, layered_puzzle_hand_fields.json)
+# that describe the entry, not the puzzle: "name" a copy for people, "by" who wrote it
+# (HAND_BY_PERSON, the model id of an AI, or HAND_BY_UNKNOWN), "checked" the date a person
+# confirmed it (missing: nobody did)
+HAND_ENTRY_NOTES = ('name', 'by', 'checked')
+HAND_BY_PERSON = 'person'
+HAND_BY_UNKNOWN = 'unknown'
+
+
+def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, hand_fields_path=PUZZLE_HAND_FIELDS_PATH) -> dict:
+    """The catalog: every <project>.json of folder in one dict, puzzle hash -> entry, the files
+    in name order, with the hand fields of hand_fields_path merged in (HAND_ENTRY_NOTES are not
+    merged; a puzzle hash the catalog does not have is skipped). A puzzle hash is in
+    one file only (its entry lists every source that builds it): in two, the catalog is broken,
+    and the error names both files"""
+    known, file_of = {}, {}
+    for path in sorted(Path(folder).glob('*.json')):
+        with open(path, 'r') as f:
+            entries = json.load(f)
+        for puzzle_hash, entry in entries.items():
+            if puzzle_hash in known:
+                raise ValueError(f"puzzle hash {puzzle_hash} is in two catalog files: "
+                                 f"{file_of[puzzle_hash].name} and {path.name}")
+            known[puzzle_hash] = entry
+            file_of[puzzle_hash] = path
+    if hand_fields_path and Path(hand_fields_path).exists():
+        with open(hand_fields_path, 'r') as f:
+            hand = json.load(f).get('puzzles', {})
+        for puzzle_hash, fields in hand.items():
+            if puzzle_hash in known:
+                known[puzzle_hash].update({k: v for k, v in fields.items() if k not in HAND_ENTRY_NOTES})
+    return known
+
+
+KNOWN_PUZZLES = load_known_puzzles()
 KNOWN_LAYERED_PUZZLES = None
 PUZZLE_TYPES = None
-with open(KNOWN_PUZZLES_PATH, 'r') as f:
-    KNOWN_PUZZLES = json.load(f)
 with open(KNOWN_LAYERED_PUZZLES_PATH, 'r') as f:
     KNOWN_LAYERED_PUZZLES = json.load(f)
 with open(PUZZLE_TYPES_PATH, 'r') as f:
@@ -123,7 +162,7 @@ PUZZLE_SCAN_CHAIN_DELAY = 20  # s, wait between chain scans for new blocks (a bl
 PUZZLE_SCAN_WORKERS = max(1, (os.cpu_count() or 2) // 2)  # processes of the full scan of the chain
 PUZZLE_SCAN_MEMPOOL_DELAY = 10  # s, wait between mempool scans
 PUZZLE_SCAN_MEMPOOL_FAST_DELAY = 1  # s, wait between mempool scans while the block or mempool view is open
-PUZZLE_CATALOG_WATCH_DELAY = 2  # s, check if layered_puzzles.json or puzzle_types.json were edited by hand
+PUZZLE_CATALOG_WATCH_DELAY = 2  # s, check if layered_puzzle_hand_fields.json or puzzle_types.json were edited by hand
 MEMPOOL_VALIDATED_TX_DELAY = 15  # s, validated transactions stay in the mempool view before disappearing
 MEMPOOL_VALIDATED_TX_FLASH = 5  # s, validated transactions blink during the last seconds before disappearing
 

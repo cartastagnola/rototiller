@@ -1,4 +1,50 @@
 {
+    "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77": {
+        "file_name": null,
+        "name": "--clvm-fail",
+        "puzzle_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
+        "bytecode": "0xff0880",
+        "bytecode_disassembled": "(x)",
+        "clvm": "(mod args (x))",
+        "sources": [
+            {
+                "name": "--chia_blockchain-nft_metadata_updater",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "6a3ae94d5436527e9fd987b580959b8a3ebeeed7",
+                "path": "chia/wallet/puzzles/nft_metadata_updater.clvm",
+                "language": "chialisp",
+                "compiled_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77"
+            },
+            {
+                "name": "--chia_blockchain-nft_v1_innerpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "4df1f4658d9d29704c7e876aa8913fe5863344ac",
+                "path": "chia/wallet/puzzles/nft_v1_innerpuz.clvm",
+                "language": "chialisp",
+                "compiled_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
+                "committed_hex_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
+                "compiled": "chia/wallet/puzzles/nft_v1_innerpuz.clvm.hex"
+            },
+            {
+                "name": "--solslot-solslot_puzzles-voucher_burn_v2",
+                "source": "solslot",
+                "repo": "https://github.com/MattHintz/solslot-protocol.git",
+                "commit": "a413abd7b371b18bffa4d4b6f5213fa2f4cd489f",
+                "path": "solslot_puzzles/voucher_burn_v2.clsp",
+                "language": "chialisp",
+                "compiled_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
+                "committed_hex_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
+                "compiled": "solslot_puzzles/voucher_burn_v2.clsp.hex"
+            },
+            {
+                "name": "--clvm-fail",
+                "source": "clvm",
+                "hardcoded": true
+            }
+        ]
+    },
     "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2": {
         "file_name": null,
         "name": "--clvm-identity",
@@ -8,11 +54,159 @@
         "clvm": "(mod args args)",
         "sources": [
             {
-                "project": "clvm",
+                "name": "--chia_blockchain-nft_ownership_transfer_program",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "6a3ae94d5436527e9fd987b580959b8a3ebeeed7",
+                "path": "chia/wallet/puzzles/nft_ownership_transfer_program.clvm",
+                "language": "chialisp",
+                "compiled_hash": "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2"
+            },
+            {
+                "name": "--chia_blockchain-nft_v1_innerpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "6a3ae94d5436527e9fd987b580959b8a3ebeeed7",
+                "path": "chia/wallet/puzzles/nft_v1_innerpuz.clvm",
+                "language": "chialisp",
+                "compiled_hash": "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2"
+            },
+            {
+                "name": "--clvm-identity",
+                "source": "clvm",
                 "hardcoded": true
             }
-        ],
-        "custody": "ANYONE"
+        ]
+    },
+    "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288": {
+        "file_name": null,
+        "name": "--clvm-list_of_nil",
+        "puzzle_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
+        "bytecode": "0xff01ff8080",
+        "bytecode_disassembled": "(q ())",
+        "clvm": "(mod args (q ()))",
+        "sources": [
+            {
+                "name": "--slot_machine-actions-catalog-register",
+                "source": "slot_machine",
+                "repo": "https://github.com/Yakuhito/slot-machine.git",
+                "commit": "931774982b761d851553d5e9a41c01981ad0e6a2",
+                "path": "puzzles/actions/catalog/register.clsp",
+                "language": "chialisp",
+                "compiled_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288"
+            },
+            {
+                "name": "--chia_blockchain-lock.inner.puzzle",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "45e5cb937b426c13bd862051c6dd589bbad95302",
+                "path": "src/wallet/puzzles/lock.inner.puzzle.clvm",
+                "language": "chialisp",
+                "compiled_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
+                "committed_hex_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
+                "compiled": "src/wallet/puzzles/lock.inner.puzzle.clvm.hex"
+            },
+            {
+                "name": "--chia_blockchain-lock.inner.puzzle",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "f2b577dda1affd6f33cbbdedcbaf3433fee83ada",
+                "path": "chia/wallet/puzzles/lock.inner.puzzle.clvm",
+                "language": "chialisp",
+                "compiled_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
+                "committed_hex_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
+                "compiled": "chia/wallet/puzzles/lock.inner.puzzle.clvm.hex"
+            },
+            {
+                "name": "--clvm-list_of_nil",
+                "source": "clvm",
+                "hardcoded": true
+            }
+        ]
+    },
+    "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a": {
+        "file_name": null,
+        "name": "--clvm-nil",
+        "puzzle_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+        "bytecode": "0x80",
+        "bytecode_disassembled": "()",
+        "clvm": "(mod args ())",
+        "sources": [
+            {
+                "name": "--chia_gaming-krunk_include",
+                "source": "chia_gaming",
+                "repo": "https://github.com/Chia-Network/chia-gaming.git",
+                "commit": "aa06aec7b2ec00c4f195cf49b1da4b320afd997b",
+                "path": "krunk_include.clsp",
+                "language": "chialisp-23",
+                "compiled_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+            },
+            {
+                "name": "--chia_gaming-calpoker_include",
+                "source": "chia_gaming",
+                "repo": "https://github.com/Chia-Network/chia-gaming.git",
+                "commit": "917c693bc92a97f50f7af84054f40d5fbd6adc36",
+                "path": "calpoker_include.clsp",
+                "language": "chialisp-23",
+                "compiled_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+            },
+            {
+                "name": "--chia_gaming-spacepoker_include",
+                "source": "chia_gaming",
+                "repo": "https://github.com/Chia-Network/chia-gaming.git",
+                "commit": "72405392615c4fc9d8f7897712a465fa0a942e75",
+                "path": "spacepoker_include.clsp",
+                "language": "chialisp-23",
+                "compiled_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+            },
+            {
+                "name": "--clvm-nil",
+                "source": "clvm",
+                "hardcoded": true
+            }
+        ]
+    },
+    "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065": {
+        "file_name": null,
+        "name": "--clvm-run_self",
+        "puzzle_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065",
+        "bytecode": "0xff02ff02ffff04ff02ff808080",
+        "bytecode_disassembled": "(a 2 (c 2 ()))",
+        "clvm": "(mod (PROGRAM) (a PROGRAM (list PROGRAM)))",
+        "sources": [
+            {
+                "name": "--warp-bridge_sender",
+                "source": "warp",
+                "repo": "https://github.com/warpdotgreen/cli.git",
+                "commit": "3b7b9ef012f391317ccdc300a19bd6574f56039f",
+                "path": "puzzles/bridge_sender.clsp",
+                "language": "chialisp",
+                "compiled_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065"
+            },
+            {
+                "name": "--warp-wrapped_assets-cat_minter",
+                "source": "warp",
+                "repo": "https://github.com/warpdotgreen/cli.git",
+                "commit": "dc631cecb5bec4a7c1783c6b502f11d7e6fd5bd4",
+                "path": "puzzles/cat_minter.clsp",
+                "language": "chialisp",
+                "compiled_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065"
+            },
+            {
+                "name": "--chia_blockchain-nft_v1_innerpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "571e66749db923d405a42dc5b6155e94b5651420",
+                "path": "chia/wallet/puzzles/nft_v1_innerpuz.clvm",
+                "language": "chialisp",
+                "compiled_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065"
+            },
+            {
+                "name": "--clvm-run_self",
+                "source": "clvm",
+                "hardcoded": true
+            }
+        ]
     },
     "57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9": {
         "file_name": null,
@@ -23,7 +217,8 @@
         "clvm": "(mod (first second third) third)",
         "sources": [
             {
-                "project": "clvm",
+                "name": "--clvm-third_argument",
+                "source": "clvm",
                 "hardcoded": true
             }
         ]

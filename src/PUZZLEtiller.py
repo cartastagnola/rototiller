@@ -149,10 +149,11 @@ def code_fingerprint_name(fingerprint: str):
 
 
 # --- Classification of a layer combination ------------------------------------------
-# Family, puzzle type, custody and project come from fields on the base puzzles of
-# catalog/puzzles.json (family on the family layers, puzzle_type on the purpose layers,
+# EXPLORING: classification (internal/classification.md)
+# Family, puzzle type, custody and project come from fields set by hand on the base puzzles
+# (catalog/puzzle_hand_fields.json, merged into the catalog: family on the family layers, puzzle_type on the purpose layers,
 # custody on the p2 puzzles, inner_arg on the layers that wrap an inner puzzle, project where
-# the sources give no single one), read by hash; an entry of layered_puzzles.json can
+# the sources give no single one), read by hash; an entry of layered_puzzle_hand_fields.json can
 # override them. The names, types and families are for people: no code decides from them.
 
 HELD_CUSTODIES = ('KEY', 'KEYS', 'OFFER', 'SINGLETON', 'ANYONE')  # someone holds the coin
@@ -299,18 +300,20 @@ def walk_custody(puzzle: PyProgram):
 
 
 def source_projects(puzzle_hash: str) -> set:
-    """The project ids of a base puzzle: its project field, else the projects of its sources"""
+    """The project ids of a base puzzle: its project field (set by hand), else the projects of
+    its sources (the projects of puzzle_types.json group sources; a source not listed is its own
+    project)"""
     entry = CONF.KNOWN_PUZZLES.get(puzzle_hash, {})
     if entry.get('project'):
         return {entry['project']}
     project_of = {source: project for project, p in CONF.PUZZLE_TYPES.get('projects', {}).items()
                   for source in p.get('sources', [])}
-    return {project_of.get(source.get('project'), source.get('project')) for source in entry.get('sources', [])}
+    return {project_of.get(source.get('source'), source.get('source')) for source in entry.get('sources', [])}
 
 
 def known_projects() -> list:
     """Every project id of the catalog: the projects of puzzle_types.json and the projects of
-    the sources and of the project fields of catalog/puzzles.json"""
+    the sources and of the project fields set by hand (catalog/puzzle_hand_fields.json)"""
     projects = set(CONF.PUZZLE_TYPES.get('projects', {}))
     for puzzle_hash in CONF.KNOWN_PUZZLES:
         projects |= source_projects(puzzle_hash)
@@ -380,9 +383,9 @@ def new_value_id(field: str, label: str) -> str:
 
 
 def value_uses(field: str, value: str) -> int:
-    """How many entries of the catalog files name the value: the hand fields of
-    catalog/puzzles.json (for a project, also the sources it groups), the overrides of
-    catalog/layered_puzzles.json"""
+    """How many entries of the catalog files name the value: the hand fields
+    (catalog/puzzle_hand_fields.json; for a project, also the sources it groups), the overrides
+    of catalog/layered_puzzle_hand_fields.json"""
     n = sum(1 for e in CONF.KNOWN_LAYERED_PUZZLES.values() if e.get(field) == value)
     for e in CONF.KNOWN_PUZZLES.values():
         if e.get(field) == value:
@@ -481,14 +484,14 @@ def layer_hashes(layered_puzzle_fingerprint: str) -> list:
 
 
 def all_layers_known(layered_puzzle_fingerprint: str) -> bool:
-    """Every layer is in catalog/puzzles.json; quoted conditions count as known, the shape
+    """Every layer is in catalog/puzzles/; quoted conditions count as known, the shape
     fingerprint of other code not curried does not"""
     return all(h in CONF.KNOWN_PUZZLES or h == QUOTED_CONDITIONS_FINGERPRINT
                for h in layer_hashes(layered_puzzle_fingerprint))
 
 
 def unknown_layer_hashes(layered_puzzle_fingerprint: str) -> list:
-    """The layers not in catalog/puzzles.json that an entry of the catalog could name: mod
+    """The layers not in catalog/puzzles/ that an entry of the catalog could name: mod
     hashes, not the fingerprints of code that is not curried (quoted_conditions, shape_...)"""
     return [h for h in layer_hashes(layered_puzzle_fingerprint)
             if h not in CONF.KNOWN_PUZZLES and h != QUOTED_CONDITIONS_FINGERPRINT
@@ -497,7 +500,7 @@ def unknown_layer_hashes(layered_puzzle_fingerprint: str) -> list:
 
 def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = None, overrides: bool = True) -> dict:
     """name, family, puzzle_type, custody, project of a layer combination, each value with
-    its origin: 'set' (layered_puzzles.json), 'layer N', 'walk', 'guessed', 'held', ...
+    its origin: 'set' (layered_puzzle_hand_fields.json), 'layer N', 'walk', 'guessed', 'held', ...
     puzzle: a puzzle reveal with this fingerprint, for the custody (cached per fingerprint).
     overrides=False: what the layers give, without the entry's overrides."""
     entry = (CONF.KNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint) or {}) if overrides else {}
@@ -584,18 +587,28 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
     return out
 
 
+LABEL_SEPARATOR = ' '  # between the parts of a label made from the classification: XCH singleton
+PROJECT_SEPARATOR = '/'  # after the project in front of a label: project ids hold '_', never '/'
+
+
 def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
-    """The name of a combination, or a label made from its classification"""
+    """The name of a combination, or a label made from its classification: type and custody
+    (XCH singleton), with the project in front for a coin held for an app (tibet/XCH singleton:
+    a TibetSwap reserve), or project and first known layer (circuit/atom_announcer)"""
     if c.get('name'):
         return c['name']
     puzzle_type, custody = value_label('puzzle_type', c['puzzle_type'][0]), value_label('custody', c['custody'][0])
     if puzzle_type:
-        return f"{puzzle_type} ({custody})" if custody else puzzle_type
+        label = LABEL_SEPARATOR.join(p for p in (puzzle_type, custody) if p)
+        project = c['project'][0]
+        if (c['puzzle_type'][1] == 'held' and project and project != 'unknown'
+                and all(project_role(p) != 'base' for p in project.split(' + '))):
+            label = f"{project_label(project)}{PROJECT_SEPARATOR}{label}"
+        return label
     inside = layer_hashes(layered_puzzle_fingerprint)[1 if c['family'][1] == 'layer 1' else 0:]
-    core = next((CONF.KNOWN_PUZZLES[h]['name'].lstrip('-').split('-')[-1] for h in inside
-                 if h in CONF.KNOWN_PUZZLES), None)
+    core = next((catalog_short_name(h, LABEL_SEPARATOR) for h in inside if h in CONF.KNOWN_PUZZLES), None)
     if core:
-        return f"{project_label(c['project'][0])}: {core}"
+        return f"{project_label(c['project'][0])}{PROJECT_SEPARATOR}{core}"
     # nothing known inside: the name it has in puzzle_harvesting/, if any
     return CONF.UNKNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint, {}).get('name')
 
@@ -618,7 +631,7 @@ def compare_to_known_puzzles(puzzle_hash):
 
 
 # --- catalog files edited by hand ---------------------------------------------
-# layered_puzzles.json and puzzle_types.json are in the repo and can be edited by hand
+# layered_puzzle_hand_fields.json and puzzle_types.json are in the repo and can be edited by hand
 # while roto runs: a change on disk is reloaded (reload_catalog_files), and a save reads
 # the file from disk and changes only its own entry (update_catalog_file), so nothing
 # written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
@@ -748,7 +761,7 @@ def save_layered_puzzle(layered_puzzle_fingerprint: str, sub_hashes: list, sub_n
     """Save a layer combination with an unknown layer in puzzle_harvesting/layered_puzzles.json,
     named unknown_layered_NN, and return its name. A combination whose layers are all known is
     not saved: its classification comes from its layers (classify_fingerprint).
-    The catalog (catalog/layered_puzzles.json) is written only when the user saves a name."""
+    The catalog (catalog/layered_puzzle_hand_fields.json) is written only when the user saves a name."""
     with CONF.UNKNOWN_LAYERED_PUZZLES_LOCK:
         target = CONF.UNKNOWN_LAYERED_PUZZLES
         if layered_puzzle_fingerprint in target:
@@ -1138,7 +1151,7 @@ def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None
 
     puzzle_hash = puzzle.get_tree_hash().hex()
     puzzle_name = compare_to_known_puzzles(puzzle_hash)
-    # the walk depends only on the shared catalog (catalog/puzzles.json), not on the local
+    # the walk depends only on the shared catalog (catalog/puzzles/), not on the local
     # puzzle_harvesting/puzzles.json, or the same puzzle would get a different fingerprint on every machine
     puzzle_is_known = puzzle_hash in CONF.KNOWN_PUZZLES
 
@@ -1297,6 +1310,19 @@ def parse_tree_fingerprint(text: str):
                 j += 1  # ','
         return (label, children), j
     return node(0)[0]
+
+
+def catalog_short_name(puzzle_hash: str, separator: str = None) -> str:
+    """The short name of a catalog puzzle (the last part of its name), with the date of its build
+    when it is an old one of its lineage: 'slot', 'slot (2025-07-26)', or with a separator
+    'slot 2025-07-26'. A lineage is one file of a source followed through its history, its
+    builds share the name (catalog field "build")"""
+    entry = CONF.KNOWN_PUZZLES[puzzle_hash]
+    name = entry['name'].lstrip('-').split('-')[-1]
+    build = entry.get('build')
+    if build and not build.get('current', True):
+        return f"{name}{separator}{build['date']}" if separator else f"{name} ({build['date']})"
+    return name
 
 
 def label_name(label: str) -> str:
@@ -1587,8 +1613,8 @@ def get_type_unspent_coin(coin_record: TYPES.CoinRecordRoto):
 
 
 def layered_puzzle_status(layered_puzzle_fingerprint: str) -> TYPES.PuzzleStatus:
-    """VERIFIED if a person saved the combination in catalog/layered_puzzles.json, RECOGNIZED
-    if every layer is in catalog/puzzles.json (the classification comes from the layers),
+    """VERIFIED if a person saved the combination in catalog/layered_puzzle_hand_fields.json, RECOGNIZED
+    if every layer is in catalog/puzzles/ (the classification comes from the layers),
     UNKNOWN otherwise"""
     if layered_puzzle_fingerprint in CONF.KNOWN_LAYERED_PUZZLES:
         return TYPES.PuzzleStatus.VERIFIED
@@ -1767,454 +1793,3 @@ def format_chia_lisp_level(lisp_code, max_depth_level):
         i += 1
 
     return "\n".join(formatted_lines)
-
-
-if __name__ == "__main__":
-
-    print("get transactions_generator")
-
-    a = call_rpc_node("get_block_record_by_height", height=7942939)  # 7942939
-    print(a)
-    print(a['header_hash'])
-    ha = a['header_hash']
-
-    full_block = call_rpc_node("get_block", header_hash=ha)
-   # print(full_block)
-   # print(full_block['transactions_generator'])
-    tg = full_block['transactions_generator']
-
-    program: PyProgram = PyProgram.fromhex(tg)
-    for n, i in enumerate(program.as_iter()):
-        pass
-        #print()
-        #print(i)
-
-    #print("list len", program.list_len())
-    from clvm_tools.binutils import assemble, disassemble
-
-    # clvm = disassemble(program)
-    # print(clvm)
-
-    # a = format_chia_lisp_level(clvm, 4)
-    # print(a)
-
-    # with open('block.lisp', 'w') as f:
-    #     f.write(str(a))
-
-
-    #args = list(args.as_iter())
-    #if len(args) > 1:  # recurse if arguments exist
-
-    import hashlib
-    coin_id = bytes.fromhex("50dde439417b4811f6fe8c18212deac0bf3e900ebc3dca88c6e2634e838a2e56")
-    message = bytes.fromhex("69421f4c6f23788226fffa27b005edfa69c3afa332cee5b05df2b0c7e33b835f")
-    print(coin_id)
-    print(message)
-    # print(message.decode('utf-8'))
-
-    hash = hashlib.sha256(coin_id + message)
-    print(hash)
-    hash_dig = hash.digest()
-    print(hash_dig.hex())
-
-
-
-
-    print(get_opcode_name(60))
-    print(get_opcode_name(61))
-    print(get_opcode_name(62))
-
-    def print_out_puz(sp):
-        print('puzzle reveal')
-        puz_rev = sp['coin_spends'][0]['puzzle_reveal']
-        program_hex = bytes.fromhex(puz_rev)
-        program_rev = PyProgram.from_bytes(program_hex)
-        print(disassemble(program_rev))
-
-        print()
-        print('solution')
-        puz_rev = sp['coin_spends'][0]['solution']
-        program_hex = bytes.fromhex(puz_rev)
-        program = PyProgram.from_bytes(program_hex)
-        print(disassemble(program))
-        print()
-        print()
-
-        return program_rev
-
-    with open('./tests/sb_XCH_tx.json', 'r') as f:
-        sp = json.load(f)
-
-    print('xch transaction')
-    print()
-    #print_out_puz(sp)
-
-    print()
-    print()
-    print(sp)
-    sp['coin_spends'][0]['puzzle_reveal'] = '0x' + sp['coin_spends'][0]['puzzle_reveal']
-    sp['coin_spends'][0]['solution'] = '0x' + sp['coin_spends'][0]['solution']
-    #sp['coin_spends'][0]['coin']['amount'] = hex(val)
-
-
-    sp = SpendBundle.from_json_dict(sp)
-    #sp = SpendBundle(sp)
-    #debug_spend_bundle(sp)
-
-    with open('./tests/sb_SBX-XCH_swap.json', 'r') as f:
-        sp = json.load(f)
-
-    print()
-    print()
-    print()
-    print()
-    print()
-    print()
-    print('swap transaction')
-    sp = SpendBundle.from_json_dict(sp)
-    #debug_spend_bundle(sp)
-
-
-
-    with open('./tests/sb_SBX_tx.json', 'r') as f:
-        sp = json.load(f)
-
-    print('sbx transaction')
-    print()
-    program_sbx: PyProgram = print_out_puz(sp)
-    print()
-    print("SBX DUMP")
-    print()
-    #uncurry_dump(program_sbx)
-
-    with open('./tests/sb_DBX_tx.json', 'r') as f:
-        sp = json.load(f)
-
-    print('dbx transaction')
-    print()
-    #print_out_puz(sp)
-
-
-    with open('./tests/sb_SBX-XCH_swap.json', 'r') as f:
-        sp = json.load(f)
-
-    print('swap transaction')
-    print()
-    #print_out_puz(sp)
-
-
-    with open('./tests/sb_NFT_tx.json', 'r') as f:
-        sp = json.load(f)
-
-    print('NFT transaction')
-    print()
-    program_nft: PyProgram = print_out_puz(sp)
-
-    from chia.wallet.uncurried_puzzle import UncurriedPuzzle
-
-    def LOTO_uncurry_dump(puzzle: PyProgram, prefix: str = "", layer: int = 0) -> None:
-        mod, curried_args = puzzle.uncurry()
-
-        if mod != puzzle:
-            # If it's the very first call, print the header
-            if layer == 0:
-                print(f"{prefix}- <curried puzzle>")
-                prefix += "  "
-
-            print(f"{prefix}- Layer {layer + 1}:")
-            print(f"{prefix}  - Mod hash: {mod.get_tree_hash().hex()}")
-            print(f"{prefix}  - puz name; {compare_to_known_puzzles(mod.get_tree_hash().hex())} ehm")
-
-            # Recursively dump arguments
-            for arg in curried_args.as_iter():
-                LOTO_uncurry_dump(arg, prefix=f"{prefix}  ", layer=0)  # Reset layer for args
-
-            # Uncurry the mod further if possible
-            mod2, curried_args2 = mod.uncurry()
-            if mod2 != mod:
-                LOTO_uncurry_dump(mod, prefix, layer + 1)
-        else:
-            # Base case: nothing left to uncurry
-            print(f"{prefix}- {bu_disassemble(puzzle)}")
-
-
-    def uncurry_to_dict(puzzle: PyProgram, layer: int = 0) -> dict:
-        mod, curried_args = puzzle.uncurry()
-
-        # Base structure for this node
-        node = {
-            "layer": layer + 1,
-            "is_curried": mod != puzzle,
-            "hash": mod.get_tree_hash().hex() if mod != puzzle else None,
-            "puzz_name": compare_to_known_puzzles(mod.get_tree_hash().hex()) if mod != puzzle else None,
-            "disassembly": bu_disassemble(puzzle) if mod == puzzle else None,
-            "args": []
-        }
-
-        if mod != puzzle:
-            # Recursively capture arguments
-            for arg in curried_args.as_iter():
-                node["args"].append(uncurry_to_dict(arg, layer=0))
-
-            # Check if the mod itself can be uncurried further
-            mod2, curried_args2 = mod.uncurry()
-            if mod2 != mod:
-                # We nest the next "layer" of the mod
-                node["inner_mod"] = uncurry_to_dict(mod, layer + 1)
-
-        return node
-
-    def dict_to_array_puzz(dic, puzz_arr = []):
-        is_curried = dic['is_curried']
-        name = compare_to_known_puzzles(dic['hash'])
-
-        if is_curried:
-
-            print("the hame ", name)
-
-
-
-    print()
-    print("NFT DUMP")
-    print()
-    LOTO_uncurry_dump(program_nft, 'DOMO')
-    print("mmmmmmmmmmmmmmmmmmmmmmm")
-    n = uncurry_to_dict(program_nft)
-    print()
-    UTILS.print_json(n)
-    print()
-    print(dict_to_array_puzz(n))
-
-    print("barbizza")
-
-    appay = []
-    uncurry_to_array(program_nft, 0, appay)
-    print(f"len appay : {len(appay)} and type {type(appay)}")
-    print(f"len appay[9] : {len(appay[0])} and tryep: {type(appay[0])}")
-    print()
-    print()
-
-    for i in appay:
-        print()
-        UTILS.print_json(i)
-
-    print("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-    print("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-    print("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-    print("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-    print("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-
-    import src.RPCtiller as RPC
-    coin_name = 'f3ceda7ee09ccee1f34ea423571de06be9d155c50bd8c66ba35fc7ca24f7259a'
-    spent_height = 7302401
-    out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=coin_name, height=spent_height)
-    print(out)
-    program_ach = PyProgram.fromhex(out['puzzle_reveal'])
-
-    #uncurry_dump(program_ach)
-    LOTO_uncurry_dump(program_ach)
-
-    exit()
-
-
-
-    def ROTO_recursive_uncurry_dump(puzzle: PyProgram, layer: int, prefix: str, uncurried_already: UncurriedPuzzle) -> None:
-        if uncurried_already is not None:
-            mod = uncurried_already.mod
-            curried_args = uncurried_already.args
-        else:
-            mod, curried_args = puzzle.uncurry()
-
-        if mod != puzzle:
-            print(f"{prefix}- Layer {layer}:")
-            print(f"{prefix}  - Mod hash: {mod.get_tree_hash().hex()}")
-            for arg in curried_args.as_iter():
-                uncurry_dump(arg, prefix=f"{prefix}  ")
-            mod2, curried_args2 = mod.uncurry()
-            if mod2 != mod:
-                ROTO_recursive_uncurry_dump(mod, layer + 1, prefix, UncurriedPuzzle(mod2, curried_args2))
-        else:
-            print(f"{prefix}- {bu_disassemble(puzzle)}")
-
-
-    def uncurry_dump(puzzle: PyProgram, prefix: str = "") -> None:
-        mod, curried_args = puzzle.uncurry()
-        if mod != puzzle:
-            print(f"{prefix}- <curried puzzle>")
-            prefix = f"{prefix}  "
-
-        ROTO_recursive_uncurry_dump(puzzle, 1, prefix, UncurriedPuzzle(mod, curried_args))
-
-
-    exit()
-
-
-    from chia.util.bech32m import encode_puzzle_hash, decode_puzzle_hash
-    import pathlib
-
-
-    from clvm_tools.clvmc import compile_clvm as compile_clvm_py
-    compile_clvm = compile_clvm_py
-#from clvm_tools_rs import compile_clvm
-
-    def load_clvm_from_file(clvm_path, search_paths=[]):
-
-        full_path = pathlib.Path(clvm_path)
-        parent_path = full_path.parent
-        filename = full_path.name
-        hex_filename = f"{filename}.hex"
-        clvm_path = parent_path / hex_filename  # is the clvm the hex version of the clsp?
-        print(parent_path)
-        print(full_path)
-        print(filename)
-        print(hex_filename)
-
-        # compile the clvm
-        out = compile_clvm(
-                full_path,
-                clvm_path,
-                search_paths=[parent_path, pathlib.Path.cwd().joinpath("include"), *search_paths],
-            )
-
-        # load the clvm
-        with open(clvm_path, 'r', encoding='utf-8') as file:
-            clvm_hex = file.read()
-            clvm_blob = bytes.fromhex(clvm_hex)
-
-        return SerializedProgram.from_bytes(clvm_blob)
-
-    def calc_puz(clvm_path):
-        clvmP = load_clvm_from_file(clvm_path)
-        print("clvm loaded")
-        puzzle_raw = clvmP.to_program()
-        puzzle_hash = clvmP.get_tree_hash()
-        puzzle_add = encode_puzzle_hash(puzzle_hash, prefix='txch')
-        print("puzzle raw")
-        print(puzzle_raw)
-        print()
-        print("puzzle_clvm")
-        print(disassemble(puzzle_raw))
-        print("puzzle_hash")
-        print(puzzle_hash)
-        print("address")
-        print(puzzle_add)
-        return puzzle_raw, puzzle_hash, puzzle_add
-
-
-    print("eval CAT2 puzzle")
-    calc_puz("./tests/puzzles/cat_v2.clvm")
-
-    print("eval tail puzzle")
-    calc_puz("./tests/puzzles/delegated_tail.clvm")
-
-    print("end")
-
-    print("uncurry")
-    print("uncurry CAT")
-
-    print(type(program_sbx))
-    print(program_sbx)
-    print()
-    print('level 1')
-    args: PyProgram = None
-
-    uncurry_sbx_l1, args = program_sbx.uncurry()
-    print(uncurry_sbx_l1)
-    print(disassemble(uncurry_sbx_l1))
-    last_el = None
-    for n, i in enumerate(args.as_iter()):
-        print(n)
-        print(i)
-        print(disassemble(i))
-        last_el = i
-
-    print()
-    print('level 2')
-    uncurry_sbx_l2, args = last_el.uncurry()
-    print(uncurry_sbx_l2)
-    print(disassemble(uncurry_sbx_l2))
-    for n, i in enumerate(args.as_iter()):
-        print(n)
-        print(i)
-        print(disassemble(i))
-
-    print()
-    print('uncurry NFT')
-    print('uncurry NFT')
-    print('uncurry NFT')
-    print('uncurry NFT')
-    print()
-    print(program_nft)
-
-    print(disassemble(program_nft))
-    print()
-    uncurry_nft, args = program_nft.uncurry()
-    print("lev1 uncurried")
-    print(uncurry_nft)
-    print(f" first hash; {uncurry_nft.get_tree_hash()}")
-    print(disassemble(uncurry_nft))
-    last_el = None
-    for n, i in enumerate(args.as_iter()):
-        print(n)
-        print(i)
-        print(disassemble(i))
-        last_el = i
-
-    uncurry_nft, args = last_el.uncurry()
-    print()
-    print("lev2 uncurried")
-    print(uncurry_nft)
-    print(f" second hash; {uncurry_nft.get_tree_hash()}")
-    print(disassemble(uncurry_nft))
-    for n, i in enumerate(args.as_iter()):
-        print(n)
-        print(i)
-        print(disassemble(i))
-
-    def uncurry_coin(prog):
-        uncurry_nft, args = prog.uncurry()
-        last_el = None
-        for n, i in enumerate(args.as_iter()):
-            print(f"{n} - {i}")
-            print(disassemble(i))
-            print()
-            last_el = i
-        return last_el
-
-
-
-
-    hashes = unroll_coin_puzzle(program_nft)
-    print(hashes)
-
-
-    for h in hashes:
-        print(compare_to_known_puzzles(h))
-
-
-
-
-
-
-
-    from chia._tests.util.get_name_puzzle_conditions import get_name_puzzle_conditions
-    from chia.consensus.cost_calculator import NPCResult
-    from chia.consensus.default_constants import DEFAULT_CONSTANTS
-    from chia.types.blockchain_format.program import INFINITE_COST
-
-    puz_rev = sp['coin_spends'][0]['solution']
-    program_hex = bytes.fromhex(puz_rev[2:])
-    program = PyProgram.from_bytes(program_hex)
-
-    npc_result: NPCResult = get_name_puzzle_conditions(
-        program,
-        INFINITE_COST,
-        height=DEFAULT_CONSTANTS.SOFT_FORK6_HEIGHT,  # so that all opcodes are available
-        mempool_mode=True,
-        constants=DEFAULT_CONSTANTS,
-    )
-
-    print("npc")
-    print(npc_result)
-
-

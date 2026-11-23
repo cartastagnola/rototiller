@@ -2,13 +2,13 @@
 (page.html with the rows in it), a page to open from disk, no server.
 Run from the repo root: .venv/bin/python resources/puzzles/chain_scan/review/build.py resources/puzzles/chain_scan/review
 (after export.py: it reads all_puzzles.json)"""
-import json, collections, re, hashlib, sys
+import json, collections, re, hashlib, sys, pathlib
 R = sys.argv[1]
 ps = json.load(open('resources/puzzles/chain_scan/all_puzzles.json'))
 lay = [p for p in ps if p['kind'] == '2+ layers']
 # counted on the 2+ layer puzzles only, so their variant groups (and row ids) stay the same
 nkeys = collections.Counter(l for p in lay for l in set(p['layers']))
-# puzzles with 1 layer get a row too: a name in layered_puzzles.json puts the ones of a project
+# puzzles with 1 layer get a row too: a name in layered_puzzle_hand_fields.json puts the ones of a project
 # under its tag
 lay += [p for p in ps if p['kind'] == '1 layer']
 # proposals for the 1-layer puzzles of the catalog: layer name -> (tag, what it does, guessed, family
@@ -20,7 +20,6 @@ ONE_LAYER = {
     '--cni-nft_puzzles-create_nft_launcher_from_did': ('NFT_V1', 'creates a launcher from a DID', False, 'UNKNOWN'),
     '--cni-settlement_payments': ('OFFER', 'settlement payments', False, 'UNKNOWN'),
     '--tibet-p2_singleton_flashloan': ('TIBET_SWAP', 'XCH reserve (p2 singleton flashloan)', False, 'UNKNOWN'),
-    '--tibet_v1_beta-p2_singleton_flashloan': ('TIBET_SWAP', 'XCH reserve v1 beta', False, 'UNKNOWN'),
     '--cni-p2_delegated_conditions': ('CHIA', 'delegated conditions (p2_delegated_conditions)', False, 'UNKNOWN'),
     '--cni-p2_delegated_puzzle': ('CHIA', 'delegated puzzle (p2_delegated_puzzle)', False, 'UNKNOWN'),
     '--cni-p2_1_of_n': ('CHIA', 'one of n puzzles (p2_1_of_n)', False, 'UNKNOWN'),
@@ -29,7 +28,7 @@ ONE_LAYER = {
     '--clvm-identity': ('CHIA', 'identity (anyone can spend)', False, 'UNKNOWN'),
     '--chip_0037-p2_eip712_message': ('CHIA', 'EIP-712 signed message (CHIP-37)', True, 'UNKNOWN'),
     '--cni-cat_puzzles-cat_v2': ('CAT_V2', 'inner puzzle not curried', False, 'CAT'),
-    '--chia_blockchain_cat_v1-cat': ('CAT_V1', 'inner puzzle not curried', False, 'CAT'),
+    '--cni-cat_puzzles-cat_v1': ('CAT_V1', 'inner puzzle not curried', False, 'CAT'),
     '--cni-singleton_top_layer_v1_1': ('SINGLETON', 'inner puzzle not curried', False, 'SINGLETON'),
     '--cni-singleton_top_layer': ('SINGLETON', 'v1.0, inner puzzle not curried', False, 'SINGLETON'),
     '--cni-p2_singleton': ('SINGLETON', 'pay to singleton (p2_singleton)', False, 'UNKNOWN'),
@@ -42,9 +41,8 @@ ONE_LAYER = {
     '--warp-wrapped_assets-cat_burner': ('WARP_GREEN', 'wrapped asset CAT burner', False, 'UNKNOWN'),
     '--slot_machine_rue-singleton-p2_delegated_by_singleton': ('SLOT_MACHINE', 'pay to singleton, delegated', True, 'UNKNOWN'),
     '--cni-mips_puzzles-member_puzzles-bls_member': ('VAULT', 'BLS key member', True, 'UNKNOWN'),
-    '--chia_gaming-unroll_puzzle_state_channel_unrolling_v1': ('CHIA_GAMING', 'channel unroll v1 (2025)', False, 'UNKNOWN'),
     '--chia_gaming-clsp-unroll-unroll_puzzle_state_channel_unrolling': ('CHIA_GAMING', 'channel unroll', False, 'UNKNOWN'),
-    '--forge_v16-forge_reserve_launcher': ('FORGE', 'reserve launcher', False, 'UNKNOWN'),
+    '--forge-v16-puzzles-forge_reserve_launcher': ('FORGE', 'reserve launcher', False, 'UNKNOWN'),
     '--circuit-circuit_puzzles-statutes_launcher': ('CIRCUIT', 'statutes launcher', False, 'UNKNOWN'),
 }
 # --- the local review page: one row per variant group, in three tabs ---
@@ -52,8 +50,10 @@ ONE_LAYER = {
 # fill: some fields are known, fill in the others
 # unknown: nothing of a project is known, research or skip
 puzzle_types = json.load(open('resources/puzzles/catalog/puzzle_types.json'))
-# the first proposals (names.json, by row id): only "what it does", the tag is left empty for now
-names = json.load(open(f'{R}/names.json'))
+# proposals by row id (names.json): only "what it does", the tag is left empty for now. Optional:
+# the first ones were deleted with the old review (2026-11-23)
+names_path = pathlib.Path(R) / 'names.json'
+names = json.load(open(names_path)) if names_path.exists() else {}
 FIELDS = ('family', 'puzzle_type', 'custody', 'project')
 groups = collections.defaultdict(list)
 for p in lay:
@@ -133,7 +133,9 @@ vocab = dict(family=list(puzzle_types['families']), puzzle_type=list(puzzle_type
              projects=puzzle_types['projects'], project_roles=puzzle_types.get('project_roles', {}),
 )
 # for the code overlay: the source of each catalog layer of the rows (layer name -> where, code)
-catalog = {v['name']: v for v in json.load(open('resources/puzzles/catalog/puzzles.json')).values()}
+# (the catalog is one <project>.json per project: CONFtiller.load_known_puzzles)
+catalog = {v['name']: v for path in sorted(pathlib.Path('resources/puzzles/catalog/puzzles').glob('*.json'))
+           for v in json.load(open(path)).values()}
 code = {}
 for it in items:
     for l in it['code_layers']:

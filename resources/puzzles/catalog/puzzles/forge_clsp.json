@@ -3,16 +3,25 @@
         "file_name": "forge_lp_melt_inner_FORGE.clsp",
         "name": "--forge_clsp-forge_lp_melt_inner_FORGE",
         "puzzle_hash": "8b5b948a4c0e713bcb0b28ddb85cc1609d799b40c6fb65b2372de96976ad277a",
+        "build": {
+            "date": "2026-09-10",
+            "commit": "f8fbcaab85dea9283565dc29d8abaacbf154b5e9",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
         "bytecode": "0xff04ffff04ffff0133ffff04ff80ffff04ffff01818fffff04ff02ffff04ff05ff808080808080ff8080",
         "bytecode_disassembled": "(c (c (q . 51) (c () (c (q . -113) (c 2 (c 5 ()))))) ())",
         "clvm": "; Forge LP melt inner. Testnet research only; unaudited.\n;\n; The CAT inner puzzle that a burning LP coin must wrap. Its whole purpose is to\n; have exactly one behavior, so that binding a coin to this puzzle hash is proof\n; the coin's entire amount is destroyed.\n;\n; The pool derives the burning coin's id as\n;   sha256(parent + cat_puzzle_hash(lp_asset_id, THIS_HASH) + burn)\n; and asserts an announcement from it. Because this puzzle emits the -113 melt\n; and nothing else -- no CREATE_COIN that could pay the amount onward, no branch,\n; no caller-supplied conditions -- a coin wrapping it cannot both satisfy the\n; pool and keep its LP. That is what makes a reserve release conditional on a\n; real supply reduction.\n;\n; `lp_action` is validated by the TAIL, and `lp_tail` is pinned by the CAT layer\n; (the coin's puzzle hash commits to the asset id, which is the TAIL's tree hash),\n; so neither can be swapped for something the pool did not authorize.\n;\n; Deliberately NOT parameterised: any extra argument is another thing a caller\n; could vary, and this puzzle's security comes from having nothing to vary.\n\n(mod (lp_tail lp_action)\n  ; The magic amount -113 tells the CAT layer to run the TAIL. With no other\n  ; CREATE_COIN in the output, the coin's full amount is melted.\n  (list (list 51 () -113 lp_tail lp_action))\n)\n",
         "sources": [
             {
-                "project": "forge_clsp",
+                "name": "--forge_clsp-forge_lp_melt_inner_FORGE",
+                "source": "forge_clsp",
                 "repo": "https://github.com/awizardxch/forge-puzzles.git",
-                "commit": "63c722ca0cfa190d012ed920d30807dbcb43ba25",
+                "commit": "f8fbcaab85dea9283565dc29d8abaacbf154b5e9",
                 "path": "contracts/forge_lp_melt_inner_FORGE.clsp",
-                "language": "chialisp"
+                "language": "chialisp",
+                "compiled_hash": "8b5b948a4c0e713bcb0b28ddb85cc1609d799b40c6fb65b2372de96976ad277a"
             }
         ]
     },
@@ -20,16 +29,61 @@
         "file_name": "forge_lp_mint_inner.clsp",
         "name": "--forge_clsp-v16-clsp-forge_lp_mint_inner",
         "puzzle_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6",
+        "build": {
+            "date": "2026-10-08",
+            "commit": "ba561e7072dfb3a8420d3932ffe736fd60a43b47",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
         "bytecode": "0xff04ffff04ffff0133ffff04ff02ffff04ff05ffff04ffff04ff02ff8080ff8080808080ffff04ffff04ffff0133ffff04ff80ffff04ffff01818fffff04ff0bffff04ff17ff808080808080ff808080",
         "bytecode_disassembled": "(c (c (q . 51) (c 2 (c 5 (c (c 2 ()) ())))) (c (c (q . 51) (c () (c (q . -113) (c 11 (c 23 ()))))) ()))",
         "clvm": "; Forge V11 LP mint inner. Testnet research only; unaudited.\n;\n; The CAT inner puzzle the LP genesis (\"eve\") coin must wrap on an add. The\n; pool derives the eve's id as sha256(parent + cat_puzzle_hash(lp_asset_id,\n; THIS_HASH) + 1) and sends its message to exactly that coin, so the only way\n; to satisfy the pool is to run this puzzle, whose only outputs are the minted\n; coin and the -113 mint.\n;\n; V11 CHANGE, and the only one: the minted coin carries a CHIP-0020 hint equal\n; to its own inner puzzle hash. V10 minted with a bare CREATE_COIN and on\n; 2026-09-04 that hid 49,879 LP from the wallet that owned it. The hint is not\n; a free field -- it is `settlement_hash` itself, so it is a function of the\n; holding rather than a statement about it, and nothing needs to assert it.\n;\n; `settlement_hash` and `amount` remain the depositor's choice: the pool\n; re-derives the canonical mint from its invariant and refuses any other\n; figure, and the TAIL checks the delta against the real CAT ring.\n\n(mod (settlement_hash amount lp_tail lp_action)\n  (list\n    (list 51 settlement_hash amount (list settlement_hash))\n    (list 51 () -113 lp_tail lp_action)\n  )\n)\n",
         "sources": [
             {
-                "project": "forge_clsp",
+                "name": "--forge_clsp-v13-clsp-forge_lp_mint_inner",
+                "source": "forge_clsp",
                 "repo": "https://github.com/awizardxch/forge-puzzles.git",
-                "commit": "63c722ca0cfa190d012ed920d30807dbcb43ba25",
+                "commit": "f8fbcaab85dea9283565dc29d8abaacbf154b5e9",
+                "path": "contracts/v11/clsp/forge_lp_mint_inner.clsp",
+                "language": "chialisp",
+                "compiled_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6"
+            },
+            {
+                "name": "--forge_clsp-v16-clsp-forge_lp_mint_inner",
+                "source": "forge_clsp",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "ba561e7072dfb3a8420d3932ffe736fd60a43b47",
                 "path": "contracts/v16/clsp/forge_lp_mint_inner.clsp",
-                "language": "chialisp"
+                "language": "chialisp",
+                "compiled_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6"
+            },
+            {
+                "name": "--forge_clsp-v18-clsp-forge_lp_mint_inner",
+                "source": "forge_clsp",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "1116b6009653cdee5f49b313daf195d2bcd82ea5",
+                "path": "contracts/v18/clsp/forge_lp_mint_inner.clsp",
+                "language": "chialisp",
+                "compiled_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6"
+            },
+            {
+                "name": "--forge_clsp-v19-clsp-forge_lp_mint_inner",
+                "source": "forge_clsp",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "72f9704ec9209faaaa54dad3826793c94741d32b",
+                "path": "contracts/v19/clsp/forge_lp_mint_inner.clsp",
+                "language": "chialisp",
+                "compiled_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6"
+            },
+            {
+                "name": "--forge_clsp-v20-clsp-forge_lp_mint_inner",
+                "source": "forge_clsp",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "07b8f46d98cff6fe848853272cac5a0c90dc42e8",
+                "path": "contracts/v20/clsp/forge_lp_mint_inner.clsp",
+                "language": "chialisp",
+                "compiled_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6"
             }
         ]
     }

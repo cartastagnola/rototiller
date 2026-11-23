@@ -8,12 +8,12 @@ Background jobs feed a catalog of the puzzles seen:
 
 A puzzle is identified by its layers: the mod hashes found uncurrying the puzzle reveal,
 joined with '|'. It is the layered puzzle fingerprint, the same one used in
-layered_puzzles.json. A puzzle that is not curried has no layers, it is grouped by its shape
+layered_puzzle_hand_fields.json. A puzzle that is not curried has no layers, it is grouped by its shape
 instead of its hash (see classify_puzzle), or every coin with different data in the code
 would be a new puzzle.
 
 Two lists:
-- known puzzles: layered_puzzles.json and puzzle_types.json in resources/puzzles/catalog.
+- known puzzles: layered_puzzle_hand_fields.json and puzzle_types.json in resources/puzzles/catalog.
   The names given by the user are saved there, the files are in the repo so the
   names can be shared on github and used by other apps. They can be edited by hand
   while roto runs: the changes are reloaded and roto never overwrites them.
@@ -636,12 +636,14 @@ OVERRIDE_FIELDS = ('family', 'puzzle_type', 'custody', 'project')
 
 def save_known_puzzle(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, sub_puzzle_names: list,
                       name: str, family: str = None, example_coin_id: str = None, tags: list = None,
-                      overrides: dict = None, puzzle: PyProgram = None):
-    """Save a name in catalog/layered_puzzles.json, and the overrides: family, puzzle_type,
+                      overrides: dict = None, puzzle: PyProgram = None, by: str = CONF.HAND_BY_PERSON):
+    """Save a name in catalog/layered_puzzle_hand_fields.json, and the overrides: family, puzzle_type,
     custody, project, each kept only when it is not the value the layers give (None removes
     it). Without overrides, family is the only one. An entry left with no name and no override
     is removed. Saving moves the entry out of puzzle_harvesting/layered_puzzles.json.
     tags: labels added by hand. puzzle: a puzzle reveal of the fingerprint, for the derived custody.
+    by: who wrote it (CONF.HAND_BY_PERSON, the default: roto's screens; or an AI's model id): a
+    person's save is also "checked" today, an AI's removes "checked" (nobody confirmed the change).
     The file is read from disk and only this entry changes, the edits made by hand stay.
     Raise ValueError if the file is not valid json."""
     changes = overrides if overrides is not None else {'family': family}
@@ -664,6 +666,11 @@ def save_known_puzzle(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, 
         overrides = {'name', 'family', 'puzzle_type', 'custody', 'project', 'tags'} & set(entry)
         if not overrides:
             return layered.pop(layered_puzzle_fingerprint, None) is not None
+        entry['by'] = by
+        if by == CONF.HAND_BY_PERSON:
+            entry['checked'] = time.strftime('%Y-%m-%d')
+        else:
+            entry.pop('checked', None)
         entry['sub_puzzle_hashes'] = sub_puzzle_hashes
         entry['sub_puzzle_names'] = sub_puzzle_names
         if example_coin_id:
@@ -838,12 +845,12 @@ class PuzzleCatalog:
                 self.reset_count += 1
 
     def set_name(self, layered_puzzle_fingerprint: str, name: str, family: str):
-        """Save the name and family in layered_puzzles.json, an empty name removes the puzzle"""
+        """Save the name and family in layered_puzzle_hand_fields.json, an empty name removes the puzzle"""
         self.set_classification(layered_puzzle_fingerprint, name, {'family': family})
 
     def set_classification(self, layered_puzzle_fingerprint: str, name: str, overrides: dict):
         """Save the name and the overrides (family, puzzle_type, custody, project; None: the
-        value the layers give) in layered_puzzles.json"""
+        value the layers give) in layered_puzzle_hand_fields.json"""
         with self.lock:
             entry = self.entries[layered_puzzle_fingerprint]
             sub_puzzle_hashes = list(entry.sub_puzzle_hashes)
@@ -1678,7 +1685,7 @@ def behaviour_custody_hint(layered_puzzle_fingerprint: str, custody: str) -> lis
 
 
 class CatalogFileWatcher:
-    """Reload layered_puzzles.json and puzzle_types.json when they are edited by hand"""
+    """Reload layered_puzzle_hand_fields.json and puzzle_types.json when they are edited by hand"""
 
     def __init__(self, catalog: PuzzleCatalog, delay: float):
         self.catalog = catalog

@@ -1,36 +1,57 @@
 {
-    "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085": {
-        "file_name": "p2_eip712_message.clsp",
-        "name": "--chip_0037-p2_eip712_message",
-        "puzzle_hash": "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085",
-        "bytecode": "0xff02ffff01ff02ffff03ffff22ffff20ffff8413d61f00ff17ff5fff81bf8080ffff20ffff24ffff01820ab9ffff0101ffff01ff02ffff03ffff09ffff3eff02ffff3eff05ff0bff178080ff2f80ff80ffff01ff088080ff0180ffff04ff05ffff04ff0bffff04ff2fffff04ffff02ff06ffff04ff02ffff04ff82017fff80808080ffff04ff5fff808080808080808080ffff01ff04ffff04ff04ffff04ff2fff808080ffff02ff82017fff8202ff8080ffff01ff088080ff0180ffff04ffff01ff46ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
-        "bytecode_disassembled": "(a (q 2 (i (all (not (0x13d61f00 23 95 -65)) (not (softfork (q . 2745) (q . 1) (q 2 (i (= (62 2 (62 5 11 23)) 47) () (q 8)) 1) (c 5 (c 11 (c 47 (c (a 6 (c 2 (c 383 ()))) (c 95 ())))))))) (q 4 (c 4 (c 47 ())) (a 383 767)) (q 8)) 1) (c (q 70 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
-        "clvm": "; p2_eip712_message.clsp by yakuhito\n;; A replacement for the standard puzzle allowing coins to be controlled by EIP-712 messages\n\n;; The EIP-712 domain contains:\n;;   - name to be dislayed when signing (\"Chia Coin Spend\")\n;;   - version (\"1\")\n;;   - salt (32-byte genesis challenge of the testnet11/mainnet Chia network)\n;; The domain separator can then be computed off-chain as follows:\n;; bytes32 domainSeparator = keccak256(abi.encode(\n;;    keccak256(\"EIP712Domain(string name,string version,bytes32 salt)\"),\n;;    keccak256(bytes(\"Chia Coin Spend\")),\n;;    keccak256(bytes(\"1\")),\n;;    salt\n;; ));\n\n;; We can also compute type hash as:\n;; bytes32 typeHash = keccak256(\"ChiaCoinSpend(bytes32 coin_id,bytes32 delegated_puzzle_hash)\");\n\n;; Per the EIP-712 spec, the hash that is actually signed can be obtained as:\n;; bytes32 messageHash = keccak256(abi.encode(\n;;     typeHash,\n;;     coin_id,\n;;     delegated_puzzle_hash\n;; ));\n;; bytes32 hashToSign = keccak256(abi.encodePacked(\n;;     \"\\x19\\x01\",\n;;     domainSeparator,\n;;     messageHash\n;; ));\n\n;; Also note how awesome it is that we're passing bytes32 values to abi.encode, so we don't\n;; have to worry about padding.\n\n(mod (\n    PREFIX_AND_DOMAIN_SEPARATOR\n    TYPE_HASH\n    PUBKEY\n    my_id\n    signed_hash\n    signature\n    delegated_puzzle\n    delegated_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (if (all\n        (not (secp256k1_verify PUBKEY signed_hash signature))\n        ; https://github.com/Chia-Network/chips/blob/main/CHIPs/chip-0011.md#softfork-usage\n        (not (softfork\n            (q . 2745) ; total cost needed to run the code + 140 = 2605 + 140 = 2745 \n            (q . 1) ; keccak256 soft fork\n            (mod\n                (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id delegated_puzzle_hash signed_hash)\n                (if (= (keccak256 PREFIX_AND_DOMAIN_SEPARATOR (keccak256 TYPE_HASH my_id delegated_puzzle_hash)) signed_hash) () (x))\n            ) ; code to evaluate\n            (list\n                PREFIX_AND_DOMAIN_SEPARATOR\n                TYPE_HASH\n                my_id\n                (sha256tree delegated_puzzle)\n                signed_hash\n            ) ; environment\n        ))\n    )\n        (c\n           (list ASSERT_MY_COIN_ID my_id)\n           (a delegated_puzzle delegated_solution)\n        )\n        ; else\n        (x)\n    )\n)",
-        "sources": [
-            {
-                "project": "chip_0037",
-                "repo": "https://github.com/Chia-Network/chips.git",
-                "commit": "6fa7625dfcc895177dbecac20c838498e6a60ceb",
-                "path": "assets/chip-0037/clsp/p2_eip712_message.clsp",
-                "language": "chialisp"
-            }
-        ],
-        "custody": "KEY"
-    },
     "d5415713619e318bfa7820e06e2b163beef32d82294a5a7fcf9c3c69b0949c88": {
         "file_name": "p2_controller_puzzle.clsp",
         "name": "--chip_0037-p2_controller_puzzle",
         "puzzle_hash": "d5415713619e318bfa7820e06e2b163beef32d82294a5a7fcf9c3c69b0949c88",
+        "build": {
+            "date": "2025-03-30",
+            "commit": "e457f262da485c72b1b5ff3bfd14c3fcd8e6d4fa",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
         "bytecode": "0xff02ffff01ff04ffff04ff04ffff04ffff0117ffff04ffff02ff06ffff04ff02ffff04ff0bff80808080ffff04ff05ff8080808080ffff02ff0bff178080ffff04ffff01ff43ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
         "bytecode_disassembled": "(a (q 4 (c 4 (c (q . 23) (c (a 6 (c 2 (c 11 ()))) (c 5 ())))) (a 11 23)) (c (q 67 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
         "clvm": "; p2_controller_puzzle_hash.clsp by yakuhito\n;; Used to lock coins that can only be controlled by a specific puzzle hash\n\n;; This is also the best way to make wallets need one signature for virtually any spend (thanks, Rigidity!)\n;; Use the EIP-712/passkey puzzle as controller puzzle, and lock all coins in the wallet with this one\n;; One of them can create the controller as their child, which is even cooler \n\n(mod (\n    CONTROLLER_PUZZLE_HASH\n    delegated_puzzle\n    delegated_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (c\n        (list\n            RECEIVE_MESSAGE\n            23 ; 010111 = puzzle hash - coin\n            (sha256tree delegated_puzzle) ; message is delegated puzzle hash\n            CONTROLLER_PUZZLE_HASH\n        )\n        (a delegated_puzzle delegated_solution)\n    )\n)",
         "sources": [
             {
-                "project": "chip_0037",
+                "name": "--chip_0037-p2_controller_puzzle",
+                "source": "chip_0037",
                 "repo": "https://github.com/Chia-Network/chips.git",
-                "commit": "6fa7625dfcc895177dbecac20c838498e6a60ceb",
+                "commit": "e457f262da485c72b1b5ff3bfd14c3fcd8e6d4fa",
                 "path": "assets/chip-0037/clsp/p2_controller_puzzle.clsp",
-                "language": "chialisp"
+                "language": "chialisp",
+                "compiled_hash": "d5415713619e318bfa7820e06e2b163beef32d82294a5a7fcf9c3c69b0949c88",
+                "committed_hex_hash": "d5415713619e318bfa7820e06e2b163beef32d82294a5a7fcf9c3c69b0949c88",
+                "compiled": "assets/chip-0037/clsp/p2_controller_puzzle.clsp.hex"
+            }
+        ]
+    },
+    "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085": {
+        "file_name": "p2_eip712_message.clsp",
+        "name": "--chip_0037-p2_eip712_message",
+        "puzzle_hash": "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085",
+        "build": {
+            "date": "2025-03-30",
+            "commit": "e457f262da485c72b1b5ff3bfd14c3fcd8e6d4fa",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff22ffff20ffff8413d61f00ff17ff5fff81bf8080ffff20ffff24ffff01820ab9ffff0101ffff01ff02ffff03ffff09ffff3eff02ffff3eff05ff0bff178080ff2f80ff80ffff01ff088080ff0180ffff04ff05ffff04ff0bffff04ff2fffff04ffff02ff06ffff04ff02ffff04ff82017fff80808080ffff04ff5fff808080808080808080ffff01ff04ffff04ff04ffff04ff2fff808080ffff02ff82017fff8202ff8080ffff01ff088080ff0180ffff04ffff01ff46ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (all (not (0x13d61f00 23 95 -65)) (not (softfork (q . 2745) (q . 1) (q 2 (i (= (62 2 (62 5 11 23)) 47) () (q 8)) 1) (c 5 (c 11 (c 47 (c (a 6 (c 2 (c 383 ()))) (c 95 ())))))))) (q 4 (c 4 (c 47 ())) (a 383 767)) (q 8)) 1) (c (q 70 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; p2_eip712_message.clsp by yakuhito\n;; A replacement for the standard puzzle allowing coins to be controlled by EIP-712 messages\n\n;; The EIP-712 domain contains:\n;;   - name to be dislayed when signing (\"Chia Coin Spend\")\n;;   - version (\"1\")\n;;   - salt (32-byte genesis challenge of the testnet11/mainnet Chia network)\n;; The domain separator can then be computed off-chain as follows:\n;; bytes32 domainSeparator = keccak256(abi.encode(\n;;    keccak256(\"EIP712Domain(string name,string version,bytes32 salt)\"),\n;;    keccak256(bytes(\"Chia Coin Spend\")),\n;;    keccak256(bytes(\"1\")),\n;;    salt\n;; ));\n\n;; We can also compute type hash as:\n;; bytes32 typeHash = keccak256(\"ChiaCoinSpend(bytes32 coin_id,bytes32 delegated_puzzle_hash)\");\n\n;; Per the EIP-712 spec, the hash that is actually signed can be obtained as:\n;; bytes32 messageHash = keccak256(abi.encode(\n;;     typeHash,\n;;     coin_id,\n;;     delegated_puzzle_hash\n;; ));\n;; bytes32 hashToSign = keccak256(abi.encodePacked(\n;;     \"\\x19\\x01\",\n;;     domainSeparator,\n;;     messageHash\n;; ));\n\n;; Also note how awesome it is that we're passing bytes32 values to abi.encode, so we don't\n;; have to worry about padding.\n\n(mod (\n    PREFIX_AND_DOMAIN_SEPARATOR\n    TYPE_HASH\n    PUBKEY\n    my_id\n    signed_hash\n    signature\n    delegated_puzzle\n    delegated_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (if (all\n        (not (secp256k1_verify PUBKEY signed_hash signature))\n        ; https://github.com/Chia-Network/chips/blob/main/CHIPs/chip-0011.md#softfork-usage\n        (not (softfork\n            (q . 2745) ; total cost needed to run the code + 140 = 2605 + 140 = 2745 \n            (q . 1) ; keccak256 soft fork\n            (mod\n                (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id delegated_puzzle_hash signed_hash)\n                (if (= (keccak256 PREFIX_AND_DOMAIN_SEPARATOR (keccak256 TYPE_HASH my_id delegated_puzzle_hash)) signed_hash) () (x))\n            ) ; code to evaluate\n            (list\n                PREFIX_AND_DOMAIN_SEPARATOR\n                TYPE_HASH\n                my_id\n                (sha256tree delegated_puzzle)\n                signed_hash\n            ) ; environment\n        ))\n    )\n        (c\n           (list ASSERT_MY_COIN_ID my_id)\n           (a delegated_puzzle delegated_solution)\n        )\n        ; else\n        (x)\n    )\n)",
+        "sources": [
+            {
+                "name": "--chip_0037-p2_eip712_message",
+                "source": "chip_0037",
+                "repo": "https://github.com/Chia-Network/chips.git",
+                "commit": "e457f262da485c72b1b5ff3bfd14c3fcd8e6d4fa",
+                "path": "assets/chip-0037/clsp/p2_eip712_message.clsp",
+                "language": "chialisp",
+                "compiled_hash": "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085",
+                "committed_hex_hash": "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085",
+                "compiled": "assets/chip-0037/clsp/p2_eip712_message.clsp.hex"
             }
         ]
     }

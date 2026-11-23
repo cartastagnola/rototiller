@@ -1,0 +1,285 @@
+{
+    "hardcoded": [
+        {
+            "name": "mips-index_wrapper",
+            "source": "sdk",
+            "note": "MIPS index wrapper: (a 5 7), curried with (nonce inner_puzzle) it runs the inner puzzle and ignores the nonce, the nonce only changes the puzzle hash. Used by the vaults (MIPS), the bulletin layer and the reward distributor (NONCE_WRAPPER_PUZZLE there). In chia-wallet-sdk it is only hex in Rust (INDEX_WRAPPER), there is no .clsp file; the clvm is written by hand from the bytecode",
+            "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
+            "commit": "ed584e3",
+            "path": "crates/chia-sdk-types/src/puzzles/mips/index_wrapper.rs",
+            "puzzle_hash": "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657",
+            "bytecode": "ff02ff05ff0780",
+            "clvm": "(mod (INDEX INNER_PUZZLE . inner_solution) (a INNER_PUZZLE inner_solution))"
+        },
+        {
+            "name": "mips-eip712_member",
+            "source": "sdk",
+            "note": "MIPS member controlled by an Ethereum (secp256k1) key: it checks an EIP-712 signature of ChiaCoinSpend(coin_id, delegated_puzzle_hash), like p2_eip712_message of CHIP-0037 but as a vault member, and returns only ASSERT_MY_COIN_ID. Not in chia_puzzles nor in the CHIPs: the bytecode is from chia-wallet-sdk (EIP712_MEMBER), which links as its source solslot's eip712_member_v2.clsp (the clvm here, it compiles to this puzzle hash). Not eip712_member.clsp (v1) of that repo: it returns ASSERT_MY_AMOUNT, every spend fails. The solslot source builds it too: hardcoded, it keeps the sdk name",
+            "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
+            "commit": "ed584e3",
+            "path": "crates/chia-sdk-types/src/puzzles/mips/members/eip712_member.rs",
+            "source_url": "https://github.com/MattHintz/solslot-protocol/blob/108ac023d836cf0198775eebd377880d0f8d6aef/solslot_puzzles/eip712_member_v2.clsp",
+            "puzzle_hash": "aaf5d0676da9c06b02ae94acc7f226c6b583205d42f5b350bec43df7fcd09ea7",
+            "bytecode": "ff02ffff01ff02ffff03ffff22ffff20ffff8413d61f00ff17ff81bfff82017f8080ffff20ffff24ffff01820ab9ffff0101ffff01ff02ffff03ffff09ffff3eff02ffff3eff05ff0bff178080ff2f80ff80ffff01ff088080ff0180ffff04ff05ffff04ff0bffff04ff5fffff04ff2fffff04ff81bfff808080808080808080ffff01ff04ffff04ff02ffff04ff5fff808080ff8080ffff01ff088080ff0180ffff04ffff0146ff018080",
+            "clvm": "; eip712_member_v2.clsp -- CHIP-0043 member for EIP-712 daily keys.\n;\n; This is the Authority V3 variant of the historical integration fixture.\n; It preserves the CHIP-0037 signed payload while emitting the consensus\n; ASSERT_MY_COIN_ID opcode (70). The old fixture emitted opcode 73\n; (ASSERT_MY_AMOUNT) and remains unchanged for V2 audit reproducibility.\n\n(mod (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH PUBKEY\n      delegated_puzzle_hash\n      my_id signed_hash signature)\n\n  (defconstant ASSERT_MY_COIN_ID 70)\n\n  (if (all\n        (not (secp256k1_verify PUBKEY signed_hash signature))\n        (not (softfork\n                (q . 2745)\n                (q . 1)\n                (mod\n                  (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id\n                   delegated_puzzle_hash signed_hash)\n                  (if (= (keccak256 PREFIX_AND_DOMAIN_SEPARATOR\n                                    (keccak256 TYPE_HASH my_id\n                                               delegated_puzzle_hash))\n                         signed_hash)\n                      ()\n                      (x)))\n                (list PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id\n                      delegated_puzzle_hash signed_hash))))\n      (list (list ASSERT_MY_COIN_ID my_id))\n      (x)))\n"
+        },
+        {
+            "name": "mips-force_singleton_recreation",
+            "source": "sdk",
+            "note": "MIPS wrapper that forces the vault singleton to recreate itself unchanged: the amount of ASSERT_MY_AMOUNT must be equal to the amount of the odd CREATE_COIN, so the singleton can not be melted and its amount can not change. Only hex in chia-wallet-sdk (FORCE_SINGLETON_RECREATION, PR #437 'Add new vault feature'; the file says 'TODO: Import these from chia-puzzles after they are published': then the cni source finds it, with another name). The clvm is written by hand from the bytecode (names are ours, the functions are named so that the compiler keeps their order)",
+            "repo": "https://github.com/xch-dev/chia-wallet-sdk.git",
+            "commit": "ed584e3",
+            "path": "crates/chia-sdk-types/src/puzzles/mips/wrappers/force_singleton_recreation.rs",
+            "puzzle_hash": "63e04374ced7e7f9ab0f46e9bad1b4e82bf3edf671ea355cd60113c7a947ee1e",
+            "bytecode": "ff02ffff01ff02ff1effff04ff02ffff04ffff02ff16ffff04ff02ffff04ff05ff80808080ffff04ff05ff8080808080ffff04ffff01ffff4933ffff02ffff03ffff09ff09ff0c80ffff01ff02ffff03ffff18ff2dffff010180ffff01ff04ff13ff2d80ffff010b80ff0180ffff01ff02ffff03ffff09ff09ff0880ffff01ff04ff15ff1b80ffff010b80ff018080ff0180ffff02ffff03ff05ffff01ff02ff0affff04ff02ffff04ff09ffff04ffff02ff16ffff04ff02ffff04ff0dff80808080ff8080808080ffff01ff01ff808080ff0180ff02ffff03ffff09ff09ff0d80ffff010bffff01ff088080ff0180ff018080",
+            "clvm": "(mod (conditions)\n    (defconstant ASSERT_MY_AMOUNT 73)\n    (defconstant CREATE_COIN 51)\n\n    ; info is (asserted_amount . odd_create_coin_amount)\n    (defun add_condition (condition info)\n        (if (= (f condition) CREATE_COIN)\n            (if (logand (f (r (r condition))) 1)\n                (c (f info) (f (r (r condition))))\n                info\n            )\n            (if (= (f condition) ASSERT_MY_AMOUNT)\n                (c (f (r condition)) (r info))\n                info\n            )\n        )\n    )\n\n    (defun collect_info (conditions)\n        (if conditions\n            (add_condition (f conditions) (collect_info (r conditions)))\n            (q ())\n        )\n    )\n\n    (defun verify_info (info conditions)\n        (if (= (f info) (r info))\n            conditions\n            (x)\n        )\n    )\n\n    (verify_info (collect_info conditions) conditions)\n)\n"
+        },
+        {
+            "name": "identity",
+            "source": "clvm",
+            "note": "The program 1: returns its whole solution. One puzzle hash for many roles, so the name says what it does, not where it is used. In chia-wallet-sdk: XCH_CAT_MAKER_PUZZLE (action layer: for XCH the payment puzzle hash is not wrapped) and RESERVE_FINALIZER_DEFAULT_RESERVE_AMOUNT_FROM_STATE_PROGRAM (the reserve amount is the state itself). As the puzzle of a coin it means anyone can spend: the solution is the conditions",
+            "puzzle_hash": "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2",
+            "bytecode": "01",
+            "clvm": "(mod args args)"
+        },
+        {
+            "name": "third_argument",
+            "source": "clvm",
+            "note": "The program 11: returns the third element of its solution, (f (r (r solution))). In chia-wallet-sdk it is DL_METADATA_UPDATER_PUZZLE: the DataLayer metadata updater takes the new metadata from the third element of its solution",
+            "puzzle_hash": "57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9",
+            "bytecode": "0b",
+            "clvm": "(mod (first second third) third)"
+        },
+        {
+            "name": "fail",
+            "source": "clvm",
+            "note": "The program (x): every spend fails. One puzzle hash for many roles, so the name says what it does: solslot's voucher_burn_v2 (burning turned off), and chia-blockchain's nft_v1_innerpuz and nft_metadata_updater while they were placeholders (2022)",
+            "puzzle_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
+            "bytecode": "ff0880",
+            "clvm": "(mod args (x))"
+        },
+        {
+            "name": "list_of_nil",
+            "source": "clvm",
+            "note": "The program (q ()): returns (()), a list with one nil, whatever its solution. chia-blockchain's lock.inner.puzzle ('a trivial puzzle used as the core of a lock puzzle') and an early slot_machine register.clsp",
+            "puzzle_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
+            "bytecode": "ff01ff8080",
+            "clvm": "(mod args (q ()))"
+        },
+        {
+            "name": "run_self",
+            "source": "clvm",
+            "note": "The program (a 2 (c 2 ())): runs the first argument of its solution with itself as its only argument. Placeholder versions of warp's bridge_sender and cat_minter, and of chia-blockchain's nft_v1_innerpuz (2022)",
+            "puzzle_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065",
+            "bytecode": "ff02ff02ffff04ff02ff808080",
+            "clvm": "(mod (PROGRAM) (a PROGRAM (list PROGRAM)))"
+        },
+        {
+            "name": "nil",
+            "source": "clvm",
+            "note": "The program () (nil): returns nil, whatever its solution. Seen as the compiled output of chia_gaming's calpoker_include, an include file with no code of its own",
+            "puzzle_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+            "bytecode": "80",
+            "clvm": "(mod args ())"
+        }
+    ],
+    "sources": [
+        {
+            "name": "cni",
+            "note": "Chia's maintained puzzle repo (chia_puzzles). name_priority 1: most of its puzzles were first in chia-blockchain (81 of 90), the names of this repo's folders are the ones kept",
+            "url": "https://github.com/Chia-Network/chia_puzzles.git",
+            "subdir": "puzzles",
+            "name_priority": 1
+        },
+        {
+            "name": "tibet",
+            "url": "https://github.com/Yakuhito/tibet.git",
+            "subdir": [
+                "clsp",
+                "clvm"
+            ],
+            "note": "TibetSwap. Its puzzles were in clvm/*.clvm until they moved to clsp/ (2023): both folders"
+        },
+        {
+            "name": "warp",
+            "url": "https://github.com/warpdotgreen/cli.git",
+            "subdir": "puzzles"
+        },
+        {
+            "name": "circuit",
+            "note": "repo root — files are at top level",
+            "url": "https://github.com/circuitdao/puzzles.git",
+            "subdir": ""
+        },
+        {
+            "name": "slot_machine",
+            "note": "Yakuhito's slot machine: action layer, slots, CATalog and XCHandles. puzzles/ has the chialisp version (the include/ folder has the .clib files). The chialisp version compiles to other hashes than the Rue one, the deployed puzzles (and the ones in chia-wallet-sdk) are the Rue version, see slot_machine_rue",
+            "url": "https://github.com/Yakuhito/slot-machine.git",
+            "subdir": "puzzles"
+        },
+        {
+            "name": "slot_machine_rue",
+            "note": "Same repo, rue-puzzles/ has the Rue version: every puzzle has its compiled <file>.rue.hex and <file>.rue.hash committed (Rue.toml: compiler 0.9.0). The .rue files without .rue.hex are libraries (common_types, merkle_utils, ...).",
+            "repo": "slot_machine",
+            "url": "https://github.com/Yakuhito/slot-machine.git",
+            "subdir": "rue-puzzles",
+            "language": "rue"
+        },
+        {
+            "name": "reward_distributor",
+            "note": "DIG Network reward distributor (DIP-0002, CHIP-0051): the actions of the reward distributor and p2_parent_v2. Same layout of slot-machine: puzzles/ is the chialisp version, rue-puzzles/ the Rue version (deployed, it is in chia-wallet-sdk)",
+            "url": "https://github.com/DIG-Network/reward-distributor-clsp.git",
+            "subdir": "puzzles"
+        },
+        {
+            "name": "reward_distributor_rue",
+            "repo": "reward_distributor",
+            "url": "https://github.com/DIG-Network/reward-distributor-clsp.git",
+            "subdir": "rue-puzzles",
+            "language": "rue"
+        },
+        {
+            "name": "chip_0037",
+            "note": "CHIP-0037 EIP-712 wallet puzzle: p2_eip712_message (coins spent with an EIP-712 signature, e.g. from an Ethereum hardware wallet) and p2_controller_puzzle (coins controlled by the messages of another puzzle, one signature for many coins). Both are in chia-wallet-sdk. The other CHIPs in this repo have no puzzle files.",
+            "repo": "chips",
+            "url": "https://github.com/Chia-Network/chips.git",
+            "subdir": "assets/chip-0037/clsp"
+        },
+        {
+            "name": "chip_0045",
+            "note": "CHIP-0045 option contracts (put and call options), by Rigidity. The puzzle is only written in the CHIP text, under \"### Option Contract Puzzle\". It is the inner puzzle of a singleton_top_layer_v1_1, OPTION_CONTRACT in chia-wallet-sdk. It includes curry.clib and utility_macros.clib, which are not in the chips repo: the standard ones of chia_puzzles (cni) are used",
+            "repo": "chips",
+            "url": "https://github.com/Chia-Network/chips.git",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ],
+            "markdown_puzzles": [
+                {
+                    "file": "CHIPs/chip-0045.md",
+                    "section": "Option Contract Puzzle",
+                    "name": "option_contract"
+                }
+            ]
+        },
+        {
+            "name": "chia_blockchain_custody",
+            "note": "chia-blockchain custody puzzles (CHIP-0043 MIPS, vaults): restrictions that check the conditions of a delegated puzzle, e.g. heightlock (ASSERT_HEIGHT_RELATIVE required), fixed_create_coin_destinations (CREATE_COIN only to a fixed curried puzzle hash) and send_message_banned (no SEND_MESSAGE). They are not in chia_puzzles nor in chia-wallet-sdk. Only chia/wallet/puzzles is checked out (it has the .clib files they include): the repo is big",
+            "repo": "chia_blockchain",
+            "url": "https://github.com/Chia-Network/chia-blockchain.git",
+            "subdir": "chia/wallet/puzzles/custody"
+        },
+        {
+            "name": "chia_blockchain",
+            "note": "Chia's wallet puzzles in chia-blockchain, before they moved to chia_puzzles (cni): settlement payments v1 (Offers v1), CAT1, the first DID and NFT builds. src/wallet/puzzles until 2021, chia/wallet/puzzles after; custody/ is its own source (chia_blockchain_custody)",
+            "repo": "chia_blockchain",
+            "url": "https://github.com/Chia-Network/chia-blockchain.git",
+            "subdir": [
+                "chia/wallet/puzzles",
+                "src/wallet/puzzles"
+            ],
+            "exclude": [
+                "custody"
+            ]
+        },
+        {
+            "name": "chia_internal_custody",
+            "note": "Chia Network internal custody: the custody of the prefarm. The prefarm is a singleton_top_layer_v1_1 with prefarm_inner as inner puzzle (rekey and ACH payment rules, timelocks in its state); its drop coins (ach_*, rekey_*, p2_new_lock_level) and filters (only_rekey, rekey_and_payment) are spent through p2_merkle_tree. The repo's copy of singleton_top_layer_v1_1 is the cni one (same puzzle hash): it is excluded, the catalog keeps the cni source. Apache 2.0",
+            "url": "https://github.com/Chia-Network/internal-custody.git",
+            "subdir": "cic/clsp",
+            "exclude": [
+                "singleton/singleton_top_layer_v1_1.clsp"
+            ]
+        },
+        {
+            "name": "chia_gaming",
+            "note": "chia-gaming: two-player games over state channels (Chia Network). On chain: the unroll coin (closes a channel), the referee (a game coin in a dispute) and the move validators of each game, run by the referee. Arcade21 builds on it. Modern Chialisp (cl-23, modules). The factories build a game's parameters off chain: not compiled",
+            "url": "https://github.com/Chia-Network/chia-gaming.git",
+            "language": "chialisp-23",
+            "subdir": "",
+            "exclude": [
+                "clsp/test",
+                "games/debug",
+                "node_modules",
+                "front-end",
+                "wasm",
+                "games/calpoker/clsp/factory.clsp",
+                "games/calpoker/clsp/factory_probe.clsp",
+                "games/calpoker/clsp/onchain/test_atomsort.clsp",
+                "games/krunk/clsp/factory.clsp",
+                "games/krunk/clsp/factory_probe.clsp",
+                "games/spacepoker/clsp/factory.clsp",
+                "games/spacepoker/clsp/factory_probe.clsp"
+            ]
+        },
+        {
+            "name": "streaming",
+            "note": "Yakuhito's streaming puzzle: pays CATs/XCH to a recipient over time, with clawback. It is STREAM_PUZZLE in chia-wallet-sdk. Its included files end in .clsp, not .clib",
+            "url": "https://github.com/Yakuhito/streaming.git",
+            "subdir": "puzzles",
+            "include_dirs": [
+                "include"
+            ]
+        },
+        {
+            "name": "dig_datalayer",
+            "note": "DIG Network DataLayer driver: delegation_layer and writer_filter, the layers DIG adds to a DataLayer store. They are DELEGATION_LAYER_PUZZLE and WRITER_LAYER_PUZZLE in chia-wallet-sdk",
+            "url": "https://github.com/DIG-Network/DataLayer-Driver.git",
+            "subdir": "puzzles"
+        },
+        {
+            "name": "forge",
+            "note": "Forge (forge.awizard.dev): a weighted N-asset AMM, an action layer singleton built on CHIP-0050. One Rue project for every revision in contracts/vNN: V16 is the shipping one (the only one on mainnet), V15 and V14 are still live on testnet11. The hex is in compiled/ (dist_dir of Rue.toml). puzzles/upstream/ is slot-machine copied verbatim (already in slot_machine_rue, same puzzle hashes). The puzzles equal in more revisions get the name of the last one (forge_v16) One source for every version folder (contracts/v11 ... v19 and later): each file is its own lineage, the committed hex is in the version's compiled/ folder.",
+            "repo": "forge",
+            "url": "https://github.com/awizardxch/forge-puzzles.git",
+            "subdir": "contracts",
+            "language": "rue",
+            "compiled_dir": "*/compiled",
+            "exclude": [
+                "*/puzzles/testing"
+            ]
+        },
+        {
+            "name": "forge_clsp",
+            "note": "The chialisp puzzles of Forge: the inner puzzles of the LP token, the same in V14, V15 and V16 (vNN/clsp/forge_lp_mint_inner.clsp, and forge_lp_melt_inner_FORGE.clsp in contracts/ that every revision uses). forge_lp_mint_inner_FORGE.clsp is the older V10 version, not used by V14-V16",
+            "repo": "forge",
+            "url": "https://github.com/awizardxch/forge-puzzles.git",
+            "subdir": "contracts",
+            "exclude": [
+                "v14",
+                "v15",
+                "forge_lp_mint_inner_FORGE.clsp"
+            ]
+        },
+        {
+            "name": "solslot",
+            "note": "Solslot (Sols Lot): tokenized real world assets on Chia, by Matthew S. Hintz. On testnet11 in 2026-11, mainnet expected. The puzzles are in solslot_puzzles/ (populis_puzzles/ until the rename to Solslot, 2026-07-12); release-manifests/ has copies of old versions. They change often (13 versions of vault_singleton_inner), so every version of the history is built. The repo is public but its LICENSE is proprietary, all rights reserved (no copying, no disassembling). The catalog has its code for now (2026-11-15): what to do about the license is decided later (\"hashes_only\": True takes the code out again). sgt_tail (pgt_tail before) is genesis_by_coin_id and eip712_member_v2 is the sdk eip712_member: those two entries keep project \"chia\" (set by hand). The test fixtures are excluded (test_fixture_bls_member is the cni bls_member)",
+            "url": "https://github.com/MattHintz/solslot-protocol.git",
+            "subdir": "",
+            "exclude": [
+                "populis_puzzles/test_fixture_bls_member.clsp",
+                "populis_puzzles/test_fixture_eip712_member.clsp",
+                "solslot_puzzles/test_fixture_bls_member.clsp",
+                "solslot_puzzles/test_fixture_eip712_member.clsp"
+            ]
+        },
+        {
+            "name": "xkv8",
+            "note": "XKV8 (by trgarrett): a mineable CAT. The \"lode\" coin holds the whole 21M supply and pays a reward to who finds a proof of work nonce, then recreates itself; 3 halvings, genesis height 8,521,888. The puzzle is the inner puzzle of the CAT and wraps no inner puzzle. The repo has no LICENSE file",
+            "url": "https://github.com/trgarrett/xkv8.git",
+            "subdir": "clsp",
+            "files": [
+                "puzzle.clsp"
+            ]
+        },
+        {
+            "name": "pot_potato",
+            "note": "Pot Potato (by Cameron Cooper): a hot potato game on mainnet, one coin is the pot. Before a 24 h deadline anyone can snatch it by adding 1 XCH and paying a royalty to every earlier holder. The next potato is a ClawbackV2 (cni p2_1_of_n and augmented_condition), the royalty coins are quoted conditions. One puzzle, potato.rue: the CLI compiles it when it starts (rue-compiler 0.4.0 in Cargo.lock), the repo has no .rue.hex. 2 versions: d9787a5d (2026-07-18, on mainnet) and 85c2a1c6 (2026-11-12, new_owner must be 32 bytes). PR #1 (refs/pull/1, not in the clone) only hardcodes the bytecode of the first one. License 0BSD",
+            "url": "https://github.com/cameroncooper/pot-potato.git",
+            "subdir": "",
+            "language": "rue"
+        }
+    ]
+}

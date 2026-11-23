@@ -1,18 +1,423 @@
 {
+    "55adf0b73134d7d8e487a5f2d577f42452bca5417180c41db5ae62919b80c0de": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "55adf0b73134d7d8e487a5f2d577f42452bca5417180c41db5ae62919b80c0de",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "236d31ded59ef61e24e455872107bfb1e3f15fc6",
+            "n": 1,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff15ff81bfff2f80ffff01ff02ff16ffff04ff02ffff04ff05ffff04ff17ffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ff5fffff04ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ff808080ff8080808080808080ffff01ff088080ff0180ffff04ffff01ffff49ff5133ff02ffff04ffff04ff1cffff04ff05ffff04ff2fffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff0affff0bff0aff6eff0b80ffff0bff0affff0bff7effff0bff0affff0bff0aff6effff0bffff0101ff0b8080ffff0bff0affff0bff7effff0bff0affff0bff0aff6effff01a0bdcc33a3becf437fc04a3175faa9b9269d80f9d4103481dd9411bebcb40f8c0980ffff0bff0aff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff17ff2f80ffff04ffff04ff05ff8080ff8080808080ff5f8080ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (> -65 47) (q 2 22 (c 2 (c 5 (c 23 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c 95 (c (c (c 20 (c -65 ())) (c (c 8 (c 95 ())) ())) ()))))))) (q 8)) 1) (c (q (73 81 . 51) 2 (c (c 28 (c 5 (c 47 (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 10 (sha256 10 110 11) (sha256 10 (sha256 126 (sha256 10 (sha256 10 110 (sha256 (q . 1) 11)) (sha256 10 (sha256 126 (sha256 10 (sha256 10 110 (q . 0xbdcc33a3becf437fc04a3175faa9b9269d80f9d4103481dd9411bebcb40f8c09)) (sha256 10 110 78))) 78))) 78))) (c (- 23 47) (c (c 5 ()) ())))) 95)) (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; continuous_vesting.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun add_create_coins (RECIPIENT SELF_HASH my_amount to_pay base_conditions)\n        (c\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (c\n                (list\n                    CREATE_COIN\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                base_conditions\n            )\n        )\n    )\n\n    (if (> payment_time LAST_PAYMENT_TIME)\n        (add_create_coins\n            RECIPIENT\n            SELF_HASH\n            (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n            my_amount\n            (list\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n                (list ASSERT_MY_AMOUNT my_amount)\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "236d31ded59ef61e24e455872107bfb1e3f15fc6",
+                "path": "puzzles/continuous_vesting.clsp",
+                "language": "chialisp",
+                "compiled_hash": "55adf0b73134d7d8e487a5f2d577f42452bca5417180c41db5ae62919b80c0de"
+            }
+        ]
+    },
+    "3dbd86c0b4b09e4767adf8d8d149539480b7fbf38381acb326c03898d5d73233": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "3dbd86c0b4b09e4767adf8d8d149539480b7fbf38381acb326c03898d5d73233",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "464ade63370f1adca2efe7fb3a74da0879e2ff01",
+            "n": 2,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff15ff81bfff2f80ffff01ff02ff16ffff04ff02ffff04ff05ffff04ff17ffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ff5fffff04ff81bfffff04ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff12ffff04ff81bfffff04ff05ff80808080ff80808080ff808080808080808080ffff01ff088080ff0180ffff04ffff01ffff49ff5133ffff4302ffff04ffff04ff1cffff04ff05ffff04ff2fffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff1affff0bff1aff6eff0b80ffff0bff1affff0bff7effff0bff1affff0bff1aff6effff0bffff0101ff0b8080ffff0bff1affff0bff7effff0bff1affff0bff1aff6effff0bffff0101ff5f8080ffff0bff1aff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff17ff2f80ffff04ffff04ff05ff8080ff8080808080ff81bf8080ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (> -65 47) (q 2 22 (c 2 (c 5 (c 23 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c 95 (c -65 (c (c (c 20 (c -65 ())) (c (c 8 (c 95 ())) (c (c 18 (c -65 (c 5 ()))) ()))) ())))))))) (q 8)) 1) (c (q (73 81 . 51) (67 . 2) (c (c 28 (c 5 (c 47 (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 26 (sha256 26 110 11) (sha256 26 (sha256 126 (sha256 26 (sha256 26 110 (sha256 (q . 1) 11)) (sha256 26 (sha256 126 (sha256 26 (sha256 26 110 (sha256 (q . 1) 95)) (sha256 26 110 78))) 78))) 78))) (c (- 23 47) (c (c 5 ()) ())))) -65)) (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun add_create_coins (RECIPIENT SELF_HASH my_amount to_pay payment_time base_conditions)\n        (c\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (c\n                (list\n                    CREATE_COIN\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                base_conditions\n            )\n        )\n    )\n\n    (if (> payment_time LAST_PAYMENT_TIME)\n        (add_create_coins\n            RECIPIENT\n            SELF_HASH\n            (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n            my_amount\n            payment_time\n            (list\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n                (list ASSERT_MY_AMOUNT my_amount)\n                (list\n                    RECEIVE_MESSAGE\n                    ; 23 - sender puzzle hash, receiver coin id\n                    payment_time ; message\n                    RECIPIENT ; sender puzzle hash\n                )\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "464ade63370f1adca2efe7fb3a74da0879e2ff01",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "3dbd86c0b4b09e4767adf8d8d149539480b7fbf38381acb326c03898d5d73233"
+            }
+        ]
+    },
+    "1bf3089e47799e4cd8f24c41fd5024831260fde4e4781a1b63f8786e20f145bb": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "1bf3089e47799e4cd8f24c41fd5024831260fde4e4781a1b63f8786e20f145bb",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "fdf22257d33624ea2161b677dead028e65a1a3bd",
+            "n": 3,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff15ff81bfff2f80ffff01ff02ff16ffff04ff02ffff04ff05ffff04ff17ffff04ff5fffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ff81bfffff04ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff12ffff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff80808080ff808080808080808080ffff01ff088080ff0180ffff04ffff01ffff49ff5133ffff4302ffff04ffff04ff1cffff04ff05ffff04ff2fffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff1affff0bff1aff6eff0b80ffff0bff1affff0bff7effff0bff1affff0bff1aff6effff0bffff0101ff0b8080ffff0bff1affff0bff7effff0bff1affff0bff1aff6effff0bffff0101ff5f8080ffff0bff1aff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff17ff2f80ffff04ffff04ff05ff8080ff8080808080ff81bf8080ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (> -65 47) (q 2 22 (c 2 (c 5 (c 23 (c 95 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c -65 (c (c (c 20 (c -65 ())) (c (c 8 (c 95 ())) (c (c 18 (c (q . 23) (c -65 (c 5 ())))) ()))) ())))))))) (q 8)) 1) (c (q (73 81 . 51) (67 . 2) (c (c 28 (c 5 (c 47 (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 26 (sha256 26 110 11) (sha256 26 (sha256 126 (sha256 26 (sha256 26 110 (sha256 (q . 1) 11)) (sha256 26 (sha256 126 (sha256 26 (sha256 26 110 (sha256 (q . 1) 95)) (sha256 26 110 78))) 78))) 78))) (c (- 23 47) (c (c 5 ()) ())))) -65)) (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun add_create_coins (RECIPIENT SELF_HASH my_amount to_pay payment_time base_conditions)\n        (c\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (c\n                (list\n                    CREATE_COIN\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                base_conditions\n            )\n        )\n    )\n\n    (if (> payment_time LAST_PAYMENT_TIME)\n        (add_create_coins\n            RECIPIENT\n            SELF_HASH\n            my_amount\n            (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n            payment_time\n            (list\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n                (list ASSERT_MY_AMOUNT my_amount)\n                (list\n                    RECEIVE_MESSAGE\n                    23 ; sender puzzle hash, receiver coin id\n                    payment_time ; message\n                    RECIPIENT ; sender puzzle hash\n                )\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "fdf22257d33624ea2161b677dead028e65a1a3bd",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1bf3089e47799e4cd8f24c41fd5024831260fde4e4781a1b63f8786e20f145bb"
+            }
+        ]
+    },
+    "f47f0cb63d03cda32291a60779f4e30a3a270325b9c0647c2192665640a50753": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "f47f0cb63d03cda32291a60779f4e30a3a270325b9c0647c2192665640a50753",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "a254e8d79e36940b4c6b19c19fcb84bdff4e0b25",
+            "n": 4,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff1cffff04ff05ffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff178080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff81bf8080ffff0bff16ff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff5fffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f80808080ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff0affff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff808080808080ffff04ffff01ffff49ff5133ff43ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c -65 ())) (c (c 8 (c 95 ())) (c (c 28 (c 5 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 23)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) -65)) (sha256 22 110 78))) 78))) 78))) (c (- 95 (f (divmod (* 95 (- -65 47)) (- 11 47)))) (c (c 5 ()) ())))) (c (c 10 (c (q . 23) (c -65 (c 5 ())))) ()))))) (c (q (73 81 . 51) 67 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun-inline stager (to_pay)\n        (list\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n                (list ASSERT_MY_AMOUNT my_amount)\n                (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n                (list\n                    CREATE_COIN\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                (list\n                    RECEIVE_MESSAGE\n                    23 ; sender puzzle hash, receiver coin id\n                    payment_time ; message\n                    RECIPIENT ; sender puzzle hash\n                )\n            )\n    )\n\n    (stager\n        (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "a254e8d79e36940b4c6b19c19fcb84bdff4e0b25",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "f47f0cb63d03cda32291a60779f4e30a3a270325b9c0647c2192665640a50753"
+            },
+            {
+                "name": "--streaming-stream_v5",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "6bd6b6cc58a81812f36631599e773d432786fd0e",
+                "path": "puzzles/stream_v5.clsp",
+                "language": "chialisp",
+                "compiled_hash": "f47f0cb63d03cda32291a60779f4e30a3a270325b9c0647c2192665640a50753"
+            }
+        ]
+    },
+    "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9",
+        "build": {
+            "date": "2025-01-29",
+            "commit": "7af8913c31b96184fffe2d957b1cb2343ecd4b1e",
+            "n": 5,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ffff10ff2fffff05ffff14ffff12ff81bfffff11ff0bff2f8080ff5f808080ff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff1cffff04ff05ffff04ff81bfffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff178080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff01a0bdcc33a3becf437fc04a3175faa9b9269d80f9d4103481dd9411bebcb40f8c0980ffff0bff16ff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff5fff81bf80ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff0affff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff808080808080ffff04ffff01ffff49ff5133ff43ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c (+ 47 (f (divmod (* -65 (- 11 47)) 95))) ())) (c (c 8 (c 95 ())) (c (c 28 (c 5 (c -65 (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 23)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (q . 0xbdcc33a3becf437fc04a3175faa9b9269d80f9d4103481dd9411bebcb40f8c09)) (sha256 22 110 78))) 78))) 78))) (c (- 95 -65) (c (c 5 ()) ())))) (c (c 10 (c (q . 23) (c -65 (c 5 ())))) ()))))) (c (q (73 81 . 51) 67 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n; to_pay = my_amount * (payment_time - LAST_PAYMENT_TIME) / (END_TIME - LAST_PAYMENT_TIME) \n; to_pay * (END_TIME - LAST_PAYMENT_TIME) / my_amount = payment_time - LAST_PAYMENT_TIME\n; LAST_PAYMENT_TIME + (to_pay * (END_TIME - LAST_PAYMENT_TIME) / my_amount) = payment_time\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    to_pay\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (list\n        (list\n            ASSERT_SECONDS_ABSOLUTE\n            (+ LAST_PAYMENT_TIME (/ (* to_pay (- END_TIME LAST_PAYMENT_TIME)) my_amount))\n        )\n        (list ASSERT_MY_AMOUNT my_amount)\n        (list\n            CREATE_COIN RECIPIENT\n            to_pay\n            (list RECIPIENT)\n        )\n        (list\n            CREATE_COIN\n            (curry_hashes_inline SELF_HASH\n                (sha256 1 SELF_HASH)\n                (sha256 1 payment_time)\n            )\n            (- my_amount to_pay)\n            (list RECIPIENT)\n        )\n        (list\n            RECEIVE_MESSAGE\n            23 ; sender puzzle hash, receiver coin id\n            to_pay ; message\n            RECIPIENT ; sender puzzle hash\n        )\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "7af8913c31b96184fffe2d957b1cb2343ecd4b1e",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9",
+                "committed_hex_hash": "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9",
+                "compiled": "puzzles/stream.clsp.hex"
+            },
+            {
+                "name": "--streaming-stream_v3",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "16422e3c18a6ac92d82d66000fd5a212f2d1b625",
+                "path": "puzzles/stream_v3.clsp",
+                "language": "chialisp",
+                "compiled_hash": "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9"
+            }
+        ]
+    },
+    "20810ec1164983a2024567933db2aaca5672005e05e9bf9fbc73eaa73de80842": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "20810ec1164983a2024567933db2aaca5672005e05e9bf9fbc73eaa73de80842",
+        "build": {
+            "date": "2025-01-29",
+            "commit": "97376d0c4937d12289d4d1788c99d59ce81e87a3",
+            "n": 6,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff81ffffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f80808080ffff01ff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff1cffff04ff05ffff04ff81ffffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff178080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff81bf8080ffff0bff16ff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff5fff81ff80ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff0affff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff808080808080ffff01ff088080ff0180ffff04ffff01ffff49ff5133ff43ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= -1 (f (divmod (* 95 (- -65 47)) (- 11 47)))) (q 4 (c 8 (c 95 ())) (c (c 20 (c -65 ())) (c (c 28 (c 5 (c -1 (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 23)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) -65)) (sha256 22 110 78))) 78))) 78))) (c (- 95 -1) (c (c 5 ()) ())))) (c (c 10 (c (q . 23) (c -65 (c 5 ())))) ()))))) (q 8)) 1) (c (q (73 81 . 51) 67 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time .\n    to_pay\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (list\n                CREATE_COIN\n                (curry_hashes_inline SELF_HASH\n                    (sha256 1 SELF_HASH)\n                    (sha256 1 payment_time)\n                )\n                (- my_amount to_pay)\n                (list RECIPIENT)\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                RECIPIENT ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "97376d0c4937d12289d4d1788c99d59ce81e87a3",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "20810ec1164983a2024567933db2aaca5672005e05e9bf9fbc73eaa73de80842",
+                "committed_hex_hash": "20810ec1164983a2024567933db2aaca5672005e05e9bf9fbc73eaa73de80842",
+                "compiled": "puzzles/stream.clsp.hex"
+            }
+        ]
+    },
+    "fb1d2cd040e46ba16f134804d319cfbafb7c736a3c57968e10059b9a5d868773": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "fb1d2cd040e46ba16f134804d319cfbafb7c736a3c57968e10059b9a5d868773",
+        "build": {
+            "date": "2025-01-30",
+            "commit": "e39416824ff9ae2209135c28698b2951657c628b",
+            "n": 7,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff81ffffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f80808080ffff01ff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff1cffff04ff05ffff04ff81ffffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff178080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff81bf8080ffff0bff16ff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff5fff81ff80ffff04ffff04ffff0bffff0173ff0580ff8080ff8080808080ffff04ffff04ff0affff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff808080808080ffff01ff088080ff0180ffff04ffff01ffff49ff5133ff43ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= -1 (f (divmod (* 95 (- -65 47)) (- 11 47)))) (q 4 (c 8 (c 95 ())) (c (c 20 (c -65 ())) (c (c 28 (c 5 (c -1 (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 23)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) -65)) (sha256 22 110 78))) 78))) 78))) (c (- 95 -1) (c (c (sha256 (q . 115) 5) ()) ())))) (c (c 10 (c (q . 23) (c -65 (c 5 ())))) ()))))) (q 8)) 1) (c (q (73 81 . 51) 67 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time .\n    to_pay\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (list\n                CREATE_COIN\n                (curry_hashes_inline SELF_HASH\n                    (sha256 1 SELF_HASH)\n                    (sha256 1 payment_time)\n                )\n                (- my_amount to_pay)\n                (list (sha256 's' RECIPIENT))\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                RECIPIENT ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "e39416824ff9ae2209135c28698b2951657c628b",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "fb1d2cd040e46ba16f134804d319cfbafb7c736a3c57968e10059b9a5d868773",
+                "committed_hex_hash": "fb1d2cd040e46ba16f134804d319cfbafb7c736a3c57968e10059b9a5d868773",
+                "compiled": "puzzles/stream.clsp.hex"
+            }
+        ]
+    },
+    "68bdae089c871b1be27f6bacc9b7b32fc6677ff20cd275af26b62b1c5d07bb54": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "68bdae089c871b1be27f6bacc9b7b32fc6677ff20cd275af26b62b1c5d07bb54",
+        "build": {
+            "date": "2025-01-31",
+            "commit": "59bf3b670cf0526ada6041de0ecc6ac08b18fb9a",
+            "n": 8,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff8202ffffff05ffff14ffff12ff81bfffff11ff82017fff5f8080ffff11ff17ff5f80808080ffff01ff04ffff04ff14ffff04ff81bfff808080ffff04ffff03ff8203ffffff04ff08ffff04ffff10ff82017fffff010180ff808080ffff04ff1cffff04ff82017fff80808080ffff04ffff04ff12ffff04ff05ffff04ff8202ffffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff12ffff04ffff03ff8203ffff0bffff0bff5effff0bff16ffff0bff16ff6eff2f80ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff2f8080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff82017f8080ffff0bff16ff6eff4e808080ff4e808080ff4e80808080ffff04ffff11ff81bfff8202ff80ffff04ffff04ffff0bffff0173ff0580ff8080ff8080808080ffff04ffff04ff1affff04ffff0117ffff04ff82017fffff04ffff03ff8203ffff0bff0580ff8080808080ff808080808080ffff01ff088080ff0180ffff04ffff01ffff55ff4951ffff3343ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 767 (f (divmod (* -65 (- 383 95)) (- 23 95)))) (q 4 (c 20 (c -65 ())) (c (i 1023 (c 8 (c (+ 383 (q . 1)) ())) (c 28 (c 383 ()))) (c (c 18 (c 5 (c 767 (c (c 5 ()) ())))) (c (c 18 (c (i 1023 11 (sha256 94 (sha256 22 (sha256 22 110 47) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 47)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 383)) (sha256 22 110 78))) 78))) 78)))) (c (- -65 767) (c (c (sha256 (q . 115) 5) ()) ())))) (c (c 26 (c (q . 23) (c 383 (c (i 1023 11 5) ())))) ()))))) (q 8)) 1) (c (q (85 73 . 81) (51 . 67) 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CATs/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    CLAWBACK_PH\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n    to_pay .\n    clawback\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (i clawback \n                (list ASSERT_BEFORE_SECONDS_ABSOLUTE (+ payment_time 1))\n                ; else\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            )\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (list\n                CREATE_COIN\n                (i clawback\n                    CLAWBACK_PH\n                    ; else\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                )\n                (- my_amount to_pay)\n                (list (sha256 's' RECIPIENT))\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                (i clawback CLAWBACK_PH RECIPIENT) ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "59bf3b670cf0526ada6041de0ecc6ac08b18fb9a",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "68bdae089c871b1be27f6bacc9b7b32fc6677ff20cd275af26b62b1c5d07bb54",
+                "committed_hex_hash": "68bdae089c871b1be27f6bacc9b7b32fc6677ff20cd275af26b62b1c5d07bb54",
+                "compiled": "puzzles/stream.clsp.hex"
+            }
+        ]
+    },
+    "c81333c640bb703199346a4696674607fa66ed571b79c597fdae24766bd73047": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "c81333c640bb703199346a4696674607fa66ed571b79c597fdae24766bd73047",
+        "build": {
+            "date": "2025-01-31",
+            "commit": "43cc42624aa993b7d09d12e13c03b0d6bcac0530",
+            "n": 9,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff8202ffffff05ffff14ffff12ff81bfffff11ff82017fff5f8080ffff11ff17ff5f80808080ffff01ff04ffff04ff14ffff04ff81bfff808080ffff04ffff03ff8203ffffff04ff08ffff04ff82017fffff01ff01808080ffff04ff1cffff04ff82017fff80808080ffff04ffff04ff12ffff04ff05ffff04ff8202ffffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff12ffff04ffff03ff8203ffff0bffff0bff5effff0bff16ffff0bff16ff6eff2f80ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff2f8080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff82017f8080ffff0bff16ff6eff4e808080ff4e808080ff4e80808080ffff04ffff11ff81bfff8202ff80ffff04ffff04ffff0bffff0173ff0580ff8080ff8080808080ffff04ffff04ff1affff04ffff0117ffff04ff82017fffff04ffff03ff8203ffff0bff0580ff8080808080ff808080808080ffff01ff088080ff0180ffff04ffff01ffff55ff4951ffff3343ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 767 (f (divmod (* -65 (- 383 95)) (- 23 95)))) (q 4 (c 20 (c -65 ())) (c (i 1023 (c 8 (c 383 (q 1))) (c 28 (c 383 ()))) (c (c 18 (c 5 (c 767 (c (c 5 ()) ())))) (c (c 18 (c (i 1023 11 (sha256 94 (sha256 22 (sha256 22 110 47) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 47)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 383)) (sha256 22 110 78))) 78))) 78)))) (c (- -65 767) (c (c (sha256 (q . 115) 5) ()) ())))) (c (c 26 (c (q . 23) (c 383 (c (i 1023 11 5) ())))) ()))))) (q 8)) 1) (c (q (85 73 . 81) (51 . 67) 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CATs/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    CLAWBACK_PH\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n    to_pay .\n    clawback\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (i clawback \n                (list ASSERT_BEFORE_SECONDS_ABSOLUTE payment_time 1)\n                ; else\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            )\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (list\n                CREATE_COIN\n                (i clawback\n                    CLAWBACK_PH\n                    ; else\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                )\n                (- my_amount to_pay)\n                (list (sha256 's' RECIPIENT))\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                (i clawback CLAWBACK_PH RECIPIENT) ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "43cc42624aa993b7d09d12e13c03b0d6bcac0530",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "c81333c640bb703199346a4696674607fa66ed571b79c597fdae24766bd73047",
+                "committed_hex_hash": "c81333c640bb703199346a4696674607fa66ed571b79c597fdae24766bd73047",
+                "compiled": "puzzles/stream.clsp.hex"
+            }
+        ]
+    },
+    "262bdc6b4dfdf82af2ae7a0ea0aae8e52cf4f684841663a4edef37f118d48f34": {
+        "file_name": "stream.clsp",
+        "name": "--streaming-stream",
+        "puzzle_hash": "262bdc6b4dfdf82af2ae7a0ea0aae8e52cf4f684841663a4edef37f118d48f34",
+        "build": {
+            "date": "2025-01-31",
+            "commit": "e7cd1e0606273b95ee7db079d326ccfc4a75bf80",
+            "n": 10,
+            "of": 11,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff8202ffffff05ffff14ffff12ff81bfffff11ff82017fff5f8080ffff11ff17ff5f80808080ffff01ff04ffff04ff14ffff04ff81bfff808080ffff04ffff03ff8203ffffff04ff08ffff04ff82017fff808080ffff04ff1cffff04ff82017fff80808080ffff04ffff04ff12ffff04ff05ffff04ff8202ffffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff12ffff04ffff03ff8203ffff0bffff0bff5effff0bff16ffff0bff16ff6eff2f80ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff2f8080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff82017f8080ffff0bff16ff6eff4e808080ff4e808080ff4e80808080ffff04ffff11ff81bfff8202ff80ffff04ffff04ffff0bffff0173ff0580ff8080ff8080808080ffff04ffff04ff1affff04ffff0117ffff04ff82017fffff04ffff03ff8203ffff0bff0580ff8080808080ff808080808080ffff01ff088080ff0180ffff04ffff01ffff55ff4951ffff3343ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 767 (f (divmod (* -65 (- 383 95)) (- 23 95)))) (q 4 (c 20 (c -65 ())) (c (i 1023 (c 8 (c 383 ())) (c 28 (c 383 ()))) (c (c 18 (c 5 (c 767 (c (c 5 ()) ())))) (c (c 18 (c (i 1023 11 (sha256 94 (sha256 22 (sha256 22 110 47) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 47)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 383)) (sha256 22 110 78))) 78))) 78)))) (c (- -65 767) (c (c (sha256 (q . 115) 5) ()) ())))) (c (c 26 (c (q . 23) (c 383 (c (i 1023 11 5) ())))) ()))))) (q 8)) 1) (c (q (85 73 . 81) (51 . 67) 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CATs/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    CLAWBACK_PH\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n    to_pay .\n    clawback\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (i clawback \n                (list ASSERT_BEFORE_SECONDS_ABSOLUTE payment_time)\n                ; else\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            )\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (list\n                CREATE_COIN\n                (i clawback\n                    CLAWBACK_PH\n                    ; else\n                    (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    )\n                )\n                (- my_amount to_pay)\n                (list (sha256 's' RECIPIENT))\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                (i clawback CLAWBACK_PH RECIPIENT) ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "e7cd1e0606273b95ee7db079d326ccfc4a75bf80",
+                "path": "puzzles/stream.clsp",
+                "language": "chialisp",
+                "compiled_hash": "262bdc6b4dfdf82af2ae7a0ea0aae8e52cf4f684841663a4edef37f118d48f34",
+                "committed_hex_hash": "262bdc6b4dfdf82af2ae7a0ea0aae8e52cf4f684841663a4edef37f118d48f34",
+                "compiled": "puzzles/stream.clsp.hex"
+            }
+        ]
+    },
     "e0e312a612aa14357e225c0dc21d351610c2377efab14406da6c7424d48feff8": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
         "puzzle_hash": "e0e312a612aa14357e225c0dc21d351610c2377efab14406da6c7424d48feff8",
+        "build": {
+            "date": "2025-02-03",
+            "commit": "81e5fa09a6c8c1df64f009442488333a33eb2aa3",
+            "n": 11,
+            "of": 11,
+            "current": true
+        },
         "bytecode": "0xff02ffff01ff02ffff03ffff09ff8202ffffff05ffff14ffff12ff81bfffff11ff82017fff5f8080ffff11ff17ff5f80808080ffff01ff04ffff04ff18ffff04ff81bfff808080ffff04ffff03ff8203ffffff04ff10ffff04ff82017fff808080ffff04ff14ffff04ff82017fff80808080ffff04ffff03ffff09ff8202ffff8080ffff04ff1aff8080ffff04ff1cffff04ff05ffff04ff8202ffffff04ffff04ff05ff8080ff808080808080ffff04ffff03ffff09ff81bfff8202ff80ffff04ff1aff8080ffff04ff1cffff04ffff03ff8203ffff0bffff0bff5effff0bff16ffff0bff16ff6eff2f80ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff2f8080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff82017f8080ffff0bff16ff6eff4e808080ff4e808080ff4e80808080ffff04ffff11ff81bfff8202ff80ffff04ffff04ffff0bffff0173ff0580ff8080ff808080808080ffff04ffff04ff12ffff04ffff0117ffff04ff82017fffff04ffff03ff8203ffff0bff0580ff8080808080ff808080808080ffff01ff088080ff0180ffff04ffff01ffffff5549ff5133ffff4301ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
         "bytecode_disassembled": "(a (q 2 (i (= 767 (f (divmod (* -65 (- 383 95)) (- 23 95)))) (q 4 (c 24 (c -65 ())) (c (i 1023 (c 16 (c 383 ())) (c 20 (c 383 ()))) (c (i (= 767 ()) (c 26 ()) (c 28 (c 5 (c 767 (c (c 5 ()) ()))))) (c (i (= -65 767) (c 26 ()) (c 28 (c (i 1023 11 (sha256 94 (sha256 22 (sha256 22 110 47) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 47)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 383)) (sha256 22 110 78))) 78))) 78)))) (c (- -65 767) (c (c (sha256 (q . 115) 5) ()) ()))))) (c (c 18 (c (q . 23) (c 383 (c (i 1023 11 5) ())))) ()))))) (q 8)) 1) (c (q ((85 . 73) 81 . 51) (67 . 1) 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
-        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CATs/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    CLAWBACK_PH\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n    to_pay .\n    clawback\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (i clawback \n                (list ASSERT_BEFORE_SECONDS_ABSOLUTE payment_time)\n                ; else\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            )\n            (i (= to_pay ())\n                (list REMARK)\n                ; else\n                (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            )\n            (i (= my_amount to_pay)\n                (list REMARK)\n                ; else\n                (list\n                    CREATE_COIN\n                    (i clawback\n                        CLAWBACK_PH\n                        ; else\n                        (curry_hashes_inline SELF_HASH\n                            (sha256 1 SELF_HASH)\n                            (sha256 1 payment_time)\n                        )\n                    )\n                    (- my_amount to_pay)\n                    (list (sha256 's' RECIPIENT))\n                )\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                (i clawback CLAWBACK_PH RECIPIENT) ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CATs/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    CLAWBACK_PH\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n    to_pay .\n    clawback\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME)))\n        (list\n            (list ASSERT_MY_AMOUNT my_amount)\n            (i clawback \n                (list ASSERT_BEFORE_SECONDS_ABSOLUTE payment_time)\n                ; else\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            )\n            (i (= to_pay ())\n                (list REMARK)\n                ; else\n                (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            )\n            (i (=  my_amount to_pay)\n                (list REMARK)\n                ; else\n                (list\n                    CREATE_COIN\n                    (i clawback\n                        CLAWBACK_PH\n                        ; else\n                        (curry_hashes_inline SELF_HASH\n                            (sha256 1 SELF_HASH)\n                            (sha256 1 payment_time)\n                        )\n                    )\n                    (- my_amount to_pay)\n                    (list (sha256 's' RECIPIENT))\n                )\n            )\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                (i clawback CLAWBACK_PH RECIPIENT) ; sender puzzle hash\n            )\n        )\n        ; else\n        (x)\n    )\n)\n",
         "sources": [
             {
-                "project": "streaming",
+                "name": "--streaming-stream",
+                "source": "streaming",
                 "repo": "https://github.com/Yakuhito/streaming.git",
-                "commit": "b4181a3866bf1d1b6605b7de209f42c3098a1c3f",
+                "commit": "81e5fa09a6c8c1df64f009442488333a33eb2aa3",
                 "path": "puzzles/stream.clsp",
-                "language": "chialisp"
+                "language": "chialisp",
+                "compiled_hash": "e0e312a612aa14357e225c0dc21d351610c2377efab14406da6c7424d48feff8",
+                "committed_hex_hash": "e0e312a612aa14357e225c0dc21d351610c2377efab14406da6c7424d48feff8",
+                "compiled": "puzzles/stream.clsp.hex"
+            }
+        ]
+    },
+    "a70d8ea288db850706a57a9e900d064cc8469a44856964825c1617e18a42fb51": {
+        "file_name": "stream_v2.clsp",
+        "name": "--streaming-stream_v2",
+        "puzzle_hash": "a70d8ea288db850706a57a9e900d064cc8469a44856964825c1617e18a42fb51",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "ccb2a116927e37f0118cb3bc907e58fbc5f7c4d5",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff1cffff04ff05ffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff178080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff81bf8080ffff0bff16ff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff5fffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f80808080ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff0affff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff808080808080ffff04ffff01ffff49ff5133ff43ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 28 (c 5 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 23)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) -65)) (sha256 22 110 78))) 78))) 78))) (c (- 95 (f (divmod (* 95 (- -65 47)) (- 11 47)))) (c (c 5 ()) ())))) (c (c 20 (c -65 ())) (c (c 8 (c 95 ())) (c (c 10 (c (q . 23) (c -65 (c 5 ())))) ()))))) (c (q (73 81 . 51) 67 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun-inline stager (RECIPIENT my_next_ph my_amount to_pay base_conditions)\n        (c\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (c\n                (list\n                    CREATE_COIN\n                    my_next_ph\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                base_conditions\n            )\n        )\n    )\n\n    (stager\n        RECIPIENT\n        (curry_hashes_inline SELF_HASH\n            (sha256 1 SELF_HASH)\n            (sha256 1 payment_time)\n        )\n        my_amount\n        (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n        (list\n            (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            (list ASSERT_MY_AMOUNT my_amount)\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                RECIPIENT ; sender puzzle hash\n            )\n        )\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream_v2",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "ccb2a116927e37f0118cb3bc907e58fbc5f7c4d5",
+                "path": "puzzles/stream_v2.clsp",
+                "language": "chialisp",
+                "compiled_hash": "a70d8ea288db850706a57a9e900d064cc8469a44856964825c1617e18a42fb51"
+            }
+        ]
+    },
+    "590e1317e52d2ae4d1e41c691e84820c24e4ef86fed749c1d481e616baf482eb": {
+        "file_name": "stream_v2.clsp",
+        "name": "--streaming-stream_v2",
+        "puzzle_hash": "590e1317e52d2ae4d1e41c691e84820c24e4ef86fed749c1d481e616baf482eb",
+        "build": {
+            "date": "2025-01-27",
+            "commit": "d9a28952cb9aec25436ac7e03ef7b339fa41493b",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff1cffff04ff05ffff04ffff02ffff03ffff09ff82017fffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f80808080ffff0182017fffff01ff088080ff0180ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ffff0bff5effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff178080ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6effff0bffff0101ff81bf8080ffff0bff16ff6eff4e808080ff4e808080ff4e808080ffff04ffff11ff5fff82017f80ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff0affff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff808080808080ffff04ffff01ffff49ff5133ff43ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c -65 ())) (c (c 8 (c 95 ())) (c (c 28 (c 5 (c (a (i (= 383 (f (divmod (* 95 (- -65 47)) (- 11 47)))) (q . 383) (q 8)) 1) (c (c 5 ()) ())))) (c (c 28 (c (sha256 94 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) 23)) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 (sha256 (q . 1) -65)) (sha256 22 110 78))) 78))) 78))) (c (- 95 383) (c (c 5 ()) ())))) (c (c 10 (c (q . 23) (c -65 (c 5 ())))) ()))))) (c (q (73 81 . 51) 67 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n    to_pay\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (list\n        (list ASSERT_SECONDS_ABSOLUTE payment_time)\n        (list ASSERT_MY_AMOUNT my_amount)\n        (list\n            CREATE_COIN RECIPIENT\n            (if (= to_pay (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))) to_pay (x))\n            (list RECIPIENT)\n        )\n        (list\n            CREATE_COIN\n            (curry_hashes_inline SELF_HASH\n                (sha256 1 SELF_HASH)\n                (sha256 1 payment_time)\n            )\n            (- my_amount to_pay)\n            (list RECIPIENT)\n        )\n        (list\n            RECEIVE_MESSAGE\n            23 ; sender puzzle hash, receiver coin id\n            payment_time ; message\n            RECIPIENT ; sender puzzle hash\n        )\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream_v2",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "d9a28952cb9aec25436ac7e03ef7b339fa41493b",
+                "path": "puzzles/stream_v2.clsp",
+                "language": "chialisp",
+                "compiled_hash": "590e1317e52d2ae4d1e41c691e84820c24e4ef86fed749c1d481e616baf482eb"
+            }
+        ]
+    },
+    "d14164994ba91ed112ba8e352c2628e77d44ba94a1e89ae38d72a01564795bd4": {
+        "file_name": "stream_v3.clsp",
+        "name": "--streaming-stream_v3",
+        "puzzle_hash": "d14164994ba91ed112ba8e352c2628e77d44ba94a1e89ae38d72a01564795bd4",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "ccb2a116927e37f0118cb3bc907e58fbc5f7c4d5",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff1effff04ff02ffff04ff05ffff04ffff0bff56ffff0bff1affff0bff1aff66ff1780ffff0bff1affff0bff76ffff0bff1affff0bff1aff66ffff0bffff0101ff178080ffff0bff1affff0bff76ffff0bff1affff0bff1aff66ffff0bffff0101ff81bf8080ffff0bff1aff66ff46808080ff46808080ff46808080ffff04ff5fffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ff81bfff8080808080808080ffff04ffff01ffff49ff5133ffff4302ffffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff04ffff04ff14ffff04ff5fff808080ffff04ffff04ff08ffff04ff17ff808080ffff04ffff04ff1cffff04ff05ffff04ff2fffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ff0bffff04ffff11ff17ff2f80ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff12ffff04ffff0117ffff04ff5fffff04ff05ff8080808080ff808080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 30 (c 2 (c 5 (c (sha256 86 (sha256 26 (sha256 26 102 23) (sha256 26 (sha256 118 (sha256 26 (sha256 26 102 (sha256 (q . 1) 23)) (sha256 26 (sha256 118 (sha256 26 (sha256 26 102 (sha256 (q . 1) -65)) (sha256 26 102 70))) 70))) 70))) (c 95 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c -65 ()))))))) (c (q (73 81 . 51) (67 . 2) ((0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 4 (c 20 (c 95 ())) (c (c 8 (c 23 ())) (c (c 28 (c 5 (c 47 (c (c 5 ()) ())))) (c (c 28 (c 11 (c (- 23 47) (c (c 5 ()) ())))) (c (c 18 (c (q . 23) (c 95 (c 5 ())))) ()))))) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun stager (RECIPIENT new_ph my_amount to_pay payment_time)\n        (list\n                (list ASSERT_SECONDS_ABSOLUTE payment_time)\n                (list ASSERT_MY_AMOUNT my_amount)\n                (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n                (list\n                    CREATE_COIN\n                    new_ph\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                (list\n                    RECEIVE_MESSAGE\n                    23 ; sender puzzle hash, receiver coin id\n                    payment_time ; message\n                    RECIPIENT ; sender puzzle hash\n                )\n            )\n    )\n\n    (stager\n        RECIPIENT (curry_hashes_inline SELF_HASH\n                        (sha256 1 SELF_HASH)\n                        (sha256 1 payment_time)\n                    ) my_amount \n        (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n        payment_time\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream_v3",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "ccb2a116927e37f0118cb3bc907e58fbc5f7c4d5",
+                "path": "puzzles/stream_v3.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d14164994ba91ed112ba8e352c2628e77d44ba94a1e89ae38d72a01564795bd4"
+            }
+        ]
+    },
+    "2e3e39981bdeee34bbd1b135d3809ebb2e903bc0db28010efb2ca5a31ada964b": {
+        "file_name": "stream_v4.clsp",
+        "name": "--streaming-stream_v4",
+        "puzzle_hash": "2e3e39981bdeee34bbd1b135d3809ebb2e903bc0db28010efb2ca5a31ada964b",
+        "build": {
+            "date": "2025-01-24",
+            "commit": "6bd6b6cc58a81812f36631599e773d432786fd0e",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff1effff04ff02ffff04ff05ffff04ffff0bff56ffff0bff1affff0bff1aff66ff1780ffff0bff1affff0bff76ffff0bff1affff0bff1aff66ffff0bffff0101ff178080ffff0bff1affff0bff76ffff0bff1affff0bff1aff66ffff0bffff0101ff81bf8080ffff0bff1aff66ff46808080ff46808080ff46808080ffff04ff5fffff04ffff05ffff14ffff12ff5fffff11ff81bfff2f8080ffff11ff0bff2f808080ffff04ffff04ffff04ff14ffff04ff81bfff808080ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff12ffff04ffff0117ffff04ff81bfffff04ff05ff8080808080ff80808080ff8080808080808080ffff04ffff01ffff49ff5133ffff4302ffffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff04ffff04ff1cffff04ff05ffff04ff2fffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff1cffff04ff0bffff04ffff11ff17ff2f80ffff04ffff04ff05ff8080ff8080808080ff5f8080ff018080",
+        "bytecode_disassembled": "(a (q 2 30 (c 2 (c 5 (c (sha256 86 (sha256 26 (sha256 26 102 23) (sha256 26 (sha256 118 (sha256 26 (sha256 26 102 (sha256 (q . 1) 23)) (sha256 26 (sha256 118 (sha256 26 (sha256 26 102 (sha256 (q . 1) -65)) (sha256 26 102 70))) 70))) 70))) (c 95 (c (f (divmod (* 95 (- -65 47)) (- 11 47))) (c (c (c 20 (c -65 ())) (c (c 8 (c 95 ())) (c (c 18 (c (q . 23) (c -65 (c 5 ())))) ()))) ()))))))) (c (q (73 81 . 51) (67 . 2) ((0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 4 (c 28 (c 5 (c 47 (c (c 5 ()) ())))) (c (c 28 (c 11 (c (- 23 47) (c (c 5 ()) ())))) 95)) 1))",
+        "clvm": "; stream.clsp by yakuhito\n\n;; Used to 'stream' CAT/XCH to a user over time.\n\n(mod (\n    RECIPIENT\n    END_TIME\n    ; 2nd curry\n    SELF_HASH\n    LAST_PAYMENT_TIME\n    my_amount\n    payment_time\n)\n    (include condition_codes.clsp)\n    (include curry.clsp)\n\n    (defun stager (RECIPIENT my_next_ph my_amount to_pay base_conditions)\n        (c\n            (list CREATE_COIN RECIPIENT to_pay (list RECIPIENT))\n            (c\n                (list\n                    CREATE_COIN\n                    my_next_ph\n                    (- my_amount to_pay)\n                    (list RECIPIENT)\n                )\n                base_conditions\n            )\n        )\n    )\n\n    (stager\n        RECIPIENT\n        (curry_hashes_inline SELF_HASH\n            (sha256 1 SELF_HASH)\n            (sha256 1 payment_time)\n        )\n        my_amount\n        (/ (* my_amount (- payment_time LAST_PAYMENT_TIME)) (- END_TIME LAST_PAYMENT_TIME))\n        (list\n            (list ASSERT_SECONDS_ABSOLUTE payment_time)\n            (list ASSERT_MY_AMOUNT my_amount)\n            (list\n                RECEIVE_MESSAGE\n                23 ; sender puzzle hash, receiver coin id\n                payment_time ; message\n                RECIPIENT ; sender puzzle hash\n            )\n        )\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--streaming-stream_v4",
+                "source": "streaming",
+                "repo": "https://github.com/Yakuhito/streaming.git",
+                "commit": "6bd6b6cc58a81812f36631599e773d432786fd0e",
+                "path": "puzzles/stream_v4.clsp",
+                "language": "chialisp",
+                "compiled_hash": "2e3e39981bdeee34bbd1b135d3809ebb2e903bc0db28010efb2ca5a31ada964b"
             }
         ]
     }

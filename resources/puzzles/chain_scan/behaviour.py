@@ -1,7 +1,7 @@
 """Behaviour of the puzzles: run spends of every layered puzzle fingerprint with their on-chain
 solution, and write behaviour.json: what each one outputs, a custody hint from it, the known
 puzzles it behaves like, and where the known ones disagree with the catalog.
-PLAN.md, "New ways to classify puzzles", point 3. Hints only: nothing here sets a name or a value.
+EXPLORING: classification (internal/classification.md, "New ways to classify puzzles", point 3). Hints only: nothing here sets a name or a value.
 
 Run from the repo root (the node DB and db/DBiller_puzzles.db are read, nothing is written there):
   .venv/bin/python resources/puzzles/chain_scan/behaviour.py resources/puzzles/chain_scan [--collect [BLOCKS]]
@@ -322,7 +322,7 @@ def report(res: dict):
     for key, n in keys.most_common(5):
         labels = collections.Counter(o['label'] for o in many if o['template']['key'] == key)
         print(f"  {n:4} fingerprints  {key[:90]}  ({', '.join(l[:40] for l, _ in labels.most_common(2))})")
-    for name in ('standard transaction', 'plot NFT (contract)', 'XCH (offer)', 'XCH (keys)'):
+    for name in ('standard transaction', 'plot NFT contract', 'XCH offer', 'XCH key'):
         o = max((o for o in many if o['label'] == name), key=lambda o: o['runs'], default=None)
         if o:
             print(f"  {name}:")
@@ -348,7 +348,7 @@ def main():
         json.dump(collect(n), open(f'{D}/behaviour_runs.json', 'w'))
     saved = json.load(open(f'{D}/behaviour_runs.json'))
     puzzles = json.load(open(f'{D}/all_puzzles.json'))
-    catalog = json.load(open(CONF.KNOWN_PUZZLES_PATH))
+    catalog = CONF.KNOWN_PUZZLES
     res = analyse(saved, puzzles, catalog)
     json.dump(res, open(f'{D}/behaviour.json', 'w'), indent=1)
     report(res)

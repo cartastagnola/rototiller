@@ -1,12 +1,14 @@
 """Write the verdicts of the layered names review (review/layered-names-review.html, Export) in
-catalog/layered_puzzles.json. A row is a variant group: every layered puzzle fingerprint of the group seen on
+catalog/layered_puzzle_hand_fields.json. A row is a variant group: every layered puzzle fingerprint of the group seen on
 chain gets the name and the overrides of its OK row. The name is "what it does" (no project tag
 for now); an override is a family, puzzle type, custody or project set by hand on the page,
 written only when it is not the value the layers give. A field not set on the page removes the
 override saved before. Rows marked Research or Skip are not written.
 Run from the repo root:
-  .venv/bin/python resources/puzzles/chain_scan/apply_review.py VERDICTS.json resources/puzzles/chain_scan/review/variant_groups.json [--write]
-Without --write it only prints what would change."""
+  .venv/bin/python resources/puzzles/chain_scan/apply_review.py VERDICTS.json resources/puzzles/chain_scan/review/variant_groups.json [--by MODEL] [--write]
+Without --write it only prints what would change. Each entry written gets "by" (who made the
+verdicts): "person" by default, the page's Export, and then "checked" today; --by MODEL (the
+model id of an AI, e.g. claude-opus-5-5) for verdicts an AI made, written without "checked"."""
 import json, sys
 sys.path.insert(0, '.')
 import src.CONFtiller as CONF
@@ -17,8 +19,16 @@ FIELDS = SCAN.OVERRIDE_FIELDS  # family, puzzle_type, custody, project
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    write = '--write' in sys.argv
+    argv = sys.argv[1:]
+    by = CONF.HAND_BY_PERSON
+    if '--by' in argv:
+        i = argv.index('--by')
+        if i + 1 >= len(argv):
+            sys.exit('--by needs the model id of the AI that made the verdicts')
+        by = argv[i + 1]
+        del argv[i:i + 2]
+    args = [a for a in argv if not a.startswith('--')]
+    write = '--write' in argv
     sub, groups = json.load(open(args[0])), json.load(open(args[1]))
     if sub.get('format') != 'chain-names-review/1':
         sys.exit(f"{args[0]}: not an export of the layered names review (format chain-names-review/1)")
@@ -54,7 +64,7 @@ def main():
     for v in sub.get('verdicts', {}).values():
         statuses[v.get('status', '')] = statuses.get(v.get('status', ''), 0) + 1
     print(f"{len(sub['names'])} OK rows -> {len(plan)} layered puzzle fingerprints: {len(todo)} to change, "
-          f"{len(plan) - len(todo)} unchanged  (verdicts: {statuses})")
+          f"{len(plan) - len(todo)} unchanged  (verdicts: {statuses}, by {by})")
     for p in problems:
         print('  skipped:', p)
     for (k, *_), c in todo:
@@ -64,8 +74,8 @@ def main():
         return
     for (k, name, overrides, _), _c in todo:
         SCAN.save_known_puzzle(k['layered_puzzle_fingerprint'], k['layer_hashes'], k['layers'], name, example_coin_id=k['example_coin'],
-                               overrides=overrides)
-    print('written: resources/puzzles/catalog/layered_puzzles.json')
+                               overrides=overrides, by=by)
+    print('written: resources/puzzles/catalog/layered_puzzle_hand_fields.json')
 
 
 if __name__ == '__main__':

@@ -1,35 +1,141 @@
 {
-    "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac": {
-        "file_name": "send_message_banned.clsp",
-        "name": "--chia_blockchain_custody-send_message_banned",
-        "puzzle_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
-        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff05ff8080808080ffff04ffff01ff42ff02ffff03ff05ffff01ff02ffff03ffff09ff11ff0480ffff01ff0880ffff01ff02ff06ffff04ff02ffff04ff0dffff04ff0bff808080808080ff0180ffff010b80ff0180ff018080",
-        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 5 ())))) (c (q 66 2 (i 5 (q 2 (i (= 17 4) (q 8) (q 2 6 (c 2 (c 13 (c 11 ()))))) 1) (q . 11)) 1) 1))",
-        "clvm": "; A puzzle that enforces the lack of SEND_MESSAGE conditions in the condition set\n;\n; Intended for use in validating the output of a delegated puzzle\n(mod (Conditions)\n\n  (include condition_codes.clib)\n\n  (defun check_conditions (conditions return)\n    (if conditions\n        (if (= (f (f conditions)) SEND_MESSAGE)\n            (x)\n            (check_conditions (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions Conditions Conditions)\n)\n",
+    "65fbcab90be29fc4d2c6b4ef73d47df2990f611aae95b82cf6f1aad860ff21e9": {
+        "file_name": "m_of_n.clsp",
+        "name": "--chia_blockchain_custody-architecture_puzzles-m_of_n",
+        "puzzle_hash": "65fbcab90be29fc4d2c6b4ef73d47df2990f611aae95b82cf6f1aad860ff21e9",
+        "build": {
+            "date": "2024-10-08",
+            "commit": "5d7a00ded45e08ec0ba58108bd7a4fd27a935d81",
+            "n": 1,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff16ffff04ff02ffff04ff05ffff04ff0bffff04ff2fffff04ff5fffff04ffff02ff0cffff04ff02ffff04ff17ffff04ffff02ff1effff04ff02ffff04ff2fff80808080ff8080808080ff8080808080808080ffff04ffff01ffffff02ffff03ffff07ff0580ffff01ff02ff0cffff04ff02ffff04ff05ffff04ff0bff8080808080ffff01ff04ff05ffff01ff80ff80808080ff0180ff02ffff03ff09ffff01ff04ffff0bffff0102ffff05ffff02ff08ffff04ff02ffff04ff09ffff04ff0bff808080808080ffff05ffff02ff08ffff04ff02ffff04ff0dffff04ff0bff80808080808080ffff04ffff02ff0affff04ff02ffff04ffff05ffff06ffff02ff08ffff04ff02ffff04ff09ffff04ff0bff80808080808080ffff04ffff05ffff06ffff02ff08ffff04ff02ffff04ff0dffff04ff0bff80808080808080ff8080808080ffff04ffff10ffff05ffff06ffff06ffff02ff08ffff04ff02ffff04ff09ffff04ff0bff8080808080808080ffff05ffff06ffff06ffff02ff08ffff04ff02ffff04ff0dffff04ff0bff808080808080808080ff80808080ffff01ff04ffff0bffff0101ffff02ff1effff04ff02ffff04ff15ff8080808080ffff04ffff02ff15ffff04ff0bff1d8080ffff01ff0180808080ff0180ffff02ffff03ff05ffff01ff04ff09ffff02ff0affff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ffff02ffff03ffff22ffff09ff05ff8202df80ffff09ff0bff819f8080ffff01ff02ff0affff04ff02ffff04ff82015fffff04ffff02ff17ff2f80ff8080808080ffff01ff088080ff0180ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 22 (c 2 (c 5 (c 11 (c 47 (c 95 (c (a 12 (c 2 (c 23 (c (a 30 (c 2 (c 47 ()))) ())))) ()))))))) (c (q ((a (i (l 5) (q 2 12 (c 2 (c 5 (c 11 ())))) (q 4 5 (q () ()))) 1) 2 (i 9 (q 4 (sha256 (q . 2) (f (a 8 (c 2 (c 9 (c 11 ()))))) (f (a 8 (c 2 (c 13 (c 11 ())))))) (c (a 10 (c 2 (c (f (r (a 8 (c 2 (c 9 (c 11 ())))))) (c (f (r (a 8 (c 2 (c 13 (c 11 ())))))) ())))) (c (+ (f (r (r (a 8 (c 2 (c 9 (c 11 ()))))))) (f (r (r (a 8 (c 2 (c 13 (c 11 ())))))))) ()))) (q 4 (sha256 (q . 1) (a 30 (c 2 (c 21 ())))) (c (a 21 (c 11 29)) (q 1)))) 1) (a (i 5 (q 4 9 (a 10 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) (a (i (all (= 5 735) (= 11 -97)) (q 2 10 (c 2 (c 351 (c (a 23 47) ())))) (q 8)) 1) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    M  ; the number of necessary puzzles to execute\n    MERKLE_ROOT  ; A root of all available puzzles\n    member_proof  ; A partially revealed merkle tree with only the leaves being used fully revealed\n    delegated_puzzle  ; A puzzle to run that all members must agree to\n    delegated_solution  ; The solution to the delegated puzzle\n  )\n\n  (include sha256tree.clib)\n\n  ; utility\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  ; delegated puzzle validation\n  (defun-inline branch_hash_and_merge_info ((tree1 conditions1 total1) (tree2 conditions2 total2))\n    (list\n      (sha256 2 tree1 tree2)\n      (merge_list conditions1 conditions2)\n      (+ total1 total2)\n    )\n  )\n\n  (defun handle_branch (branch delegated_puzzle_hash)\n    (if (l branch)\n        (hash_and_run branch delegated_puzzle_hash)\n        (list branch () 0)\n    )\n  )\n\n  (defun hash_and_run (tree delegated_puzzle_hash)\n    (if (f tree)\n        (branch_hash_and_merge_info (handle_branch (f tree) delegated_puzzle_hash) (handle_branch (r tree) delegated_puzzle_hash))\n        (list\n          (sha256 1 (sha256tree (f (r tree))))\n          (a (f (r tree)) (c delegated_puzzle_hash (r (r tree))))\n          1\n        )\n    )\n  )\n\n  ; main checks\n  (defun run_delegated_puzzle\n    (\n      M\n      MERKLE_ROOT\n      delegated_puzzle\n      delegated_solution\n      (\n        proven_root\n        conditions\n        total_validations\n      )\n    )\n\n    (if (all (= M total_validations) (= MERKLE_ROOT proven_root))\n        (merge_list conditions (a delegated_puzzle delegated_solution))\n        (x)\n    )\n  )\n\n  ; enter main\n  (run_delegated_puzzle\n    M\n    MERKLE_ROOT\n    delegated_puzzle\n    delegated_solution\n    (hash_and_run member_proof (sha256tree delegated_puzzle))\n  )\n)\n",
         "sources": [
             {
-                "project": "chia_blockchain_custody",
+                "name": "--chia_blockchain_custody-architecture_puzzles-m_of_n",
+                "source": "chia_blockchain_custody",
                 "repo": "https://github.com/Chia-Network/chia-blockchain.git",
-                "commit": "415c5aed6fd1bd30716e87fcf7bbb07c7a8601cf",
-                "path": "chia/wallet/puzzles/custody/send_message_banned.clsp",
-                "language": "chialisp"
+                "commit": "5d7a00ded45e08ec0ba58108bd7a4fd27a935d81",
+                "path": "chia/wallet/puzzles/custody/architecture_puzzles/m_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "65fbcab90be29fc4d2c6b4ef73d47df2990f611aae95b82cf6f1aad860ff21e9",
+                "committed_hex_hash": "65fbcab90be29fc4d2c6b4ef73d47df2990f611aae95b82cf6f1aad860ff21e9",
+                "compiled": "chia/wallet/puzzles/custody/architecture_puzzles/m_of_n.clsp.hex"
             }
         ]
     },
-    "4c3a0aafc84771bb68405c232fefbb641236f9c8ee791a8f7c9a74d9035678f7": {
-        "file_name": "heightlock.clsp",
-        "name": "--chia_blockchain_custody-heightlock",
-        "puzzle_hash": "4c3a0aafc84771bb68405c232fefbb641236f9c8ee791a8f7c9a74d9035678f7",
-        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff0bff8080808080ffff04ffff01ff52ff02ffff03ffff02ffff03ffff09ff23ff0480ffff01ff02ffff03ffff09ff53ff0580ffff01ff0101ff8080ff0180ff8080ff0180ffff010bffff01ff04ff13ffff02ff06ffff04ff02ffff04ff05ffff04ff1bff80808080808080ff0180ff018080",
-        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 11 ())))) (c (q 82 2 (i (a (i (= 35 4) (q 2 (i (= 83 5) (q 1 . 1) ()) 1) ()) 1) (q . 11) (q 4 19 (a 6 (c 2 (c 5 (c 27 ())))))) 1) 1))",
-        "clvm": "; A puzzle that enforces that an ASSERT_HEIGHT_RELATIVE condition with a specific height parameter is present in the condition set\n;\n; Intended for use in validating the output of a delegated puzzle\n(mod\n  (\n    HEIGHTLOCK\n    Conditions\n  )\n\n  (include condition_codes.clib)\n  (include utility_macros.clib)\n\n  (defun check_conditions (HEIGHTLOCK conditions)\n    (if (and (= (f (f conditions)) ASSERT_HEIGHT_RELATIVE) (= (f (r (f conditions))) HEIGHTLOCK))\n        conditions\n        (c (f conditions) (check_conditions HEIGHTLOCK (r conditions)))\n    )\n  )\n\n  (check_conditions HEIGHTLOCK Conditions)\n)\n",
+    "3970e465c71e8d129513810ad7f643b84636e8b7a8a00714d526164de2a4db79": {
+        "file_name": "m_of_n.clsp",
+        "name": "--chia_blockchain_custody-architecture_puzzles-m_of_n",
+        "puzzle_hash": "3970e465c71e8d129513810ad7f643b84636e8b7a8a00714d526164de2a4db79",
+        "build": {
+            "date": "2024-10-15",
+            "commit": "b976541544304f37970f0bf22fd506cbdd4df2c2",
+            "n": 2,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff16ffff04ff02ffff04ff05ffff04ff0bffff04ff17ffff04ff2fffff04ffff02ff0cffff04ff02ffff04ff5fffff04ffff02ff1effff04ff02ffff04ff17ff80808080ff8080808080ff8080808080808080ffff04ffff01ffffff02ffff03ffff07ff0580ffff01ff02ff0cffff04ff02ffff04ff05ffff04ff0bff8080808080ffff01ff04ff05ffff01ff80ff80808080ff0180ff02ffff03ff09ffff01ff04ffff0bffff0102ffff05ffff02ff08ffff04ff02ffff04ff09ffff04ff0bff808080808080ffff05ffff02ff08ffff04ff02ffff04ff0dffff04ff0bff80808080808080ffff04ffff02ff0affff04ff02ffff04ffff05ffff06ffff02ff08ffff04ff02ffff04ff09ffff04ff0bff80808080808080ffff04ffff05ffff06ffff02ff08ffff04ff02ffff04ff0dffff04ff0bff80808080808080ff8080808080ffff04ffff10ffff05ffff06ffff06ffff02ff08ffff04ff02ffff04ff09ffff04ff0bff8080808080808080ffff05ffff06ffff06ffff02ff08ffff04ff02ffff04ff0dffff04ff0bff808080808080808080ff80808080ffff01ff04ffff0bffff0101ffff02ff1effff04ff02ffff04ff15ff8080808080ffff04ffff02ff15ffff04ff0bff1d8080ffff01ff0180808080ff0180ffff02ffff03ff05ffff01ff04ff09ffff02ff0affff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ffff02ffff03ffff22ffff09ff05ff8202df80ffff09ff0bff819f8080ffff01ff02ff0affff04ff02ffff04ff82015fffff04ffff02ff17ff2f80ff8080808080ffff01ff088080ff0180ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 22 (c 2 (c 5 (c 11 (c 23 (c 47 (c (a 12 (c 2 (c 95 (c (a 30 (c 2 (c 23 ()))) ())))) ()))))))) (c (q ((a (i (l 5) (q 2 12 (c 2 (c 5 (c 11 ())))) (q 4 5 (q () ()))) 1) 2 (i 9 (q 4 (sha256 (q . 2) (f (a 8 (c 2 (c 9 (c 11 ()))))) (f (a 8 (c 2 (c 13 (c 11 ())))))) (c (a 10 (c 2 (c (f (r (a 8 (c 2 (c 9 (c 11 ())))))) (c (f (r (a 8 (c 2 (c 13 (c 11 ())))))) ())))) (c (+ (f (r (r (a 8 (c 2 (c 9 (c 11 ()))))))) (f (r (r (a 8 (c 2 (c 13 (c 11 ())))))))) ()))) (q 4 (sha256 (q . 1) (a 30 (c 2 (c 21 ())))) (c (a 21 (c 11 29)) (q 1)))) 1) (a (i 5 (q 4 9 (a 10 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) (a (i (all (= 5 735) (= 11 -97)) (q 2 10 (c 2 (c 351 (c (a 23 47) ())))) (q 8)) 1) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    M  ; the number of necessary puzzles to execute\n    MERKLE_ROOT  ; A root of all available puzzles\n    delegated_puzzle  ; A puzzle to run that all members must agree to\n    delegated_solution  ; The solution to the delegated puzzle\n    member_proof  ; A partially revealed merkle tree with only the leaves being used fully revealed\n  )\n\n  (include sha256tree.clib)\n\n  ; utility\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  ; delegated puzzle validation\n  (defun-inline branch_hash_and_merge_info ((tree1 conditions1 total1) (tree2 conditions2 total2))\n    (list\n      (sha256 2 tree1 tree2)\n      (merge_list conditions1 conditions2)\n      (+ total1 total2)\n    )\n  )\n\n  (defun handle_branch (branch delegated_puzzle_hash)\n    (if (l branch)\n        (hash_and_run branch delegated_puzzle_hash)\n        (list branch () 0)\n    )\n  )\n\n  (defun hash_and_run (tree delegated_puzzle_hash)\n    (if (f tree)\n        (branch_hash_and_merge_info (handle_branch (f tree) delegated_puzzle_hash) (handle_branch (r tree) delegated_puzzle_hash))\n        (list\n          (sha256 1 (sha256tree (f (r tree))))\n          (a (f (r tree)) (c delegated_puzzle_hash (r (r tree))))\n          1\n        )\n    )\n  )\n\n  ; main checks\n  (defun run_delegated_puzzle\n    (\n      M\n      MERKLE_ROOT\n      delegated_puzzle\n      delegated_solution\n      (\n        proven_root\n        conditions\n        total_validations\n      )\n    )\n\n    (if (all (= M total_validations) (= MERKLE_ROOT proven_root))\n        (merge_list conditions (a delegated_puzzle delegated_solution))\n        (x)\n    )\n  )\n\n  ; enter main\n  (run_delegated_puzzle\n    M\n    MERKLE_ROOT\n    delegated_puzzle\n    delegated_solution\n    (hash_and_run member_proof (sha256tree delegated_puzzle))\n  )\n)\n",
         "sources": [
             {
-                "project": "chia_blockchain_custody",
+                "name": "--chia_blockchain_custody-architecture_puzzles-m_of_n",
+                "source": "chia_blockchain_custody",
                 "repo": "https://github.com/Chia-Network/chia-blockchain.git",
-                "commit": "415c5aed6fd1bd30716e87fcf7bbb07c7a8601cf",
-                "path": "chia/wallet/puzzles/custody/heightlock.clsp",
-                "language": "chialisp"
+                "commit": "b976541544304f37970f0bf22fd506cbdd4df2c2",
+                "path": "chia/wallet/puzzles/custody/architecture_puzzles/m_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "3970e465c71e8d129513810ad7f643b84636e8b7a8a00714d526164de2a4db79",
+                "committed_hex_hash": "3970e465c71e8d129513810ad7f643b84636e8b7a8a00714d526164de2a4db79",
+                "compiled": "chia/wallet/puzzles/custody/architecture_puzzles/m_of_n.clsp.hex"
+            }
+        ]
+    },
+    "5dd68338667d892f06c9c2311f59ce015907e5427df0f1449fa41499a169fac1": {
+        "file_name": "restrictions.clsp",
+        "name": "--chia_blockchain_custody-architecture_puzzles-restrictions",
+        "puzzle_hash": "5dd68338667d892f06c9c2311f59ce015907e5427df0f1449fa41499a169fac1",
+        "build": {
+            "date": "2024-10-09",
+            "commit": "e5b995df38e905b72ac1a71a5393039f9d887a42",
+            "n": 1,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff80ffff04ffff02ff06ffff04ff02ffff04ffff0101ffff04ffff02ff17ff81bf80ffff04ff05ffff04ff2fff80808080808080ffff04ff0bffff04ff5fff80808080808080ffff04ffff01ffff02ffff03ff05ffff01ff04ff09ffff02ff04ffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ff02ffff03ff17ffff01ff02ff06ffff04ff02ffff04ff05ffff04ffff03ff05ffff02ff04ffff04ff02ffff04ffff02ff27ffff04ff0bff4f8080ffff04ff0bff8080808080ff0b80ffff04ff37ffff04ff6fff80808080808080ffff010b80ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c () (c (a 6 (c 2 (c (q . 1) (c (a 23 -65) (c 5 (c 47 ())))))) (c 11 (c 95 ())))))) (c (q (a (i 5 (q 4 9 (a 4 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) 2 (i 23 (q 2 6 (c 2 (c 5 (c (i 5 (a 4 (c 2 (c (a 39 (c 11 79)) (c 11 ())))) 11) (c 55 (c 111 ())))))) (q . 11)) 1) 1))",
+        "clvm": "(mod\n  (\n    MORPHERS  ; programs that can look at the conditions and add their own\n    VALIDATORS  ; programs that look at the final set of conditions and optionally raise\n    INNER_PUZZLE  ; the program that generates the conditions\n    morpher_solutions\n    validator_solutions\n    inner_solution\n  )\n\n  ; utility\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  ; running restrictions\n  (defun run_restrictions (is_morpher conditions RESTRICTIONS restriction_solutions)\n    (if RESTRICTIONS\n        (run_restrictions\n          is_morpher\n          (i is_morpher  ; lazy eval because either way we want to run the puzzle\n            (merge_list (a (f RESTRICTIONS) (c conditions (f restriction_solutions))) conditions)\n            conditions\n          )\n          (r RESTRICTIONS)\n          (r restriction_solutions)\n        )\n        conditions\n    )\n  )\n\n  ; main\n  (run_restrictions\n    ()  ; false\n    (run_restrictions\n      1  ; true\n      (a INNER_PUZZLE inner_solution)\n      MORPHERS\n      morpher_solutions\n    )\n    VALIDATORS\n    validator_solutions\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-architecture_puzzles-restrictions",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "e5b995df38e905b72ac1a71a5393039f9d887a42",
+                "path": "chia/wallet/puzzles/custody/architecture_puzzles/restrictions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "5dd68338667d892f06c9c2311f59ce015907e5427df0f1449fa41499a169fac1",
+                "committed_hex_hash": "5dd68338667d892f06c9c2311f59ce015907e5427df0f1449fa41499a169fac1",
+                "compiled": "chia/wallet/puzzles/custody/architecture_puzzles/restrictions.clsp.hex"
+            }
+        ]
+    },
+    "11293575591de33af9141aaf0aba12237e36c4b826dc6879efd159c3dfcf7ccb": {
+        "file_name": "restrictions.clsp",
+        "name": "--chia_blockchain_custody-architecture_puzzles-restrictions",
+        "puzzle_hash": "11293575591de33af9141aaf0aba12237e36c4b826dc6879efd159c3dfcf7ccb",
+        "build": {
+            "date": "2024-10-16",
+            "commit": "e4cf7e7560cbc9631f03206b6fc8742100ea89fc",
+            "n": 2,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff80ffff04ffff02ff06ffff04ff02ffff04ffff0101ffff04ffff02ff17ffff04ff2fff82017f8080ffff04ff05ffff04ff5fff80808080808080ffff04ff0bffff04ff81bfff80808080808080ffff04ffff01ffff02ffff03ff05ffff01ff04ff09ffff02ff04ffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ff02ffff03ff17ffff01ff02ff06ffff04ff02ffff04ff05ffff04ffff03ff05ffff02ff04ffff04ff02ffff04ffff02ff27ffff04ff0bff4f8080ffff04ff0bff8080808080ff0b80ffff04ff37ffff04ff6fff80808080808080ffff010b80ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c () (c (a 6 (c 2 (c (q . 1) (c (a 23 (c 47 383)) (c 5 (c 95 ())))))) (c 11 (c -65 ())))))) (c (q (a (i 5 (q 4 9 (a 4 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) 2 (i 23 (q 2 6 (c 2 (c 5 (c (i 5 (a 4 (c 2 (c (a 39 (c 11 79)) (c 11 ())))) 11) (c 55 (c 111 ())))))) (q . 11)) 1) 1))",
+        "clvm": "(mod\n  (\n    MORPHERS  ; programs that can look at the conditions and add their own\n    VALIDATORS  ; programs that look at the final set of conditions and optionally raise\n    INNER_PUZZLE  ; the program that generates the conditions\n    delegated_puzzle_hash\n    morpher_solutions\n    validator_solutions\n    inner_solution\n  )\n\n  ; utility\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  ; running restrictions\n  (defun run_restrictions (is_morpher conditions RESTRICTIONS restriction_solutions)\n    (if RESTRICTIONS\n        (run_restrictions\n          is_morpher\n          (i is_morpher  ; lazy eval because either way we want to run the puzzle\n            (merge_list (a (f RESTRICTIONS) (c conditions (f restriction_solutions))) conditions)\n            conditions\n          )\n          (r RESTRICTIONS)\n          (r restriction_solutions)\n        )\n        conditions\n    )\n  )\n\n  ; main\n  (run_restrictions\n    ()  ; false\n    (run_restrictions\n      1  ; true\n      (a INNER_PUZZLE (c delegated_puzzle_hash inner_solution))\n      MORPHERS\n      morpher_solutions\n    )\n    VALIDATORS\n    validator_solutions\n  )\n\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-architecture_puzzles-restrictions",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "e4cf7e7560cbc9631f03206b6fc8742100ea89fc",
+                "path": "chia/wallet/puzzles/custody/architecture_puzzles/restrictions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "11293575591de33af9141aaf0aba12237e36c4b826dc6879efd159c3dfcf7ccb",
+                "committed_hex_hash": "11293575591de33af9141aaf0aba12237e36c4b826dc6879efd159c3dfcf7ccb",
+                "compiled": "chia/wallet/puzzles/custody/architecture_puzzles/restrictions.clsp.hex"
+            }
+        ]
+    },
+    "ce3af03f5d6bcbaf035abfd4e76a0f6a86dcd1802e705e091e1868260f4bbb07": {
+        "file_name": "restrictions.clsp",
+        "name": "--chia_blockchain_custody-architecture_puzzles-restrictions",
+        "puzzle_hash": "ce3af03f5d6bcbaf035abfd4e76a0f6a86dcd1802e705e091e1868260f4bbb07",
+        "build": {
+            "date": "2024-10-17",
+            "commit": "b720bb7ccc336f7f94fa37e007b3df201e28ab16",
+            "n": 3,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff04ffff04ff02ffff04ff0bffff04ff81bfffff04ffff02ff17ffff04ff2fff82017f8080ffff04ffff02ff06ffff04ff02ffff04ff05ffff04ff5fffff04ff2fff808080808080ff80808080808080ffff04ffff01ffff03ff80ffff02ff06ffff04ff02ffff04ff05ffff04ff0bffff04ff17ff808080808080ff1780ff02ffff03ff05ffff01ff03ff80ffff02ff09ffff04ff17ff138080ffff02ff06ffff04ff02ffff04ff0dffff04ff1bffff04ff17ff80808080808080ff8080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 4 (c 2 (c 11 (c -65 (c (a 23 (c 47 383)) (c (a 6 (c 2 (c 5 (c 95 (c 47 ()))))) ())))))) (c (q (i () (a 6 (c 2 (c 5 (c 11 (c 23 ()))))) 23) 2 (i 5 (q 3 () (a 9 (c 23 19)) (a 6 (c 2 (c 13 (c 27 (c 23 ())))))) ()) 1) 1))",
+        "clvm": "(mod\n  (\n    DPUZ_VALIDATORS  ; programs that validate the delegated puzzle allowed IN\n    MEMBER_VALIDATORS  ; programs that look at the conditions allowed OUT\n    INNER_PUZZLE  ; the program that generates the conditions\n    delegated_puzzle_hash\n    dpuz_val_solutions\n    member_val_solutions\n    inner_solution\n  )\n\n  (defun run_validators (VALIDATORS val_solutions thing_to_check)\n    (if VALIDATORS\n        (i  ()  ; just using this as a hook to evaluate all children\n          (a (f VALIDATORS) (c thing_to_check (f val_solutions)))\n          (run_validators (r VALIDATORS) (r val_solutions) thing_to_check)\n        )\n        ; else\n        ()\n    )\n  )\n\n  (defun run_member_validators_and_return (MEMBER_VALIDATORS member_val_solutions inner_conditions)\n    (i  ()  ; just using this as a hook to evaluate all children\n      (run_validators MEMBER_VALIDATORS member_val_solutions inner_conditions)\n      inner_conditions  ; actually returned\n    )\n  )\n\n  (run_member_validators_and_return\n    MEMBER_VALIDATORS\n    member_val_solutions\n    (a INNER_PUZZLE (c delegated_puzzle_hash inner_solution))\n    ; not part of the function call but needs to run\n    (run_validators DPUZ_VALIDATORS dpuz_val_solutions delegated_puzzle_hash)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-architecture_puzzles-restrictions",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "b720bb7ccc336f7f94fa37e007b3df201e28ab16",
+                "path": "chia/wallet/puzzles/custody/architecture_puzzles/restrictions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "ce3af03f5d6bcbaf035abfd4e76a0f6a86dcd1802e705e091e1868260f4bbb07",
+                "committed_hex_hash": "ce3af03f5d6bcbaf035abfd4e76a0f6a86dcd1802e705e091e1868260f4bbb07",
+                "compiled": "chia/wallet/puzzles/custody/architecture_puzzles/restrictions.clsp.hex"
             }
         ]
     },
@@ -37,16 +143,527 @@
         "file_name": "fixed_create_coin_destinations.clsp",
         "name": "--chia_blockchain_custody-fixed_create_coin_destinations",
         "puzzle_hash": "9b180c90094b82658705d838a954ad31abeeccf513fcb75b9924caa8d795fd29",
+        "build": {
+            "date": "2025-12-11",
+            "commit": "5f3e3df48b597f362445e354376506eecd460340",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
         "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff0bffff04ff0bff808080808080ffff04ffff01ff33ff02ffff03ff0bffff01ff02ffff03ffff09ff23ff0480ffff01ff02ffff03ffff09ff53ff0580ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff1bffff04ff17ff808080808080ffff01ff088080ff0180ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff1bffff04ff17ff80808080808080ff0180ffff011780ff0180ff018080",
         "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 11 (c 11 ()))))) (c (q 51 2 (i 11 (q 2 (i (= 35 4) (q 2 (i (= 83 5) (q 2 6 (c 2 (c 5 (c 27 (c 23 ()))))) (q 8)) 1) (q 2 6 (c 2 (c 5 (c 27 (c 23 ())))))) 1) (q . 23)) 1) 1))",
-        "clvm": "; A puzzle that enforces that all create coins have a specific curried in puzzle hash\n;\n; Intended for use in validating the output of a delegated puzzle\n(mod\n  (\n    ALLOWED_PH\n    Conditions\n  )\n\n  (include condition_codes.clib)\n\n  (defun check_conditions (ALLOWED_PH conditions return)\n    (if conditions\n        (if (= (f (f conditions)) CREATE_COIN)\n            (if (= (f (r (f conditions))) ALLOWED_PH)\n                (check_conditions ALLOWED_PH (r conditions) return)\n                (x)\n            )\n            (check_conditions ALLOWED_PH (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions ALLOWED_PH Conditions Conditions)\n)\n",
+        "clvm": "(mod\n  (\n    ALLOWED_PH\n    Conditions\n  )\n\n  (defconstant CREATE_COIN 51)\n\n  (defun check_conditions (ALLOWED_PH conditions return)\n    (if conditions\n        (if (= (f (f conditions)) CREATE_COIN)\n            (if (= (f (r (f conditions))) ALLOWED_PH)\n                (check_conditions ALLOWED_PH (r conditions) return)\n                (x)\n            )\n            (check_conditions ALLOWED_PH (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions ALLOWED_PH Conditions Conditions)\n)\n",
         "sources": [
             {
-                "project": "chia_blockchain_custody",
+                "name": "--chia_blockchain_custody-fixed_create_coin_destinations",
+                "source": "chia_blockchain_custody",
                 "repo": "https://github.com/Chia-Network/chia-blockchain.git",
-                "commit": "415c5aed6fd1bd30716e87fcf7bbb07c7a8601cf",
+                "commit": "5f3e3df48b597f362445e354376506eecd460340",
                 "path": "chia/wallet/puzzles/custody/fixed_create_coin_destinations.clsp",
-                "language": "chialisp"
+                "language": "chialisp",
+                "compiled_hash": "9b180c90094b82658705d838a954ad31abeeccf513fcb75b9924caa8d795fd29",
+                "committed_hex_hash": "9b180c90094b82658705d838a954ad31abeeccf513fcb75b9924caa8d795fd29",
+                "compiled": "chia/wallet/puzzles/custody/fixed_create_coin_destinations.clsp.hex"
+            }
+        ]
+    },
+    "4c3a0aafc84771bb68405c232fefbb641236f9c8ee791a8f7c9a74d9035678f7": {
+        "file_name": "heightlock.clsp",
+        "name": "--chia_blockchain_custody-heightlock",
+        "puzzle_hash": "4c3a0aafc84771bb68405c232fefbb641236f9c8ee791a8f7c9a74d9035678f7",
+        "build": {
+            "date": "2026-01-15",
+            "commit": "74ec5744f5780193d554dab4330aea698f25b8b4",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff0bff8080808080ffff04ffff01ff52ff02ffff03ffff02ffff03ffff09ff23ff0480ffff01ff02ffff03ffff09ff53ff0580ffff01ff0101ff8080ff0180ff8080ff0180ffff010bffff01ff04ff13ffff02ff06ffff04ff02ffff04ff05ffff04ff1bff80808080808080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 11 ())))) (c (q 82 2 (i (a (i (= 35 4) (q 2 (i (= 83 5) (q 1 . 1) ()) 1) ()) 1) (q . 11) (q 4 19 (a 6 (c 2 (c 5 (c 27 ())))))) 1) 1))",
+        "clvm": "(mod\n  (\n    HEIGHTLOCK\n    Conditions\n  )\n\n  (include condition_codes.clib)\n  (include utility_macros.clib)\n\n  (defun check_conditions (HEIGHTLOCK conditions)\n    (if (and (= (f (f conditions)) ASSERT_HEIGHT_RELATIVE) (= (f (r (f conditions))) HEIGHTLOCK))\n        conditions\n        (c (f conditions) (check_conditions HEIGHTLOCK (r conditions)))\n    )\n  )\n\n  (check_conditions HEIGHTLOCK Conditions)\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-heightlock",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "74ec5744f5780193d554dab4330aea698f25b8b4",
+                "path": "chia/wallet/puzzles/custody/heightlock.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "4c3a0aafc84771bb68405c232fefbb641236f9c8ee791a8f7c9a74d9035678f7",
+                "compiled": "chia/wallet/puzzles/custody/heightlock.clsp.hex"
+            }
+        ]
+    },
+    "d6546544c757b1ef7512fa5d97681599f1c6b8d6ba6fd605b09d4fac7540e37c": {
+        "file_name": "bls_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-bls_member",
+        "puzzle_hash": "d6546544c757b1ef7512fa5d97681599f1c6b8d6ba6fd605b09d4fac7540e37c",
+        "build": {
+            "date": "2024-11-12",
+            "commit": "3175b8c73aacf9a9c687321fee45f62466fcd810",
+            "n": 2,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff02ffff04ff05ffff01ff9044656c6567617465645f50757a7a6c65808080ff8080ffff04ffff0132ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2 (c 5 (q \"Delegated_Puzzle\"))) ()) (c (q . 50) 1))",
+        "clvm": "; this puzzle follows the Managed Inner Puzzle Spec MIPS01 as a Member Puzzle\n; this code offers a secure approval of a delegated puzzle passed in as a Truth to be run elsewhere\n\n(mod (PUBLIC_KEY Delegated_Puzzle_Hash)  ; delegated puzzle is passed in from the above M of N layer\n  (include condition_codes.clib)\n\n  (list (list AGG_SIG_ME PUBLIC_KEY Delegated_Puzzle))\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-bls_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "3175b8c73aacf9a9c687321fee45f62466fcd810",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/bls_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d6546544c757b1ef7512fa5d97681599f1c6b8d6ba6fd605b09d4fac7540e37c",
+                "committed_hex_hash": "21a3ae8b3ce64d41ca98d6d8df8f465c9e1bfb19ab40284a5da8479ba7fade78",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/bls_member.clsp.hex"
+            }
+        ]
+    },
+    "b3118b102fa68e96d90cadd72ad97957a846498aa33daa5b6781f01379315aa8": {
+        "file_name": "bls_with_taproot_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-bls_with_taproot_member",
+        "puzzle_hash": "b3118b102fa68e96d90cadd72ad97957a846498aa33daa5b6781f01379315aa8",
+        "build": {
+            "date": "2024-11-20",
+            "commit": "f3d542f11c4fd7ed4b1585467a6a4e9f7aaa65e1",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff17ffff01ff02ffff03ffff09ff05ffff1dff17ffff1effff0bff17ffff02ff06ffff04ff02ffff04ff2fff8080808080808080ffff01ff02ff2fffff04ff0bff5f8080ffff01ff088080ff0180ffff01ff04ffff04ff04ffff04ff05ffff04ff0bff80808080ff808080ff0180ffff04ffff01ff32ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 23 (q 2 (i (= 5 (point_add 23 (pubkey_for_exp (sha256 23 (a 6 (c 2 (c 47 ()))))))) (q 2 47 (c 11 95)) (q 8)) 1) (q 4 (c 4 (c 5 (c 11 ()))) ())) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; this puzzle follows the Managed Inner Puzzle Spec MIPS01 as a Member Puzzle\n; this code offers a secure approval of a delegated puzzle passed in as a Truth to be run elsewhere\n\n; Delegated_Puzzle_Hash is added to the solution in the above layer\n; original_public_key, hidden_puzzle and solution are only for use in the taproot case\n; set original_public_key to 0 for non-taproot case\n(mod (SYNTHETIC_PUBLIC_KEY Delegated_Puzzle_Hash original_public_key hidden_puzzle solution)\n  (include condition_codes.clib)\n\n  (defmacro assert items\n    (if (r items)\n        (list if (f items) (c assert (r items)) (q . (x)))\n        (f items)\n    )\n  )\n\n  (defun sha256tree1\n    (TREE)\n    (if (l TREE)\n        (sha256 2 (sha256tree1 (f TREE)) (sha256tree1 (r TREE)))\n        (sha256 1 TREE)\n    )\n  )\n\n  ; \"is_hidden_puzzle_correct\" returns true iff the hidden puzzle is correctly encoded\n\n  (defun-inline is_hidden_puzzle_correct (SYNTHETIC_PUBLIC_KEY original_public_key hidden_puzzle)\n    (=\n      SYNTHETIC_PUBLIC_KEY\n      (point_add\n        original_public_key\n        (pubkey_for_exp (sha256 original_public_key (sha256tree1 hidden_puzzle)))\n      )\n    )\n  )\n\n  ; \"possibly_prepend_aggsig\" is the main entry point\n\n  (if original_public_key\n      (assert\n        (is_hidden_puzzle_correct SYNTHETIC_PUBLIC_KEY original_public_key hidden_puzzle)\n        (a hidden_puzzle (c Delegated_Puzzle_Hash solution))\n      )\n      (list (list AGG_SIG_ME SYNTHETIC_PUBLIC_KEY Delegated_Puzzle_Hash))\n  )\n)\n\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-bls_with_taproot_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "f3d542f11c4fd7ed4b1585467a6a4e9f7aaa65e1",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/bls_with_taproot_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "b3118b102fa68e96d90cadd72ad97957a846498aa33daa5b6781f01379315aa8",
+                "committed_hex_hash": "b3118b102fa68e96d90cadd72ad97957a846498aa33daa5b6781f01379315aa8",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/bls_with_taproot_member.clsp.hex"
+            }
+        ]
+    },
+    "33eee88a669a4fa0cfa6cf621bd4d7c44b354644bbba02fefbd9886d0e48ac7b": {
+        "file_name": "secp256r1_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-secp256r1_member",
+        "puzzle_hash": "33eee88a669a4fa0cfa6cf621bd4d7c44b354644bbba02fefbd9886d0e48ac7b",
+        "build": {
+            "date": "2024-11-12",
+            "commit": "3175b8c73aacf9a9c687321fee45f62466fcd810",
+            "n": 1,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff8413d61f00ff05ffff02ff06ffff04ff02ffff04ffff04ff0bffff04ff17ff808080ff80808080ff2f80ffff01ff04ffff04ff04ffff04ff17ff808080ff8080ffff01ff088080ff0180ffff04ffff01ff46ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (0x13d61f00 5 (a 6 (c 2 (c (c 11 (c 23 ())) ()))) 47) (q 4 (c 4 (c 23 ())) ()) (q 8)) 1) (c (q 70 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; this puzzle follows the Managed Inner Puzzle Spec MIPS01 as a Member Puzzle\n; this code offers a secure approval of a delegated puzzle passed in as a Truth to be run elsewhere\n\n(mod (SECP_PK Delegated_Puzzle_Hash my_id signature)  ; delegated puzzle is passed in from the above M of N layer\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (if (secp256k1_verify SECP_PK (sha256tree (list Delegated_Puzzle_Hash my_id)) signature)\n    (list (list ASSERT_MY_COIN_ID my_id))\n    (x)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-secp256r1_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "3175b8c73aacf9a9c687321fee45f62466fcd810",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/secp256r1_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "33eee88a669a4fa0cfa6cf621bd4d7c44b354644bbba02fefbd9886d0e48ac7b"
+            }
+        ]
+    },
+    "a332b706581420fe2422505053541ad321d83c8beadb66d6479fdd015396f532": {
+        "file_name": "secp256r1_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-secp256r1_member",
+        "puzzle_hash": "a332b706581420fe2422505053541ad321d83c8beadb66d6479fdd015396f532",
+        "build": {
+            "date": "2024-11-12",
+            "commit": "f4101fb70bbb9eaeda3c3746a584d80f59f2e359",
+            "n": 2,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff8413d61f00ff05ffff02ff06ffff04ff02ffff04ffff04ff0bff1780ff80808080ff2f80ffff01ff04ffff04ff04ffff04ff17ff808080ff8080ffff01ff088080ff0180ffff04ffff01ff46ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (0x13d61f00 5 (a 6 (c 2 (c (c 11 23) ()))) 47) (q 4 (c 4 (c 23 ())) ()) (q 8)) 1) (c (q 70 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; this puzzle follows the Managed Inner Puzzle Spec MIPS01 as a Member Puzzle\n; this code offers a secure approval of a delegated puzzle passed in as a Truth to be run elsewhere\n\n(mod (SECP_PK Delegated_Puzzle_Hash my_id signature)  ; delegated puzzle is passed in from the above M of N layer\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (if (secp256k1_verify SECP_PK (sha256tree (c Delegated_Puzzle_Hash my_id)) signature)\n    (list (list ASSERT_MY_COIN_ID my_id))\n    (x)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-secp256r1_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "f4101fb70bbb9eaeda3c3746a584d80f59f2e359",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/secp256r1_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "a332b706581420fe2422505053541ad321d83c8beadb66d6479fdd015396f532",
+                "committed_hex_hash": "a332b706581420fe2422505053541ad321d83c8beadb66d6479fdd015396f532",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/secp256r1_member.clsp.hex"
+            }
+        ]
+    },
+    "dd0f26b382cdbd0a94f2bdb497d48b887946763f64cbf7024d95e9f7b8e1c407": {
+        "file_name": "secp256r1_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-secp256r1_member",
+        "puzzle_hash": "dd0f26b382cdbd0a94f2bdb497d48b887946763f64cbf7024d95e9f7b8e1c407",
+        "build": {
+            "date": "2024-11-13",
+            "commit": "b3e9ec5af7edea92dfad5543633f882287557c2d",
+            "n": 3,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff04ff04ffff04ff17ff808080ff8080ffff841c3a8f00ff05ffff02ff06ffff04ff02ffff04ffff04ff0bff1780ff80808080ff2f8080ffff04ffff01ff46ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (c 4 (c 23 ())) ()) (0x1c3a8f00 5 (a 6 (c 2 (c (c 11 23) ()))) 47)) (c (q 70 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; this puzzle follows the Managed Inner Puzzle Spec MIPS01 as a Member Puzzle\n; this code offers a secure approval of a delegated puzzle passed in as a Truth to be run elsewhere\n\n(mod (SECP_PK Delegated_Puzzle_Hash my_id signature)  ; delegated puzzle is passed in from the above M of N layer\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (c\n    (list (list ASSERT_MY_COIN_ID my_id))\n    (secp256r1_verify SECP_PK (sha256tree (c Delegated_Puzzle_Hash my_id)) signature)\n  )\n)",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-secp256r1_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "b3e9ec5af7edea92dfad5543633f882287557c2d",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/secp256r1_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "dd0f26b382cdbd0a94f2bdb497d48b887946763f64cbf7024d95e9f7b8e1c407",
+                "committed_hex_hash": "dd0f26b382cdbd0a94f2bdb497d48b887946763f64cbf7024d95e9f7b8e1c407",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/secp256r1_member.clsp.hex"
+            }
+        ]
+    },
+    "414fa2172f3ed47c0504aa93b78acf4c656f69312332224cddc3fc2d7cc9a832": {
+        "file_name": "singleton_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+        "puzzle_hash": "414fa2172f3ed47c0504aa93b78acf4c656f69312332224cddc3fc2d7cc9a832",
+        "build": {
+            "date": "2024-11-04",
+            "commit": "95766465c8a3e806a30e06191b78e88bbefa191b",
+            "n": 1,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff12ffff04ffff0102ffff04ffff02ff2effff04ff02ffff04ff09ffff04ff17ffff04ffff02ff3effff04ff02ffff04ff05ff80808080ff808080808080ffff04ff0bff8080808080ff8080ffff04ffff01ffffff0204ff0101ffff4302ffff02ffff03ff05ffff01ff02ff16ffff04ff02ffff04ff0dffff04ffff0bff1affff0bff14ff1880ffff0bff1affff0bff1affff0bff14ff1c80ff0980ffff0bff1aff0bffff0bff14ff8080808080ff8080808080ffff010b80ff0180ffff0bff1affff0bff14ff1080ffff0bff1affff0bff1affff0bff14ff1c80ff0580ffff0bff1affff02ff16ffff04ff02ffff04ff07ffff04ffff0bff14ff1480ff8080808080ffff0bff14ff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 18 (c (q . 2) (c (a 46 (c 2 (c 9 (c 23 (c (a 62 (c 2 (c 5 ()))) ()))))) (c 11 ())))) ()) (c (q ((a . 4) 1 . 1) (67 . 2) (a (i 5 (q 2 22 (c 2 (c 13 (c (sha256 26 (sha256 20 24) (sha256 26 (sha256 26 (sha256 20 28) 9) (sha256 26 11 (sha256 20 ())))) ())))) (q . 11)) 1) (sha256 26 (sha256 20 16) (sha256 26 (sha256 26 (sha256 20 28) 5) (sha256 26 (a 22 (c 2 (c 7 (c (sha256 20 20) ())))) (sha256 20 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_STRUCT Delegated_Puzzle singleton_innerpuzhash)\n  ; SINGLETON_STRUCT is ((SINGLETON_MOD_HASH, (LAUNCHER_ID, LAUNCHER_PUZZLE_HASH)))\n\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  ; return the full puzzlehash for a singleton with the innerpuzzle curried in\n  ; puzzle-hash-of-curried-function is imported from curry-and-treehash.clib\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (list (list\n      RECEIVE_MESSAGE\n      0x02  ; mode = puzzle\n      (calculate_full_puzzle_hash SINGLETON_STRUCT singleton_innerpuzhash)\n      Delegated_Puzzle\n  ))\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "95766465c8a3e806a30e06191b78e88bbefa191b",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "414fa2172f3ed47c0504aa93b78acf4c656f69312332224cddc3fc2d7cc9a832",
+                "committed_hex_hash": "414fa2172f3ed47c0504aa93b78acf4c656f69312332224cddc3fc2d7cc9a832",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp.hex"
+            }
+        ]
+    },
+    "b2a3576fb4737ff078caef58bcbd5464968d92ebdd493814f495c75fd6d769de": {
+        "file_name": "singleton_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+        "puzzle_hash": "b2a3576fb4737ff078caef58bcbd5464968d92ebdd493814f495c75fd6d769de",
+        "build": {
+            "date": "2024-11-07",
+            "commit": "861fbaaea3075822ce0358528c83b462efc690b1",
+            "n": 2,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff12ffff04ffff0107ffff04ffff02ff2effff04ff02ffff04ff09ffff04ff57ffff04ffff02ff3effff04ff02ffff04ff05ff80808080ff808080808080ffff04ff0bff8080808080ff8080ffff04ffff01ffffff0204ff0101ffff4302ffff02ffff03ff05ffff01ff02ff16ffff04ff02ffff04ff0dffff04ffff0bff1affff0bff14ff1880ffff0bff1affff0bff1affff0bff14ff1c80ff0980ffff0bff1aff0bffff0bff14ff8080808080ff8080808080ffff010b80ff0180ffff0bff1affff0bff14ff1080ffff0bff1affff0bff1affff0bff14ff1c80ff0580ffff0bff1affff02ff16ffff04ff02ffff04ff07ffff04ffff0bff14ff1480ff8080808080ffff0bff14ff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 18 (c (q . 7) (c (a 46 (c 2 (c 9 (c 87 (c (a 62 (c 2 (c 5 ()))) ()))))) (c 11 ())))) ()) (c (q ((a . 4) 1 . 1) (67 . 2) (a (i 5 (q 2 22 (c 2 (c 13 (c (sha256 26 (sha256 20 24) (sha256 26 (sha256 26 (sha256 20 28) 9) (sha256 26 11 (sha256 20 ())))) ())))) (q . 11)) 1) (sha256 26 (sha256 20 16) (sha256 26 (sha256 26 (sha256 20 28) 5) (sha256 26 (a 22 (c 2 (c 7 (c (sha256 20 20) ())))) (sha256 20 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_STRUCT Delegated_Puzzle (singleton_parent singleton_innerpuzhash singleton_amount))\n  ; SINGLETON_STRUCT is ((SINGLETON_MOD_HASH, (LAUNCHER_ID, LAUNCHER_PUZZLE_HASH)))\n\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  ; return the full puzzlehash for a singleton with the innerpuzzle curried in\n  ; puzzle-hash-of-curried-function is imported from curry-and-treehash.clib\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (list (list\n      RECEIVE_MESSAGE\n      0x7  ; mode = coin\n      (calculate_full_puzzle_hash SINGLETON_STRUCT singleton_innerpuzhash)\n      Delegated_Puzzle\n  ))\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "861fbaaea3075822ce0358528c83b462efc690b1",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "b2a3576fb4737ff078caef58bcbd5464968d92ebdd493814f495c75fd6d769de",
+                "committed_hex_hash": "b2a3576fb4737ff078caef58bcbd5464968d92ebdd493814f495c75fd6d769de",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp.hex"
+            }
+        ]
+    },
+    "7431f13622b9bfecaf4ebffec666bd1d209ca18ff2b71b21196c3b6c0ed4492d": {
+        "file_name": "singleton_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+        "puzzle_hash": "7431f13622b9bfecaf4ebffec666bd1d209ca18ff2b71b21196c3b6c0ed4492d",
+        "build": {
+            "date": "2024-11-18",
+            "commit": "4a95c517013c0c4530ba788793654ba6e94a75ce",
+            "n": 3,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff3cffff04ffff0107ffff04ff0bffff04ffff02ff16ffff04ff02ffff04ff27ffff04ffff02ff2effff04ff02ffff04ff09ffff04ff57ffff04ffff02ff3effff04ff02ffff04ff05ff80808080ff808080808080ffff04ff81b7ff808080808080ff8080808080ff8080ffff04ffff01ffffff0204ff01ff0143ffff02ff20ff02ffff03ff05ffff01ff02ff3affff04ff02ffff04ff0dffff04ffff0bff12ffff0bff14ff1880ffff0bff12ffff0bff12ffff0bff14ff2c80ff0980ffff0bff12ff0bffff0bff14ff8080808080ff8080808080ffff010b80ff0180ffff02ffff03ffff22ffff09ffff0dff0580ff2a80ffff09ffff0dff0b80ff2a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff12ffff0bff14ff1080ffff0bff12ffff0bff12ffff0bff14ff2c80ff0580ffff0bff12ffff02ff3affff04ff02ffff04ff07ffff04ffff0bff14ff1480ff8080808080ffff0bff14ff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 60 (c (q . 7) (c 11 (c (a 22 (c 2 (c 39 (c (a 46 (c 2 (c 9 (c 87 (c (a 62 (c 2 (c 5 ()))) ()))))) (c -73 ()))))) ())))) ()) (c (q ((a . 4) 1 1 . 67) (a 32 2 (i 5 (q 2 58 (c 2 (c 13 (c (sha256 18 (sha256 20 24) (sha256 18 (sha256 18 (sha256 20 44) 9) (sha256 18 11 (sha256 20 ())))) ())))) (q . 11)) 1) (a (i (all (= (strlen 5) 42) (= (strlen 11) 42) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 18 (sha256 20 16) (sha256 18 (sha256 18 (sha256 20 44) 5) (sha256 18 (a 58 (c 2 (c 7 (c (sha256 20 20) ())))) (sha256 20 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_STRUCT Delegated_Puzzle (singleton_parent singleton_innerpuzhash singleton_amount))\n  ; SINGLETON_STRUCT is ((SINGLETON_MOD_HASH, (LAUNCHER_ID, LAUNCHER_PUZZLE_HASH)))\n\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  ; return the full puzzlehash for a singleton with the innerpuzzle curried in\n  ; puzzle-hash-of-curried-function is imported from curry-and-treehash.clib\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (list (list\n      RECEIVE_MESSAGE\n      0x7  ; mode = coin\n      Delegated_Puzzle\n      (calculate_coin_id  ; calculate singleton coin ID\n        singleton_parent \n        (calculate_full_puzzle_hash SINGLETON_STRUCT singleton_innerpuzhash) \n        singleton_amount\n      )\n  ))\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "4a95c517013c0c4530ba788793654ba6e94a75ce",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "7431f13622b9bfecaf4ebffec666bd1d209ca18ff2b71b21196c3b6c0ed4492d",
+                "committed_hex_hash": "7431f13622b9bfecaf4ebffec666bd1d209ca18ff2b71b21196c3b6c0ed4492d",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp.hex"
+            }
+        ]
+    },
+    "c6a5c117bec347b096832b9c49e8754eeefcafae7cec9fae4c059ade3ad776b1": {
+        "file_name": "singleton_member.clsp",
+        "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+        "puzzle_hash": "c6a5c117bec347b096832b9c49e8754eeefcafae7cec9fae4c059ade3ad776b1",
+        "build": {
+            "date": "2024-11-18",
+            "commit": "4c9459f06e4908d18ac50802db038ce67c5dcdd3",
+            "n": 4,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff3cffff04ffff013fffff04ff0bffff04ffff02ff16ffff04ff02ffff04ff27ffff04ffff02ff2effff04ff02ffff04ff09ffff04ff57ffff04ffff02ff3effff04ff02ffff04ff05ff80808080ff808080808080ffff04ff81b7ff808080808080ff8080808080ff8080ffff04ffff01ffffff0204ff01ff0143ffff02ff20ff02ffff03ff05ffff01ff02ff3affff04ff02ffff04ff0dffff04ffff0bff12ffff0bff14ff1880ffff0bff12ffff0bff12ffff0bff14ff2c80ff0980ffff0bff12ff0bffff0bff14ff8080808080ff8080808080ffff010b80ff0180ffff02ffff03ffff22ffff09ffff0dff0580ff2a80ffff09ffff0dff0b80ff2a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff12ffff0bff14ff1080ffff0bff12ffff0bff12ffff0bff14ff2c80ff0580ffff0bff12ffff02ff3affff04ff02ffff04ff07ffff04ffff0bff14ff1480ff8080808080ffff0bff14ff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 60 (c (q . 63) (c 11 (c (a 22 (c 2 (c 39 (c (a 46 (c 2 (c 9 (c 87 (c (a 62 (c 2 (c 5 ()))) ()))))) (c -73 ()))))) ())))) ()) (c (q ((a . 4) 1 1 . 67) (a 32 2 (i 5 (q 2 58 (c 2 (c 13 (c (sha256 18 (sha256 20 24) (sha256 18 (sha256 18 (sha256 20 44) 9) (sha256 18 11 (sha256 20 ())))) ())))) (q . 11)) 1) (a (i (all (= (strlen 5) 42) (= (strlen 11) 42) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 18 (sha256 20 16) (sha256 18 (sha256 18 (sha256 20 44) 5) (sha256 18 (a 58 (c 2 (c 7 (c (sha256 20 20) ())))) (sha256 20 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_STRUCT Delegated_Puzzle (singleton_parent singleton_innerpuzhash singleton_amount))\n  ; SINGLETON_STRUCT is ((SINGLETON_MOD_HASH, (LAUNCHER_ID, LAUNCHER_PUZZLE_HASH)))\n\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  ; return the full puzzlehash for a singleton with the innerpuzzle curried in\n  ; puzzle-hash-of-curried-function is imported from curry-and-treehash.clib\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (list (list\n      RECEIVE_MESSAGE\n      0x3F  ; mode = coin\n      Delegated_Puzzle\n      (calculate_coin_id  ; calculate singleton coin ID\n        singleton_parent \n        (calculate_full_puzzle_hash SINGLETON_STRUCT singleton_innerpuzhash) \n        singleton_amount\n      )\n  ))\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-member_puzzles-singleton_member",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "4c9459f06e4908d18ac50802db038ce67c5dcdd3",
+                "path": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "c6a5c117bec347b096832b9c49e8754eeefcafae7cec9fae4c059ade3ad776b1",
+                "committed_hex_hash": "c6a5c117bec347b096832b9c49e8754eeefcafae7cec9fae4c059ade3ad776b1",
+                "compiled": "chia/wallet/puzzles/custody/member_puzzles/singleton_member.clsp.hex"
+            }
+        ]
+    },
+    "bb397f11d92c89b3ae93e700dbe4a7ea13b8f2130cb83d9d5d2ab1b689359c0d": {
+        "file_name": "1_of_n.clsp",
+        "name": "--chia_blockchain_custody-optimization_puzzles-1_of_n",
+        "puzzle_hash": "bb397f11d92c89b3ae93e700dbe4a7ea13b8f2130cb83d9d5d2ab1b689359c0d",
+        "build": {
+            "date": "2024-10-10",
+            "commit": "ab8e33bb9633890f4e9dabd3d47ce17b8c0f7a50",
+            "n": 1,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff05ffff02ff0effff04ff02ffff04ffff0bffff0101ffff02ff0affff04ff02ffff04ff17ff8080808080ffff04ff0bff808080808080ffff01ff02ff04ffff04ff02ffff04ffff02ff17ffff04ffff02ff0affff04ff02ffff04ff5fff80808080ff2f8080ffff04ffff02ff5fff81bf80ff8080808080ffff01ff088080ff0180ffff04ffff01ffff02ffff03ff05ffff01ff04ff09ffff02ff04ffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ffff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff0affff04ff02ffff04ff09ff80808080ffff02ff0affff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff02ffff03ff1bffff01ff02ff0effff04ff02ffff04ffff02ffff03ffff18ffff0101ff1380ffff01ff0bffff0102ff2bff0580ffff01ff0bffff0102ff05ff2b8080ff0180ffff04ffff04ffff17ff13ffff0181ff80ff3b80ff8080808080ffff010580ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 5 (a 14 (c 2 (c (sha256 (q . 1) (a 10 (c 2 (c 23 ())))) (c 11 ()))))) (q 2 4 (c 2 (c (a 23 (c (a 10 (c 2 (c 95 ()))) 47)) (c (a 95 -65) ())))) (q 8)) 1) (c (q (a (i 5 (q 4 9 (a 4 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) (a (i (l 5) (q 11 (q . 2) (a 10 (c 2 (c 9 ()))) (a 10 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 2 (i 27 (q 2 14 (c 2 (c (a (i (logand (q . 1) 19) (q 11 (q . 2) 43 5) (q 11 (q . 2) 5 43)) 1) (c (c (lsh 19 (q . -1)) 59) ())))) (q . 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    MERKLE_ROOT\n    merkle_proof\n    member_puzzle\n    member_solution\n    delegated_puzzle\n    delegated_solution\n  )\n\n  (include merkle_utils.clib)\n\n  ; takes a lisp tree and returns the hash of it\n  (defun sha256tree (TREE)\n    (if (l TREE)\n        (sha256 2 (sha256tree (f TREE)) (sha256tree (r TREE)))\n  (sha256 1 TREE)))\n\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  (if (= MERKLE_ROOT (simplify_merkle_proof (sha256tree member_puzzle) merkle_proof))\n      (merge_list (a member_puzzle (c (sha256tree delegated_puzzle) member_solution)) (a delegated_puzzle delegated_solution))\n      (x)\n  )\n\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-optimization_puzzles-1_of_n",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "ab8e33bb9633890f4e9dabd3d47ce17b8c0f7a50",
+                "path": "chia/wallet/puzzles/custody/optimization_puzzles/1_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "bb397f11d92c89b3ae93e700dbe4a7ea13b8f2130cb83d9d5d2ab1b689359c0d",
+                "committed_hex_hash": "bb397f11d92c89b3ae93e700dbe4a7ea13b8f2130cb83d9d5d2ab1b689359c0d",
+                "compiled": "chia/wallet/puzzles/custody/optimization_puzzles/1_of_n.clsp.hex"
+            }
+        ]
+    },
+    "6461e2a6b676a172dc966bcccde6a9505dd43cbec3ada1f6632d4e2a80d35ebd": {
+        "file_name": "1_of_n.clsp",
+        "name": "--chia_blockchain_custody-optimization_puzzles-1_of_n",
+        "puzzle_hash": "6461e2a6b676a172dc966bcccde6a9505dd43cbec3ada1f6632d4e2a80d35ebd",
+        "build": {
+            "date": "2024-10-15",
+            "commit": "b976541544304f37970f0bf22fd506cbdd4df2c2",
+            "n": 2,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff05ffff02ff0effff04ff02ffff04ffff0bffff0101ffff02ff0affff04ff02ffff04ff5fff8080808080ffff04ff2fff808080808080ffff01ff02ff04ffff04ff02ffff04ffff02ff5fffff04ffff02ff0affff04ff02ffff04ff0bff80808080ff81bf8080ffff04ffff02ff0bff1780ff8080808080ffff01ff088080ff0180ffff04ffff01ffff02ffff03ff05ffff01ff04ff09ffff02ff04ffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ffff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff0affff04ff02ffff04ff09ff80808080ffff02ff0affff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff02ffff03ff1bffff01ff02ff0effff04ff02ffff04ffff02ffff03ffff18ffff0101ff1380ffff01ff0bffff0102ff2bff0580ffff01ff0bffff0102ff05ff2b8080ff0180ffff04ffff04ffff17ff13ffff0181ff80ff3b80ff8080808080ffff010580ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 5 (a 14 (c 2 (c (sha256 (q . 1) (a 10 (c 2 (c 95 ())))) (c 47 ()))))) (q 2 4 (c 2 (c (a 95 (c (a 10 (c 2 (c 11 ()))) -65)) (c (a 11 23) ())))) (q 8)) 1) (c (q (a (i 5 (q 4 9 (a 4 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) (a (i (l 5) (q 11 (q . 2) (a 10 (c 2 (c 9 ()))) (a 10 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 2 (i 27 (q 2 14 (c 2 (c (a (i (logand (q . 1) 19) (q 11 (q . 2) 43 5) (q 11 (q . 2) 5 43)) 1) (c (c (lsh 19 (q . -1)) 59) ())))) (q . 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    MERKLE_ROOT\n    delegated_puzzle\n    delegated_solution\n    merkle_proof\n    member_puzzle\n    member_solution\n  )\n\n  (include merkle_utils.clib)\n\n  ; takes a lisp tree and returns the hash of it\n  (defun sha256tree (TREE)\n    (if (l TREE)\n        (sha256 2 (sha256tree (f TREE)) (sha256tree (r TREE)))\n  (sha256 1 TREE)))\n\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  (if (= MERKLE_ROOT (simplify_merkle_proof (sha256tree member_puzzle) merkle_proof))\n      (merge_list (a member_puzzle (c (sha256tree delegated_puzzle) member_solution)) (a delegated_puzzle delegated_solution))\n      (x)\n  )\n\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-optimization_puzzles-1_of_n",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "b976541544304f37970f0bf22fd506cbdd4df2c2",
+                "path": "chia/wallet/puzzles/custody/optimization_puzzles/1_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "6461e2a6b676a172dc966bcccde6a9505dd43cbec3ada1f6632d4e2a80d35ebd",
+                "committed_hex_hash": "6461e2a6b676a172dc966bcccde6a9505dd43cbec3ada1f6632d4e2a80d35ebd",
+                "compiled": "chia/wallet/puzzles/custody/optimization_puzzles/1_of_n.clsp.hex"
+            }
+        ]
+    },
+    "77ef8c186d9da2705631bb0d952836564bf98f999e0d9ad7375299e912e7da38": {
+        "file_name": "n_of_n.clsp",
+        "name": "--chia_blockchain_custody-optimization_puzzles-n_of_n",
+        "puzzle_hash": "77ef8c186d9da2705631bb0d952836564bf98f999e0d9ad7375299e912e7da38",
+        "build": {
+            "date": "2024-10-11",
+            "commit": "745a45e82873e7a70284df8382885657347264dd",
+            "n": 1,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff0cffff04ff02ffff04ffff02ff08ffff04ff02ffff04ff05ffff04ff0bffff04ffff02ff0effff04ff02ffff04ff17ff80808080ff808080808080ffff04ffff02ff17ff2f80ff8080808080ffff04ffff01ffffff02ffff03ff0dffff01ff02ff0cffff04ff02ffff04ffff02ff0affff04ff02ffff04ff09ffff04ff13ffff04ff17ff808080808080ffff04ffff02ff08ffff04ff02ffff04ff0dffff04ff1bffff04ff17ff808080808080ff8080808080ffff01ff02ff0affff04ff02ffff04ff09ffff04ff13ffff04ff17ff80808080808080ff0180ff02ffff03ff05ffff01ff04ff09ffff02ff0cffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ffff02ff05ffff04ff17ff0b8080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff0effff04ff02ffff04ff09ff80808080ffff02ff0effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 12 (c 2 (c (a 8 (c 2 (c 5 (c 11 (c (a 14 (c 2 (c 23 ()))) ()))))) (c (a 23 47) ())))) (c (q ((a (i 13 (q 2 12 (c 2 (c (a 10 (c 2 (c 9 (c 19 (c 23 ()))))) (c (a 8 (c 2 (c 13 (c 27 (c 23 ()))))) ())))) (q 2 10 (c 2 (c 9 (c 19 (c 23 ())))))) 1) 2 (i 5 (q 4 9 (a 12 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) (a 5 (c 23 11)) 2 (i (l 5) (q 11 (q . 2) (a 14 (c 2 (c 9 ()))) (a 14 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    MEMBERS\n    member_solutions\n    delegated_puzzle\n    delegated_solution\n  )\n\n  ; utility\n  (include sha256tree.clib)\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  ; streamlined M of N\n  (defun run_member (MEMBER member_solution delegated_puzzle_hash)\n    (a MEMBER (c delegated_puzzle_hash member_solution))\n  )\n\n  (defun approve_delegated_puzzle (MEMBERS member_solutions delegated_puzzle_hash)\n    (if (r MEMBERS)  ; assumes at least 1 member at start\n        (merge_list\n          (run_member (f MEMBERS) (f member_solutions) delegated_puzzle_hash)\n          (approve_delegated_puzzle (r MEMBERS) (r member_solutions) delegated_puzzle_hash)\n        )\n        (run_member (f MEMBERS) (f member_solutions) delegated_puzzle_hash)\n    )\n  )\n\n  ; main\n  (merge_list\n    (approve_delegated_puzzle MEMBERS member_solutions (sha256tree delegated_puzzle))\n    (a delegated_puzzle delegated_solution)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-optimization_puzzles-n_of_n",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "745a45e82873e7a70284df8382885657347264dd",
+                "path": "chia/wallet/puzzles/custody/optimization_puzzles/n_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "77ef8c186d9da2705631bb0d952836564bf98f999e0d9ad7375299e912e7da38",
+                "committed_hex_hash": "77ef8c186d9da2705631bb0d952836564bf98f999e0d9ad7375299e912e7da38",
+                "compiled": "chia/wallet/puzzles/custody/optimization_puzzles/n_of_n.clsp.hex"
+            }
+        ]
+    },
+    "582ac4b05b1e18532e2ca2a41ed4799d2887e4e8d94413b522e1d145d909ac3e": {
+        "file_name": "n_of_n.clsp",
+        "name": "--chia_blockchain_custody-optimization_puzzles-n_of_n",
+        "puzzle_hash": "582ac4b05b1e18532e2ca2a41ed4799d2887e4e8d94413b522e1d145d909ac3e",
+        "build": {
+            "date": "2024-10-15",
+            "commit": "b976541544304f37970f0bf22fd506cbdd4df2c2",
+            "n": 2,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff0cffff04ff02ffff04ffff02ff08ffff04ff02ffff04ff05ffff04ff2fffff04ffff02ff0effff04ff02ffff04ff0bff80808080ff808080808080ffff04ffff02ff0bff1780ff8080808080ffff04ffff01ffffff02ffff03ff0dffff01ff02ff0cffff04ff02ffff04ffff02ff0affff04ff02ffff04ff09ffff04ff13ffff04ff17ff808080808080ffff04ffff02ff08ffff04ff02ffff04ff0dffff04ff1bffff04ff17ff808080808080ff8080808080ffff01ff02ff0affff04ff02ffff04ff09ffff04ff13ffff04ff17ff80808080808080ff0180ff02ffff03ff05ffff01ff04ff09ffff02ff0cffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ffff02ff05ffff04ff17ff0b8080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff0effff04ff02ffff04ff09ff80808080ffff02ff0effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 12 (c 2 (c (a 8 (c 2 (c 5 (c 47 (c (a 14 (c 2 (c 11 ()))) ()))))) (c (a 11 23) ())))) (c (q ((a (i 13 (q 2 12 (c 2 (c (a 10 (c 2 (c 9 (c 19 (c 23 ()))))) (c (a 8 (c 2 (c 13 (c 27 (c 23 ()))))) ())))) (q 2 10 (c 2 (c 9 (c 19 (c 23 ())))))) 1) 2 (i 5 (q 4 9 (a 12 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) (a 5 (c 23 11)) 2 (i (l 5) (q 11 (q . 2) (a 14 (c 2 (c 9 ()))) (a 14 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    MEMBERS\n    delegated_puzzle\n    delegated_solution\n    member_solutions\n  )\n\n  ; utility\n  (include sha256tree.clib)\n  (defun merge_list (list_a list_b)\n    (if list_a\n        (c (f list_a) (merge_list (r list_a) list_b))\n        list_b\n    )\n  )\n\n  ; streamlined M of N\n  (defun run_member (MEMBER member_solution delegated_puzzle_hash)\n    (a MEMBER (c delegated_puzzle_hash member_solution))\n  )\n\n  (defun approve_delegated_puzzle (MEMBERS member_solutions delegated_puzzle_hash)\n    (if (r MEMBERS)  ; assumes at least 1 member at start\n        (merge_list\n          (run_member (f MEMBERS) (f member_solutions) delegated_puzzle_hash)\n          (approve_delegated_puzzle (r MEMBERS) (r member_solutions) delegated_puzzle_hash)\n        )\n        (run_member (f MEMBERS) (f member_solutions) delegated_puzzle_hash)\n    )\n  )\n\n  ; main\n  (merge_list\n    (approve_delegated_puzzle MEMBERS member_solutions (sha256tree delegated_puzzle))\n    (a delegated_puzzle delegated_solution)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-optimization_puzzles-n_of_n",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "b976541544304f37970f0bf22fd506cbdd4df2c2",
+                "path": "chia/wallet/puzzles/custody/optimization_puzzles/n_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "582ac4b05b1e18532e2ca2a41ed4799d2887e4e8d94413b522e1d145d909ac3e",
+                "committed_hex_hash": "582ac4b05b1e18532e2ca2a41ed4799d2887e4e8d94413b522e1d145d909ac3e",
+                "compiled": "chia/wallet/puzzles/custody/optimization_puzzles/n_of_n.clsp.hex"
+            }
+        ]
+    },
+    "3218d359232db5fbc8553fb3fb5c7f2e6b7aaec0f58d24e7780617c078dced16": {
+        "file_name": "enforce_dpuz_wrappers.clsp",
+        "name": "--chia_blockchain_custody-restriction_puzzles-enforce_dpuz_wrappers",
+        "puzzle_hash": "3218d359232db5fbc8553fb3fb5c7f2e6b7aaec0f58d24e7780617c078dced16",
+        "build": {
+            "date": "2024-10-22",
+            "commit": "8aa659c04fbb9cf064dfcddcd69740342bdbecef",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff17ffff02ff1effff04ff02ffff04ff05ffff04ff0bffff04ff2fff80808080808080ff80ffff01ff088080ff0180ffff04ffff01ffffa0ba4484b961b7a2369d948d06c55b64bdbfaffb326bc13b490ab1215dd33d8d46ffa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2a0a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222ffffa0a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5a04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aff02ff02ffff03ff0bffff01ff0bff16ff1cffff0bff16ff05ffff0bff16ffff0bff16ff12ffff0bff16ff13ffff0bff16ffff0bff16ff12ffff0bff16ffff0bff16ff14ffff02ff1effff04ff02ffff04ffff01944144445f575241505045525f4d4f445f48415348ffff04ff1bffff04ff17ff80808080808080ff088080ff1a808080ff1a808080ffff011780ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 23 (a 30 (c 2 (c 5 (c 11 (c 47 ())))))) () (q 8)) 1) (c (q (0xba4484b961b7a2369d948d06c55b64bdbfaffb326bc13b490ab1215dd33d8d46 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2 . 0xa12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222) (0xa8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5 . 0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a) 2 2 (i 11 (q 11 22 28 (sha256 22 5 (sha256 22 (sha256 22 18 (sha256 22 19 (sha256 22 (sha256 22 18 (sha256 22 (sha256 22 20 (a 30 (c 2 (c (q . \"ADD_WRAPPER_MOD_HASH\") (c 27 (c 23 ())))))) 8)) 26))) 26))) (q . 23)) 1) 1))",
+        "clvm": "; This apparent monstrosity of a chialisp file really does a very simple thing and gets it relative ugliness from\n; special attention paid to optimizing it.\n;\n; The goal of the function is to make sure that some delegated puzzle (inner_most_puzzle_hash) is wrapped by a number\n; of wrappers (WRAPPER_STACK) that use a specific base puzzle (ADD_WRAPPER_MOD). It uses the information in its solution\n; to calculate the hash of the following and assert it matches the delegated puzzle being validated:\n;\n; (a (q . WRAPPER_MOD) (c (q . WRAPPER) (c delegated_puzzle 1)))\n(mod\n  (\n    QUOTED_ADD_WRAPPER_MOD_HASH  ; The mod hash of the quoted wrapper add-er i.e. (q . ADD_WRAPPER_MOD)\n    WRAPPER_STACK  ; The list of wrapper hashes (pre-quoted like above) to be run on the delegated puzzle\n    delegated_puzzle_hash  ; The hash of the delegated puzzle to validate\n    inner_most_puzzle_hash  ; hash of the thing being wrapped by all of these puzzles\n  )\n\n  (defconstant TWO 2)\n  (defconstant SHA_1_NIL 0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a)\n  (defconstant SHA_1_1 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2)\n  (defconstant SHA_1_C 0xa8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5)\n  (defconstant SHA_1_A 0xa12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222)\n  (defconstant SHA_1_&_NIL 0xba4484b961b7a2369d948d06c55b64bdbfaffb326bc13b490ab1215dd33d8d46)\n\n  (defun-inline branch_hash (left right)\n    (sha256 TWO left right)\n  )\n\n  (defun wrap_inner_most_puzzle_hash (QUOTED_ADD_WRAPPER_MOD_HASH WRAPPER_STACK inner_most_puzzle_hash)\n    (if WRAPPER_STACK\n        (branch_hash\n          SHA_1_A\n          (branch_hash\n            QUOTED_ADD_WRAPPER_MOD_HASH\n            (branch_hash\n              (branch_hash\n                SHA_1_C\n                (branch_hash\n                  (f WRAPPER_STACK)\n                  (branch_hash\n                    (branch_hash\n                      SHA_1_C\n                      (branch_hash\n                        (branch_hash\n                          SHA_1_1\n                          (wrap_inner_most_puzzle_hash ADD_WRAPPER_MOD_HASH (r WRAPPER_STACK) inner_most_puzzle_hash)\n                        )\n                        SHA_1_&_NIL\n                      )\n                    )\n                    SHA_1_NIL\n                  )\n                )\n              )\n              SHA_1_NIL\n            )\n          )\n        )\n        inner_most_puzzle_hash\n    )\n  )\n\n  (if (= delegated_puzzle_hash (wrap_inner_most_puzzle_hash QUOTED_ADD_WRAPPER_MOD_HASH WRAPPER_STACK inner_most_puzzle_hash))\n      ()\n      (x)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-restriction_puzzles-enforce_dpuz_wrappers",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "8aa659c04fbb9cf064dfcddcd69740342bdbecef",
+                "path": "chia/wallet/puzzles/custody/restriction_puzzles/enforce_dpuz_wrappers.clsp",
+                "language": "chialisp",
+                "compiled_hash": "3218d359232db5fbc8553fb3fb5c7f2e6b7aaec0f58d24e7780617c078dced16",
+                "committed_hex_hash": "3218d359232db5fbc8553fb3fb5c7f2e6b7aaec0f58d24e7780617c078dced16",
+                "compiled": "chia/wallet/puzzles/custody/restriction_puzzles/enforce_dpuz_wrappers.clsp.hex"
+            }
+        ]
+    },
+    "107c49e8c688883e65ec476b9568d90908f6fc0f9ef97017dfdcb3e4ae87766c": {
+        "file_name": "timelock.clsp",
+        "name": "--chia_blockchain_custody-restriction_puzzles-wrappers-timelock",
+        "puzzle_hash": "107c49e8c688883e65ec476b9568d90908f6fc0f9ef97017dfdcb3e4ae87766c",
+        "build": {
+            "date": "2024-11-07",
+            "commit": "9c41a497a21118bf9f50698d4436113f33ebf244",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff0bff8080808080ffff04ffff01ff50ff02ffff03ffff02ffff03ffff09ff23ff0480ffff01ff02ffff03ffff09ff53ff0580ffff01ff0101ff8080ff0180ff8080ff0180ffff010bffff01ff02ff06ffff04ff02ffff04ff05ffff04ff1bff808080808080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 11 ())))) (c (q 80 2 (i (a (i (= 35 4) (q 2 (i (= 83 5) (q 1 . 1) ()) 1) ()) 1) (q . 11) (q 2 6 (c 2 (c 5 (c 27 ()))))) 1) 1))",
+        "clvm": "(mod\n  (\n    TIMELOCK\n    Conditions\n  )\n\n  (include condition_codes.clib)\n  (include utility_macros.clib)\n\n  (defun check_conditions (TIMELOCK conditions)\n    (if (and (= (f (f conditions)) ASSERT_SECONDS_RELATIVE) (= (f (r (f conditions))) TIMELOCK))\n        conditions\n        (check_conditions TIMELOCK (r conditions))\n    )\n  )\n\n  (check_conditions TIMELOCK Conditions)\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-restriction_puzzles-wrappers-timelock",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "9c41a497a21118bf9f50698d4436113f33ebf244",
+                "path": "chia/wallet/puzzles/custody/restriction_puzzles/wrappers/timelock.clsp",
+                "language": "chialisp",
+                "compiled_hash": "107c49e8c688883e65ec476b9568d90908f6fc0f9ef97017dfdcb3e4ae87766c",
+                "committed_hex_hash": "107c49e8c688883e65ec476b9568d90908f6fc0f9ef97017dfdcb3e4ae87766c",
+                "compiled": "chia/wallet/puzzles/custody/restriction_puzzles/wrappers/timelock.clsp.hex"
+            }
+        ]
+    },
+    "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac": {
+        "file_name": "send_message_banned.clsp",
+        "name": "--chia_blockchain_custody-send_message_banned",
+        "puzzle_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
+        "build": {
+            "date": "2025-12-23",
+            "commit": "7878ebfced4e48f46ed86d80099117dc97a6a1a0",
+            "n": 1,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff05ff8080808080ffff04ffff01ff42ff02ffff03ff05ffff01ff02ffff03ffff09ff11ff0480ffff01ff0880ffff01ff02ff06ffff04ff02ffff04ff0dffff04ff0bff808080808080ff0180ffff010b80ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 5 ())))) (c (q 66 2 (i 5 (q 2 (i (= 17 4) (q 8) (q 2 6 (c 2 (c 13 (c 11 ()))))) 1) (q . 11)) 1) 1))",
+        "clvm": "(mod (Conditions)\n\n  (include condition_codes.clib)\n\n  (defun check_conditions (conditions return)\n    (if conditions\n        (if (= (f (f conditions)) SEND_MESSAGE)\n            (x)\n            (check_conditions (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions Conditions Conditions)\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-send_message_banned",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "7878ebfced4e48f46ed86d80099117dc97a6a1a0",
+                "path": "chia/wallet/puzzles/custody/send_message_banned.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
+                "compiled": "chia/wallet/puzzles/custody/send_message_banned.clsp.hex"
+            }
+        ]
+    },
+    "e1f862a7fd43b8f6e6539ec433a2f831c2fff8897310dd4bb282c884afdae496": {
+        "file_name": "send_message_banned.clsp",
+        "name": "--chia_blockchain_custody-send_message_banned",
+        "puzzle_hash": "e1f862a7fd43b8f6e6539ec433a2f831c2fff8897310dd4bb282c884afdae496",
+        "build": {
+            "date": "2026-01-16",
+            "commit": "25bf320e9db61ba54cd5caeae5030f356f051dfb",
+            "n": 2,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff02ffff04ff02ffff04ff05ffff04ff05ff8080808080ffff04ffff01ff02ffff03ff05ffff01ff02ffff03ffff09ff11ffff014280ffff01ff0880ffff01ff02ff02ffff04ff02ffff04ff0dffff04ff0bff808080808080ff0180ffff010b80ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 2 (c 2 (c 5 (c 5 ())))) (c (q 2 (i 5 (q 2 (i (= 17 (q . 66)) (q 8) (q 2 2 (c 2 (c 13 (c 11 ()))))) 1) (q . 11)) 1) 1))",
+        "clvm": "(mod (Conditions)\n\n  (include condition_codes.clib)\n\n  (defun check_conditions (conditions return)\n    (if conditions\n        (if (= (f (f conditions)) 66)  ; SEND_MESSAGE\n            (x)\n            (check_conditions (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions Conditions Conditions)\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-send_message_banned",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "25bf320e9db61ba54cd5caeae5030f356f051dfb",
+                "path": "chia/wallet/puzzles/custody/send_message_banned.clsp",
+                "language": "chialisp",
+                "compiled_hash": "e1f862a7fd43b8f6e6539ec433a2f831c2fff8897310dd4bb282c884afdae496",
+                "committed_hex_hash": "e1f862a7fd43b8f6e6539ec433a2f831c2fff8897310dd4bb282c884afdae496",
+                "compiled": "chia/wallet/puzzles/custody/send_message_banned.clsp.hex"
             }
         ]
     }

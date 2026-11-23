@@ -7781,7 +7781,7 @@ def puzzle_detail_edit(win, screenState: ScreenState, keyboardState, main_scope:
             SCAN.CATALOG.set_classification(layered_puzzle_fingerprint, new_name, overrides)
             # a value is saved only when it is not the one the layers give
             set_fields = [f for f, v in overrides.items() if v and v != derived[f][0]]
-            screenState.footer_message = (f"saved in layered_puzzles.json: {new_name or '(no name)'}"
+            screenState.footer_message = (f"saved in layered_puzzle_hand_fields.json: {new_name or '(no name)'}"
                                           + (f" | set: {', '.join(set_fields)}" if set_fields else ''))
         except ValueError as e:
             # a catalog file edited by hand is not valid json, it is not overwritten
