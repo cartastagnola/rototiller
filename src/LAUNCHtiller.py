@@ -33,6 +33,12 @@ jobs:
   fingerprint: the hashes of its subtrees), the catalog puzzles each unknown mod shares code with,
   the known tree nearest to each tree with an unknown layer.
   python -m src.LAUNCHtiller tree_index [--db DB_TREES]
+- recount_live: count the heights [START, END) of the live scanner again (default: all it
+  counted): their counts are taken out of DB_PUZZLES and written again from the node, in one
+  transaction. Without --write it only compares the DB with the node. For counts written wrong
+  before the live scanner refused the heights it had already counted. Restart roto after it:
+  roto keeps its own copy of the counts in memory.
+  python -m src.LAUNCHtiller recount_live DB_PUZZLES [--from START] [--to END] [--workers N] [--write]
 """
 import argparse
 import json
@@ -150,6 +156,55 @@ def refingerprint(a):
     print("written" if a.write else "dry run: nothing written (--write to save)", flush=True)
 
 
+def recount_live(a):
+    catalog = SCAN.PuzzleCatalog(a.db)
+    live = catalog.scan_state()[SCAN.LIVE_SCAN_JOB]
+    start = live['start_height'] if a.start is None else a.start
+    end = live['last_height'] + 1 if a.end is None else a.end
+    if start < live['start_height'] or end > live['last_height'] + 1 or start >= end:
+        raise SystemExit(f"the live scanner counted {live['start_height']:,}..{live['last_height'] + 1:,} only")
+    chunk = 1_000
+    todo = [(s, min(s + chunk, end)) for s in range(start, end, chunk)]
+    print(f"heights {start:,}..{end:,} (END excluded), {len(todo)} chunks, {a.workers} workers", flush=True)
+    t0 = time.time()
+    with mp.Pool(a.workers) as pool:
+        results = [r for _, _, r, _ in pool.imap_unordered(SCAN.scan_chunk, todo)]
+    node = {}
+    for r in results:
+        for (_, h), n in r.blocks.items():
+            node[h] = node.get(h, 0) + n
+    errors = sum(r.errors for r in results)
+    conn = catalog.connection()
+    db = dict(conn.execute("""SELECT b.height, SUM(b.spends) FROM puzzles p
+        JOIN puzzle_spends_blocks b ON b.puzzle_id = p.id AND b.height >= ? AND b.height < ?
+        WHERE p.last_height >= ? GROUP BY b.height""", (start, end, start)))
+    differ = sorted(h for h in node.keys() | db.keys() if node.get(h, 0) != db.get(h, 0))
+    doubled = [h for h in differ if db.get(h, 0) == 2 * node.get(h, 0)]
+    print(f"scanned in {time.time() - t0:.0f} s, {errors} blocks not read; node {sum(node.values()):,} spends, "
+          f"DB {sum(db.values()):,}; {len(differ):,} heights differ, {len(doubled):,} of them doubled", flush=True)
+    others = [h for h in differ if h not in doubled]
+    for h in others[:20]:
+        print(f"  {h:,}: node {node.get(h, 0):,}, DB {db.get(h, 0):,}", flush=True)
+    if not a.write:
+        print("dry run: nothing written (--write to save)", flush=True)
+        return
+    if errors:
+        raise SystemExit("some blocks were not read: nothing written")
+    SCAN.create_puzzles_db(conn)  # live_blocks, in a DB written before it
+    with catalog.db_lock:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")  # the live scanner waits
+            last = catalog.live_last_height(conn)
+            if last is None or last < end - 1:
+                raise SystemExit("the live state changed (a reset or a reorg): nothing written")
+            removed = SCAN.remove_heights(conn, start, end)
+            for r in results:
+                SCAN.write_scan_result(conn, r)
+                SCAN.write_live_hashes(conn, r, last)
+    conn.close()
+    print(f"written: {removed:,} spends taken out, {sum(node.values()):,} written; restart roto", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     jobs = ap.add_subparsers(dest='job', required=True)
@@ -185,6 +240,14 @@ def main():
     p = jobs.add_parser('tree_index', help='the code tree of every mod and the matches, from the trees DB')
     p.add_argument('--db', help='default: db/DBiller_trees.db')
     p.set_defaults(run=tree_index)
+
+    p = jobs.add_parser('recount_live', help='count the heights of the live scanner again from the node')
+    p.add_argument('db')
+    p.add_argument('--from', dest='start', type=int, help='default: the first height of the live scanner')
+    p.add_argument('--to', dest='end', type=int, help='heights [START, END); default: up to its last height')
+    p.add_argument('--workers', type=int, default=12)
+    p.add_argument('--write', action='store_true', help='save; without it, only compare the DB with the node')
+    p.set_defaults(run=recount_live)
 
     a = ap.parse_args()
     a.run(a)

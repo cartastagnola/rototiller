@@ -84,6 +84,10 @@ FULL_SCAN_JOB = 'full'
 LIVE_SCAN_JOB = 'live'
 FULL_SCAN_CHUNK = 20_000  # heights per chunk of the full scan
 FULL_SCAN_LOG = CONF.DB_FOLDER / 'full_scan.log'
+# the live scanner keeps the header hash of its last heights: a reorg deeper than this is not seen
+LIVE_REORG_DEPTH = 100
+# held by the live scanner of one roto: a second roto on the same DB does not scan
+LIVE_SCAN_LOCK = CONF.DB_FOLDER / 'live_scan.lock'
 
 
 def strip_0x(hex_str: str) -> str:
@@ -95,7 +99,7 @@ def create_puzzles_db(conn):
         # an older shape: only sightings, the chain can be scanned again
         # puzzle_spends_daily and puzzle_spends_recent: the tables of version 5
         for table in ('puzzles', 'scan_state', 'puzzle_spends_daily', 'puzzle_spends_recent', 'scan_chunks',
-                      'puzzle_spends_blocks', 'block_times'):
+                      'puzzle_spends_blocks', 'block_times', 'live_blocks'):
             conn.execute(f"DROP TABLE IF EXISTS {table}")
         conn.execute(f"PRAGMA user_version = {PUZZLES_DB_VERSION}")
     conn.execute("""
@@ -124,6 +128,11 @@ def create_puzzles_db(conn):
         CREATE TABLE IF NOT EXISTS block_times (
             height INTEGER PRIMARY KEY,   -- the transaction blocks scanned
             timestamp INTEGER
+        )""")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS live_blocks (
+            height INTEGER PRIMARY KEY,   -- the last LIVE_REORG_DEPTH heights counted by the live scanner
+            header_hash BLOB              -- its block: when the node's main chain has another, a reorg
         )""")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS scan_chunks (
@@ -266,12 +275,13 @@ class ScanResult:
     """The puzzles spent in a range of heights, ready for write_scan_result:
     found: fingerprint -> [sub hashes, spends, first height, last height, first ts, last ts,
     example coin id, example height, example reveal]; blocks: (fingerprint, height) -> spends;
-    block_times: height -> ts"""
+    block_times: height -> ts; header_hashes: height -> header hash of every block read"""
 
     def __init__(self):
         self.found = {}
         self.blocks = {}
         self.block_times = {}
+        self.header_hashes = {}
         self.tx_blocks = self.spends = self.errors = 0
 
     def add_block(self, height: int, timestamp: int, spends: list, cache: dict):
@@ -307,9 +317,10 @@ def scan_heights(start: int, end: int, node_conn=None, cache: dict = None) -> Sc
     ref_cache = {}
     result = ScanResult()
     try:
-        rows = node_conn.execute("SELECT height, block FROM full_blocks WHERE in_main_chain = 1 "
+        rows = node_conn.execute("SELECT height, header_hash, block FROM full_blocks WHERE in_main_chain = 1 "
                                  "AND height >= ? AND height < ? ORDER BY height", (start, end))
-        for height, blob in rows:
+        for height, header_hash, blob in rows:
+            result.header_hashes[height] = bytes(header_hash)
             try:
                 timestamp, spends = block_spends(node_conn, blob, ref_cache)
             except Exception as e:
@@ -851,6 +862,39 @@ def write_scan_result(conn, result: ScanResult, source: str = None):
                      result.block_times.items())
 
 
+def write_live_hashes(conn, result: ScanResult, last_height: int):
+    """Keep the header hashes of the live scanner's last LIVE_REORG_DEPTH heights (in the
+    caller's transaction), to see a reorg"""
+    keep = last_height - LIVE_REORG_DEPTH
+    conn.executemany("INSERT OR REPLACE INTO live_blocks (height, header_hash) VALUES (?,?)",
+                     [(h, hh) for h, hh in result.header_hashes.items() if h > keep])
+    conn.execute("DELETE FROM live_blocks WHERE height <= ?", (keep,))
+
+
+def remove_heights(conn, start: int, end: int) -> int:
+    """Take the counts of the heights [start, end) out of the DB (in the caller's transaction):
+    their rows of puzzle_spends_blocks and their spends from seen_count, their block times and
+    header hashes. A puzzle whose last height was in the range gets the last block it has left.
+    first_height, first_seen and the example stay. Returns the spends removed"""
+    # a puzzle spent in the range has its last height in it or after: few rows, then the primary key
+    rows = conn.execute("""SELECT p.id, p.last_height, SUM(b.spends) FROM puzzles p
+        JOIN puzzle_spends_blocks b ON b.puzzle_id = p.id AND b.height >= ? AND b.height < ?
+        WHERE p.last_height >= ? GROUP BY p.id""", (start, end, start)).fetchall()
+    for pid, last_height, spends in rows:
+        conn.execute("UPDATE puzzles SET seen_count = seen_count - ? WHERE id = ?", (spends, pid))
+        conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ? AND height >= ? AND height < ?",
+                     (pid, start, end))
+        if last_height < end:
+            last = conn.execute("SELECT MAX(height) FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,)).fetchone()[0]
+            if last is not None:
+                ts = conn.execute("SELECT timestamp FROM block_times WHERE height = ?", (last,)).fetchone()
+                conn.execute("UPDATE puzzles SET last_height = ?, last_seen = coalesce(?, last_seen) WHERE id = ?",
+                             (last, ts[0] if ts else None, pid))
+    conn.execute("DELETE FROM block_times WHERE height >= ? AND height < ?", (start, end))
+    conn.execute("DELETE FROM live_blocks WHERE height >= ? AND height < ?", (start, end))
+    return sum(r[2] for r in rows)
+
+
 
 OVERRIDE_FIELDS = ('family', 'puzzle_type', 'custody', 'project')
 
@@ -986,20 +1030,26 @@ class PuzzleCatalog:
         except Exception as e:
             logging(debug_logger, "DEBUG", f"PUZZLE HARVEST {entry.layered_puzzle_fingerprint[:40]} failed: {e}")
 
-    def add_scan_result(self, result: ScanResult, live_range: tuple = None, reset_count: int = None):
+    def add_scan_result(self, result: ScanResult, live_range: tuple, after: int, reset_count: int = None):
         """Write the spends of the live scanner and update memory. live_range: (start, last)
-        heights scanned by the live scanner. Nothing is written if the catalog was reset after
-        the scan started (reset_count)"""
+        heights scanned by the live scanner; after: the live last height the scan went on from.
+        Nothing is written (False) if the catalog was reset after the scan started (reset_count)
+        or if the live last height in the DB is no longer after: another writer counted these
+        heights, or rolled them back. The check and the write are one transaction that other
+        processes wait for (BEGIN IMMEDIATE), so a height is counted once"""
         with self.db_lock:
             if reset_count is not None and reset_count != self.reset_count:
                 return False
             conn = self.connection()
             try:
                 with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    if self.live_last_height(conn) != after:
+                        return False
                     write_scan_result(conn, result)
-                    if live_range is not None:
-                        conn.execute("INSERT OR REPLACE INTO scan_state (job, start_height, last_height, updated_at) "
-                                     "VALUES (?,?,?,?)", (LIVE_SCAN_JOB, live_range[0], live_range[1], time.time()))
+                    write_live_hashes(conn, result, live_range[1])
+                    conn.execute("INSERT OR REPLACE INTO scan_state (job, start_height, last_height, updated_at) "
+                                 "VALUES (?,?,?,?)", (LIVE_SCAN_JOB, live_range[0], live_range[1], time.time()))
             finally:
                 conn.close()
             new = []
@@ -1020,6 +1070,53 @@ class PuzzleCatalog:
                 self.version += 1
         for entry in new:
             self.harvest(entry)
+        return True
+
+    @staticmethod
+    def live_last_height(conn):
+        row = conn.execute("SELECT last_height FROM scan_state WHERE job = ?", (LIVE_SCAN_JOB,)).fetchone()
+        return row[0] if row else None
+
+    def start_live(self, height: int):
+        """The first start of the live scanner: it counts from height on, the full scan takes
+        what is before. Kept if another roto has just started it"""
+        with self.db_lock:
+            conn = self.connection()
+            try:
+                with conn:
+                    conn.execute("INSERT OR IGNORE INTO scan_state (job, start_height, last_height, updated_at) "
+                                 "VALUES (?,?,?,?)", (LIVE_SCAN_JOB, height, height - 1, time.time()))
+            finally:
+                conn.close()
+
+    def live_block_hashes(self, since: int) -> dict:
+        """height -> header hash of the blocks the live scanner counted, from since"""
+        conn = self.connection()
+        try:
+            return dict(conn.execute("SELECT height, header_hash FROM live_blocks WHERE height >= ?", (since,)))
+        finally:
+            conn.close()
+
+    def rollback_live(self, fork: int, after: int, reset_count: int) -> bool:
+        """A reorg: take the counts of the heights from fork out (remove_heights), the live
+        scanner counts them again from the node's main chain. Same check as add_scan_result"""
+        with self.db_lock:
+            if reset_count != self.reset_count:
+                return False
+            conn = self.connection()
+            try:
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    if self.live_last_height(conn) != after:
+                        return False
+                    removed = remove_heights(conn, fork, after + 1)
+                    conn.execute("UPDATE scan_state SET last_height = ?, updated_at = ? WHERE job = ?",
+                                 (fork - 1, time.time(), LIVE_SCAN_JOB))
+            finally:
+                conn.close()
+        logging(debug_logger, "DEBUG", f"PUZZLE CHAIN SCAN reorg: heights {fork:,}-{after:,} rolled back, "
+                                       f"{removed:,} spends removed")
+        self.load()  # the counts in memory
         return True
 
     def record_mempool(self, layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, coin_id: str,
@@ -1054,7 +1151,8 @@ class PuzzleCatalog:
             conn = self.connection()
             try:
                 with conn:
-                    for table in ('puzzles', 'scan_chunks', 'scan_state', 'puzzle_spends_blocks', 'block_times'):
+                    for table in ('puzzles', 'scan_chunks', 'scan_state', 'puzzle_spends_blocks', 'block_times',
+                                  'live_blocks'):
                         conn.execute(f"DELETE FROM {table}")
                     conn.execute("INSERT INTO scan_state (job, start_height, last_height, updated_at) VALUES (?,?,?,?)",
                                  (LIVE_SCAN_JOB, live_start, live_start - 1, time.time()))
@@ -1207,6 +1305,7 @@ class ChainPuzzleScanner:
         self.puzzle_hash_cache = {}
         self.thread = None
         self.wake = threading.Event()
+        self.lock_file = None  # LIVE_SCAN_LOCK, held while this roto is the one that scans
 
     def start(self):
         self.thread = threading.Thread(target=self.run, daemon=True, name='puzzle chain scanner')
@@ -1228,7 +1327,34 @@ class ChainPuzzleScanner:
             self.wake.wait(self.delay)
             self.wake.clear()
 
+    def take_lock(self) -> bool:
+        """One live scanner per DB: a second roto would scan the same blocks for nothing (its
+        writes are refused anyway, see add_scan_result)"""
+        if self.lock_file is None:
+            import fcntl
+            f = open(LIVE_SCAN_LOCK, 'w')
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                return False
+            self.lock_file = f  # kept open: the lock goes with the process
+        return True
+
+    def find_fork(self, node_conn):
+        """The first height counted whose block is no longer in the node's main chain (a
+        reorg), None if they all are"""
+        counted = self.catalog.live_block_hashes(self.last_height - LIVE_REORG_DEPTH + 1)
+        if not counted:
+            return None
+        main = dict(node_conn.execute("SELECT height, header_hash FROM full_blocks WHERE in_main_chain = 1 "
+                                      "AND height >= ? AND height <= ?", (min(counted), self.last_height)))
+        return next((h for h in sorted(counted) if main.get(h) != counted[h]), None)
+
     def scan(self):
+        if not self.take_lock():
+            self.status = 'not running: another roto scans this DB'
+            return
         reset_count = self.catalog.reset_count
         node_conn = node_connection()
         try:
@@ -1236,16 +1362,23 @@ class ChainPuzzleScanner:
             state = self.catalog.scan_state().get(LIVE_SCAN_JOB)
             if state is None:
                 # first start: from the tip, the full scan takes what is before
-                self.catalog.add_scan_result(ScanResult(), (self.tip, self.tip - 1), reset_count)
-                state = dict(start_height=self.tip, last_height=self.tip - 1)
+                self.catalog.start_live(self.tip)
+                state = self.catalog.scan_state()[LIVE_SCAN_JOB]
             self.start_height, self.last_height = state['start_height'], state['last_height']
+            fork = self.find_fork(node_conn)
+            if fork is not None:
+                self.status = f'reorg: counting blocks {fork:,}-{self.last_height:,} again'
+                if not self.catalog.rollback_live(fork, self.last_height, reset_count):
+                    return
+                self.last_height = fork - 1
             height = self.last_height + 1
             while height <= self.tip:
                 end = min(height + self.BATCH_BLOCKS, self.tip + 1)
                 self.status = f'scanning blocks {height:,}-{end - 1:,} of {self.tip:,}'
                 result = scan_heights(height, end, node_conn, self.puzzle_hash_cache)
-                if not self.catalog.add_scan_result(result, (self.start_height, end - 1), reset_count):
-                    return  # reset (scan everything): start again from the new state
+                if not self.catalog.add_scan_result(result, (self.start_height, end - 1), self.last_height,
+                                                    reset_count):
+                    return  # reset, or another writer: start again from the new state
                 self.last_height = end - 1
                 height = end
         finally:
