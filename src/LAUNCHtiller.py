@@ -8,12 +8,12 @@ each copy with its own catalog and scanners).
 usage (from the repo root): python -m src.LAUNCHtiller JOB ...
 
 jobs:
-- full_scan: the full scan of the chain, count every puzzle spent from height 0, in chunks of
+- full_scan: the full scan of the chain, count every puzzle spent from height 0 (or START), in chunks of
   heights, with several worker processes. Started by roto from the chain scanners view (see
   SCANtiller.FullScanJob). It can be resumed: the chunks done are in the scan_chunks table.
   It writes DB_PUZZLES only (puzzles, puzzle_spends_blocks, block_times, scan_chunks):
   roto reloads its catalog from the DB and harvests the unknown puzzles itself.
-  python -m src.LAUNCHtiller full_scan DB_PUZZLES --to END [--workers N] [--chunk N]
+  python -m src.LAUNCHtiller full_scan DB_PUZZLES --to END [--from START] [--workers N] [--chunk N]
 - price_scan: the full scan of the CAT trades (PRICEtiller.full_scan): the heights from the first
   settlement coin not read yet, in chunks, each saved in DB_PRICES as it is read (resumable).
   Started by roto from the chain scanners view (PRICEtiller.FullScanJob).
@@ -28,9 +28,10 @@ jobs:
   it, and the code of the puzzle mods met. It writes its own DB (db/DBiller_trees.db), in chunks,
   and can be resumed. Then: resources/puzzles/chain_scan/tree_compare.py
   python -m src.LAUNCHtiller tree_scan --to END [--from START] [--workers N] [--chunk N] [--db DB_TREES]
-- tree_index: after a tree scan (tree_scan runs it at its end) or a change of the catalog: the code
-  tree of every puzzle mod (its fingerprint: the hashes of its subtrees), the catalog puzzles each
-  unknown mod shares code with, the known tree nearest to each tree with an unknown layer.
+- tree_index: after a tree scan (tree_scan runs it at its end) or a change of the catalog: the mods
+  made again from the example reveals of the trees, the code tree of every puzzle mod (its
+  fingerprint: the hashes of its subtrees), the catalog puzzles each unknown mod shares code with,
+  the known tree nearest to each tree with an unknown layer.
   python -m src.LAUNCHtiller tree_index [--db DB_TREES]
 """
 import argparse
@@ -48,8 +49,9 @@ def full_scan(a):
     conn = catalog.connection()
     SCAN.create_puzzles_db(conn)
     done = {row[0] for row in conn.execute("SELECT start FROM scan_chunks")}
-    todo = [(s, min(s + a.chunk, a.end)) for s in range(0, a.end, a.chunk) if s not in done]
-    print(f"{len(todo)} chunks to scan ({len(done)} done), heights 0..{a.end:,}, {a.workers} workers", flush=True)
+    first = a.start - a.start % a.chunk
+    todo = [(max(s, a.start), min(s + a.chunk, a.end)) for s in range(first, a.end, a.chunk) if max(s, a.start) not in done]
+    print(f"{len(todo)} chunks to scan ({len(done)} done), heights {a.start:,}..{a.end:,}, {a.workers} workers", flush=True)
 
     t0, n = time.time(), 0
     with mp.Pool(a.workers) as pool:
@@ -154,7 +156,8 @@ def main():
 
     p = jobs.add_parser('full_scan', help='count every puzzle spent from height 0')
     p.add_argument('db')
-    p.add_argument('--to', dest='end', type=int, required=True, help='scan the heights [0, END)')
+    p.add_argument('--from', dest='start', type=int, default=0, help='e.g. a DB of a part of the chain, to compare')
+    p.add_argument('--to', dest='end', type=int, required=True, help='scan the heights [START, END)')
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--chunk', type=int, default=SCAN.FULL_SCAN_CHUNK)
     p.set_defaults(run=full_scan)

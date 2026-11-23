@@ -1225,7 +1225,9 @@ def layer_tree(puzzle: PyProgram, inner_uncurried_hash: str = None, mods: dict =
     known. The same walk as unroll_puzzle_to_names, so the labels in pre-order are the
     layered puzzle fingerprint. label: a mod hash, '+' (a known puzzle curried again),
     quoted_conditions or shape_...; position: the curried argument, from 1, or MOD_POSITION.
-    mods: filled with label -> the program of every mod met (the code of a layer, not curried)"""
+    mods: filled with label -> the program of every unknown mod met, also one that uncurries
+    again: a mod compiled with functions or constants has the form of a curried one, and the
+    walk cuts it in body and table, so the whole mod is kept for the code match"""
     puzzle_hash = puzzle.get_tree_hash().hex()
     if puzzle_hash in CONF.KNOWN_PUZZLES:
         return (puzzle_hash, [])
@@ -1237,7 +1239,7 @@ def layer_tree(puzzle: PyProgram, inner_uncurried_hash: str = None, mods: dict =
     mod_is_curried = mod.uncurry()[0] != mod
     curried_again = not mod_is_known and known_base_of(mod) is not None
     label = CURRIED_AGAIN if curried_again else mod_hash
-    if mods is not None and not mod_is_known and not mod_is_curried:
+    if mods is not None and not mod_is_known and not curried_again:
         mods.setdefault(mod_hash, mod)
     if inner_uncurried_hash is None:
         if mod_is_known:
@@ -1335,8 +1337,19 @@ def label_name(label: str) -> str:
     if name:
         return name
     if label in CONF.KNOWN_PUZZLES:
-        return CONF.KNOWN_PUZZLES[label]['name'].lstrip('-').split('-')[-1]
+        return catalog_short_name(label)
     return '?' + label[:8]
+
+
+def label_project_name(label: str) -> str:
+    """The name of a tree label with the project tag in front for a catalog puzzle,
+    e.g. 'slot_machine: slot': short names are shared by puzzles of different projects"""
+    if label in CONF.KNOWN_PUZZLES:
+        tag = CONF.KNOWN_PUZZLES[label]['name'].lstrip('-').split('-')[0]
+        return f"{project_label(tag)}: {label_name(label)}"
+    if label.startswith(CURRIED_AGAIN) and label[1:] in CONF.KNOWN_PUZZLES:
+        return '+' + label_project_name(label[1:])
+    return label_name(label)
 
 
 def tree_text(tree) -> str:
@@ -1439,25 +1452,34 @@ def code_subtrees(program: PyProgram) -> tuple:
 
 class CodeIndex:
     """The subtrees of a set of mods, to compare one mod with all the others. A subtree found
-    in many mods (library code: sha256tree, the curry helpers) weighs little: log(mods / mods
-    that have it)"""
+    in many lineages (library code: sha256tree, the curry helpers) weighs little:
+    log(lineages / lineages that have it). A lineage is counted once however many builds it
+    has (the catalog has every build of a file: 61 builds of one circuit file would make its own
+    code look common); a mod without a lineage is its own"""
 
     def __init__(self):
         self.mods = {}  # mod id -> (exact set, shape set)
-        self.count = [{}, {}]  # subtree -> how many mods have it (exact, shape)
-        self.owners = [{}, {}]  # subtree -> [mod ids]
+        self.lineage = {}  # mod id -> its lineage
+        self.owners = [{}, {}]  # subtree -> [mod ids] (exact, shape)
+        self.lineages_with = [{}, {}]  # subtree -> {lineages that have it}
+        self.all_lineages = set()
 
-    def add(self, mod_id: str, program: PyProgram):
+    def add(self, mod_id: str, program: PyProgram, lineage: str = None):
+        """lineage: the catalog name of a catalog puzzle (its builds share it), None for a mod
+        that is its own"""
         if mod_id in self.mods:
             return
         sets = code_subtrees(program)
         self.mods[mod_id] = sets
+        self.lineage[mod_id] = lineage or mod_id
+        self.all_lineages.add(self.lineage[mod_id])
         for kind in (0, 1):
             for h in sets[kind]:
                 self.owners[kind].setdefault(h, []).append(mod_id)
+                self.lineages_with[kind].setdefault(h, set()).add(self.lineage[mod_id])
 
     def weight(self, kind: int, subtree) -> float:
-        return math.log(len(self.mods) / len(self.owners[kind][subtree])) + 0.01
+        return math.log(len(self.all_lineages) / len(self.lineages_with[kind][subtree])) + 0.01
 
     def similar(self, mod_id: str, kind: int = 1, top: int = 3, among=None) -> list:
         """[(other mod, jaccard, share of this mod found in the other)], weighted, the biggest
@@ -1479,6 +1501,52 @@ class CodeIndex:
             other_total = sum(self.weight(kind, h) for h in self.mods[other][kind])
             out.append((other, w / (total + other_total - w), w / total))
         return sorted(out, key=lambda x: -x[2])[:top]
+
+
+# what a code match (CodeIndex.similar, shapes) says. share is one way: a small mod scores 100% in
+# any bigger puzzle that has its few pieces (common helpers). Measured 2026-11-17 on the catalog's
+# own versions (jaccard 0.37 to 1.0, one 0.27) and on the unknown mods with a 100% share (most at
+# 0.01-0.13: helper code found inside a big puzzle):
+CODE_MATCH_MIN = 0.05  # a smaller share is code most puzzles have: no match
+CODE_MATCH_MIN_SUBTREES = 10  # fewer subtrees: too small to tell (6 subtrees fit in bls_member)
+CODE_SAME_SHAPE_JACCARD = 0.9  # a small mod this close is the same code, its constants aside
+CODE_INSIDE_JACCARD = 0.25  # below it, the other puzzle only contains the mod's code
+
+
+def code_match_kind(share: float, jaccard: float, subtrees: int):
+    """What a code match is: 'match' (a build of it), 'inside' (its code is found inside a much
+    bigger puzzle), 'same shape' (a small mod, the same code with other constants: it can do
+    something else, e.g. AGG_SIG_ME against CREATE_COIN), 'too small', or None (no match)"""
+    if share < CODE_MATCH_MIN:
+        return None
+    if subtrees < CODE_MATCH_MIN_SUBTREES:
+        return 'same shape' if jaccard >= CODE_SAME_SHAPE_JACCARD else 'too small'
+    return 'inside' if jaccard < CODE_INSIDE_JACCARD else 'match'
+
+
+CODE_MATCH_KIND_ORDER = ['match', 'same shape', 'inside', 'too small']  # the most telling first
+
+
+def code_matches_ordered(matches, subtrees: int) -> list:
+    """The matches [(other, share, jaccard, ...)] that are one (code_match_kind not None), the
+    most telling kind first (CODE_MATCH_KIND_ORDER), then the biggest share"""
+    kinds = [(code_match_kind(m[1], m[2], subtrees), m) for m in matches]
+    return [m for kind, m in sorted(((k, m) for k, m in kinds if k),
+                                    key=lambda x: (CODE_MATCH_KIND_ORDER.index(x[0]), -x[1][1]))]
+
+
+def code_match_text(other: str, share: float, jaccard: float, subtrees: int):
+    """A code match as the screens show it: '72% slot_machine: slot', '100% inside circuit: oracle',
+    the share kept: most mods with a low jaccard have only some code inside the other one,
+    'same shape as cni: secp256k1_member', 'too small', or None (no match)"""
+    kind = code_match_kind(share, jaccard, subtrees)
+    if kind == 'match':
+        return f"{share:.0%} {label_project_name(other)}"
+    if kind == 'inside':
+        return f"{share:.0%} inside {label_project_name(other)}"
+    if kind == 'same shape':
+        return f"same shape as {label_project_name(other)}"
+    return kind
 
 
 def catalog_program(puzzle_hash: str):
@@ -1726,6 +1794,55 @@ def coin_puzzle_data(coin: TYPES.CoinRecordRoto, hint: bytes32 = None) -> tuple:
 
 
 
+
+
+CLVM_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|[()]|[^\s()]+')
+
+
+def clvm_tokens(program) -> list:
+    """A program as its disassembled text in nested lists, an atom a string (plain data: it can
+    leave a thread, a Program can not), for clvm_lines"""
+    stack = [[]]
+    for token in CLVM_TOKEN.findall(py_disassemble(program)):
+        if token == '(':
+            stack.append([])
+        elif token == ')' and len(stack) > 1:
+            done = stack.pop()
+            stack[-1].append(done)
+        else:
+            stack[-1].append(token)
+    while len(stack) > 1:  # not closed: keep what was read
+        done = stack.pop()
+        stack[-1].append(done)
+    return stack[0][0] if len(stack[0]) == 1 else stack[0]
+
+
+def clvm_lines(tokens, width: int) -> list:
+    """clvm_tokens laid out to read: a list that fits in width goes on one line; a longer one
+    keeps its first items on its line while they fit, and the rest go one a line under it, 2
+    columns in (an atom longer than the width stays whole)"""
+    def flat(node):
+        return node if isinstance(node, str) else '(' + ' '.join(flat(n) for n in node) + ')'
+
+    def lay(node, indent):
+        text = flat(node)
+        if isinstance(node, str) or indent + len(text) <= width or not node:
+            return [' ' * indent + text]
+        first = lay(node[0], indent + 1)
+        lines = [' ' * indent + '(' + first[0][indent + 1:]] + first[1:]
+        rest = node[1:]
+        # the next items on the line of the first one, while it is one line and they fit
+        while rest and len(first) == 1:
+            item = flat(rest[0])
+            if len(lines[-1]) + 1 + len(item) + 1 > width:
+                break
+            lines[-1] += ' ' + item
+            rest = rest[1:]
+        for child in rest:
+            lines += lay(child, indent + 2)
+        lines[-1] += ')'
+        return lines
+    return lay(tokens, 0)
 
 
 def format_chia_lisp_level(lisp_code, max_depth_level):
