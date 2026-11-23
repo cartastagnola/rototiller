@@ -432,6 +432,12 @@ def interFace(stdscr):
                 # screen selection
                 activeScope.screen(stdscr, keyboardState,
                                    screenState, fullNodeState)
+                # the banners the elements of the screen asked for (the copy banner of a table,
+                # y): on top of the screen. A screen can run them itself, e.g. before a part it
+                # draws over its tables; then the list is empty here
+                for _, action in screenState.pending_action:
+                    action()
+                screenState.pending_action = []
 
                 # keyboard execution
                 activeScope.keyboard_exec(screenState, keyboardState, activeScope)

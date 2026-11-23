@@ -252,8 +252,9 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             ('full node', screen_full_node, ScopeActions.activate_scope, None),
             ('cacheDB', screen_cache_db, ScopeActions.activate_scope, None),
             ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
-            ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # TEST: remove (PLAN)
-            ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # TEST: remove (PLAN)
+            ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
+            ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
+            ('block colors test', screen_block_colors_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
         ]
         print("indiddiie")
         if DEBUGGING:
@@ -4350,8 +4351,9 @@ BLOCK_COINS_LEGEND = {'block_coins_added': ['coin id', 'amount [mojo]', 'origin'
 BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'coins', 'cost', 'fee [XCH]', 'seen in']
 BLOCK_PUZZLE_TYPES_LEGEND = ['puzzle type', 'coins', 'execution cost', 'condition cost', 'byte cost (estimate)', 'total cost', 'of the block']
 MEMPOOL_BLOCK_TXS_TAB = 'mempool_block_txs'
-BLOCK_DATA_CACHE_SIZE = 8  # blocks kept in memory
-BLOCK_DATA_MAX_AGE = 60  # s, a coin added to a block can be spent later: read it again
+BLOCK_DATA_CACHE_SIZE = 200  # blocks kept in memory: the loaded chunks of the band (3 of 50) and some more
+BLOCK_DATA_MAX_AGE = 60  # s, a coin added to a block can be spent later: the selected block is read again
+BLOCK_PREFETCH_PAUSE = 0.005  # s between two prefetched blocks: the UI thread gets the GIL
 BLOCK_DATA_ERROR_MAX_AGE = 5  # s, try again after an error
 
 
@@ -4427,36 +4429,69 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
             'block_puzzle_types': (kinds_rows, None)}
 
 
-def selected_block_tab_rows(main_scope: Scope, screenState: ScreenState, block: WDB.BlockState):
+def selected_block_tab_rows(main_scope: Scope, screenState: ScreenState, block: WDB.BlockState,
+                            blocks_loader: WDB.DataChunkLoader = None):
     """Rows of the coin tabs of a block, read in a thread: None until they are there, or an
-    {'error': text}. Moving along the band, only the block selected when the thread ends is
-    read next."""
+    {'error': text}. The thread reads the selected block first, then prefetches the other blocks
+    of the chunks the loader has in memory, the nearest first, so moving along the band finds
+    them ready. A prefetched block is read once; the selected one again after BLOCK_DATA_MAX_AGE
+    (a coin can be spent later), or BLOCK_DATA_ERROR_MAX_AGE after an error."""
     cache = main_scope.data.setdefault('block_tab_rows', {})
     key = block.header_hash
-    cached = cache.get(key)
-    max_age = BLOCK_DATA_ERROR_MAX_AGE if cached and 'error' in cached['rows'] else BLOCK_DATA_MAX_AGE
-    if cached and time.time() - cached['read_at'] < max_age:
-        return cached['rows']
+
+    # the blocks to read, in order. Built again only when the selection or the chunks change
+    loaded, first_idx = blocks_loader.get_items_hot_chunks() if blocks_loader is not None else ([], 0)
+    loaded = [b for b in loaded if b is not None and b.header_hash != key]
+    wanted_signature = (key, first_idx, len(loaded))
+    if main_scope.data.get('block_tab_rows_wanted_signature') != wanted_signature:
+        loaded.sort(key=lambda b: abs(b.height - block.height))
+        main_scope.data['block_tab_rows_wanted'] = [block] + loaded  # replaced whole: the thread reads it
+        main_scope.data['block_tab_rows_wanted_signature'] = wanted_signature
+
+    def is_fresh(b: WDB.BlockState, now: float) -> bool:
+        cached = cache.get(b.header_hash)
+        if cached is None:
+            return False
+        if b.header_hash != main_scope.data['block_tab_rows_wanted'][0].header_hash:
+            return True  # prefetched: once is enough until it is selected
+        max_age = BLOCK_DATA_ERROR_MAX_AGE if 'error' in cached['rows'] else BLOCK_DATA_MAX_AGE
+        return now - cached['read_at'] < max_age
+
+    def store(b: WDB.BlockState, rows: dict):
+        cache.pop(b.header_hash, None)
+        if len(cache) >= BLOCK_DATA_CACHE_SIZE:
+            # the oldest block that is not wanted, or else the oldest one
+            wanted_keys = {w.header_hash for w in main_scope.data['block_tab_rows_wanted']}
+            old = next((k for k in cache if k not in wanted_keys), next(iter(cache)))
+            cache.pop(old, None)
+        cache[b.header_hash] = {'rows': rows, 'read_at': time.time()}
+
+    def read_rows():
+        while True:
+            now = time.time()
+            wanted = main_scope.data['block_tab_rows_wanted']
+            todo = next((b for b in wanted if not is_fresh(b, now)), None)
+            if todo is None:
+                return
+            try:
+                rows = block_tab_rows(todo)
+            except Exception as e:
+                rows = {'error': str(e)}
+                logging(debug_logger, "DEBUG", f"BLOCK TABS error on block {todo.height}: {e}")
+            store(todo, rows)
+            if todo is not wanted[0]:
+                time.sleep(BLOCK_PREFETCH_PAUSE)
 
     thread = main_scope.data.get('block_tab_rows_thread')
     if thread is None or not thread.is_alive():
+        now = time.time()
+        if any(not is_fresh(b, now) for b in main_scope.data['block_tab_rows_wanted']):
+            thread = threading.Thread(target=read_rows, daemon=True, name='block tab rows')
+            thread.start()
+            main_scope.data['block_tab_rows_thread'] = thread
+            screenState.running_threads.append(thread)
 
-        def read_rows():
-            try:
-                rows = block_tab_rows(block)
-            except Exception as e:
-                rows = {'error': str(e)}
-                logging(debug_logger, "DEBUG", f"BLOCK TABS error on block {block.height}: {e}")
-            cache.pop(key, None)
-            while len(cache) >= BLOCK_DATA_CACHE_SIZE:
-                cache.pop(next(iter(cache)))
-            cache[key] = {'rows': rows, 'read_at': time.time()}
-
-        thread = threading.Thread(target=read_rows, daemon=True, name='block tab rows')
-        thread.start()
-        main_scope.data['block_tab_rows_thread'] = thread
-        screenState.running_threads.append(thread)
-
+    cached = cache.get(key)
     return cached['rows'] if cached else None
 
 
@@ -4933,7 +4968,7 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
         elif current_block is None:
             tab_rows = None  # still loading
         else:
-            tab_rows = selected_block_tab_rows(main_scope, screenState, coins_block)
+            tab_rows = selected_block_tab_rows(main_scope, screenState, coins_block, blocks_loader)
 
         ### tabs: ←→ when they are selected, tab also from inside the table
         tab_names = [name for _, name in BLOCK_TABS]
@@ -5931,7 +5966,7 @@ CANDLE_TEST_INFO_MIN = 14  # the columns the tabs leave to the value of the sele
 
 
 def screen_candle_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """TEST ONLY (remove, see PLAN): the candle graph (CANDLEtiller) on made up trades, one tab a
+    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): the candle graph (CANDLEtiller) on made up trades, one tab a
     shape of data (CANDLE.SAMPLE_SETS)"""
 
     active_scope: Scope = screenState.activeScope
@@ -5973,8 +6008,143 @@ def screen_candle_test(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                trades, quote='XCH', base='CAT', top_left=tabs_end + 2)
 
 
+# TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): ramps for the fullness of a transaction block on the band. The first color
+# is the empty block and the block without transactions, the last one the full block
+BLOCK_FULLNESS_STEPS = 6  # 0%, 20%, ... 100%: few colors, curses has about 240 free
+BLOCK_FULLNESS_PALETTES = [
+    ('now', [(100, 200, 100), (47, 165, 67)]),  # today's two colors: mini_block, chia_green
+    ('light mint', [(175, 235, 180), (47, 165, 67)]),
+    ('white to chia', [(232, 245, 232), (47, 165, 67)]),
+    ('pale to deep', [(200, 240, 205), (24, 128, 54)]),
+    ('dull to vivid', [(150, 172, 158), (47, 165, 67)]),  # the fuller, the more saturated
+    ('sea to chia', [(150, 220, 215), (47, 165, 67)]),
+    ('lime to forest', [(215, 240, 140), (90, 200, 80), (30, 120, 60)]),
+    ('mint to gold', [(175, 235, 180), (47, 165, 67), (255, 190, 0)]),  # full blocks stand out
+]
+BLOCK_FULLNESS_SAMPLE = [None, 0, None, 0.08, 0.2, None, 0.35, 0.5, None, 0.65, 0.8, 1.0]  # None: no transactions
+
+
+def block_fullness_step(cost: int, steps: int = BLOCK_FULLNESS_STEPS) -> int:
+    """Step of the ramp for a block cost: 0 only for an empty block, so a block with a few
+    transactions does not look like an empty one"""
+    fullness = min(max(cost or 0, 0) / BLOCK_MAX_COST, 1)
+    if fullness == 0:
+        return 0
+    return max(1, round(fullness * (steps - 1)))
+
+
+def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): the color of a transaction block by its fullness, one tab a
+    palette (BLOCK_FULLNESS_PALETTES): the steps, a made up band, the last blocks of the chain and
+    all the palettes side by side"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'block colors test')
+    P_text = screenState.colorPairs["body"]
+    P_white = screenState.colorPairs["down"]
+    tab = main_scope.cursor_x % len(BLOCK_FULLNESS_PALETTES)
+    pairs = main_scope.data.setdefault('fullness_pairs', {})
+    ramps = main_scope.data.setdefault('fullness_ramps', {})
+    screenState.footer_text += "| palette=←→ "
+
+    def ramp_of(idx):
+        if idx not in ramps:
+            ramps[idx] = HEAT.make_ramp(BLOCK_FULLNESS_PALETTES[idx][1], BLOCK_FULLNESS_STEPS)
+        return ramps[idx]
+
+    def pair(color):
+        return ELEMENTS.heatmap_pair_fg(screenState, pairs, color)
+
+    width = main_win_size.x - 2
+    bottom = main_win_size.y - 2  # the footer line stays free
+
+    def fits(p, w, h=1):
+        return p.x + w <= width and p.y + h <= bottom
+
+    ramp = ramp_of(tab)
+    put_text(win, UIgraph.Point(1 + len('block colors test') + 4 + 2, 2),
+             f"{len(BLOCK_FULLNESS_PALETTES)} palettes, {BLOCK_FULLNESS_STEPS} steps", P_text, True)
+
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 3)
+
+    # the steps: the block without transactions, then empty to full
+    p = UIgraph.Point(pos.x, pos.y)
+    labels = ['no tx'] + [f"{i * 100 // (BLOCK_FULLNESS_STEPS - 1)}%" for i in range(BLOCK_FULLNESS_STEPS)]
+    colors = [ramp[0]] + list(ramp)
+    for label, color in zip(labels, colors):
+        if not fits(p, 7, 2):
+            break
+        ELEMENTS.create_text(win, p, '█' * 6, pair(color))
+        put_text(win, p + UIgraph.Point(0, 1), label, P_white)
+        p += UIgraph.Point(8 if label == 'no tx' else 7, 0)
+    pos += UIgraph.Point(0, 3)
+
+    rec = UIgraph.Point(12, 6)
+    rec_mini = UIgraph.Point(6, 3)
+
+    def draw_band(p, blocks, title):
+        """blocks: (height text, cost or None for no transactions), newest first, like the band"""
+        if not fits(p, 20, rec.y + 3):
+            return p
+        put_text(win, p, title, P_white, True)
+        p = p + UIgraph.Point(0, 1)
+        x = p.x
+        for label, cost in blocks:
+            if cost is None:
+                if x + rec_mini.x > width:
+                    break
+                color = ramp[0]
+                put_text(win, UIgraph.Point(x, p.y + 3), f"...{label[-2:]}", pair(color), True)
+                ELEMENTS.draw_rect(win, UIgraph.Point(x, p.y + 4), rec_mini, pair(color))
+                ELEMENTS.create_text(win, UIgraph.Point(x, p.y + 4), "sp3", pair(color), True, inv_color=True)
+                x += rec_mini.x + 2
+            else:
+                if x + rec.x > width:
+                    break
+                color = ramp[block_fullness_step(cost)]
+                ELEMENTS.create_text(win, UIgraph.Point(x, p.y), label, pair(color), True)
+                ELEMENTS.draw_rect(win, UIgraph.Point(x, p.y + 1), rec, pair(color))
+                ELEMENTS.create_text(win, UIgraph.Point(x, p.y + 4), f"cost: {UTILS.human_int(cost)}", pair(color), True, inv_color=True)
+                ELEMENTS.create_text(win, UIgraph.Point(x, p.y + 5), f"used: {cost / BLOCK_MAX_COST * 100:.3g}%",
+                                     pair(color), True, inv_color=True)
+                x += rec.x + 2
+        return p + UIgraph.Point(0, rec.y + 3)
+
+    # the last blocks of the chain, if the loader has them, then a made up band with every step
+    real = []
+    with fullNodeState.lock:
+        blocks_loader = fullNodeState.blocks_loader
+    if blocks_loader is not None:
+        loaded, _ = blocks_loader.get_items_hot_chunks()
+        for b in sorted((b for b in loaded if b is not None), key=lambda b: -b.height)[:40]:
+            real.append((f"{b.height:_}", b.cost if b.is_transaction_block else None))
+    if real:
+        pos = draw_band(pos, real, 'last blocks')
+    sample = [(f"{100 + i:_}", None if f is None else int(f * BLOCK_MAX_COST)) for i, f in enumerate(BLOCK_FULLNESS_SAMPLE)]
+    pos = draw_band(pos, sample, 'made up')
+
+    # all the palettes, one row each, the selected one in white
+    if fits(pos, 40, 2):
+        for idx, (name, _) in enumerate(BLOCK_FULLNESS_PALETTES):
+            if not fits(pos, 40):
+                break
+            put_text(win, pos, f"{name:<16}", P_white if idx == tab else P_text, idx == tab)
+            x = pos.x + 17
+            for i, color in enumerate(ramp_of(idx)):
+                ELEMENTS.create_text(win, UIgraph.Point(x, pos.y), '███', pair(color))
+                x += 4 if i == 0 else 3  # a gap after the first: it is also the block without transactions
+            pos += UIgraph.Point(0, 1)
+
+    titles = [f" {name.upper()} " for name, _ in BLOCK_FULLNESS_PALETTES]
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, width - pos_tabs.x)
+
+
 def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """TEST ONLY (remove, see PLAN): a menu with 20 items, to see a long menu scroll"""
+    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): a menu with 20 items, to see a long menu scroll"""
     puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
                    [(f"sub menu {i}", screen_puzzles) for i in range(20)])
 

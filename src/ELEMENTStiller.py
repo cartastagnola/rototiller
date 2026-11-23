@@ -203,7 +203,11 @@ def calc_size_column(data_table, data_table_color, data_table_legend, scope, max
         total_dims = 0
         for n, i in enumerate(max_dims):
             if column_widths[n]:
-                max_dims[n] = min(max_dims[n] + remainder_per_item, max_dims_origin[n] + 2)
+                # grow up to its longest value, never below what it has: its width or its
+                # legend, with the separator (max_dims_origin is only the values, so a column
+                # of short values under a long legend was cut, and lost its separator)
+                grown = min(max_dims[n] + max(remainder_per_item, 0), max_dims_origin[n] + 2)
+                max_dims[n] = max(max_dims[n], grown)
             total_dims += max_dims[n]
 
 
@@ -1232,12 +1236,14 @@ def create_tab(scr,
             shade = row + background_like[data_idx] - data_idx
         C_custom_bk = table_bk_colors[shade % 2]
         P_current_attron = curses.color_pair(table_color_pairs[shade % 2])  # calling it P_... is misleading
+        if data_idx == select:
+            # the copy banner (y) gets the screen's row with all its columns, also those
+            # calc_size_column dropped from the copies because they do not fit (ui rule 14)
+            source = scope.data.get('cached_source')
+            current_selection_data = source[data_idx] if source and data_idx < len(source) else raw_data_row
         if data_idx == select and tab_scope_is_active:
             P_current_attron = curses.color_pair(P_select)
             scope_exec_args.append(data_table_keys[data_idx] if data_table_keys else None)
-            current_selection_data = raw_data_row
-        elif data_idx == select:
-            current_selection_data = raw_data_row
 
 
         table.attron(P_current_attron)
@@ -1840,36 +1846,12 @@ def create_copy_banner(stdscr, screenState: ScreenState, parent_scope: Scope, da
     win_pos = UIgraph.Point(temp_vec[1], temp_vec[0])
 
     width = int(win_dim.x * 0.85)
-    height = 10
-    pos_x = (win_dim.x - width) // 2
-    pos_y = win_pos.y + win_dim.y // 2 - height // 2
-
-
-    temp_vec = stdscr.getbegyx()
-    win_pos = UIgraph.Point(temp_vec[1], temp_vec[0])
-
-    banner = stdscr.subwin(height, width, pos_y, pos_x)
-
-    temp_vec = banner.getmaxyx()
-    ban_dim = UIgraph.Point(width, height)
-    for i in range(4):
-        create_text(banner, UIgraph.Point(0, i), ' ' * ban_dim.x, P_win_test, True)
-
-    p = UIgraph.Point(0,0)
-    create_text_aligned(banner, p, "COPY", P_win_test, True, align_h=1)
-
-
-    # add text alignment to the functions.... and then add the copy title
-    p = UIgraph.Point(0,2)
-    #create_text_aligned(banner, p, str(data), P_win_test, True, align_h=1)
-
-    # in line selector
-    # data should be already in the form of string
     spacing = 3
     overlength_spacer = 10  # len of '<...>' + 5 chars
     separator = '|'
 
-    # format the data in way that everything is always visible, no need for scrolling
+    # format the data in way that everything is always visible, no need for scrolling: a fair
+    # share of the width for the long items, never less than 16, never more than a line
     max_str_length = int(width / len(data))
     overlenght_word_count = 0
     other_word_tot_length = 0
@@ -1878,12 +1860,12 @@ def create_copy_banner(stdscr, screenState: ScreenState, parent_scope: Scope, da
             overlenght_word_count += 1
         else:
             other_word_tot_length += len(i)
-
     if overlenght_word_count == 0:
         max_str_length = floor((width - spacing * len(data)) / len(data))
     else:
         max_str_length = floor((width - spacing * len(data) - other_word_tot_length -
             overlength_spacer * overlenght_word_count) / overlenght_word_count)
+    max_str_length = min(max(max_str_length, 16), width - 8)
 
     formatted_data = []
     for i in data:
@@ -1891,36 +1873,41 @@ def create_copy_banner(stdscr, screenState: ScreenState, parent_scope: Scope, da
             i = i[:max_str_length - 10] + "<...>" + i[len(i) - 5:]
         formatted_data.append(i)
 
-
-
-    data_len = []
-    total_len = 0
-
-    for i in formatted_data:
-        data_len.append(len(i))
-        total_len += len(i) + spacing
-
-    if total_len < ban_dim.x:
-        pos_x = (ban_dim.x - total_len) // 2
-    else:
-        pos_x = 2
-        # TODO: implement logic to keep elements centererd on a multiline case
-
-    p = UIgraph.Point(pos_x, 2)
-    create_text(banner, p, separator, P_win_test, True)
-    p += UIgraph.Point(1,0)
+    # the items in lines (a line: [(index, text)]), each line with its selection row under it;
+    # the banner is as high as its lines, the lines that do not fit in the window are not shown
+    lines = [[]]
+    line_len = 1  # the separator at the start of a line
     for n, d in enumerate(formatted_data):
         text = f" {d} {separator}"
-        if p.x + len(text) >= ban_dim.x:
-            p = UIgraph.Point(pos_x, p.y + 2)
-            # add also the separator at the beginning of the line
-        create_text(banner, p, text, P_win_test, True)
-        if cursor_x == 0 or cursor_x == n:
-            selection_len = len(text) - len(separator)
-            if cursor_x == 0:
-                selection_len = len(text)
-            create_text(banner, p + UIgraph.Point(0,1), u'\u2580' * selection_len, P_win_test, True)
-        p += UIgraph.Point(len(text), 0)
+        if lines[-1] and line_len + len(text) > width - 4:
+            lines.append([])
+            line_len = 1
+        lines[-1].append((n, text))
+        line_len += len(text)
+    lines = lines[:max((win_dim.y - 3) // 2, 1)]
+
+    height = 2 + 2 * len(lines)
+    pos_x = (win_dim.x - width) // 2
+    pos_y = win_pos.y + max(win_dim.y // 2 - height // 2, 0)
+    banner = stdscr.subwin(height, width, pos_y, pos_x)
+    banner.bkgd(' ', curses.color_pair(P_win_test))
+    banner.erase()
+    ban_dim = UIgraph.Point(width, height)
+    create_text_aligned(banner, UIgraph.Point(0, 0), "COPY", P_win_test, True, align_h=1)
+
+    widest = max(1 + sum(len(text) for _, text in line) for line in lines)
+    left = max((ban_dim.x - widest) // 2, 2)
+    for k, line in enumerate(lines):
+        p = UIgraph.Point(left, 2 + 2 * k)
+        create_text(banner, p, separator, P_win_test, True)
+        p += UIgraph.Point(1, 0)
+        for n, text in line:
+            create_text(banner, p, text, P_win_test, True)
+            if cursor_x == 0 or cursor_x == n:
+                selection_len = len(text) if cursor_x == 0 else len(text) - len(separator)
+                selection_len = min(selection_len, ban_dim.x - p.x - 1)
+                create_text(banner, p + UIgraph.Point(0, 1), u'\u2580' * selection_len, P_win_test, True)
+            p += UIgraph.Point(len(text), 0)
 
 
 def safe_addstr(win, y: int, x: int, string: str) -> None:
