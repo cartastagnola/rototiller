@@ -1,4 +1,4 @@
-"""The trades of the CATs, read from the spends of the node DB (PLAN: CAT prices from the spends).
+"""The trades of the CATs, read from the spends of the node DB (EXPLORING: CAT prices, internal/cat-prices.md).
 
 A block is read with its conditions, and its spends are grouped: two spends are in the same group
 when one creates a coin the other spends, when one asserts an announcement the other makes, or
@@ -298,7 +298,27 @@ def offer_sides(sides: list, pool_actions: list) -> list:
             others = kept[:k] + kept[k + 1:]
             if received == add([g for _, g in others]) and gave == add([r for r, _ in others]):
                 return others
+    # a taker with one half read almost empty: it receives exactly what the makers gave, and its
+    # other half is a sliver of what they received (its CAT settlement coins made with 0 or 1
+    # mojo, the ring paying the rest: what it gave is read from their amounts). Its trade would
+    # repeat the makers' at a wrong price. A half only a bit short is a real side: a bot that
+    # matched two makers and kept the difference (both trades are real)
+    if len(kept) >= 2:
+        for k, (received, gave) in enumerate(kept):
+            others = kept[:k] + kept[k + 1:]
+            others_gave, others_received = add([g for _, g in others]), add([r for r, _ in others])
+            if ((received == others_gave and short_of(gave, others_received))
+                    or (gave == others_received and short_of(received, others_gave))):
+                return others
     return kept
+
+
+TAKER_SLIVER = 0.01  # offer_sides: a taker's half read as at most this part of the makers' is misread
+
+
+def short_of(amounts: dict, full: dict) -> bool:
+    """amounts has the assets of full, each a sliver of it (TAKER_SLIVER)"""
+    return set(amounts) == set(full) and all(amounts[a] <= full[a] * TAKER_SLIVER for a in full)
 
 
 def add(amounts: list) -> dict:

@@ -337,5 +337,95 @@
     "USDSC 6d95dae3 131.85 for 3 XCH at 2022-06-27 02:05 (sell) c79f6929d93c0b3393d02b0df2b44504a8831d867ff2016aec21ee215fb662a3"
    ]
   }
+ },
+ {
+  "run_at": "2026-11-16 15:41",
+  "days": 2.0,
+  "heights": [
+   9573854,
+   9583070
+  ],
+  "dates": [
+   "2026-11-14 16:25",
+   "2026-11-16 15:05"
+  ],
+  "offers": {
+   "checked": 54,
+   "found": 54,
+   "counts": {
+    "found": 54,
+    "nft or other": 523
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 39,
+   "found": 39,
+   "counts": {
+    "found forge": 6,
+    "found offer": 33
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-11-16 15:49",
+  "days": 2.0,
+  "heights": [
+   9573889,
+   9583105
+  ],
+  "dates": [
+   "2026-11-14 16:36",
+   "2026-11-16 15:16"
+  ],
+  "offers": {
+   "checked": 54,
+   "found": 54,
+   "counts": {
+    "found": 54,
+    "nft or other": 523
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 39,
+   "found": 39,
+   "counts": {
+    "found forge": 6,
+    "found offer": 33
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-11-16 17:12",
+  "days": 2.0,
+  "heights": [
+   9574146,
+   9583362
+  ],
+  "dates": [
+   "2026-11-14 18:08",
+   "2026-11-16 16:41"
+  ],
+  "offers": {
+   "checked": 96,
+   "found": 96,
+   "counts": {
+    "nft or other": 525,
+    "found": 96
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 42,
+   "found": 42,
+   "counts": {
+    "found forge": 6,
+    "found offer": 36
+   },
+   "misses": []
+  }
  }
 ]

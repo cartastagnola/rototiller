@@ -6238,6 +6238,7 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
         def load():
             try:
                 trades = PRICE.load_trades(asset)
+                CANDLE.mark_off_scale(trades, PRICE.MIN_PRICE_XCH)  # on all the venues: the most trades around
                 pools = PRICE.pool_prices(asset)
                 by_venue = {venue: [t for t in trades if venue is None or t.venue == venue]
                             for _, venue in CAT_PRICE_VENUES}
@@ -6314,6 +6315,8 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
     for k, t in enumerate(shown):
         if t.quote_amount < PRICE.MIN_PRICE_XCH:  # dust: no part in the prices
             colors[k] = [screenState.colors["gray"]] * len(CAT_TRADES_LEGEND)
+        elif t.off_scale:  # in the candle's prices only while it is selected (CANDLE.mark_off_scale)
+            colors[k] = [screenState.colors["orange_ee"]] * len(CAT_TRADES_LEGEND)
     tab_name = 'cat_trades'
     full_name = f"{main_scope.id}_{tab_name}"
     if full_name in screenState.scopes:
@@ -6357,13 +6360,34 @@ def screen_chain_scanners(stdscr, keyboardState, screenState, fullNodeState: Ful
                                main_win_size.x - 2)
 
 
-def price_scanner_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+# the meaning of the PRICES tab, at its top
+PRICE_TAB_MEANING = [
+    "The CAT trades read from the chain: the offers and the swaps of the known liquidity pools "
+    "(TibetSwap, Forge). The CAT prices are made from them.",
+    "The table: the singletons spent with an offer that are no known pool. A new liquidity pool "
+    "shows up here; its trades are missing until it is added to the known pools by hand. Most rows "
+    "are not pools (a bridge, a vault, a router).",
+]
+PRICE_TAB_ROWS = 13  # the rows of the tab under its meaning: coverage, scans, buttons, one table row
+
+
+def price_scanner_section(win,screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
                           pos: UIgraph.Point, main_win_size: UIgraph.Point):
     """The PRICES tab of the chain scanners: the scans of the CAT trades (PRICE): how much of the
     chain is read, the full scan (start, stop, resume), the live scanner, the singletons spent
     with an offer that are no known pool"""
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
+    width = main_win_size.x - 3
+
+    # what the tab is, at its top: the lines that fit above the rest of the tab (rule 7)
+    lines = [line for paragraph in PRICE_TAB_MEANING for line in textwrap.wrap(paragraph, width)]
+    room = main_win_size.y - pos.y - 2 - PRICE_TAB_ROWS - 1
+    if room > 0:
+        for line in lines[:room]:
+            put_text(win, pos, line, P_text)
+            pos += UIgraph.Point(0, 1)
+        pos += UIgraph.Point(0, 1)
 
     # coverage, counts, full scan state: DB queries, in a thread every few seconds
     if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
@@ -6409,7 +6433,6 @@ def price_scanner_section(win, screenState: ScreenState, keyboardState, main_sco
 
     counts, full = cov['counts'], cov['full']
     heights = max(cov['heights'], 1)
-    width = main_win_size.x - 3
     put_text(win, pos, fit_parts([f"coverage: {cov['covered']:,} of {heights:,} heights ({cov['covered'] / heights:.2%})",
                                   f"from {cov['first']:,}"], width), P_text, bold=True)
     pos += UIgraph.Point(0, 1)

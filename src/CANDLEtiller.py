@@ -1,4 +1,6 @@
-"""Candles: the trades of a pair of assets (a CAT in XCH, or a CAT in another CAT) grouped by a
+"""EXPLORING: CAT prices (internal/cat-prices.md).
+
+Candles: the trades of a pair of assets (a CAT in XCH, or a CAT in another CAT) grouped by a
 time frame, and the candle graph element.
 
 The trades come from the chain at the block time (we can not be more precise): a trade is
@@ -16,7 +18,8 @@ from __future__ import annotations
 import curses
 import math
 import time
-from dataclasses import dataclass, field
+import statistics
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -54,6 +57,12 @@ TIME_BANDS = {'1m': (900, 3600, '%M', '%Hh', ('%m-%d %Hh', '%m-%d')),
 INFO_GAP = 2  # the columns between the value of the selection and the time frame names
 VOLUME_ROWS = 2  # the rows of the volume bars, under the candles, when the graph has room
 MIN_GRAPH_ROWS = 4
+# off-scale trades (mark_off_scale): left out of the candle's prices, a mark on the graph's edge
+OFF_SCALE_FACTOR = 3.0  # this many times above or below the median of the trades around it
+OFF_SCALE_SHARE = 0.10  # and worth less than this part of their volume
+OFF_SCALE_NEIGHBORS = 20  # the trades on each side that give the median
+OFF_SCALE_MIN_NEIGHBORS = 4  # with fewer trades around, nothing is marked
+OFF_SCALE_UP, OFF_SCALE_DOWN = '▲', '▼'
 
 
 @dataclass
@@ -65,6 +74,7 @@ class Trade:
     side: Optional[str] = None  # 'buy', 'sell' (the base bought or sold) or None (an offer)
     venue: Optional[str] = None  # where it was traded: 'offer', 'tibet', 'forge' (None: made up)
     height: Optional[int] = None  # the block
+    off_scale: bool = False  # far from the price around it and small (mark_off_scale): not in the candle's prices
 
 
 @dataclass
@@ -80,10 +90,20 @@ class Candle:
     quote_volume: float = 0.0
     buy_volume: float = 0.0  # quote volume of the buys (the side is known only for a pool swap)
     sell_volume: float = 0.0
+    off: list = field(default_factory=list)  # its off-scale trades (counted in the volume, not in the prices)
+    only_off: bool = False  # only off-scale trades: its prices are theirs, it is drawn only when selected
+    full: Optional[tuple] = None  # (open, close, high, low) with the off-scale trades
 
     @property
     def up(self) -> bool:
         return self.close >= self.open
+
+    def with_off(self) -> 'Candle':
+        """The candle with its off-scale trades in its prices (itself when it has none)"""
+        if not self.full:
+            return self
+        o, c, h, lo = self.full
+        return replace(self, open=o, close=c, high=h, low=lo)
 
 
 def bucket_start(timestamp: int, tf: int) -> int:
@@ -96,48 +116,64 @@ def make_candles(trades: List[Trade], tf: int, min_quote: float = 0.0) -> List[O
     last: a Candle, or None when the bucket has no trade (a gap). The trades are taken in the order
     of time, and in their order for the same time (the trades of one block share its time).
     A trade worth less than min_quote (dust: a 28 mojo sale, a test swap) counts in the volume
-    but does not set the prices; a bucket with only such trades is a gap"""
+    but does not set the prices; a bucket with only such trades is a gap. An off-scale trade
+    (Trade.off_scale) counts in the volume too, and sets only the prices of Candle.full; a bucket
+    with only off-scale trades (and dust) has their prices, with only_off"""
     trades = sorted(trades, key=lambda t: t.timestamp)  # stable: a block keeps its order
     if not trades:
         return []
     first = bucket_start(trades[0].timestamp, tf)
     last = bucket_start(trades[-1].timestamp, tf)
     out: List[Optional[Candle]] = [None] * ((last - first) // tf + 1)
-    dust = [0.0, 0.0, 0]  # base, quote, trades of the dust before the first priced trade of a bucket
-    dust_at = None
+    buckets = {}
     for t in trades:
-        i = (bucket_start(t.timestamp, tf) - first) // tf
-        if t.quote_amount < min_quote:
-            if out[i] is None:
-                if dust_at != i:
-                    dust, dust_at = [0.0, 0.0, 0], i
-                dust[0] += t.base_amount
-                dust[1] += t.quote_amount
-                dust[2] += 1
-                continue
-            c = out[i]
-        else:
-            c = out[i]
-            if c is None:
-                c = out[i] = Candle(first + i * tf, tf, t.price, t.price, t.price, t.price)
-                if dust_at == i:  # the dust before it in the bucket
-                    c.base_volume, c.quote_volume, c.trades = dust
-                dust_at = None
-            c.close = t.price
-            c.high = max(c.high, t.price)
-            c.low = min(c.low, t.price)
-        c.trades += 1
-        c.base_volume += t.base_amount
-        c.quote_volume += t.quote_amount
-        if t.side == 'buy':
-            c.buy_volume += t.quote_amount
-        elif t.side == 'sell':
-            c.sell_volume += t.quote_amount
+        buckets.setdefault((bucket_start(t.timestamp, tf) - first) // tf, []).append(t)
+    for i, ts in buckets.items():
+        priced = [t for t in ts if t.quote_amount >= min_quote]
+        normal = [t for t in priced if not t.off_scale]
+        src = normal or priced
+        if not src:
+            continue  # dust only: a gap
+        c = out[i] = Candle(first + i * tf, tf, src[0].price, src[-1].price, max(t.price for t in src),
+                            min(t.price for t in src), trades=len(ts),
+                            base_volume=sum(t.base_amount for t in ts), quote_volume=sum(t.quote_amount for t in ts),
+                            buy_volume=sum(t.quote_amount for t in ts if t.side == 'buy'),
+                            sell_volume=sum(t.quote_amount for t in ts if t.side == 'sell'))
+        c.off = [t for t in priced if t.off_scale]
+        c.only_off = not normal
+        if c.off:
+            c.full = (priced[0].price, priced[-1].price, max(t.price for t in priced), min(t.price for t in priced))
     # the gaps at the ends (dust only) are not candles
     while out and out[-1] is None:
         out.pop()
     start = next((k for k, c in enumerate(out) if c is not None), len(out))
     return out[start:]
+
+
+def mark_off_scale(trades: List[Trade], min_quote: float = 0.0) -> int:
+    """Set Trade.off_scale on the trades that would make the graph unreadable: a price more than
+    OFF_SCALE_FACTOR times from the median of the OFF_SCALE_NEIGHBORS trades on each side (not the
+    trade) and a small trade: what it is worth at that median, the smaller of its two halves, under
+    OFF_SCALE_SHARE of their quote volume (an absurd price inflates one half, so the other is
+    measured). A real move has many trades or volume: it is not marked. Dust (under min_quote)
+    is not looked at, it does not set prices. Returns how many are marked"""
+    priced = sorted((t for t in trades if t.quote_amount >= min_quote and t.price > 0), key=lambda t: t.timestamp)
+    for t in trades:
+        t.off_scale = False
+    n = OFF_SCALE_NEIGHBORS
+    marked = 0
+    for k, t in enumerate(priced):
+        near = priced[max(0, k - n):k] + priced[k + 1:k + 1 + n]
+        if len(near) < OFF_SCALE_MIN_NEIGHBORS:
+            continue
+        ref = statistics.median(x.price for x in near)
+        if ref <= 0 or ref / OFF_SCALE_FACTOR <= t.price <= ref * OFF_SCALE_FACTOR:
+            continue
+        worth = min(t.base_amount * ref, t.quote_amount)
+        if worth <= OFF_SCALE_SHARE * (sum(x.quote_amount for x in near) + worth):
+            t.off_scale = True
+            marked += 1
+    return marked
 
 
 def from_dexie_trades(dexie_trades: list) -> List[Trade]:
@@ -369,6 +405,9 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
     P_down = [pair(CANDLE_DOWN_RGB, s) for s in shades]
     P_volume = [pair(VOLUME_RGB, s) for s in shades]
     P_cursor = [pair(yellow, s) for s in shades]
+    off_color = rgb("orange_ee")
+    P_off = [pair(off_color, s) for s in shades]
+    P_off_bar = pair(off_color, soft)  # the warning on the top bar (tab background)
     P_grid = [pair(grid, s) for s in shades]
     P_axis = [pair(white, s) for s in shades]
     P_axis_selection = pair(tab_dark, white)
@@ -403,12 +442,15 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
             put(win, pos.y - 2, x, f" {tname} ", P_scale_selected if n == tf_idx else P_scale, True)
             x += len(tname) + 2
         x_min = pos.x if top_left is None else top_left
-        for text in info_texts:
-            text = f" {text} "
-            x0 = x_names - INFO_GAP - len(text)
+        for info in info_texts:
+            text, warning = info if isinstance(info, tuple) else (info, '')
+            text = f" {text} " if text else ' '
+            warning = f"{warning} " if warning else ''
+            x0 = x_names - INFO_GAP - len(text) - len(warning)
             if x0 >= x_min:
                 put(win, pos.y - 2, x0, text, P_scale, True)
-                put(win, pos.y - 1, x0, ' ' * len(text), P_scale)
+                put(win, pos.y - 2, x0 + len(text), warning, P_off_bar, True)
+                put(win, pos.y - 1, x0, ' ' * (len(text) + len(warning)), P_scale)
                 break
 
     def empty(text):
@@ -464,6 +506,14 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
     data['follow'] = data['sel'] == len(candles) - 1
     sel = data['sel']
     first_start = candles[0].start
+    # the selected candle with off-scale trades has them in its prices, and the scale follows it
+    # (only while the keys go to the graph: not when the screen opens on it); the others leave
+    # them out, with a mark on the edge
+    expanded = sel if active and candles[sel] is not None and candles[sel].off else None
+
+    def view(i):
+        c = candles[i]
+        return c.with_off() if c is not None and i == expanded else c
 
     # the visible candles give the price range, the labels its width: twice, so they agree
     label_w = 10
@@ -475,10 +525,12 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
         elif sel >= first + columns:
             first = sel - columns + 1
         first = min(max(first, 0), max(len(candles) - columns, 0))
-        shown = [c for c in candles[first:first + columns] if c is not None] or \
-            [c for c in candles if c is not None]
+        visible = range(first, min(first + columns, len(candles)))
+        shown = [view(i) for i in visible if candles[i] is not None and (not candles[i].only_off or i == expanded)] or \
+            [c for c in candles if c is not None and not c.only_off] or [c for c in candles if c is not None]
         low, high = min(c.low for c in shown), max(c.high for c in shown)
-        max_volume = max(c.quote_volume for c in shown)
+        max_volume = max([candles[i].quote_volume for i in visible if candles[i] is not None] or
+                         [c.quote_volume for c in shown])
         if high == low:  # one price only: a band around it
             pad = abs(high) * 0.01 or 1.0
             low, high = low - pad, high + pad
@@ -522,7 +574,7 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
 
     # the price labels, and the prices of the selected candle on their rows (they win the row)
     label_x = pos.x + columns
-    c_sel = candles[sel] if framed else None
+    c_sel = view(sel) if framed else None
     taken = {}
     if c_sel is not None:
         taken = {r: f"{letter} {format_price(v)}" for r, letter, v in selection_label_rows(c_sel, y_of, rows)}
@@ -556,9 +608,17 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
         x += offset
         k = shade[x]
         P = P_cursor[k] if i == sel and framed else (P_up[k] if c.up else P_down[k])
-        for r, ch in candle_rows(c, y_of).items():
-            if ch != ' ':
-                put(win, graph_y + r, pos.x + x, ch, P)
+        if not c.only_off or i == expanded:
+            for r, ch in candle_rows(view(i), y_of).items():
+                if ch != ' ':
+                    put(win, graph_y + r, pos.x + x, ch, P)
+        if c.off and i != expanded:  # its off-scale trades: a mark on the edge they are beyond
+            mid = (high + low) / 2
+            top, bottom = (mid, mid) if c.only_off else (c.high, c.low)
+            if any(t.price > top for t in c.off):
+                put(win, graph_y, pos.x + x, OFF_SCALE_UP, P_off[k], True)
+            if any(t.price < bottom for t in c.off):
+                put(win, graph_y + rows - 1, pos.x + x, OFF_SCALE_DOWN, P_off[k], True)
         if volume_rows and max_volume > 0:
             level = volume_level(c)
             for vr in range(volume_rows):
@@ -591,6 +651,11 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
     when = f"{datetime.fromtimestamp(first_start + sel * tf, timezone.utc):%Y-%m-%d %H:%M}"
     if c is None:
         infos = [f"{when} · no trades"]
+    elif c.off:  # the warning stays when the rest is shortened
+        n = len(c.off)
+        warning = f"{n} off-scale trade{'s' if n > 1 else ''}" + ('' if sel == expanded else ', not in the scale')
+        infos = [(f"{when} · {trades_text(c.trades)} · {format_price(c.quote_volume, 3)} {quote} ·", warning),
+                 (f"{when} ·", warning), ('', warning), ('', f"{n} off-scale")]
     else:
         infos = [f"{when} · {trades_text(c.trades)} · {format_price(c.quote_volume, 3)} {quote}",
                  f"{when} · {trades_text(c.trades)}", when[5:]]
