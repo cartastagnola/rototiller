@@ -333,6 +333,7 @@ def scan_chunk(args):
 
 
 # --- the scan by trees: beside the full scan, in its own DB, to compare (PUZ, "Trees") ------------
+# EXPLORING: tree system (internal/tree-system.md)
 # Every spend counted by layer tree, with the current fingerprint beside it, and the code of the
 # puzzle mods met. The tree_scan job of src/LAUNCHtiller.py; the report is
 # resources/puzzles/chain_scan/tree_compare.py.
@@ -1239,6 +1240,7 @@ class MempoolTx:
         return self.fee / self.cost if self.cost else 0
 
 
+# EXPLORING: spend bundles (internal/spend-bundles.md)
 class MempoolPuzzleScanner:
     """Keep the list of the mempool transactions and add their puzzles to the catalog.
     It scans every `delay` seconds, every `fast_delay` while a view asks for it (want_fast)."""
@@ -1270,7 +1272,7 @@ class MempoolPuzzleScanner:
         self.fast_until = 0
         self.wake = threading.Event()  # ends the slow wait when a view asks for fast scans
         self.validated_txs = deque(maxlen=self.VALIDATED_KEEP)
-        # the spend bundle DB (PLAN.md, spend bundles step 1): opened in the scanner thread
+        # the spend bundle DB (EXPLORING: spend bundles, internal/spend-bundles.md): opened in the scanner thread
         self.sb_conn = None
         self.sb_codec = None
         self.sb_maintained_at = 0

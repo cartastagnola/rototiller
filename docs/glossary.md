@@ -1,0 +1,114 @@
+# Glossary
+
+The words we use for puzzles, in the code, the screens and the docs. When a new word is named,
+or one changes meaning, update it here (see `AGENTS.md`). When the code still uses an older
+name, the entry says so.
+
+## Puzzles and their parts
+
+- **puzzle mod**: the reusable code of a contract, before any values are curried in. The
+  singleton top layer, the NFT ownership layer or `slot_machine: action` are puzzle mods. The
+  same puzzle mod is in many coins, each with its own curried values. Not a bare "mod".
+  Table `puzzle_mods` of the cache DB.
+  - **catalog puzzle**: a puzzle mod that is in our catalog (`catalog/puzzles/`, one file per project, loaded as
+    `CONF.KNOWN_PUZZLES`), with a name and its source code. The code still calls them "known
+    puzzles": the catalog has not been renamed yet.
+  - **lineage**: one puzzle file of a source followed through the history of its repo, renames
+    included. Its builds share one catalog name, from its newest path.
+  - **build**: one version of a lineage, a puzzle hash: the catalog has every build of every
+    lineage (field `build`: date, commit, number). The **current build** is the one in the
+    lineage's last commit; the screens show an old build with its date, `slot (2025-07-26)`.
+  - **unknown puzzle mod**: a puzzle mod the scan found on chain that is not in the catalog
+    (table `mods` of the trees DB; the view `unknown puzzle mods`). On the screens it shows as
+    `?` and the first 8 characters of its hash, e.g. `?58006121`.
+- **curried**: values put into a puzzle mod to make one coin's puzzle (`(mod, args)`). A
+  puzzle mod curried again with more values is written `+` in front of it.
+- **layer**: one program of the onion, with or without data curried in (the identity puzzle
+  inside a CAT is a layer too).
+- **layered puzzle**: the whole puzzle of a coin, as a stack of puzzle mods, one inside
+  another. For example, singleton → NFT state → NFT ownership → standard transaction. These
+  are the rows of the current system (`full_scan`, the all puzzles view).
+- **layered puzzle fingerprint**: the hashes of the layers of a layered puzzle joined by `|`.
+  Not "key", and not a bare "puzzle fingerprint". Two coins with the same layers have the
+  same fingerprint.
+
+## The classification
+
+- **family**: how the coin lives, its coin type, from its outer layer: XCH (a plain coin), CAT,
+  SINGLETON, UNKNOWN (the outer layer is not in the catalog). Never the project. A contract that
+  keeps its own lineage is SINGLETON too.
+- **puzzle type**: what the coin is: NFT, DID, plot NFT, vault, liquidity pool, launcher; with
+  none, the asset held. Not "kind": the screens say puzzle type (the block view tab is
+  PUZZLE TYPES).
+- **custody**: who can spend it: KEY, KEYS, SINGLETON, OFFER, ANYONE, CONTRACT, HIDDEN (the
+  inner puzzle is only a hash), UNKNOWN.
+- **project**: who wrote it: chia, tibet, warp, circuit, slot machine, solslot.
+  - **source**: one entry of `resources/puzzles/puzzle_sources.json`, a folder of a repo the
+    builder reads (`cni`, `chia_blockchain`, `slot_machine_rue`), or the source of a hardcoded
+    puzzle (`clvm`, `sdk`). A source is its own project unless a project of
+    `catalog/puzzle_types.json` groups it with others (`cni` and `chia_blockchain` are `chia`).
+  - **hand fields**: the fields a person sets on a catalog puzzle (`family`, `puzzle_type`,
+    `custody`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`; and the names and
+    overrides of layered puzzles, in `catalog/layered_puzzle_hand_fields.json`. The builder
+    never writes them. Each entry says who wrote it (`by`: a person, an AI's model id, or
+    `unknown`) and, once a person confirmed it, when (`checked`).
+  - **project tag**: the source at the start of a catalog puzzle's name:
+    `--slot_machine-singleton-slot` has the project tag `slot_machine`. The screens write a
+    catalog puzzle as `<project tag>: <name>`, e.g. `slot_machine: slot`, because many short
+    names are used by more than one project.
+  - **puzzle tag**: a value of the `tags` list of an entry of `catalog/layered_puzzle_hand_fields.json`.
+    Not the project tag. Never write a bare "tag".
+- **status** of a layered puzzle (`TYPES.PuzzleStatus`):
+  - **unknown**: a layer is not in the catalog;
+  - **recognized**: every layer is in the catalog, and the classification comes from the
+    layers (nobody checked it);
+  - **verified**: a person saved the combination in `catalog/layered_puzzle_hand_fields.json` (named it
+    in roto, or approved it on the review page) and is sure of its values.
+- **override**: a value set by hand in `catalog/layered_puzzle_hand_fields.json`.
+- **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
+  once (written `*`).
+
+## Spends
+
+- **solution fingerprint**: what one spend of a puzzle outputs: its conditions by kind.
+- **template**: all the solution fingerprints of a puzzle merged: modes, each with a core and
+  optional kinds.
+- **stamp**: the conditions a family layer adds to every spend.
+- **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the
+  screens label it; not "tx id", "transaction id" or "bundle id".
+
+## The tree system
+
+Built beside the current system, to compare the two; still being explored.
+
+- **tree**: a layered puzzle as the tree system sees it. Every node is a puzzle mod, and its
+  children are its curried arguments that are programs, not only the inner puzzle, each with
+  its position.
+  - **tree fingerprint**: the tree as text, `label(position=child,...)` with hashes as labels.
+    Read in order, it is the layered puzzle fingerprint.
+  - **collapsed tree**: a tree where a puzzle mod curried twice or more counts as one node
+    (`+?mod`). Layered puzzles that differ only in that become the same collapsed tree.
+  - **known tree**: every node is a catalog puzzle.
+  - **edits**: how many nodes must be added, removed or changed to turn one tree into another
+    (`PUZ.tree_distance`).
+  - **near**: at most 2 edits away from a known tree, with at least one layer in common. The
+    closest one is the **nearest known tree**.
+- **code tree** of a puzzle mod: the hashes of the subtrees of its code, exact and with the
+  data atoms blanked (shapes). A subtree that many puzzle mods have (library code) weighs
+  little.
+- **code match**: the catalog puzzle that shares the most code with an unknown puzzle mod, by
+  its code tree (`mod_matches`, the 3 best).
+  - **share**: how much of the unknown puzzle mod's code is in the catalog puzzle, weighted.
+    One way only: a small mod has a share of 100% in any bigger puzzle that holds its few
+    pieces. Under 5% it is code most puzzles have: no match.
+  - **jaccard**: the code the two have in common over all the code of either, weighted. It is
+    low when their sizes differ, even if one is inside the other.
+  - **match kind** (`PUZ.code_match_kind`), from the share, the jaccard and the number of
+    subtrees of the mod; each is shown its own way:
+    - **match** (`72% slot_machine: slot`): a build of it;
+    - **inside** (`13% inside solslot: mint_offer_delegate`, jaccard under 0.25): that much of
+      the mod's code is found in a much bigger puzzle, usually shared helpers;
+    - **same shape** (`same shape as cni: secp256k1_member`, fewer than 10 subtrees, jaccard
+      0.9 or more): a small mod with the same code and other constants; it can do something
+      else;
+    - **too small** (fewer than 10 subtrees otherwise): too little code to tell.

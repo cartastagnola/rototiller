@@ -1,0 +1,188 @@
+# Architecture
+
+Rototiller is one Python process: a 30 fps curses render loop on the main thread, plus
+background threads that pull data from the Chia node into shared state objects.
+
+```mermaid
+flowchart LR
+    subgraph node[Chia node]
+        RPC[Full node RPC :8555]
+        WS[Daemon websocket :55400]
+        DB[(blockchain_v2 SQLite)]
+    end
+
+    subgraph roto[rototiller process]
+        LOOP[Main loop<br/>UItiller.interFace]
+        FNS[FullNodeState<br/>update thread, every 10 s]
+        DISP[SocketDispatcher<br/>2 worker threads]
+        LOAD[Loader threads<br/>address / coin queries]
+        CACHE[(db/ cache + CSV)]
+    end
+
+    RPC --> FNS
+    DB --> FNS
+    WS --> DISP
+    DISP -->|new block| CACHE
+    DISP -->|new block| LOAD
+    DB --> LOAD
+    RPC --> LOAD
+    LOAD --> CACHE
+    FNS --> LOOP
+    LOAD --> LOOP
+```
+
+## Startup
+
+1. `rototiller` replaces `sys.stdout`/`sys.stderr` with an in-memory buffer, then calls
+   `curses_main_loop()` in `src/UItiller.py`.
+2. Importing `src/CONFtiller.py` loads the Chia config, the puzzle catalogs and the
+   figlet fonts, and starts the async logger thread.
+3. `interFace()` checks the node with the `healthz` RPC.
+4. It starts the daemon websocket client in a thread and subscribes callbacks:
+   - `NEW_BLOCK` → `WDB.CacheUpdater.on_new_block`: one pass over the new blocks for every
+     followed address.
+   - `GET_BLOCKCHAIN_STATE` → log sync status and peak.
+5. It creates `db/address_watchlist.csv`, the blockchain cache DB and the spend bundle DB
+   if they are missing, and starts the background jobs: the cache updater (brings the
+   followed addresses to the peak, builds the watchlist ones), the chia log archive
+   (`CHIALOG.start_archive_thread`), the puzzle scanners (`SCAN.start_scanners`: the live
+   chain scanner, the mempool scanner, the catalog file watcher) and the live CAT trade
+   scanner (`PRICE.LIVE_SCANNER`).
+6. It builds `FullNodeState` (reads chain info, chain state, mempool and the first
+   chunk of blocks) and starts its update thread.
+7. It initializes colors and creates the `intro` and `main_menu` scopes.
+
+## Main loop
+
+Each frame of `interFace()`:
+
+1. `KEYBOARD.processing()` drains `getch()` into a fresh `KeyboardState`. `q` in visual
+   mode ends the loop.
+2. Size check: below 80x24 a "dinky terminal" message is shown; below 32x4 the app exits.
+3. If the node is down, a blinking "no active full node" screen is shown and `healthz`
+   is retried.
+4. Otherwise it draws the header (title, active key, fps) and the footer (key hints
+   plus any `footer_message`, shown for 10 s).
+5. It calls `activeScope.screen(...)` to draw the active screen, then runs the functions in
+   `screenState.pending_action` (the copy banner of a table, drawn over the screen).
+6. It runs `activeScope.keyboard_exec(...)` and every function in
+   `activeScope.custom_keyboard_exec`.
+7. It shows `loading...` for any live thread in `screenState.running_threads`.
+8. It refreshes the screen and sleeps to cap the frame rate at 30 fps.
+
+Screens are immediate-mode: every frame redraws everything from state. Screen functions
+create their child scopes on first draw and reuse them after that.
+
+## Scopes
+
+A `Scope` (`src/TYPEStiller.py`) is a focusable node in a tree. Screens, menu entries,
+tables, prompts, buttons and banners are all scopes.
+
+| Field | Meaning |
+| --- | --- |
+| `screen` | Function that draws this scope's screen |
+| `parent_scope`, `main_scope`, `sub_scopes` | Tree links; `main_scope` is the screen that owns the element |
+| `cursor`, `cursor_x` | Selection among sub scopes or rows |
+| `sub_scope_selected` | Child that `Enter` acts on |
+| `mode` | `ScopeMode.VISUAL` (navigation) or `ScopeMode.INSERT` (text prompt) |
+| `exec` | Run when the parent activates this scope |
+| `exec_own` | Run on `Enter` when there is no selected child |
+| `exec_esc` | Run on `Esc`; defaults to `ScopeActions.exit_scope` |
+| `keyboard_exec`, `custom_keyboard_exec` | Per-frame key handlers |
+| `data` | Free-form per-scope state (prompt text, loaders, flags) |
+
+`screenState.activeScope` is the focused scope. Navigation means changing it:
+`ScopeActions` holds the common transitions (`activate_scope`, `exit_scope`,
+`open_coin_record`, `open_transaction`, sibling moves for the block band).
+
+`Enter` calls `exec_child()`: the selected child's `exec` if one is selected, otherwise
+the scope's own `exec_own`. Arguments come from `screenState.scope_exec_args`, which
+each screen sets every frame.
+
+Every scope registers itself in `screenState.scopes` by name, so names must be unique.
+
+## Shared state
+
+| Object | Defined in | Holds |
+| --- | --- | --- |
+| `ScreenState` | `TYPEStiller.py` | Active scope, scope registry, colors, screen size, footer text, clipboard history, running threads, a lock |
+| `FullNodeState` | `TYPEStiller.py` | `FullNodeMeta` (peak, sync, space, difficulty), mempool items, the block `DataChunkLoader`, a lock |
+| `KeyboardState` | `TYPEStiller.py` | Keys pressed this frame, as flags (`enter`, `esc`, `moveUp`, `yank`, ...) and raw `keys` |
+| `AddressLoaders` | `SCREENStiller.py` | Chunk loaders and filters for one address search |
+
+Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads deep copies
+(`deepcopy_meta()`).
+
+## Threads
+
+| Thread | Started in | Work |
+| --- | --- | --- |
+| Logger | `CONFtiller` import | Writes queued log lines to `logs/debug.log` |
+| Daemon websocket | `interFace()` | Registers for `metrics` and passes events to `SocketDispatcher` |
+| Dispatcher workers (2) | `SocketDispatcher` | Run subscribed callbacks; errors are swallowed |
+| `FullNodeState.update_state` | `interFace()` | Every 10 s: chain state, mempool, blocks (when the band is at peak) |
+| Loader threads | Search, address viewer, coin record | Query the node DB and RPC, fill `AddressLoaders` and the cache |
+| Cache updater | `interFace()` | `WDB.CacheUpdater`: the followed addresses, one pass per new block |
+| Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
+| Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
+| CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
+| Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, ...: go on after roto is closed |
+| Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
+
+`SocketDispatcher.subscribe_once(name, event, fn)` registers a one-shot callback, keyed
+by name so a screen can call it every frame without piling up duplicates.
+
+## Data loading
+
+Large tables are read in chunks by `WDB.DataChunkLoader` (`src/WDBtiller.py`). A loader
+is built from:
+
+- a SQLite path and table,
+- a chunk size and an offset (for blocks: 50 rows, starting at the peak height),
+- a fetch function, usually made by a `FetchMaker` or `make_sql_fetcher*` factory,
+- optional filters such as `{'in_main_chain': 1}` and a `data_struct` that wraps rows
+  (`BlockState`, `BundleState`).
+
+UI tables ask the loader for the visible window; the loader fetches the chunks around it.
+
+## Module map
+
+| Module | Role |
+| --- | --- |
+| `UItiller.py` | Startup, main loop, header/footer |
+| `SCREENStiller.py` | All screens (`screen_*`) and address loading |
+| `ELEMENTStiller.py` | Widgets: tables (`create_tab`, `create_tab_large`), prompts, buttons, menus, banners, block band |
+| `TYPEStiller.py` | State classes, `Scope`, `ScopeActions`, coin record types, `PuzzleStatus` enum |
+| `KEYBOARDtiller.py` | Key decoding and default key handlers |
+| `RPCtiller.py` | Sync wrappers over Chia's async RPC clients, with a whitelist of calls per service |
+| `SERVICEStiller.py` | Daemon websocket client, event dispatcher, price and wallet fetchers |
+| `WDBtiller.py` | SQLite access: cache DB, spend bundle DB, wallet DB, chunk loaders, block and mempool models |
+| `PUZZLEtiller.py` | Puzzle decoding, layer unrolling, coin type detection, CLVM formatting |
+| `CONFtiller.py` | Config, paths, constants, catalogs, fonts, logger |
+| `COLORStiller.py`, `UIgraph.py` | Color pairs, `Point`, line and chart drawing |
+| `HEATMAPtiller.py` | Time heat map logic: column scales and buckets, color ramps from seed colors, cursor and zoom (`HeatmapView`), events from log files (`LogFileSource`) |
+| `TEXTtiller.py` | Figlet font loader and renderer |
+| `UTILStiller.py` | Conversions, amount formatting, binary search, `Timer` |
+| `LOGtiller.py` | Async rotating file logger |
+| `PLATFORMtiller.py` | Picks the clipboard module: `LINUXtiller`, `MACtiller` or `WINtiller` |
+| `SCANtiller.py` | Puzzle scanners: the live chain scanner, the full scan, the mempool scanner, the puzzle catalog of what was seen; the tree scan and its index |
+| `LAUNCHtiller.py` | The jobs started as separate processes (`full_scan`, `tree_scan`, `price_scan`, ...): one subcommand each |
+| `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
+| `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
+| `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |
+| `CHIALOGtiller.py` | Archive of the chia log: rotated files copied and gzip compressed |
+| `DEXtiller.py` | Dexie/Spacescan price and order book helpers (debug screens only) |
+| `HARVtiller.py` | Standalone plot-moving harvester tool, not wired into the UI |
+| `DBtiller.py`, `DEBUGtiller.py` | Debug helpers |
+
+## Adding a screen
+
+1. Write `screen_<name>(stdscr, keyboardState, screenState, fullNodeState, figlet=False)`
+   in `SCREENStiller.py`. Start with `screenState.activeScope`, `main_scope`, and set
+   `screenState.scope_exec_args`.
+2. Create widgets with `ELEMENTS.create_*`, passing `main_scope` as parent. They build
+   their scopes on first call.
+3. Add a `(name, handler, ScopeActions.activate_scope, keyboard_exec_or_None)` tuple
+   to a menu, such as `menu_items` in `screen_full_node`.
+4. Do slow work in a thread and append it to `screenState.running_threads` (under
+   `screenState.lock`) so the loading indicator shows.

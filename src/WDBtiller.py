@@ -854,7 +854,8 @@ def insert_address(conn, pk_state_id, hd_path, address, hardened):
 
 
 ######################## spend bundles db ##########################
-# Every bundle the mempool scanner sees (PLAN.md, "Spend bundles", step 1). A block keeps the
+# EXPLORING: spend bundles (internal/spend-bundles.md)
+# Every bundle the mempool scanner sees. A block keeps the
 # spends but not their bundles: only the mempool says which spends went together.
 # Two kinds of rows:
 # - full: pending, never confirmed (replaced, expired, conflict) or confirmed but not deeper than

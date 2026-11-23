@@ -7566,6 +7566,7 @@ def mojos(amount: int) -> str:
     return f"{amount:,} {'mojo' if amount == 1 else 'mojos'}"
 
 
+# EXPLORING: tree system (internal/tree-system.md)
 def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
                        pos: UIgraph.Point, main_win_size: UIgraph.Point):
     """The tree page: what the tree system (PUZ "Trees", built beside the current one to compare)

@@ -1,0 +1,191 @@
+# How puzzles are classified
+
+Every coin on Chia is locked by a puzzle (a program). Rototiller wants to say, for any coin it
+shows, **what it is** and **who can spend it**, in words a person understands. This page
+explains the approach: what we try to tell, where each answer comes from, and how much we
+trust it. The details of the code and the files are in [Puzzle recognition](puzzles.md).
+
+The classification is still being explored: names and values can be changed or reset until
+its shape is final.
+
+## What we want to know
+
+Four values, plus a name:
+
+| Value | The question | Examples |
+| --- | --- | --- |
+| **family** | How does the coin live? | XCH (a plain coin), CAT (every child is the same token), SINGLETON (one coin that goes on, its lineage checked) |
+| **puzzle type** | What is the coin? | NFT, DID, plot NFT, vault, liquidity pool, launcher; with none, the asset held: XCH or CAT |
+| **custody** | Who can spend it? | KEY (one key), KEYS (a vault), SINGLETON (another singleton), OFFER (whoever takes the offer), ANYONE, CONTRACT (its own rules) |
+| **project** | Who wrote it? | chia, tibet, warp, circuit, forge, slot machine |
+| **name** | What does it do, in a few words? | "standard transaction", "pool reward", "XCH reserve" |
+
+An NFT held in a normal wallet is family SINGLETON, puzzle type NFT, custody KEY, project chia.
+
+## The idea: layers
+
+Chia puzzles are built like onions. A CAT is the CAT layer wrapped around an inner puzzle (often
+the standard transaction). An NFT is a singleton layer, around an NFT state layer, around an
+ownership layer, around the owner's puzzle. Each layer is a known program with data curried
+(baked) into it.
+
+So rototiller does not try to recognize a whole puzzle. It **peels it into layers** and looks up
+each layer in a catalog of known programs. The list of layer hashes, joined with `|`, is the
+**layered puzzle fingerprint**: two coins with the same layers have the same fingerprint,
+whatever their data (owner, amount, token id).
+
+```
+   coin's puzzle
+        │  peel (uncurry) layer by layer
+        ▼
+   layer hashes  ──  joined with |  ──▶  layered puzzle fingerprint
+        │
+        │  look up each layer in catalog/puzzles/
+        ▼
+   1. values from the layers          → status: recognized
+   2. a person checks them            → status: verified
+   3. hints where the layers say little (never saved)
+```
+
+## Step 1: the catalog of known layers
+
+`catalog/puzzles/` (one file per project) holds every known program, compiled from its public source (Chia's
+puzzles, tibet, warp, circuit, ...). A few of them carry a hand-set field that says what that
+layer means:
+
+- the CAT and singleton layers have a **family**;
+- the purpose layers (NFT state, DID, pool, ...) and the launchers have a **puzzle type**;
+- the "pay to" puzzles at the center have a **custody** (the standard transaction: KEY;
+  settlement payments: OFFER);
+- the layers that wrap an inner puzzle say which argument it is (`inner_arg`), so the walk
+  can go in.
+
+If a layer is not in the catalog, the fingerprint is **unknown** and that layer shows as
+`?abcd1234` (the start of its hash).
+
+## Step 2: values from the layers (recognized)
+
+When every layer is known, the values come from the layers alone, with no person involved:
+
+- **family**: from the outer layer; a known outer layer without a family means a plain XCH
+  coin; an outer layer not in the catalog gives UNKNOWN;
+- **puzzle type**: the outermost purpose layer inside the family layer; with none, the asset held;
+- **custody**: walk from the outside in, through each layer's inner puzzle, to the center; the
+  center's custody, else CONTRACT. If the inner puzzle is only a hash (revealed only when
+  spent), HIDDEN. If it is a quoted list of conditions (a CAT melt, an NFT spent by a quoted
+  program), ANYONE: the layer records it as `quoted_conditions`, the same as a whole puzzle
+  made only of conditions;
+- **project**: the project of the layers, an app before a framework before chia itself.
+
+Each value keeps **where it came from** (`layer 2`, `walk`, `held`, ...), so a person can see why.
+A combination is then **recognized**: probably right, but nobody checked it.
+
+## Step 3: a person checks (verified)
+
+A person confirms or corrects the values and writes the name, in rototiller (the puzzle detail
+screen) or on the **review page**, a local HTML page with one row per variant group (the
+fingerprints that differ only in an unknown layer seen once, written `*`):
+
+```
+export.py      db/DBiller_puzzles.db  ─▶  chain_scan/all_puzzles.json (+ .md)
+behaviour.py   the node's blocks      ─▶  chain_scan/behaviour.json     (the hints, step 4)
+review/build.py both                  ─▶  chain_scan/review/layered-names-review.html
+  … open the page, set values, OK / Research / Skip, Export ─▶  review/verdicts/*.json
+apply_review.py verdicts              ─▶  catalog/layered_puzzle_hand_fields.json
+```
+
+A value set by hand is an **override** in `catalog/layered_puzzle_hand_fields.json`. Only a value that
+differs from what the layers give is saved. The combination is then **verified**.
+
+## Step 4: hints where the layers say little
+
+The layers cannot tell everything: 1,123 of the 1,239 fingerprints seen on the whole chain have
+an unknown layer (2026-11-17), and some custodies stay CONTRACT, HIDDEN or UNKNOWN. Hints help a person decide. A hint
+is **only shown**, never saved as a value or a name.
+
+### Behaviour (done)
+
+`chain_scan/behaviour.py` runs spends of every fingerprint with their real on-chain solution and
+looks at what comes out: the **conditions** (sign this, create that coin, assert that
+announcement, ...) and the coins created. Four steps:
+
+1. **Remove the layer's own conditions.** A family layer adds the same conditions to every
+   spend: the CAT layer its ring of announcements, the singleton layer its lineage checks. They
+   are measured on the chain, not written by hand, and removed. What is left is the custody
+   and the action.
+2. **A custody class per spend**, from what is left:
+
+   | Class | The spend | Usually means |
+   | --- | --- | --- |
+   | signed | needs a signature (an `AGG_SIG`) | KEY |
+   | by message | receives a message from another coin | SINGLETON (or a vault) |
+   | sends messages | sends messages to other coins | KEYS (a vault) |
+   | by announcement | asserts another coin's announcement | SINGLETON |
+   | open | no signature, asserts nothing | OFFER or ANYONE |
+
+   A fingerprint gets the class of 80% of its spends, else **mixed**.
+3. **Behaves like**: the known puzzles whose spends output the most alike.
+4. **Template**: all the spends of a puzzle merged into one description. One spend often does
+   several things at once (pay, send the change back, pay a fee), and different spends of the
+   same puzzle do different things, so a puzzle has many sets of conditions (its **solution
+   fingerprints**). The template splits the spends into **modes** by their class, then gives
+   each mode a **core** (the kinds output by 95% of its spends: what it always does) and
+   **optional** kinds with their share (what the user chose):
+
+   ```
+   plot NFT     by announcement 84%: ASSERT_COIN_ANN + ASSERT_MY_COIN_ID + CREATE_COIN x2 + CREATE_PUZ_ANN
+                signed 16%:          AGG_SIG_ME + ASSERT_HEIGHT_REL + ASSERT_MY_COIN_ID + CREATE_COIN
+   XCH offer    open 83%:            CREATE_COIN x1-15 + CREATE_PUZ_ANN x1-15
+                nothing 17%:         outputs no condition
+   standard     signed 100%:         AGG_SIG_ME [ASSERT_COIN_ANN 54%] [CREATE_COIN x1-1802 47%] [RESERVE_FEE 35%] ...
+   ```
+
+   Modes, not one core: a plot NFT either claims its rewards (signed) or does its other action,
+   it never does both. Counts are ranges (`x1-15`), so they do not split a template. Modes under
+   1% of the spends and optional kinds under 1% are only counted as rare. Puzzles whose modes of
+   10% or more have the same cores have the **same template**: the XCH offer and the CAT offer,
+   or a family of unknown puzzles that the layers split into many fingerprints.
+
+On the review page this shows as a line under the fields: the class, a **custody hint** when
+the layers give no custody, the known puzzles it behaves like, how many other puzzles have the
+same template, the template (a line per mode), and a warning when the class disagrees with the
+catalog. In rototiller the same hint is on the puzzle
+detail screen, and the all puzzles view has a `behaviour` column and filter (e.g. every unknown
+puzzle that is "open"). Both read `chain_scan/behaviour.json`: run `behaviour.py` again to
+update it, rototiller reloads it.
+
+How good it is (measured on 2026-11-09, 121,098 spends run, 1,227 fingerprints):
+
+- the class fits the catalog custody for 37 of 40 known fingerprints whose custody the
+  conditions can tell (KEY, KEYS, SINGLETON, OFFER, ANYONE); the 3 others are vaults, "mixed";
+- no known fingerprint disagrees with the catalog;
+- "behaves like" gives the right custody for 42 of 54 known puzzles, but often not the puzzle
+  type: an XCH offer and a CAT offer behave alike, as they should;
+- templates: the 198 fingerprints with 5 runs or more have 113 different templates, 37 of them
+  with 2 modes or more;
+- most unknown puzzles were spent only once or twice, ever: their hint rests on 1 or 2 spends,
+  and the page says how many.
+
+### Shared code (being explored)
+
+Two builds of the same source share most of their code, so an unknown puzzle mod can be matched
+to the catalog puzzle it contains: the **code match** of the tree system (`72% slot_machine:
+slot`), shown in the unknown puzzle mods view and on the TREE page of a puzzle. See
+[Puzzle recognition](puzzles.md), "Trees", and the [Glossary](glossary.md).
+
+## How much to trust each answer
+
+| Source | Status | Trust |
+| --- | --- | --- |
+| a person set or approved it | verified | sure |
+| every layer is known, values from the layers | recognized | probably right, not checked |
+| a layer is unknown | unknown | only what the known layers say |
+| behaviour, shared code, ... | (hints) | a guess to help a person; never saved |
+
+The code decides only from hashes and ids, never from names or labels, so renaming a value or a
+puzzle changes nothing in how coins are classified.
+
+## Words
+
+The words of this page (layer, layered puzzle fingerprint, variant group, solution fingerprint,
+template, stamp, status, override) and the others are in the [Glossary](glossary.md).

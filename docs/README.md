@@ -1,0 +1,37 @@
+# rototiller documentation
+
+Rototiller is a keyboard-driven ncurses terminal UI for a Chia full node. It reads the
+node's own SQLite database (read-only), talks to the node over RPC, and listens to the
+Chia daemon's websocket for new blocks.
+
+The project is pre-alpha. The main menu has the **full node** section (block explorer,
+mempool, search, address watchlist, reorgs, log heat map), **cacheDB** and **puzzles** (the
+chain scanners, the puzzles seen on chain and their classification, the known CATs). Wallet,
+DEX, harvester and "tabs" screens exist in the code but only show up when `DEBUGGING = True`
+in `src/CONFtiller.py`.
+
+## Contents
+
+| Document | What it covers |
+| --- | --- |
+| [Installation](installation.md) | Requirements, Python packages, first run, files created at runtime |
+| [Usage](usage.md) | Screens, navigation, key bindings, the address watchlist |
+| [Architecture](architecture.md) | Startup sequence, main loop, scopes, threads, module map |
+| [UI rules](ui-rules.md) | How screens are built: titles, tabs, footer shortcuts, focus, confirmations, threads |
+| [Data and storage](data.md) | Data sources, local databases, cache schema, configuration constants |
+| [How puzzles are classified](classification.md) | The approach: what we try to tell, layers, recognized and verified, the review page, the hints |
+| [Glossary](glossary.md) | The words for puzzles: puzzle mod, layered puzzle, fingerprints, status, trees, code match |
+| [Puzzle recognition](puzzles.md) | Puzzle catalogs, layered puzzles, coin type detection, regenerating the catalog |
+| [Blockchain milestones](blockchain-milestones.md) | Notable mainnet events (incidents, fixes) with their block heights |
+
+## Repository layout
+
+```
+rototiller                 entry point (python script, run from the repo root)
+src/                       application modules, all named <AREA>tiller.py
+resources/figlet_fonts/    ASCII-art fonts for titles (doom, future, small, ...)
+resources/puzzles/         puzzle catalog (catalog/), found puzzles (puzzle_harvesting/), the generator
+```
+
+Created at runtime: `db/`, `logs/debug.log`, `resources/puzzles/puzzle_harvesting/`. All of
+them are git-ignored.

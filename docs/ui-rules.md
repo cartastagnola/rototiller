@@ -1,0 +1,259 @@
+# UI rules
+
+Rules for building or changing a screen, so every view looks and behaves the same.
+Check a new or changed screen against this list before it is done. Each rule names the
+helper to use and a screen that already follows it.
+
+Screens are functions in `src/SCREENStiller.py`; the elements (tabs, buttons, banners,
+prompts) are in `src/ELEMENTStiller.py`. See [Architecture](architecture.md) for scopes
+and the main loop.
+
+## 1. Title
+
+The screen title is `ELEMENTS.create_text_double_space(...)` at `UIgraph.Point(1, 1)`,
+with the `xch` color pair. A short status (counts) goes on its text row, after it; longer
+status lines (one line each) go right under it.
+
+Example: `screen_cache_db`, `screen_chain_scanners`; `screen_puzzles_all` (status next to it).
+
+## 2. Tabs touch the content below
+
+A tab selector (several lists or views in one screen) sits right on top of its table,
+so the two look like one element:
+
+- the table starts 2 lines under the tab titles;
+- the tab titles are drawn **after** the table, so the `▀` line under the selected tab
+  replaces the table's top border;
+- the selected tab uses `xch`, the others `title`;
+- ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`;
+- draw the titles with `ELEMENTS.create_tab_titles`: when they do not fit the width they
+  scroll, the selected one always visible, and `◀` at the start or `▶` at the end shows on
+  which side there are more.
+
+Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
+80 columns), `screen_puzzle_detail` (pages).
+
+## 3. No help text in the body
+
+Shortcuts and hints go in the footer, never in the screen body:
+
+```python
+screenState.footer_text += "| delete address=d "
+```
+
+- format: `| action=key`;
+- add it only while the shortcut works (e.g. only when the table is the active scope);
+- the footer is rebuilt every frame, so add the text every frame.
+
+Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`).
+
+## 4. Focus and navigation
+
+- Enter goes into an element (a list, a button), esc goes back to the parent scope.
+- When a screen has more than one element (tabs, buttons, a table), the main scope is
+  active when the screen opens; the user moves to an element with the arrows and enters it.
+  Do not activate a list on open (`list_tab_scope`) in such a screen: the list would take
+  the arrows, and the other elements (e.g. the tab switch) stop working.
+- `list_tab_scope` is only for screens whose only element is one list.
+- With elements in rows and columns, use `main_scope.update_2d()`, so ↑↓←→ follow the
+  layout; `update()` cycles through the elements in creation order.
+- In a table, ↑↓ move one row and go round at the ends; page up and page down move by the
+  visible rows and stop at the ends; 0 or home go to the first row (`create_tab`). Home comes
+  from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
+
+Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button).
+
+## 5. Destructive actions ask for a confirmation
+
+Deleting or clearing data always goes through a confirmation banner:
+
+```python
+banner_scope = ELEMENTS.confirm_banner_scope(screenState, parent_scope, 'my_banner')
+banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+screenState.activeScope = banner_scope
+...
+# every frame, after the rest of the screen, so the banner is on top
+if ELEMENTS.create_confirm_banner(win, screenState, parent_scope, 'my_banner', lines, 'delete it'):
+    ...  # confirmed
+```
+
+- the first line is the question, the next lines say exactly what is lost (counts, sizes)
+  and what happens after (e.g. "it is not followed anymore");
+- `cancel` is selected when the banner opens, esc cancels too.
+
+Example: `screen_cache_db` (clear cache, delete address).
+
+## 6. Slow work runs in a thread
+
+Anything that can take more than a frame (DB queries on big tables, RPC calls, deletes,
+VACUUM) runs in a daemon thread, added to `screenState.running_threads`:
+
+- while it runs, show `doing X...` in place of the element that started it (do not
+  draw the button, so it can not start twice);
+- when it ends, show the result (or the error) next to it, and reload the data it changed;
+- the thread writes its state in `scope.data`, the screen only reads it.
+
+Example: `screen_cache_db` (`start_cache_job`, stats loading).
+
+## 7. Layout
+
+- Leave the footer line free: a table's height is at most
+  `main_win_size.y - pos.y - 2`.
+- The screen must work at 200 columns; long values get a column width, they do not
+  push the other columns off the screen.
+- The screen must also render at the minimum terminal size, 80 columns × 24 rows (below it
+  the main loop shows the "dinky puppy terminal" screen, `src/UItiller.py`). Keep the same
+  layout at every size: fewer rows in a table, narrower columns, labels dropped when they do
+  not fit. A different layout for small terminals is an exception, only when the screen is
+  much worse without it. Example: `screen_blocks_vdf`, whose full graph needs 52 rows
+  (`VDF_FULL_FROM_ROWS`): below that it shows a compact graph, and below 33 rows
+  (`VDF_TABS_FROM_ROWS`) the tabs under it open with enter.
+- Keep one empty line between blocks (title, status, buttons, table).
+
+## 8. Labels
+
+Titles, tab names, buttons and messages are in plain English, short and lowercase
+(tab titles may be uppercase, like `INBOUND coins`).
+
+## 9. The selection frame: a bottom line and a right line
+
+A table or a graph that can be selected shows it with a frame on its bottom and right side, drawn
+only while it is selected:
+
+- the bottom line is `▀` along the whole width, the right line is `▌` along the whole height,
+  joined by `▘` in the corner;
+- color: `win_selected` (white) when selected (enter goes into it), `body` (green) when active
+  (the keys go to it);
+- when it is not selected, nothing is drawn there (spaces), so only one element is framed.
+
+Example: `create_tab` (tables), `create_time_heatmap` (graphs).
+
+In a graph, the selection is shown on these lines: the part of the bottom line under the
+selected columns is white, the row of column labels right above the grid is dark on white over
+the same columns, and in square mode the right line is white on the selected row. They are drawn
+also when the frame is not, so the axes hold only their labels. With tabs
+above a graph, the tabs have 3 rows and the half line under them (`▀`, `tab_dark_bg`) goes on to
+the right end of the graph, which starts right under it.
+
+## 10. Few labels on the axes
+
+An axis shows only a few round labels. The passing of time is shown by two alternating shades,
+not by more labels:
+
+- the columns alternate by the hour, day or month (`HEAT.COLUMN_BAND`): the shade goes into the
+  graph and on the column labels;
+- there is no y axis legend: the graph starts at the left end;
+- the bands on the axes alternate the tab background (`tab_soft`, the default `no_data` of a
+  heat map style) and the same color made lighter by `HEATMAP_AXIS_LIGHTNESS`, with white text;
+  the graph background (the squares without data) alternates the same two colors by column band;
+- the column labels are two rows of bands: the bigger unit on top (`HEAT.TOP_BAND`, e.g. the
+  day of the hours) and the column bands under it. A label is short (2 digits on the column
+  bands) and stays inside its band with a space after it: when it does not fit, it is not drawn;
+- a top label repeats only what changes: on the 6m scale it is the hour (`14h`), with the day
+  on the first label (`11-02 21h`); the label where a day starts is only the day (`11-03`);
+- the names of all the scales, the length of their macro column, are on the row of the tab
+  titles above the graph, at its right end: ` year  month  day  hour  24 minutes `, bold, white
+  on the tab background (`title`), the selected scale white on green (`xch`); no half line above
+  them, the half line under them in the tab background. They end at the right line, which goes
+  up to their top row while the graph is selected (without the frame, the tab background takes
+  its place);
+- on their left, on the same row and each after a gap of 2 columns: the color legend (a `■` in
+  the color and its label in white, the zero color named after what is counted, `no warnings`,
+  the last color with its value, `busiest 1,234`, or `3+` on a fixed scale),
+  then the value of the selection (`warnings: 12 | column 6m, square 2.1s`). Both are white on
+  the tab background with the half line under it, like the scale names. Without space (they
+  stop 2 columns after the tabs) the value loses its column and square part, then it is not
+  drawn, then the legend. There is nothing under the graph: no selection line, no legend.
+
+Example: `create_time_heatmap`.
+
+## 11. Changing the rows of a table: edit in the table, delete mode
+
+A table whose rows can be changed has its actions as buttons above it (`new value`, `delete`)
+and a one line strip right under its selection line (`ELEMENTS.create_action_strip`, drawn every
+frame) with what is going on: the result of the last action, why a row can not be deleted, the
+save and cancel of an edit.
+
+- while its data is not ready (e.g. the classifications, computed in a thread the first time:
+  `SCAN.CATALOG.classifications_ready`), the table is empty and the top right of the title row
+  says what is being computed (`classifying the puzzles: 406 of 1,227`);
+- enter on a row opens it for an edit, in the table: an empty line above and below it, the
+  three lines on the other background of the table (`create_tab(background_like=...)`); the
+  opened row is drawn again with wider columns (each 2 more, the fields 1 to the right, less if
+  the row would go past the right edge), so a long text fits; the
+  cells that can be changed are text fields on the background the row had, the columns that can
+  not are gray;
+- ←→ move a frame from cell to cell (`ELEMENTS.draw_cell_frame`, the selection frame of rule 9
+  around one cell); enter edits the cell in a text field drawn on it (the text field of
+  `create_prompt`, in its colors, as in every other prompt) (a list value, like a
+  role, goes to the next value instead), enter keeps the text, esc puts back the old one (a new
+  row is filled cell after cell: it opens with the first cell in edit, enter goes on to the next
+  one, after the last one to save); ↓
+  goes to save and cancel in the strip (`ELEMENTS.action_strip_scope`); esc out of the edit is
+  cancel;
+- `delete` goes into the table in delete mode: the selection frame and the selected row are red
+  (`create_tab(P_frame=..., P_row_select=...)`), the rows that can not be deleted are gray and
+  the strip says why; enter on a row opens the confirmation banner (rule 5); esc leaves the
+  delete mode, so does the end of the banner.
+
+Example: `screen_puzzle_list`.
+
+## 12. A panel for the options of a button
+
+A button that shows more controls (e.g. `filters`) opens them in a panel right under it: one
+background the whole width of the screen, as high as the buttons (3 rows), in the color of a
+boolean button that is on (`dark_green`), the buttons drawn on it (`C_background` of
+`create_button` and `create_button_menu`); a text field on it is on the screen background. The
+button goes on into the panel: its lower row is in the panel color (not while it is selected:
+its selection line stays there). Draw the drop-downs above the panel last (`only_init`), so an
+open list goes over it.
+What the controls changed stays visible when the panel is closed, next to the button
+(e.g. the filters in use): a strip in the button's color after a gap of 2 columns, as long as its
+text and one column before it.
+
+Example: `screen_puzzles_all`.
+
+## 13. A menu says where it is
+
+A menu (`factory_menu`) shows its own name with its number in the parent menu, as the item is
+written there (`2 - lists`; not the whole path, too long; nothing on the main menu), in a
+mid gray (140, 141, 137: between `gray` and `dark_gray`), bold, in the size of the items (the
+figlet font when the menu uses it), above the
+items with one empty line, 9 columns to the left of them. Only the items are centered: the title
+goes above them; its rows are kept free when deciding how many big items fit, so it is always in
+their size (the small font only if it is too wide).
+
+The numbers of the items are right aligned (` 9 - …`, `10 - …`: a space is as wide as a digit, also
+in the figlet font). A menu longer than the screen scrolls, the window follows the selection in one
+step; `▲ N more` above the first item and `▼ N more` under the last one, in the title's gray, say
+how many are out of view.
+
+When the visible items move, the menu calls `redrawln` on its rows. Otherwise ncurses sees the
+same lines on other rows (it compares only the characters) and scrolls the terminal, and a band
+as tall as an item flashes in the selection color. Any view whose rows move up or down as a block
+can have the same flash: check what ncurses sends for scroll sequences (`ESC[top;bottom r`,
+`ESC[S`, `ESC[T`, or a line feed on the bottom row of a scroll region).
+
+The same happens when many lines have the same characters and differ only in color (a heat map
+grid), and one of them has a character the others do not (a `◀` marker) that moves up or down:
+mark a cursor or a selection with color only, never with a character that is on one line only.
+`idlok(False)` does not stop the scrolling.
+
+Example: every menu (`factory_menu`, `menu_select_def(title=...)`), and every table
+(`create_tab`: when its first visible row changes, the old selected row flashed green one row
+away from the new one).
+
+## 14. Every table can be copied
+
+Every table has the copy: `y` on its selected row opens the copy banner, which copies one cell of
+the row or all of it (`| copy=y` in the footer while the table is active).
+
+- use `ELEMENTS.create_tab`: it has the copy built in, and the main loop draws the banner over the
+  screen (`screenState.pending_action`), so a screen needs nothing more;
+- the banner shows the whole row, also the columns the screen has no room for: put the values a
+  user wants to copy (ids, hashes, fingerprints, addresses) in the row, at the end when they do
+  not need to be read on the screen; a long value is shortened in the banner, copied whole;
+- a table drawn without `create_tab` needs its own copy with the same banner
+  (`ELEMENTS.create_copy_banner`).
+
+Example: `screen_puzzles_compare_trees` (the fingerprints at the end), `screen_address_viewer`.

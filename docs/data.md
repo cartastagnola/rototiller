@@ -1,0 +1,123 @@
+# Data and storage
+
+Rototiller reads chain data from three places and keeps its own files and SQLite DBs in `db/`
+(and the wallet DB in the repo root). Nothing is ever written to the node's own database.
+
+## Data sources
+
+| Source | Access | Used for |
+| --- | --- | --- |
+| Node blockchain DB | SQLite URI `file:<database_path>?mode=ro` (`CONF.DB_BLOCKCHAIN_RO`) | Blocks (`full_blocks`), coins (`coin_record`), hints |
+| Full node RPC | `RPCtiller.call_rpc_node(method, **kwargs)` | Health check, chain state, network info, mempool, puzzle reveals, memos |
+| Daemon websocket | `SERVICEStiller.DaemonWebSocketClient` | `block` and `get_blockchain_state` events |
+
+Reading SQLite directly is what makes address search fast: a query on `coin_record` by
+`puzzle_hash` instead of paging through RPC.
+
+### RPC wrappers
+
+`call_rpc_node`, `call_rpc_wallet_with_output` and `call_rpc_daemon` run the async Chia
+clients with `asyncio.run()`, so each call opens and closes a connection. Only methods
+listed in the `rpc_calls_*` dicts in `src/RPCtiller.py` can be called. Each entry names
+the response key to return:
+
+```python
+rpc_calls_full_node = {
+    "get_blockchain_state": ["blockchain_state"],  # returns response["blockchain_state"]
+    "get_network_info": [],                        # returns the whole response
+    ...
+}
+```
+
+To use a new RPC method, add it to the right dict first.
+
+## Local files
+
+| File | Purpose |
+| --- | --- |
+| `db/address_watchlist.csv` | Saved addresses: address, name, notes |
+| `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
+| `db/DBiller_spend_bundles.db` | Spend bundles grouped into lists such as "watch later" |
+| `db/DBiller_puzzles.db` | The puzzles seen on chain: one row per layered puzzle fingerprint, its spends and an example (`CONF.DB_PUZZLES`, `SCANtiller`) |
+| `db/DBiller_trees.db` | The tree scan: one row per tree, the unknown puzzle mods and the code index (`SCAN.DB_TREES`) |
+| `db/DBiller_compare_puzzles.db`, `db/DBiller_compare_trees.db` | Debug: the two scans over the same heights, for the compare trees view |
+| `db/DBiller_full_node.db` | What roto works out from the node DB and keeps between runs, e.g. the forks (`CONF.DB_FULL_NODE`) |
+| `db/DBiller_cat_names.db` | The names of the CATs from the name sources (`CONF.DB_CAT_NAMES`, `CATNAMEStiller`) |
+| `db/DBiller_prices.db` | The CAT trades read from the spends (`CONF.DB_PRICES`, `PRICEtiller`) |
+| `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
+
+All local SQLite connections from `WDB.get_connection()` use WAL mode, so the UI can
+read while loader threads write.
+
+## Blockchain cache (`DBiller_cached_blockchain.db`)
+
+Schema version 0, created by `WDB.create_cache_blockchain_db()`.
+
+| Table | Key | Content |
+| --- | --- | --- |
+| `cached_DB_version` | `key` | `('version', 0)` |
+| `cached_address_info` | `puzzle_hash` | `last_height`, `balance`, total and unspent coin counts, total and unspent hinted counts |
+| `cached_coin_record` | `coin_name` | Coin fields from the node (`confirmed_index`, `spent_index`, `coinbase`, `puzzle_hash`, `coin_parent`, `amount`, `timestamp`) plus `parent_puzzle_hash`, `child_count`, `coin_type`, `coin_type_metadata` (for example a CAT tail), `full_memo`, `hint`, `record_type` |
+| `cached_memo_progress` | `puzzle_hash` | `last_confirmed_index` reached by the memo fetcher |
+| `cached_followed` | `puzzle_hash` | The addresses kept up to date by `WDB.CacheUpdater` |
+
+Indexes cover `puzzle_hash`, `parent_puzzle_hash`, `confirmed_index`, `spent_index`,
+`coin_type`, `coin_type_metadata` and `coin_parent`.
+
+### How the cache fills
+
+The first time an address is searched (or added to the watchlist), its cache is built:
+
+1. `FetchMaker.cache_fetcher()` finds the highest cached `confirmed_index` for the
+   puzzle hash, then copies every node `coin_record` row confirmed or spent at or above
+   it, 1000 rows at a time.
+2. `FetchMaker.memo_fetcher()` runs each coin's parent spend over RPC to extract memos,
+   stores them as a JSON list of hex strings in `full_memo`, and records progress in
+   `cached_memo_progress`. It sleeps 50 ms between calls and resumes where it stopped.
+3. `insert_cache_address_info()` stores the balance and coin counts at the peak height.
+
+The address is then **followed** (`cached_followed`). On every new block, `WDB.CacheUpdater`
+makes one pass over the coins created and spent in the new blocks for all the followed
+addresses at once (at most 100 blocks a pass), and rolls back 32 blocks after a reorg. At
+startup it brings the followed addresses to the peak and builds the watchlist addresses that
+are not followed yet.
+
+The first build of a busy address can take minutes. After it, only new blocks are read.
+
+To reset the cache, quit rototiller and delete `db/DBiller_cached_blockchain.db`.
+
+## Spend bundle DB (`DBiller_spend_bundles.db`)
+
+Every bundle the mempool scanner sees is saved (version 2, `PRAGMA user_version`). A block keeps
+the spends but not their bundles: only the mempool says which spends went together.
+
+| Table | Content |
+| --- | --- |
+| `spend_bundles` | Bundle hash (the tx id), first and last seen, status (`pending`, `confirmed`, `conflict`, `replaced`, `expired`), block height, fee, cost, aggregated signature, `replaced_by`, `trimmed`, `keep` |
+| `coin_spends` | One row per spend, in the bundle's order: coin id, parent, puzzle hash, amount, the puzzle as a tree of puzzle mods and args (`puzzle_tree`, or `puzzle_full` when the tree does not rebuild it), solution, layered puzzle fingerprint |
+| `puzzle_mods` | The reusable part of the puzzles (what is left after uncurrying), stored once |
+| `created_coins` | The coins a full row creates (coin id, puzzle hash, amount) |
+| `spend_bundle_group_names` | Group names, for example `watch later` |
+| `spend_bundle_groups` | Group membership of bundles |
+
+A **full** row keeps the puzzles, the solutions and the created coins. Once a bundle is confirmed
+more than 32 blocks deep (`WDB.SB_TRIM_DEPTH`), the scanner checks it against its block (same
+solutions, same rebuilt bundle hash) and **trims** it: only the coin ids in order, the signature
+and the fingerprints stay; the node DB has the rest (`SCAN.saved_spend_bundle` rebuilds it). A
+coin spent with another solution makes it `conflict`, kept whole. Bundles in a group (`keep`)
+are never trimmed.
+
+## Configuration constants
+
+Set in `src/CONFtiller.py`. There is no config file of rototiller's own.
+
+| Constant | Default | Meaning |
+| --- | --- | --- |
+| `DEBUGGING` | `False` | Shows unfinished screens and a debug footer |
+| `logging_level` | `"DEBUG"` | Minimum level written to `logs/debug.log` (`DEBUG`, `INFO`, `ERROR`) |
+| `log_file_max_size` | 10 MB | Log rotation size |
+| `SQL_TIMEOUT` | 10 s | SQLite busy timeout |
+| `ADD_PREFIX` | `xch` | Address prefix; testnet (`txch`) is not detected yet |
+| `XCH_MOJO`, `CAT_MOJO` | 10¹², 1000 | Mojos per XCH and per CAT unit |
+| `BLOCK_MAX_COST` | 11 000 000 000 | Used to fill projected mempool blocks |
+| `FIGLET` | `True` | Use figlet fonts for big titles |

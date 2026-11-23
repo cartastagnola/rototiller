@@ -1121,6 +1121,7 @@ def _inner_uncurried_hash(base_hash: str, args: list):
     return inner.get_tree_hash().hex()
 
 
+# EXPLORING: classification (internal/classification.md)
 def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None, inner_uncurried_hash: str = None):
     """Recursive function to uncurry a puzzle to list all the names of the puzzles used
        output: names, hashes.
@@ -1193,7 +1194,7 @@ def unroll_puzzle_to_names(puzzle: PyProgram, level: int = 0, array: list = None
 
 
 # --- Trees ------------------------------------------------------------------------------------
-# A system built beside the current one, to compare with it (PLAN.md, "Tree comparison").
+# EXPLORING: tree system (internal/tree-system.md). A system built beside the current one, to compare with it.
 # - the layer tree of a layered puzzle: a node per layer, its children the curried arguments that
 #   are layers, each with its position. The layered puzzle fingerprint is this tree flattened
 #   (its labels in pre-order); the tree fingerprint keeps the structure:
@@ -1372,6 +1373,7 @@ def tree_similarity(a, b) -> float:
 
 
 # --- the code tree of a puzzle mod ------------------------------------------------------------
+# EXPLORING: tree system (internal/tree-system.md)
 
 SUBTREE_MIN_NODES = 12  # a smaller subtree says nothing: (c 2 (c 5 ())) is in every mod
 

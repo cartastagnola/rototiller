@@ -9,8 +9,11 @@ test.py
 *.code-workspace
 media/
 garbage/
-docs/
 db/
+# private: my own rules, plan and internal docs (AGENTS.md is public)
+CLAUDE.md
+PLAN.md
+internal/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
