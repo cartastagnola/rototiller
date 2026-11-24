@@ -259,13 +259,27 @@ def puzzle_depth(puzzle_reveal: bytes) -> int:
     return depth(0, 0)
 
 
+def _infer_custody(puzzle: PyProgram, layers: list):
+    """RECOGNIZEtiller.infer_custody, static only (the behaviour hints are only shown), or None
+    when the code can not be read. Imported here: RECOGNIZEtiller imports this module"""
+    import src.RECOGNIZEtiller as RECOGNIZE
+    try:
+        return RECOGNIZE.infer_custody(puzzle, layers)
+    except Exception as e:  # a program the reader does not expect: the walk goes on as before
+        logging(debug_logger, "DEBUG", f"CUSTODY inference failed: {e!r}")
+        return None
+
+
 def walk_custody(puzzle: PyProgram):
     """(custody, origin) of a puzzle: walk from the outside in, through the inner puzzle
     argument (inner_arg) of each known layer, to the innermost puzzle. A whole puzzle of the
     catalog ends the walk (a compiled puzzle with constants looks curried). An argument that
-    is only a hash: HIDDEN. An unknown layer: go on with its last argument that is a program,
-    the origin becomes 'guessed'."""
+    is only a hash: HIDDEN. An unknown puzzle: its custody is inferred from its code
+    (RECOGNIZEtiller.infer_custody, origin 'inferred'); when the code tells nothing, or it is a
+    wrapper around a curried inner puzzle, go on with its last argument that is a program, the
+    origin becomes 'guessed'."""
     origin = 'walk'
+    layers = []  # the names of the catalog layers walked through, for the inference
     for _ in range(30):
         puzzle_hash = puzzle.get_tree_hash().hex()
         if puzzle_hash in CONF.KNOWN_PUZZLES:
@@ -273,12 +287,15 @@ def walk_custody(puzzle: PyProgram):
         base_hash, args = uncurry_fully(puzzle)
         if base_hash is None:
             mod, curried_args = puzzle.uncurry()
+            if mod == puzzle and origin == 'walk' and is_quoted_conditions(puzzle):
+                # as at the top level (classify_fingerprint), quoted conditions can be spent by anyone
+                return 'ANYONE', 'quoted conditions'
+            inferred = _infer_custody(puzzle, layers)
+            if inferred and inferred['custody'] != 'UNKNOWN' and not inferred['wraps']:
+                return inferred['custody'], 'inferred'
             if mod == puzzle and origin == 'walk':
                 # the inner puzzle of a known layer is code that is not curried (a program, or
-                # an atom shorter than a hash): as at the top level (classify_fingerprint),
-                # quoted conditions can be spent by anyone
-                if is_quoted_conditions(puzzle):
-                    return 'ANYONE', 'quoted conditions'
+                # an atom shorter than a hash), and its code tells nothing
                 return 'UNKNOWN', 'unknown code'
             programs = [arg for arg in curried_args.as_iter() if arg.atom is None] if mod != puzzle else []
             if not programs:
@@ -286,6 +303,7 @@ def walk_custody(puzzle: PyProgram):
             puzzle, origin = programs[-1], 'guessed'
             continue
         base = CONF.KNOWN_PUZZLES[base_hash]
+        layers.append(base['name'])
         inner_arg = base.get('inner_arg')
         if inner_arg is None:
             return base.get('custody', 'CONTRACT'), origin
@@ -1358,17 +1376,209 @@ def tree_text(tree) -> str:
     return label_name(label) + ('(' + ', '.join(f"{p}={tree_text(c)}" for p, c in children) + ')' if children else '')
 
 
-def collapse_curried_mods(tree):
+def collapse_curried_mods(tree, compiled=None):
     """The tree with an unknown mod curried twice or more as one node, '+<the mod not curried>',
     as '+' does for a known puzzle. The current walk records the once-curried program as a layer
     of its own, and its hash changes with the data: two instances of the same contract get
-    different labels. Collapsed, they are the same tree"""
+    different labels. Collapsed, they are the same tree.
+    compiled: mod hash -> label of the unknown mods that are compiled mods, not curried ones
+    (compiled_mod_notes): the walk cut such a mod in body and table, its node loses the body and
+    gets that label, its own hash (the node it will have once it is in the catalog), or '+' and
+    the most spent mod of the builds whose tables differ only in their atoms"""
+    compiled = compiled or {}
     label, children = tree
     while children and children[0][0] == MOD_POSITION and label != CURRIED_AGAIN:
         mod_label, mod_children = children[0][1]
+        if label in compiled:
+            label = compiled[label]
+            children = mod_children + children[1:]
+            break
         label = mod_label if mod_label.startswith(CURRIED_AGAIN) else CURRIED_AGAIN + mod_label
         children = mod_children + children[1:]
-    return (label, [(p, collapse_curried_mods(c)) for p, c in children])
+    return (label, [(p, collapse_curried_mods(c, compiled)) for p, c in children])
+
+
+# A compiled mod or a curried one. Currying gives (a (q . MOD) (c (q . DATA) 1)); the compiler
+# gives the same form to a mod with functions or constants, (a (q . BODY) (c (q . TABLE) 1)).
+# The function rule tells them apart: BODY calls a function of TABLE and gives it the table
+# again, (a PATH (c 2 ...)), which curried data is never given. Measured 2026-11-24
+# (internal/tree-system.md): 3,816 of 4,202 compiled catalog mods, 2 false of 28 real curries.
+# The constants rule (a table of opcodes and hashes) is weaker: it only gives a "maybe".
+
+def compiled_form(mod: PyProgram):
+    """(BODY, TABLE) of a mod of the compiled form whose BODY is not curried, else None"""
+    body, args = mod.uncurry()
+    if body == mod or body.uncurry()[0] != body:
+        return None
+    args = list(args.as_iter())
+    if len(args) != 1 or args[0].pair is None:
+        return None
+    return body, args[0]
+
+
+def calls_function_table(body: PyProgram) -> bool:
+    """True when body calls (a EVEN_PATH (c 2 ...)) in its own environment: a function taken
+    from the table (argument 2), given the table again. Quoted code is not entered, except the
+    two branches of an if, (a (i C (q . THEN) (q . ELSE)) 1)"""
+    stack = [body]
+    while stack:
+        node = stack.pop()
+        if node.pair is None:
+            continue
+        op, rest = node.pair
+        if op.atom == b'\x01':  # quoted
+            continue
+        if op.atom == b'\x02' and rest.pair is not None:  # (a FN ARGS)
+            fn, args = rest.pair
+            if (fn.pair is not None and fn.pair[0].atom == b'\x03'
+                    and args.pair is not None and args.pair[0].atom == b'\x01'):  # (a (i C T E) 1)
+                if_args = fn.pair[1]
+                if if_args.pair is not None:
+                    stack.append(if_args.pair[0])
+                    branches = if_args.pair[1]
+                    if branches.pair is not None:
+                        for branch in (branches.pair[0], branches.pair[1].pair[0] if branches.pair[1].pair else None):
+                            if branch is not None:
+                                quoted = branch.pair is not None and branch.pair[0].atom == b'\x01'
+                                stack.append(branch.pair[1] if quoted else branch)
+                continue
+            if fn.atom is not None and 0 < len(fn.atom) <= 3 and args.pair is not None:
+                path = int.from_bytes(fn.atom, 'big')
+                env = args.pair[0]
+                if (path >= 2 and path % 2 == 0 and env.pair is not None and env.pair[0].atom == b'\x04'
+                        and env.pair[1].pair is not None and env.pair[1].pair[0].atom == b'\x02'):
+                    return True
+        while rest.pair is not None:
+            stack.append(rest.pair[0])
+            rest = rest.pair[1]
+    return False
+
+
+def is_compiled_mod(mod: PyProgram) -> bool:
+    """True when mod is a compiled mod with a table of functions, not a mod curried with one
+    value (the function rule)"""
+    form = compiled_form(mod)
+    return form is not None and calls_function_table(form[0])
+
+
+def looks_like_constants_table(table: PyProgram) -> bool:
+    """True when table could be the constants of a compiled mod: its atoms are opcodes, small
+    numbers or hashes, one at least a condition opcode. Not a list of lists, as curried
+    conditions or (puzzle hash, amount) pairs are"""
+    items, node = [], table
+    while node.pair is not None:
+        items.append(node.pair[0])
+        node = node.pair[1]
+    if node.atom == b'' and items and all(i.pair is not None and _is_proper_list(i) for i in items):
+        return False
+    opcodes = leaves = 0
+    stack = [table]
+    while stack:
+        node = stack.pop()
+        if node.pair is not None:
+            if node.pair[0].atom == b'\x01':  # a quoted constant (q . X)
+                leaves += 1
+            else:
+                stack += [node.pair[0], node.pair[1]]
+            continue
+        if not node.atom:
+            continue
+        leaves += 1
+        if len(node.atom) <= 2:
+            opcodes += int.from_bytes(node.atom, 'big', signed=True) in CONDITION_OPCODES
+        elif len(node.atom) != 32:
+            return False
+    return leaves >= 2 and opcodes >= 1
+
+
+def _is_proper_list(node: PyProgram) -> bool:
+    while node.pair is not None:
+        node = node.pair[1]
+    return node.atom == b''
+
+
+# the condition opcodes a constants table holds (and RUN_TAIL, NEW_OWNER)
+CONDITION_OPCODES = {-10, -2, 1, *range(43, 53), *range(60, 68), *range(70, 77), *range(80, 88)}
+
+
+def _table_shape(table: PyProgram) -> bytes:
+    """The pairs of a table without its atoms: two tables of the same shape differ only in
+    their atoms (hashes, keys, numbers, constants), not in their code"""
+    out, stack = bytearray(), [table]
+    while stack:
+        node = stack.pop()
+        if node.pair is None:
+            out += b'a'
+        else:
+            out += b'('
+            stack += [node.pair[1], node.pair[0]]
+    return bytes(out)
+
+
+def _atom_differences(a: PyProgram, b: PyProgram, found: set):
+    """What two tables of the same body differ in: 'a pubkey', 'a hash', 'a number', 'a
+    constant' (an atom of 2 bytes or less) or 'code' (not the same shape)"""
+    stack = [(a, b)]
+    while stack:
+        x, y = stack.pop()
+        if (x.pair is None) != (y.pair is None):
+            found.add('code')
+        elif x.pair is not None:
+            stack += [(x.pair[0], y.pair[0]), (x.pair[1], y.pair[1])]
+        elif x.atom != y.atom:
+            n = max(len(x.atom), len(y.atom))
+            found.add('a pubkey' if n == 48 else 'a hash' if n == 32 else 'a number' if n > 2 else 'a constant')
+
+
+DIFFERENCE_ORDER = ('a pubkey', 'a hash', 'a number', 'a constant', 'code')
+
+
+def compiled_mod_notes(mods: dict, spends: dict = None) -> tuple:
+    """(compiled, notes) of the unknown mods of the trees DB (mod hash -> program; spends: mod
+    hash -> spends, to name a group).
+    compiled: mod hash -> its label in the collapsed tree, for the compiled mods
+    (is_compiled_mod): its own hash, or for the compiled mods of one body whose tables have the
+    same shape (they differ only in atoms: data compiled in, instances of one build) '+' and
+    the most spent of them. notes: mod hash -> (short, text): why the answer may be wrong, short enough for a
+    column of 30 and as a sentence:
+    - a compiled mod whose body is in other mods too: other builds (other constants), or
+      values curried in after all; and what their tables differ in ('a pubkey' looks like data);
+    - a mod taken for curried that may be compiled: its value looks like a table of constants,
+      or its body is in no other mod"""
+    forms = {h: f for h, f in ((h, compiled_form(p)) for h, p in mods.items()) if f is not None}
+    by_body = {}
+    for h, (body, _) in forms.items():
+        by_body.setdefault(body.get_tree_hash(), []).append(h)
+    spends = spends or {}
+    compiled = {h: h for h, (body, _) in forms.items() if calls_function_table(body)}
+    groups = {}
+    for h in compiled:
+        body, table = forms[h]
+        groups.setdefault((body.get_tree_hash(), _table_shape(table)), []).append(h)
+    for members in groups.values():
+        if len(members) > 1:
+            top = max(members, key=lambda h: (spends.get(h, 0), h))
+            for h in members:
+                compiled[h] = CURRIED_AGAIN + top
+    notes = {}
+    for h, (body, table) in forms.items():
+        others = [o for o in by_body[body.get_tree_hash()] if o != h]
+        if h in compiled:
+            if others:
+                found = set()
+                for o in others:
+                    _atom_differences(table, forms[o][1], found)
+                differ = ', '.join(d for d in DIFFERENCE_ORDER if d in found)
+                same = sum(1 for o in others if compiled.get(o) == compiled[h] != h)
+                notes[h] = (f"compiled? body in {len(others) + 1} mods",
+                            f"compiled, not sure: its body is in {len(others) + 1} mods"
+                            + (f", they differ in {differ}" if differ else '')
+                            + (f"; one tree with the {same} whose table differs only in atoms" if same else ''))
+        elif looks_like_constants_table(table):
+            notes[h] = ('curried? constants table', 'curried, maybe compiled: its value is a table of constants')
+        elif not others:
+            notes[h] = ('curried? body only here', 'curried, maybe compiled: its body is in no other mod')
+    return compiled, notes
 
 
 def tree_distance(a, b) -> int:

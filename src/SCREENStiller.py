@@ -7192,8 +7192,7 @@ def compare_trees_row(fp: str, t: dict, classes: dict):
         reasons.append('spends')
     if t['flat_matches'] is False:
         reasons.append('not flat')
-    name = c['label'] or (PUZ.tree_text(PUZ.collapse_curried_mods(PUZ.parse_tree_fingerprint(t['tree_fingerprint'])))
-                          if t['tree_fingerprint'] else '-')
+    name = c['label'] or t.get('collapsed') or '-'
     nearest = '-'
     if t['nearest'] and not t['tree_known']:
         n = classes.get(t['nearest'])
@@ -7685,7 +7684,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
         case 'layered puzzles':
             rows, keys = [], []
             for u in detail['uses']:
-                name = u['label'] or PUZ.tree_text(PUZ.collapse_curried_mods(PUZ.parse_tree_fingerprint(u['tree_fingerprint'])))
+                name = u['label'] or u['collapsed']
                 rows.append([name, u['status'], ', '.join(dict.fromkeys(u['roles'])), f"{u['spends']:,}",
                              f"{u['last_height']:,}" if u['last_height'] is not None else '-',
                              u['layered_puzzle_fingerprint'], u['tree_fingerprint']])
@@ -8389,6 +8388,8 @@ def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope:
             ['tree', view['collapsed']],
             ['nearest known', f"{nearest[1] or 'no name'}, {nearest[2]} {'edit' if nearest[2] == 1 else 'edits'} away" if nearest else '-'],
             ['tree fp', view['tree_fingerprint']]]
+    if view['not_sure']:
+        left.append(['not sure', '; '.join(f"{PUZ.label_name(h)}: {text}" for h, text in view['not_sure'])])
     right = [['spends', f"{entry.seen_count:,} (current scan)"],
              ['spends, tree', tree_spends],
              ['nearest tree', nearest[0] if nearest else '-'],

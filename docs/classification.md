@@ -74,7 +74,9 @@ When every layer is known, the values come from the layers alone, with no person
   center's custody, else CONTRACT. If the inner puzzle is only a hash (revealed only when
   spent), HIDDEN. If it is a quoted list of conditions (a CAT melt, an NFT spent by a quoted
   program), ANYONE: the layer records it as `quoted_conditions`, the same as a whole puzzle
-  made only of conditions;
+  made only of conditions. If the center is not in the catalog, its custody is **inferred**
+  from its code (origin `inferred`): the ways to spend it, and what each one needs (a
+  signature, a singleton, another coin, nothing). This part is still being explored;
 - **project**: the project of the layers, an app before a framework before chia itself.
 
 Each value keeps **where it came from** (`layer 2`, `walk`, `held`, ...), so a person can see why.

@@ -64,6 +64,9 @@ name, the entry says so.
     layers (nobody checked it);
   - **verified**: a person saved the combination in `catalog/layered_puzzle_hand_fields.json` (named it
     in roto, or approved it on the review page) and is sure of its values.
+- **inferred** (origin of a custody): read from the code of a puzzle that is not in the
+  catalog (`RECOGNIZEtiller.infer_custody`): its spend paths, and what each one needs. Not
+  "recognized", which is a status (every layer in the catalog).
 - **override**: a value set by hand in `catalog/layered_puzzle_hand_fields.json`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
   once (written `*`).
@@ -88,6 +91,13 @@ Built beside the current system, to compare the two; still being explored.
     Read in order, it is the layered puzzle fingerprint.
   - **collapsed tree**: a tree where a puzzle mod curried twice or more counts as one node
     (`+?mod`). Layered puzzles that differ only in that become the same collapsed tree.
+    A compiled mod counts as one node too, with its own label; the compiled mods of one body
+    whose tables differ only in their atoms (data compiled in) are one node, `+` and the most
+    spent of them.
+  - **compiled mod**: an unknown puzzle mod that has the form of a curried one,
+    `(a (q . BODY) (c (q . TABLE) 1))`, but that the compiler made: TABLE holds its functions
+    and constants. The walk cuts it in two (its body is the child `m`). Told from a curried mod
+    by the function rule: BODY calls a function of TABLE (`PUZ.is_compiled_mod`).
   - **known tree**: every node is a catalog puzzle.
   - **edits**: how many nodes must be added, removed or changed to turn one tree into another
     (`PUZ.tree_distance`).

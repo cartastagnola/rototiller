@@ -158,6 +158,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `SERVICEStiller.py` | Daemon websocket client, event dispatcher, price and wallet fetchers |
 | `WDBtiller.py` | SQLite access: cache DB, spend bundle DB, wallet DB, chunk loaders, block and mempool models |
 | `PUZZLEtiller.py` | Puzzle decoding, layer unrolling, coin type detection, CLVM formatting |
+| `RECOGNIZEtiller.py` | The inferred custody of a puzzle not in the catalog, read from its code (being explored) |
 | `CONFtiller.py` | Config, paths, constants, catalogs, fonts, logger |
 | `COLORStiller.py`, `UIgraph.py` | Color pairs, `Point`, line and chart drawing |
 | `HEATMAPtiller.py` | Time heat map logic: column scales and buckets, color ramps from seed colors, cursor and zoom (`HeatmapView`), events from log files (`LogFileSource`) |
