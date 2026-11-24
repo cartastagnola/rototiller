@@ -173,12 +173,13 @@
         },
         {
             "name": "chia_blockchain",
-            "note": "Chia's wallet puzzles in chia-blockchain, before they moved to chia_puzzles (cni): settlement payments v1 (Offers v1), CAT1, the first DID and NFT builds. src/wallet/puzzles until 2021, chia/wallet/puzzles after; custody/ is its own source (chia_blockchain_custody)",
+            "note": "Chia's wallet puzzles in chia-blockchain, before they moved to chia_puzzles (cni): settlement payments v1 (Offers v1), CAT1, the first DID and NFT builds. src/wallet/puzzles until 2021, chia/wallet/puzzles after; custody/ is its own source (chia_blockchain_custody) chia/pools: the delegated puzzles of the pool wallet (claim_pool_rewards_dpuz, forward_to_pool_puzzle_hash_dpuz, 2026).",
             "repo": "chia_blockchain",
             "url": "https://github.com/Chia-Network/chia-blockchain.git",
             "subdir": [
                 "chia/wallet/puzzles",
-                "src/wallet/puzzles"
+                "src/wallet/puzzles",
+                "chia/pools"
             ],
             "exclude": [
                 "custody"
@@ -195,19 +196,17 @@
         },
         {
             "name": "chia_gaming",
-            "note": "chia-gaming: two-player games over state channels (Chia Network). On chain: the unroll coin (closes a channel), the referee (a game coin in a dispute) and the move validators of each game, run by the referee. Arcade21 builds on it. Modern Chialisp (cl-23, modules). The factories build a game's parameters off chain: not compiled",
+            "note": "chia-gaming: two-player games over state channels (Chia Network). On chain: the unroll coin (closes a channel), the referee (a game coin in a dispute) and the move validators of each game, run by the referee. Arcade21 builds on it. Modern Chialisp (cl-23, modules). The factories build a game's parameters off chain: not compiled. The test puzzles (clsp/test, test_atomsort) are built: the catalog keeps every puzzle. Excluded: node_modules, front-end and wasm (not puzzles); the factories and factory probes, and games/debug (a debug game's factory and Rust code), run off chain to build a game's parameters, not puzzles of a coin",
             "url": "https://github.com/Chia-Network/chia-gaming.git",
             "language": "chialisp-23",
             "subdir": "",
             "exclude": [
-                "clsp/test",
                 "games/debug",
                 "node_modules",
                 "front-end",
                 "wasm",
                 "games/calpoker/clsp/factory.clsp",
                 "games/calpoker/clsp/factory_probe.clsp",
-                "games/calpoker/clsp/onchain/test_atomsort.clsp",
                 "games/krunk/clsp/factory.clsp",
                 "games/krunk/clsp/factory_probe.clsp",
                 "games/spacepoker/clsp/factory.clsp",
@@ -231,43 +230,33 @@
         },
         {
             "name": "forge",
-            "note": "Forge (forge.awizard.dev): a weighted N-asset AMM, an action layer singleton built on CHIP-0050. One Rue project for every revision in contracts/vNN: V16 is the shipping one (the only one on mainnet), V15 and V14 are still live on testnet11. The hex is in compiled/ (dist_dir of Rue.toml). puzzles/upstream/ is slot-machine copied verbatim (already in slot_machine_rue, same puzzle hashes). The puzzles equal in more revisions get the name of the last one (forge_v16) One source for every version folder (contracts/v11 ... v19 and later): each file is its own lineage, the committed hex is in the version's compiled/ folder.",
+            "note": "Forge (forge.awizard.dev): a weighted N-asset AMM, an action layer singleton built on CHIP-0050. One Rue project for every revision in contracts/vNN: V16 is the shipping one (the only one on mainnet), V15 and V14 are still live on testnet11. The hex is in compiled/ (dist_dir of Rue.toml). puzzles/upstream/ is slot-machine copied verbatim (already in slot_machine_rue, same puzzle hashes). The puzzles equal in more revisions get the name of the last one (forge_v16) One source for every version folder (contracts/v11 ... v19 and later): each file is its own lineage, the committed hex is in the version's compiled/ folder. Nothing is excluded (2026-11-24): the catalog keeps every puzzle, used or not, so the test puzzles of */puzzles/testing (passthrough_action, passthrough_observe, never on chain) are built too.",
             "repo": "forge",
             "url": "https://github.com/awizardxch/forge-puzzles.git",
             "subdir": "contracts",
             "language": "rue",
-            "compiled_dir": "*/compiled",
-            "exclude": [
-                "*/puzzles/testing"
-            ]
+            "compiled_dir": "*/compiled"
         },
         {
             "name": "forge_clsp",
-            "note": "The chialisp puzzles of Forge: the inner puzzles of the LP token, the same in V14, V15 and V16 (vNN/clsp/forge_lp_mint_inner.clsp, and forge_lp_melt_inner_FORGE.clsp in contracts/ that every revision uses). forge_lp_mint_inner_FORGE.clsp is the older V10 version, not used by V14-V16",
+            "note": "The chialisp puzzles of Forge: the inner puzzles of the LP token (vNN/clsp/forge_lp_mint_inner.clsp, and forge_lp_melt_inner_FORGE.clsp in contracts/ that every revision uses). The vNN copies are the same puzzle in every revision (one catalog entry each). forge_lp_mint_inner_FORGE.clsp is the older V10 version, not used by V14-V16 and never on chain. Nothing is excluded (2026-11-24): the catalog keeps every puzzle, used or not",
             "repo": "forge",
             "url": "https://github.com/awizardxch/forge-puzzles.git",
-            "subdir": "contracts",
-            "exclude": [
-                "v14",
-                "v15",
-                "forge_lp_mint_inner_FORGE.clsp"
-            ]
+            "subdir": "contracts"
         },
         {
             "name": "solslot",
-            "note": "Solslot (Sols Lot): tokenized real world assets on Chia, by Matthew S. Hintz. On testnet11 in 2026-11, mainnet expected. The puzzles are in solslot_puzzles/ (populis_puzzles/ until the rename to Solslot, 2026-07-12); release-manifests/ has copies of old versions. They change often (13 versions of vault_singleton_inner), so every version of the history is built. The repo is public but its LICENSE is proprietary, all rights reserved (no copying, no disassembling). The catalog has its code for now (2026-11-15): what to do about the license is decided later (\"hashes_only\": True takes the code out again). sgt_tail (pgt_tail before) is genesis_by_coin_id and eip712_member_v2 is the sdk eip712_member: those two entries keep project \"chia\" (set by hand). The test fixtures are excluded (test_fixture_bls_member is the cni bls_member)",
+            "note": "Solslot (Sols Lot): tokenized real world assets on Chia, by Matthew S. Hintz. On testnet11 in 2026-11, mainnet expected. The puzzles are in solslot_puzzles/ (populis_puzzles/ until the rename to Solslot, 2026-07-12); release-manifests/ has copies of old versions. They change often (13 versions of vault_singleton_inner), so every version of the history is built. The repo is public but its LICENSE is proprietary, all rights reserved (no copying, no disassembling). The catalog has its code for now (2026-11-15): what to do about the license is decided later (\"hashes_only\": True takes the code out again). sgt_tail (pgt_tail before) is genesis_by_coin_id and eip712_member_v2 is the sdk eip712_member: those two entries keep project \"chia\" (set by hand). test_fixture_bls_member is excluded: the same puzzle hash as the cni bls_member (the older source keeps it); test_fixture_eip712_member is built",
             "url": "https://github.com/MattHintz/solslot-protocol.git",
             "subdir": "",
             "exclude": [
                 "populis_puzzles/test_fixture_bls_member.clsp",
-                "populis_puzzles/test_fixture_eip712_member.clsp",
-                "solslot_puzzles/test_fixture_bls_member.clsp",
-                "solslot_puzzles/test_fixture_eip712_member.clsp"
+                "solslot_puzzles/test_fixture_bls_member.clsp"
             ]
         },
         {
             "name": "xkv8",
-            "note": "XKV8 (by trgarrett): a mineable CAT. The \"lode\" coin holds the whole 21M supply and pays a reward to who finds a proof of work nonce, then recreates itself; 3 halvings, genesis height 8,521,888. The puzzle is the inner puzzle of the CAT and wraps no inner puzzle. The repo has no LICENSE file",
+            "note": "XKV8 (by trgarrett): a mineable CAT. The \"lode\" coin holds the whole 21M supply and pays a reward to who finds a proof of work nonce, then recreates itself; 3 halvings, genesis height 8,521,888. The puzzle is the inner puzzle of the CAT and wraps no inner puzzle. The repo has no LICENSE file. Only puzzle.clsp is built: the rest of clsp/ is its include files and .sym files",
             "url": "https://github.com/trgarrett/xkv8.git",
             "subdir": "clsp",
             "files": [
@@ -280,6 +269,215 @@
             "url": "https://github.com/cameroncooper/pot-potato.git",
             "subdir": "",
             "language": "rue"
+        },
+        {
+            "name": "jdid",
+            "note": "Julia Social's DID puzzles: the Chialisp files at the repo root, the *_test.clsp test puzzles too (the catalog keeps every puzzle). tests/ is excluded: generated test vectors (*.gen_env.clsp, *.gen_exp.clsp, .expected), the environments and expected outputs of the tests, not puzzles. Modern Chialisp (*standard-cl-26*): built as chialisp-23; its include files (condition_codes.clib, sha256tree.clib) are chia's: include_dirs cni puzzles. Apache-2.0. Some files embed the hash of another puzzle (<puzzle>.clsp.hash.bin, written by the repo's Makefile): the builder makes them (from the committed <puzzle>.hex, else by compiling it).",
+            "url": "https://github.com/julia-social/julia_did_chialisp.git",
+            "subdir": "",
+            "exclude": [
+                "tests"
+            ],
+            "language": "chialisp-23",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "xhub",
+            "note": "XHUB payment channels. V3.6/puzzles-v3_6: the four production V3.6 CLVM puzzles; shared code is in xhub_v3_6_common.clib. puzzles: the frozen early one-shot, one-way WALL_HUB channel prototype (v1/v2). One source for both folders (merged 2026-11-24). Apache-2.0. tests is excluded in case a later version adds test data there (nothing matches today).",
+            "url": "https://github.com/nifengttz/XHUB.git",
+            "subdir": [
+                "V3.6/puzzles-v3_6",
+                "puzzles"
+            ],
+            "exclude": [
+                "tests"
+            ]
+        },
+        {
+            "name": "xchannuity",
+            "note": "DIG Network xchannuity.app's Rue streaming puzzle for transferable CHIP-0041 streamed-CAT annuities. The repo has no LICENSE file (license left to decide).",
+            "url": "https://github.com/DIG-Network/xchannuity.app.git",
+            "subdir": "core",
+            "language": "rue"
+        },
+        {
+            "name": "parallel_voting",
+            "note": "DIG Network's scaled parallel voting: the Rue puzzles of an election (election, ballot, registration, voting and ceremony coins), built on slot-machine's action layer. One Rue project (Rue.toml: compiler 0.8.4, entrypoint puzzles); the committed hex is in puzzles/compiled/, in the same folders as the files. Its copies of slot-machine's action and finalizer have the slot_machine_rue puzzle hashes. Cargo.toml says MIT; the repo has no LICENSE file. Its CAT finalizer is ?63fff50f, an unknown mod seen on chain (2026-11-24). Its files are Rue modules (super): one at a time they do not compile, the catalog takes the committed hex.",
+            "url": "https://github.com/DIG-Network/chia-scaled-parallel-voting.git",
+            "subdir": "puzzles",
+            "language": "rue",
+            "compiled_dir": "puzzles/compiled/**"
+        },
+        {
+            "name": "partial",
+            "note": "Yakuhito's partial offers: the Chialisp version, puzzles/partial.clsp (the Rue version is the source partial_rue). MIT.",
+            "url": "https://github.com/Yakuhito/partial.git",
+            "subdir": "puzzles"
+        },
+        {
+            "name": "partial_rue",
+            "note": "Yakuhito's partial offers: the Rue version, puzzles/partial.rue (the Chialisp version is the source partial). Same repo as partial. MIT.",
+            "repo": "partial",
+            "url": "https://github.com/Yakuhito/partial.git",
+            "subdir": "puzzles",
+            "language": "rue"
+        },
+        {
+            "name": "auction",
+            "note": "Yakuhito's auction puzzles: auction, auction_distribution and the bid programs (initial, linear, static); include/auction_truths.clsp is an include file. The repo has no license (no LICENSE file, none in Cargo.toml). Its include files (sha256tree.clib, condition_codes.clib) are chia's: include_dirs cni puzzles.",
+            "url": "https://github.com/Yakuhito/auction-clsp.git",
+            "subdir": "puzzles",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "chia_farms",
+            "note": "Yakuhito's ChiaFarms (2022, the first Chia Developer Challenge): a farm puzzle and its CAT tails (buck_tail, seed_tail). Its README says it was never tested. code/ also has copies of singleton_top_layer and singleton_launcher. MIT. Its include files are chia's (include_dirs cni puzzles); condition_codes.clvm, the old name, is in no repo's latest commit. Most of its files do not compile (missing parentheses): an untested draft.",
+            "url": "https://github.com/Yakuhito/ChiaFarms.git",
+            "subdir": "code",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "forge_campaign",
+            "note": "Forge's campaign and bond puzzles (flpcr: bond_launcher, claim, create, delegate, dispute, init, post_root, reclaim, resolve, rotate, veto). One Rue project (contracts/Rue.toml: compiler 0.8.4, entrypoint puzzles); the committed hex is in contracts/compiled/<name>.hex. contracts/puzzles/upstream/ is slot-machine copied (the slot_machine_rue puzzle hashes). No license found (no LICENSE file).",
+            "url": "https://github.com/awizardxch/forge-campaign.git",
+            "subdir": "contracts",
+            "language": "rue",
+            "compiled_dir": "contracts/compiled"
+        },
+        {
+            "name": "l2_consensus",
+            "note": "DIG Network's chia-l2-consensus: Groth16-based L2 validator consensus (checkpoint_inner, network_coin_inner, registration_coin, withdraw_delay_coin). Rue; the committed hex is in puzzles/compiled/<name>.hex. Apache-2.0 or MIT.",
+            "url": "https://github.com/DIG-Network/chia-l2-consensus.git",
+            "subdir": "puzzles",
+            "language": "rue",
+            "compiled_dir": "puzzles/compiled"
+        },
+        {
+            "name": "climate_token",
+            "note": "Chia Network's climate token driver: the CAT TAILs and the gateway of the Climate Warehouse tokens (delegated_tail_with_index, gateway_with_conditions, melt_all_by_anyone, melt_all_with_signature...). The *.min.clsp files are minified copies. Apache-2.0.",
+            "url": "https://github.com/Chia-Network/climate-token-driver.git",
+            "subdir": "app/core/chialisp"
+        },
+        {
+            "name": "crypto_utils",
+            "note": "Irulast's chia_crypto_utils (Dart; DIG-Network/chia_crypto_utils is a fork with the same commits): copies of chia's puzzles (CAT, NFT, singleton, DID...) next to its own, e.g. a debugging singleton and a BTC p2 puzzle. The copies have the catalog's puzzle hashes (kept: one entry each). The hex is <name>.clvm.hex. Apache-2.0.",
+            "url": "https://github.com/irulast/chia_crypto_utils.git",
+            "subdir": "lib/src"
+        },
+        {
+            "name": "greenwood",
+            "note": "Greenwood (awizardxch): timed and hashlock rotate, eip712_check (Rue), eth_member (hex only). Its own Rue project (chia/Rue.toml: entrypoint puzzles, dist_dir compiled, no compiler version: the catalog takes the committed hex). No license found.",
+            "url": "https://github.com/awizardxch/greenwood-puzzles.git",
+            "subdir": "chia",
+            "language": "rue",
+            "compiled_dir": "chia/compiled"
+        },
+        {
+            "name": "action_layer_driver",
+            "note": "DIG Network's SingletonActionLayerDriver: child inner puzzles of an action layer singleton. One Rue project (puzzles/Rue.toml: compiler 0.6.0, entrypoint src); the hex is in puzzles/output/<name>.clvm.hex. MIT (Cargo.toml).",
+            "url": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+            "subdir": "puzzles",
+            "language": "rue",
+            "compiled_dir": "puzzles/output"
+        },
+        {
+            "name": "wallet_lib",
+            "note": "Chia Network's node-chia-wallet-lib: the wallet puzzles of the JavaScript library (cat, default_hidden, pay_to_conditions, pay_to_delegated_or_hidden, synthetic_public_key) and TAILs (delegated, everything_with_signature, meltable genesis, indexed with signature). Most are chia's (the catalog's puzzle hashes, kept). The hex is <name>.clvm.hex. Apache-2.0.",
+            "url": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+            "subdir": "puzzles"
+        },
+        {
+            "name": "nightspire",
+            "note": "Nightspire Market (awizardxch): HTLC puzzles (htlc, htlc_noarb; htlc_common is shared code). The hex is <name>.hex. No license found.",
+            "url": "https://github.com/awizardxch/Nightspire-Market.git",
+            "subdir": "contracts/chia"
+        },
+        {
+            "name": "clawback_primitive",
+            "note": "Chia Network's clawback primitive: augmented_condition, p2_1_of_n, p2_puzzle_hash. Apache-2.0.",
+            "url": "https://github.com/Chia-Network/chia-clawback-primitive.git",
+            "subdir": "src/clsp"
+        },
+        {
+            "name": "singleton_example",
+            "note": "Chia Network's workshop singleton example: message.clsp, a teaching example (kept: the catalog keeps every puzzle). Apache-2.0.",
+            "url": "https://github.com/Chia-Network/workshop-singleton-example.git",
+            "subdir": ""
+        },
+        {
+            "name": "secure_the_mint",
+            "note": "MintGarden's Secure the Mint: NFTs minted on demand (launcher, dynamic launcher, direct and offer delegates). Three of them are on chain as unknown mods before 2026-11-24: the launcher ?0fcdee23 (an on-chain NFT minter, ~40,000 spends), the offer delegate ?79955b44, the direct delegate ?d76d5a8d. Apache-2.0. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
+            "url": "https://github.com/mintgarden-io/secure-the-mint.git",
+            "subdir": "secure_the_mint/puzzles",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "nft_companion",
+            "note": "MintGarden's nft-companion (2022, xch.gallery): the ownable singleton (v1, v2) and p2_singleton_or_cancel. Apache-2.0. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles. Its 2022 code does not compile with today's chia include files (it defines sha256tree again, curry_and_treehash differs): the catalog takes the committed hex.",
+            "url": "https://github.com/mintgarden-io/nft-companion.git",
+            "subdir": "ownable_singleton/clsp",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "passkey_wallet",
+            "note": "MintGarden's passkey wallet demo: p2_delegated_or_hidden_passkey, a standard-like puzzle signed by a passkey (secp256r1); p2_conditions.clsp.hex is chia's. No license found. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
+            "url": "https://github.com/mintgarden-io/passkey-wallet-demo.git",
+            "subdir": "puzzles",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "partial_cli",
+            "note": "dexie's partial offers CLI (beta): partial, standard_partial_clawback, fee, fns. No license found.",
+            "url": "https://github.com/dexie-space/partial-cli-beta.git",
+            "subdir": "partial_cli/puzzles"
+        },
+        {
+            "name": "chialisp_puzzles",
+            "note": "Richard Kiss's chialisp_puzzles: copies of chia's canonical puzzles (calculate_synthetic_public_key, p2_conditions, p2_delegated_puzzle_or_hidden_puzzle) for his chialisp_loader. Its LICENSE file is a copyright of Richard Kiss. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
+            "url": "https://github.com/richardkiss/chialisp_puzzles.git",
+            "subdir": "chialisp_puzzles/puzzles",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
+        },
+        {
+            "name": "chiaswap",
+            "note": "Richard Kiss's chiaswap: p2_delayed_or_preimage, the puzzle of trustless XCH / bitcoin lightning atomic swaps. MIT.",
+            "url": "https://github.com/richardkiss/chiaswap.git",
+            "subdir": "chiaswap"
         }
     ]
 }

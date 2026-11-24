@@ -16,14 +16,13 @@ and the guesses about the puzzles seen on chain that are not in the catalog yet.
 | `catalog/puzzle_hand_fields.json` | Fields set by hand (family, puzzle type, custody, project, inner puzzle argument). `by` says who wrote an entry; only a person sets `checked` |
 | `catalog/layered_puzzle_hand_fields.json` | Names and overrides of layer combinations |
 | `catalog/puzzle_types.json` | The lists: families, types, custodies, projects |
-| `puzzle_sources.json`, `PUZZLECATALOGiller.py`, `compiled/` | The sources the catalog is built from, the builder, committed compiled files |
+| `puzzle_sources.json`, `PUZZLECATALOGiller.py` | The sources the catalog is built from, and the builder |
 | `chain_scan/` | Tools on the spends seen on chain; `behaviour.json`: what the spends of each layered puzzle output |
 | `guesses/<reader id>.json` | What each reader said of the unknown mods, keyed by mod hash |
 | `guesses/todo/<pack>/` | Packs to answer: `sheet_N.md`, `answers_N.json`, `pack.json`; `guesses/todo/schema.json` |
 | `guess.py` | `pack`, `submit`, `score` (run by the maintainers: it needs rototiller and its DBs) |
-| `recognize_lab/` | History of the custody recognizer, now `src/RECOGNIZEtiller.py` |
 
-`build/`, `repo_sources/` and `puzzle_harvesting/` are local and not in git.
+`build/` (the builder's caches, the compilers it installs), `repo_sources/` and `puzzle_harvesting/` are local and not in git: the builder makes them again.
 
 ## Guessing the custody of unknown puzzle mods
 
@@ -41,7 +40,7 @@ and the guesses about the puzzles seen on chain that are not in the catalog yet.
 Rules:
 
 - **Read alone.** Do not open `guesses/*.json` (other readers), nor anything that prints the
-  inferred custody (`src/RECOGNIZEtiller.py`, `guess.py score`, the `recognize_lab/` answers): the
+  inferred custody (`src/RECOGNIZEtiller.py`, `guess.py score`): the
   answers are used to measure the recognizer and the readers, so they must be your own.
 - **Use the developers' sources.** The sheet's "code matches" name the closest catalog puzzles:
   find them by name in `catalog/puzzles/*.json` and read their `clvm` and its comments, to see

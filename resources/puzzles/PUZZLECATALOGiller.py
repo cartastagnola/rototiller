@@ -41,7 +41,9 @@ from clvm_tools.binutils import disassemble as bu_disassemble
 #   "compiled_dir": the folder of the repo with the committed <file>.hex, when it is not next
 #               to the file (dist_dir in a Rue.toml); a * in it is the first folder under
 #               "subdir" of the file ("*/compiled": contracts/v18/compiled for
-#               contracts/v18/puzzles/x.rue). The folder is flat
+#               contracts/v18/puzzles/x.rue). The folder is flat, unless it ends in "/**": then it
+#               mirrors the folders of "subdir" ("puzzles/compiled/**": puzzles/compiled/a/x.rue.hex
+#               for puzzles/a/x.rue)
 #   "exclude":  files or folders of "subdir" that are not built (e.g. test puzzles), paths
 #               relative to "subdir", a * matches any one folder ("*/puzzles/testing")
 #   "files":    only these files of "subdir" are built (paths relative to "subdir", * too)
@@ -197,10 +199,10 @@ def git_output(repo_path: pathlib.Path, *args, text=True):
 RUE_VERSION_FILES = ("Rue.toml", "Cargo.lock")
 
 
-# the compiled versions of each Rue history source, <source>.json (committed, unlike the cache
-# of the chialisp ones): a version in it is built without the compiler, the fallback when
-# rue-cli can not be installed (no cargo)
-COMPILED_DIR = SCRIPT_DIR / "compiled"
+# the compiled versions of each Rue source, build/rue_compiles/<source>.json (git-ignored, like
+# the cache of the chialisp ones; until 2026-11-24 it was compiled/, committed): a version in it
+# is built without the compiler. Made again when it is missing (cargo and the rue-cli versions)
+RUE_COMPILES_DIR = SCRIPT_DIR / "build" / "rue_compiles"
 
 
 def rue_version_of(repo_path, files, subdir, parsed):
@@ -228,6 +230,27 @@ def rue_version_of(repo_path, files, subdir, parsed):
                                 if package.get("name") == "rue-compiler"), None)
             if version:
                 return version
+    return None
+
+
+def rue_project_root(repo_path, files, subdir, parsed):
+    """The folder of the Rue project a commit has: the folder of a Rue.toml with an "entrypoint"
+    ([compiler] entrypoint), in subdir first, then at the repo root; None when there is none (the
+    files are compiled one by one). In a project the files are modules of one program (super,
+    imports): they compile only together"""
+    import tomllib
+
+    for folder in dict.fromkeys([subdir, ""]):
+        blob = files.get(f"{folder}/Rue.toml" if folder else "Rue.toml")
+        if blob is None:
+            continue
+        if blob not in parsed:
+            try:
+                parsed[blob] = tomllib.loads(git_output(repo_path, "cat-file", "-p", blob))
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+                parsed[blob] = {}
+        if parsed[blob].get("compiler", {}).get("entrypoint"):
+            return folder
     return None
 
 
@@ -260,12 +283,17 @@ def rue_compiler(version: str):
     return _rue_compilers[version]
 
 
-def compile_rue(program, file_name: str, code: bytes):
-    """Compile one .rue file on its own (rue build --hex) in a temporary folder, so the result
-    depends only on the file and the compiler version (the key of the cache): the Program, or
-    None for a library (no main). Raises ValueError with the compiler's errors"""
+def compile_rue(program, file_name: str, code: bytes, project: dict = None):
+    """Compile one .rue file (rue build --hex) in a temporary folder, so the result depends only
+    on what is written there and the compiler version (the key of the cache): on its own, or
+    with project ({path: bytes}: the files of its Rue project, Rue.toml included; file_name is
+    then its path in the project). The Program, or None for a library (no main). Raises
+    ValueError with the compiler's errors"""
     with tempfile.TemporaryDirectory() as tmp_dir:
-        (pathlib.Path(tmp_dir) / file_name).write_bytes(code)
+        for rel, data in (project or {file_name: code}).items():
+            target = pathlib.Path(tmp_dir) / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
         result = subprocess.run([str(program), "build", "--hex", file_name], cwd=tmp_dir,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode == 0 and result.stdout.split():
@@ -293,7 +321,7 @@ CODE_FIELDS = ("bytecode", "bytecode_disassembled", "clvm")
 
 
 # the fields set by hand on a puzzle, in catalog/puzzle_hand_fields.json (keyed by puzzle hash,
-# see docs/puzzles.md): roto merges them into the catalog when it loads it. The builder never
+# see resources/puzzles/README.md): roto merges them into the catalog when it loads it. The builder never
 # writes them: it lists the new builds of a lineage that has them (hand_fields_report)
 HAND_FIELDS_FILE = SCRIPT_DIR / "catalog" / "puzzle_hand_fields.json"
 HAND_FIELDS = ("family", "puzzle_type", "custody", "project", "inner_arg", "inner_arg_from")
@@ -445,15 +473,20 @@ def write_catalog(catalog: dict, folder=CATALOG_DIR) -> list:
 # newest path gives the name. Names and builds are computed again on every run (assemble_catalog).
 
 # bump it when the result of a source changes for the same commits: the stored results are not reused
-HISTORY_VERSION = 4
+HISTORY_VERSION = 5  # 5 (2026-11-24): generated hash files, include folders for chialisp-23, the repo's own include files first, Rue projects, other hex names
 LANGUAGE_SUFFIXES = {"chialisp": (".clsp", ".clvm"), "chialisp-23": (".clsp",), "rue": (".rue",)}
 # the files a chialisp file can include (by name: (include condition_codes.clib))
 INCLUDE_SUFFIXES = (".clib", ".clinc", ".clsp", ".clvm")
 INCLUDE_RE = re.compile(r'\(\s*include\s+"?([^\s()"]+)"?\s*\)')
 IMPORT_RE = re.compile(r'\(\s*import\s+([A-Za-z0-9_.\-]+)')
 MOD_RE = re.compile(r'\(\s*mod[\s(]')
+# (embed-file NAME bin "x.clsp.hash.bin"): the 32-byte tree hash of another puzzle, which the
+# repo's own build writes before compiling (jdid's Makefile); the builder makes it (hash_bins)
+EMBED_HASH_RE = re.compile(r'\(\s*embed-file\s+\S+\s+bin\s+"?([^\s()"]+\.hash\.bin)"?\s*\)')
 # a chialisp-23 compile, run in its own process (python -c): arguments the file and the output
-COMPILE_23 = "import sys, chialisp; chialisp.compile_clvm(sys.argv[1], sys.argv[2], ['clsp', '.'])"
+# the search path: clsp and . (the repo's own layout), then the folders of the included files
+# (the repo's own, and other repos' of "include_dirs"), given after the input and output files
+COMPILE_23 = "import sys, chialisp; chialisp.compile_clvm(sys.argv[1], sys.argv[2], ['clsp', '.'] + sys.argv[3:])"
 # a fetch or a clone leaves the blobs bigger than this on the server (puzzles are small)
 BLOB_LIMIT = "1m"
 
@@ -578,12 +611,30 @@ def committed_hex_path(src: dict, path: str, part: str = None) -> str:
     compiled_dir = src.get("compiled_dir")
     if compiled_dir is None:
         return f"{path}.hex"
+    if compiled_dir.endswith("/**"):  # mirrors the folders of subdir
+        subdir = subdir_of(path, source_subdirs(src))
+        return f"{compiled_dir[:-3]}/{relative(path, subdir)}.hex"
     if "*" in compiled_dir:
         subdir = subdir_of(path, source_subdirs(src))
         first = relative(path, subdir).split("/")[0]
         compiled_dir = compiled_dir.replace("*", first)
         compiled_dir = f"{subdir}/{compiled_dir}" if subdir else compiled_dir
     return f"{compiled_dir}/{file_name}.hex"
+
+
+def committed_hex_of(src: dict, files: dict, path: str) -> str:
+    """committed_hex_path, or when the commit has no file there, the other names repos give it in
+    the same folder: <stem>.hex, then <stem>.clvm.hex (x.rue: x.hex, x.clvm.hex)"""
+    hex_path = committed_hex_path(src, path)
+    if hex_path in files:
+        return hex_path
+    folder, name = hex_path.rsplit("/", 1) if "/" in hex_path else ("", hex_path)
+    stem = name[:-len(".hex")].rsplit(".", 1)[0]
+    for other in (f"{stem}.hex", f"{stem}.clvm.hex"):
+        candidate = f"{folder}/{other}" if folder else other
+        if candidate in files:
+            return candidate
+    return hex_path
 
 
 def compiler_versions(language: str) -> str:
@@ -604,8 +655,9 @@ class SourceBuilder:
     """The builds of one state of a source (its files at a commit): {(path, part): [build]},
     build = {"hash", "hex", "compiled_hash", "committed_hex_hash", "hex_path", "error"}.
     The compiled programs are cached between runs in build/<source>_builds.json (git-ignored),
-    keyed by the file and the files it includes; Rue in compiled/<source>.json (committed, key
-    "<blob>|rue-cli <version>", as before), so a version in it is built without the compiler"""
+    keyed by the file and the files it includes; Rue in build/rue_compiles/<source>.json (key
+    "<blob>|rue-cli <version>", and "|project <hash>" for a module of a Rue project), so a
+    version in it is built without the compiler"""
 
     def __init__(self, src: dict, repo: GitRepo):
         self.src, self.repo = src, repo
@@ -620,7 +672,7 @@ class SourceBuilder:
             else:
                 print(f"  compiler changed ({saved.get('compiler')} -> {self.cache['compiler']}): "
                       f"every version is compiled again")
-        self.rue_cache_file = COMPILED_DIR / f"{src['name']}.json"
+        self.rue_cache_file = RUE_COMPILES_DIR / f"{src['name']}.json"
         self.rue_cache = {"programs": {}}
         if self.language == "rue" and self.rue_cache_file.exists():
             with open(self.rue_cache_file) as f:
@@ -653,7 +705,7 @@ class SourceBuilder:
                                      (self.rue_cache_file, self.rue_cache, True)):
             if path == self.rue_cache_file and self.language != "rue":
                 continue
-            path.parent.mkdir(exist_ok=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             tmp_file = path.with_name(path.name + ".tmp")
             with open(tmp_file, "w") as f:
                 json.dump(data, f, indent=4 if readable else None, sort_keys=readable)
@@ -669,7 +721,8 @@ class SourceBuilder:
             if "*standard-cl-23" in code:  # the dialect loads std/prelude.clinc from the include path
                 names.append("prelude.clinc")
             candidates = [(self.repo, p, files[p]) for n in names for p in by_name.get(n, [])]
-            candidates += [c for n in names for c in self.extra.get(n, [])]
+            # another repo's file ("include_dirs") only when the repo has none of that name
+            candidates += [c for n in names if not by_name.get(n) for c in self.extra.get(n, [])]
             for module in IMPORT_RE.findall(code):  # chialisp-23: a.b is a/b.clsp (or .clinc, .clib),
                 rel = module.replace(".", "/")      # from the repo root or clsp/
                 candidates += [(self.repo, p, files[p]) for folder in ("", "clsp/") for suffix in (".clsp", ".clinc", ".clib")
@@ -748,21 +801,52 @@ class SourceBuilder:
             self._dirty = True
         if code_text is not None:
             return self.builds(result.get("hex"), result.get("error"), None, None)
-        hex_path = committed_hex_path(self.src, path)
+        hex_path = committed_hex_of(self.src, files, path)
         return self.builds(result.get("hex"), result.get("error"), self.committed(files, hex_path), hex_path)
 
-    def build_chialisp23(self, files, by_name, path):
+    def hash_bins(self, files, by_name, texts, stack=frozenset()) -> dict:
+        """{file name: 32 bytes} for each "<x>.hash.bin" embedded by these texts (EMBED_HASH_RE):
+        the file when the repo commits it, else the tree hash of <x>.hex when the repo commits
+        it, else of <x> compiled (it may embed others: stack holds the files being compiled, a
+        cycle gives nothing). A hash that can not be made is left out: the compiler then says
+        which file it misses"""
+        out = {}
+        names = {}  # file name -> its paths, every file of the state (by_name has only the include files)
+        for p in files:
+            names.setdefault(p.rsplit("/", 1)[-1], []).append(p)
+        for name in dict.fromkeys(n.rsplit("/", 1)[-1] for t in texts for n in EMBED_HASH_RE.findall(t)):
+            base = name[:-len(".hash.bin")]
+            if names.get(name):
+                out[name] = self.repo.blob(files[names[name][0]])
+            elif names.get(base + ".hex"):
+                committed = self.committed(files, names[base + ".hex"][0])
+                if committed:
+                    out[name] = bytes.fromhex(committed[0])
+            elif names.get(base) and names[base][0] not in stack:
+                built = self.build_chialisp23(files, by_name, names[base][0], stack | {names[base][0]})
+                compiled = [b["compiled_hash"] for b in built.get(None, []) if b.get("compiled_hash")]
+                if compiled:
+                    out[name] = bytes.fromhex(compiled[0])
+        return out
+
+    def build_chialisp23(self, files, by_name, path, stack=frozenset()):
         """A chialisp-23 file: {part: builds}, part None for a classic file, else the export (its
-        .hex file name). The exports that are only a hash (32 bytes) are skipped"""
+        .hex file name). The exports that are only a hash (32 bytes) are skipped. stack: the
+        files being compiled for an embedded hash (hash_bins)"""
         text = self.repo.text(files[path])
         ctx = self.context(files, by_name, path, text)
-        key = "|".join(["c23", files[path], _hash([(str(r.path.name), p, b) for r, p, b in ctx])])
+        generated = self.hash_bins(files, by_name, [text] + [r.text(b) for r, p, b in ctx], stack | {path})
+        key = "|".join(["c23", files[path], _hash([(str(r.path.name), p, b) for r, p, b in ctx])]
+                       + ([_hash(sorted((n, v.hex()) for n, v in generated.items()))] if generated else []))
         result = self.cache["programs"].get(key)
         if result is None:
             with tempfile.TemporaryDirectory() as tmp_dir:
                 root = pathlib.Path(tmp_dir)
-                self._write_tree(root, [(self.repo, path, files[path]), *ctx])
+                dirs = self._write_tree(root, [(self.repo, path, files[path]), *ctx])
+                other = [str(d.relative_to(root)) for d in dirs if d != root]  # the folders of the included files
                 clsp = root / path
+                for name, data in generated.items():  # next to the file: "." of the search path when it is at the root
+                    (clsp.parent / name).write_bytes(data)
                 own = lambda: set(clsp.parent.glob(clsp.stem + ".hex")) | set(clsp.parent.glob(clsp.stem + "_*.hex"))
                 for old in own():
                     old.unlink()
@@ -770,7 +854,7 @@ class SourceBuilder:
                     with tempfile.TemporaryDirectory() as out_dir:
                         out = pathlib.Path(out_dir) / "out.hex"
                         # in its own process: the compiler (Rust) crashes on some old versions
-                        run = subprocess.run([sys.executable, "-c", COMPILE_23, path, str(out)], cwd=root,
+                        run = subprocess.run([sys.executable, "-c", COMPILE_23, path, str(out), *other], cwd=root,
                                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=600)
                         if run.returncode < 0:
                             raise ValueError(f"the compiler crashed (signal {-run.returncode})")
@@ -817,11 +901,18 @@ class SourceBuilder:
         committed hex); a library (no main) and no committed hex: none"""
         subdir = subdir_of(path, source_subdirs(self.src))
         version = rue_version_of(self.repo.path, files, subdir, self.parsed)
-        hex_path = committed_hex_path(self.src, path)
+        hex_path = committed_hex_of(self.src, files, path)
         committed = self.committed(files, hex_path)
         compiled, error = None, None
+        root = rue_project_root(self.repo.path, files, subdir, self.parsed) if version else None
+        project = None
+        if root is not None:  # a module of a project: compiled with the project's files of this commit
+            inside = lambda p: root == "" or p.startswith(root + "/")
+            project = {(p[len(root) + 1:] if root else p): b for p, b in files.items()
+                       if inside(p) and (p.endswith(".rue") or p == (f"{root}/Rue.toml" if root else "Rue.toml"))}
         if version:
-            key = f"{files[path]}|rue-cli {version}"
+            key = (f"{files[path]}|rue-cli {version}"
+                   + (f"|project {_hash(sorted(project.items()))}" if project is not None else ""))
             if key in self.rue_cache["programs"]:
                 compiled = self.rue_cache["programs"][key]
                 if compiled is None and committed is None:
@@ -834,7 +925,11 @@ class SourceBuilder:
                     error = f"rue-cli {version} not available"
                 else:
                     try:
-                        prog = compile_rue(program, path.rsplit("/", 1)[-1], self.repo.blob(files[path]))
+                        if project is None:
+                            prog = compile_rue(program, path.rsplit("/", 1)[-1], self.repo.blob(files[path]))
+                        else:
+                            prog = compile_rue(program, path[len(root) + 1:] if root else path, None,
+                                               {rel: self.repo.blob(b) for rel, b in project.items()})
                         compiled = None if prog is None else bytes(prog).hex()
                         self.rue_cache["programs"][key] = compiled
                         self.compiled_count += 1

@@ -402,8 +402,8 @@ cargo for the Rue sources. The paths are relative to the script. For each source
    when it ends in `/**`): the output of the compiler of that time, what went on chain. Each version is
    a build; a file renamed is one lineage (`git log -M`, two files that exist side by side are
    two). A compiled file is cached by its text and the files it includes or imports
-   (`build/<source>_builds.json`; Rue: `compiled/<source>.json`, committed, so a version in it is
-   built without cargo). The builds of a source are stored in `build/<source>.json` and reused
+   (`build/<source>_builds.json`; Rue: `build/rue_compiles/<source>.json`, so a version in it is
+   built without cargo; all git-ignored, made again when missing). The builds of a source are stored in `build/<source>.json` and reused
    while the repo's branches and tags, the source and the engine do not change. The first run
    compiles every version (long: hours), the next ones only what is new.
 3. **The catalog** (`assemble_catalog`), computed again on every run from the builds. A puzzle
