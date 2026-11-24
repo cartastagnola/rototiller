@@ -17,6 +17,6 @@ A terminal UI for a Chia full node (see `README.md`). Rules for anyone working o
   the older one: `exclude` the file from the new source.
 - **Hand files:** an AI that writes or changes an entry of `catalog/puzzle_hand_fields.json` or
   `catalog/layered_puzzle_hand_fields.json` sets `by` to its model id and removes `checked`:
-  only a person sets `checked` (see [docs/puzzles.md](docs/puzzles.md)).
+  only a person sets `checked` (see [resources/puzzles/README.md](resources/puzzles/README.md)).
 - **Docs:** `docs/` describes how the code behaves now. A change that alters what a doc
   describes updates that doc in the same change.

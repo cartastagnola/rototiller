@@ -21,7 +21,7 @@ in `src/CONFtiller.py`.
 | [Data and storage](data.md) | Data sources, local databases, cache schema, configuration constants |
 | [How puzzles are classified](classification.md) | The approach: what we try to tell, layers, recognized and verified, the review page, the hints |
 | [Glossary](glossary.md) | The words for puzzles: puzzle mod, layered puzzle, fingerprints, status, trees, code match |
-| [Puzzle recognition](puzzles.md) | Puzzle catalogs, layered puzzles, coin type detection, regenerating the catalog |
+| [Puzzle recognition](../resources/puzzles/README.md) (in the puzzle folder) | Puzzle catalogs, layered puzzles, coin type detection, regenerating the catalog |
 | [Blockchain milestones](blockchain-milestones.md) | Notable mainnet events (incidents, fixes) with their block heights |
 
 ## Repository layout

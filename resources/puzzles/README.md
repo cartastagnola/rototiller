@@ -5,14 +5,14 @@ catalog. The ordered list of layer hashes is the **layered puzzle fingerprint** 
 classification (family, puzzle type, custody, project) comes from fields on the base
 puzzles of the catalog (`catalog/puzzles/`); an entry of `catalog/layered_puzzle_hand_fields.json` adds a name or
 overrides a value. For the approach as a whole (what each value means, how sure each one is,
-the review page, the hints), read [How puzzles are classified](classification.md) first.
+the review page, the hints), read [How puzzles are classified](../../docs/classification.md) first.
 
 Names, puzzle types and families are for people: they are edited by hand and can be
 renamed at any time, so the code never decides anything from them. To know what a coin is,
 the code checks mod hashes and the catalog fields read by hash. The only enum is
 `TYPES.PuzzleStatus` (`PUZ.layered_puzzle_status`): `VERIFIED` when the combination is in
 `catalog/layered_puzzle_hand_fields.json`, `RECOGNIZED` when every layer is in the catalog (`catalog/puzzles/`),
-`UNKNOWN` otherwise. The words are defined in the [Glossary](glossary.md).
+`UNKNOWN` otherwise. The words are defined in the [Glossary](../../docs/glossary.md).
 
 ## Catalog files
 
@@ -30,6 +30,8 @@ All files live in `resources/puzzles/`:
 | `catalog/puzzle_hand_fields.json` | yes | puzzle hash | The fields set by hand on the puzzles that decide them (family, puzzle type, custody, project, inner puzzle argument), merged into the catalog when roto loads it |
 | `catalog/layered_puzzle_hand_fields.json` | yes | the layered puzzle fingerprint | Names and overrides of layer combinations (rebuilt from scratch on 2026-11-03: only overrides so far) |
 | `catalog/puzzle_types.json` | yes | — | The lists: families, types, custodies, projects (with the sources each project groups) |
+| `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `mods` of the trees DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
+| `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack`: `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
 | `puzzle_harvesting/puzzles.json` | no, generated | puzzle hash | Puzzles seen on chain that are not in the catalog |
 | `puzzle_harvesting/layered_puzzles.json` | no, generated | the layered puzzle fingerprint | Combinations with an unknown layer (`unknown_layered_NN`) |
 | `PUZZLECATALOGiller.py` | yes | — | Script that rebuilds the catalog (`catalog/puzzles/`) |
@@ -139,7 +141,10 @@ that holds it.
   CONTRACT. An argument that is only a hash: HIDDEN (it shows in the solution). An inner
   puzzle that is code not curried: ANYONE for `(q . conditions)` (origin `quoted conditions`),
   else UNKNOWN (origin `unknown code`), as at the top level. An unknown
-  layer: go on with its last argument that is a program (origin `guessed`);
+  puzzle: its custody is inferred from its code (`RECOGNIZEtiller.infer_custody`, origin
+  `inferred`; being explored, see `docs/classification.md`); when the code tells nothing, or it
+  wraps a curried inner puzzle, go on with its last argument that is a program (origin
+  `guessed`);
 - **puzzle type**: the outermost layer inside the family layer with a `puzzle_type`; else,
   for a coin held by someone (KEY, KEYS, OFFER, SINGLETON, ANYONE), its family's asset (XCH,
   CAT, SINGLETON); else none (an app contract);
@@ -204,19 +209,22 @@ layers.
 ## Trees (beside the current system, to compare)
 
 A second system, still being explored and not used to classify anything yet. The words are in
-the [Glossary](glossary.md), "The tree system":
+the [Glossary](../../docs/glossary.md), "The tree system":
 
 - **layer tree** (`PUZZLEtiller`, "Trees"): the same walk as the unroll, kept as a tree: a node
   per layer, its children the curried arguments that are layers, each with its position. Its
   text is the tree fingerprint, `singleton(2=nft_state(4=nft_ownership(3=transfer,4=p2)))` with
   hashes as labels; read in order it is the layered puzzle fingerprint.
-  `collapse_curried_mods` makes one node (`+?mod`) of an unknown mod curried twice;
+  `collapse_curried_mods` makes one node (`+?mod`) of an unknown mod curried twice, and one
+  node (the mod, not its body) of a compiled mod the walk cut in two (`is_compiled_mod`,
+  `compiled_mod_notes`: the mods of one body whose tables differ only in atoms are one node,
+  `+` and the most spent; the TREE page says `not sure` when that answer may be wrong);
   `tree_distance` counts the edits between two trees;
 - **code tree** of a puzzle mod: the hashes of the subtrees of its code (`code_subtrees`), exact
   and with the data atoms blanked. `CodeIndex` scores a mod against the others by the share of
   its code found in them and by the jaccard; `code_match_kind` tells from both, and from the
   size of the mod, whether a match is a build of the other puzzle, code inside it, the same
-  shape, or a mod too small to tell (the match kinds of the [Glossary](glossary.md));
+  shape, or a mod too small to tell (the match kinds of the [Glossary](../../docs/glossary.md));
 - **the scan**: `python -m src.LAUNCHtiller tree_scan --to END` counts every spend by tree in
   `db/DBiller_trees.db` (resumable), then `tree_index` makes the mods again from the trees'
   example reveals (every unknown mod, also a compiled one the walk cuts in two, whole) and saves
@@ -228,7 +236,7 @@ the [Glossary](glossary.md), "The tree system":
   puzzle; the mods with values curried in, two or more arguments or one atom
   (`SCAN.unknown_mod_curried`), are hidden unless the `all mods` button is on: the mod under
   the values has a row of its own) and `compare trees (debug)` (the two systems side by side, read from the compare DBs
-  of [Data and storage](data.md)); and the report of
+  of [Data and storage](../../docs/data.md)); and the report of
   `resources/puzzles/chain_scan/tree_compare.py` (`tree_compare.md`).
 
 ## Reading a coin
@@ -310,7 +318,7 @@ are in Trees, above):
   field are alternatives, different fields must all match (puzzle type = NFT, then project = chia).
   `c` clears all the filters, from anywhere in the screen except while typing a filter text.
   `behaviour`: the custody class of its spends and how many were run (`signed 9k`), from
-  `chain_scan/behaviour.json` (see [How puzzles are classified](classification.md), step 4);
+  `chain_scan/behaviour.json` (see [How puzzles are classified](../../docs/classification.md), step 4);
   `-` when the fingerprint was not run. The spends page of the puzzle detail screen shows the whole hint, under the
   classification: the class, a custody hint when the layers give none, the known puzzles it
   behaves like, the other puzzles with the same template, a disagreement with the catalog, and the
@@ -384,9 +392,14 @@ cargo for the Rue sources. The paths are relative to the script. For each source
    language (`SourceBuilder`): `chialisp` (`.clsp` and `.clvm` files with a `(mod ...)`),
    `chialisp-23` (the chialisp package, one build per export), `rue` (compiled with the rue-cli
    version the commit pins: `[compiler] version` of `Rue.toml`, else `rue-compiler` in
-   `Cargo.lock`, installed with cargo into `build/rue/<version>/`) and the code blocks of
-   `markdown_puzzles`. The committed `.hex` of a file is read too (next to it, or in
-   `compiled_dir`): the output of the compiler of that time, what went on chain. Each version is
+   `Cargo.lock`, installed with cargo into `build/rue/<version>/`; the files of a Rue project, a
+   `Rue.toml` with an `entrypoint`, are modules: each is compiled inside the project's files of
+   its commit) and the code blocks of `markdown_puzzles`. An include file is looked for in the
+   repo first, then in `include_dirs`; a chialisp-23 file that embeds the hash of another puzzle
+   (`<x>.hash.bin`, written by the repo's own build) gets it from the committed `<x>.hex`, else
+   from `<x>` compiled. The committed `.hex` of a file is read too (next to it: `<file>.hex`,
+   else `<stem>.hex` or `<stem>.clvm.hex`; or in `compiled_dir`, flat, or mirroring the folders
+   when it ends in `/**`): the output of the compiler of that time, what went on chain. Each version is
    a build; a file renamed is one lineage (`git log -M`, two files that exist side by side are
    two). A compiled file is cached by its text and the files it includes or imports
    (`build/<source>_builds.json`; Rue: `compiled/<source>.json`, committed, so a version in it is

@@ -129,4 +129,4 @@ the background (balance, coin counts, memos). See [Data and storage](data.md).
 
 Shows a coin's parent, puzzle hash, amount, confirmed and spent heights, and its detected
 type (standard, CAT, NFT, ...). For spent coins it decodes the puzzle reveal and lists
-each puzzle layer. See [Puzzle recognition](puzzles.md).
+each puzzle layer. See [Puzzle recognition](../resources/puzzles/README.md).

@@ -3,7 +3,7 @@
 Every coin on Chia is locked by a puzzle (a program). Rototiller wants to say, for any coin it
 shows, **what it is** and **who can spend it**, in words a person understands. This page
 explains the approach: what we try to tell, where each answer comes from, and how much we
-trust it. The details of the code and the files are in [Puzzle recognition](puzzles.md).
+trust it. The details of the code and the files are in [Puzzle recognition](../resources/puzzles/README.md).
 
 The classification is still being explored: names and values can be changed or reset until
 its shape is final.
@@ -173,7 +173,7 @@ How good it is (measured on 2026-11-09, 121,098 spends run, 1,227 fingerprints):
 Two builds of the same source share most of their code, so an unknown puzzle mod can be matched
 to the catalog puzzle it contains: the **code match** of the tree system (`72% slot_machine:
 slot`), shown in the unknown puzzle mods view and on the TREE page of a puzzle. See
-[Puzzle recognition](puzzles.md), "Trees", and the [Glossary](glossary.md).
+[Puzzle recognition](../resources/puzzles/README.md), "Trees", and the [Glossary](glossary.md).
 
 ## How much to trust each answer
 
