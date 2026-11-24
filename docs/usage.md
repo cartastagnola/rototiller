@@ -54,6 +54,8 @@ text prompts switch to *insert* mode when selected.
 | `p` or `ctrl-v` | Paste | `ctrl-v` pastes |
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
+| `/` or `ctrl-f` | Go to the search prompt (screens with one, like known CATs) | `/` types `/` |
+| `F` | Big (figlet) font in the menus, on or off | Types `F` |
 
 `Esc` is set to a 25 ms delay so it feels instant. Under tmux, rototiller tries to set
 `escape-time` to 25 as well.

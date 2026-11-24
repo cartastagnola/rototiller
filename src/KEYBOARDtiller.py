@@ -20,6 +20,7 @@ ESCAPE_SEQUENCES = {
 }
 CTRL_H = 8   # the terminals here send ^? (127) for backspace, so ^H is only ctrl-h
 CTRL_L = 12  # ctrl-j is not used: it is the same byte as enter (10)
+CTRL_F = 6
 
 
 def ctrl_arrow(key: int):
@@ -79,9 +80,6 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
         if key == 27:
             keyboard_state.esc = True
             return
-        if key == 6:  # ctrl-f
-            CONF.FIGLET = not CONF.FIGLET
-
         match active_scope.mode:
             case TYPE.ScopeMode.INSERT:
                 match key:
@@ -110,7 +108,7 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                         pass
                     case 22:  # ctrl-v
                         keyboard_state.paste = True
-                    case k if k in (KEY_CTRL_LEFT, KEY_CTRL_RIGHT):
+                    case k if k in (KEY_CTRL_LEFT, KEY_CTRL_RIGHT, CTRL_F):
                         pass  # not a character for the prompt
                     case _:
                         idx = active_scope.data['cursor']
@@ -153,6 +151,10 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                     keyboard_state.paste = True
                 elif key == curses.KEY_DC or key == curses.KEY_BACKSPACE or key == ord('d'):  # delete
                     keyboard_state.delete = True
+                elif key == ord('/') or key == CTRL_F:
+                    keyboard_state.search = True
+                elif key == ord('F'):  # the figlet font of the menus, on or off
+                    CONF.FIGLET = not CONF.FIGLET
 
     return exit_roto
 

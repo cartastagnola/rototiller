@@ -120,4 +120,4 @@ Set in `src/CONFtiller.py`. There is no config file of rototiller's own.
 | `ADD_PREFIX` | `xch` | Address prefix; testnet (`txch`) is not detected yet |
 | `XCH_MOJO`, `CAT_MOJO` | 10¹², 1000 | Mojos per XCH and per CAT unit |
 | `BLOCK_MAX_COST` | 11 000 000 000 | Used to fill projected mempool blocks |
-| `FIGLET` | `True` | Use figlet fonts for big titles |
+| `FIGLET` | `True` | Use figlet fonts for big titles (`F` switches it while roto runs) |

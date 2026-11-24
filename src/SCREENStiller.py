@@ -6303,7 +6303,7 @@ def screen_known_cats(stdscr, keyboardState, screenState, fullNodeState: FullNod
     prompt_length = min(60, main_win_size.x - 4)
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'cat_search', pos,
                                           "search: ", prompt_length, P_text, True, False,
-                                          custom_scope_function=ScopeActions.exit_scope)
+                                          custom_scope_function=ScopeActions.exit_scope, search=True)
     search = search_scope.data.get('prompt', '')
     rows, keys, checked = known_cat_rows(cats, search, data.get('prices'))
     put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), f"{len(rows):,} found", P_text)

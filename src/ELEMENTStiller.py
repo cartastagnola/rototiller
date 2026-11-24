@@ -383,8 +383,9 @@ def create_blinking_text(scr, pos: UIgraph.Point, text: str, P_text_color, bold:
 def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardState, parent_scope: Scope, name: str,
                   pos: UIgraph.Point, pre_text: str, total_length: int, P_text_color, bold: bool = False,
                   inverse_color: bool = False, custom_scope_function=None, ui_error_inside_the_prompt=False, prepped_scope=None,
-                  P_text_field=None, C_selected=None):
-    """prompt text"""
+                  P_text_field=None, C_selected=None, search=False):
+    """prompt text. search=True: the search prompt of its screen, / or ctrl-f moves the focus to
+    it from anywhere in the screen (ui-rules, 4)"""
     # TODO limit text displayed...
     # TODO when esc, check the data, or esc and enter should be the same...
 
@@ -441,6 +442,12 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
     else:
         scope.visible = True
     scope.base_point = pos
+    if search and scope is not screen_state.activeScope and screen_state.activeScope.is_inside(parent_scope):
+        if keyboard_state.search:
+            parent_scope.select_sub_scope(scope)
+            screen_state.activeScope = scope
+        else:
+            screen_state.footer_text += "| search=/ "
     scope_exec_args = [screen_state]
     prompt = scope.data["prompt"]
     invalid_data_message = scope.data['invalid_data_message']

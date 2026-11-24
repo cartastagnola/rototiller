@@ -60,8 +60,12 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`).
 - In a table, ↑↓ move one row and go round at the ends; page up and page down move by the
   visible rows and stop at the ends; 0 or home go to the first row (`create_tab`). Home comes
   from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
+- A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
+  screen, and the footer says `| search=/` while the focus is elsewhere
+  (`create_prompt(..., search=True)`). One search prompt per screen.
 
-Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button).
+Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button),
+`screen_known_cats` (search prompt + table).
 
 ## 5. Destructive actions ask for a confirmation
 

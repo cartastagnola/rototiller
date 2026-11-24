@@ -396,6 +396,7 @@ class KeyboardState:
     pageUp: bool = False
     pageDown: bool = False
     delete: bool = False
+    search: bool = False  # / or ctrl-f: to the search prompt of the screen (create_prompt search=True)
 
 
 class FullNodeMeta:
@@ -617,6 +618,7 @@ class Scope():
         self.main_scope = self
         self.sub_scopes = {}
         self.sub_scope_selected = None
+        self.layout_2d = False  # set by update_2d / update: how the cursor picks the sub scope
         self.cursor = 0
         self.cursor_x = 0
         self.changed = False
@@ -662,6 +664,7 @@ class Scope():
         """Update the counters in x and y and use the scope position to decide 
         the order"""
 
+        self.layout_2d = True
         self.filter_sub_scope_by_visibility()
 
         #for key, item in self.sub_scopes.items():
@@ -717,10 +720,30 @@ class Scope():
                     self.cursor = y
                     self.cursor_x = x
 
+    def select_sub_scope(self, sub_scope: Scope):
+        """Select a sub scope now and in the next frames, with the cursor of update_2d or update"""
+        if sub_scope.name not in self.sub_scopes:
+            return
+        self.sub_scope_selected = sub_scope
+        if self.layout_2d:
+            self.select_sub_scope_2d(sub_scope)
+        else:
+            self.cursor = list(self.sub_scopes).index(sub_scope.name)
+
+    def is_inside(self, scope: Scope) -> bool:
+        """This scope is scope or one of its sub scopes, at any depth"""
+        current = self
+        while current is not None:
+            if current is scope:
+                return True
+            current = current.parent_scope
+        return False
+
 
     def update(self, visibility_filter=True):
         """Update the counter using the number of sub scopes"""
 
+        self.layout_2d = False
         if visibility_filter:
             self.filter_sub_scope_by_visibility()
 
