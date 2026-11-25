@@ -58,6 +58,8 @@ DB_FULL_NODE = DB_FOLDER / 'DBiller_full_node.db'
 DB_CAT_NAMES = DB_FOLDER / 'DBiller_cat_names.db'
 # the trades of the CATs read from the spends (PRICEtiller)
 DB_PRICES = DB_FOLDER / 'DBiller_prices.db'
+# the TAILs revealed on chain and the spends that ran them (SCANtiller, TAIL scan)
+DB_TAILS = DB_FOLDER / 'DBiller_tails.db'
 
 blockchain_db_path = config["full_node"]["database_path"].replace("CHALLENGE", chain_network)
 # database_path in config.yaml is relative to the chia root (e.g. db/blockchain_v2_CHALLENGE.sqlite)

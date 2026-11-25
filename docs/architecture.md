@@ -126,7 +126,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
-| Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, ...: go on after roto is closed |
+| Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, `tail_scan`, ...: go on after roto is closed |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
 `SocketDispatcher.subscribe_once(name, event, fn)` registers a one-shot callback, keyed

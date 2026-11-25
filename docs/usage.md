@@ -22,13 +22,13 @@ intro
     │   └── log heat map                    the chia log as a time heat map
     ├── cacheDB                             addresses saved in the cache DB, their size
     └── puzzles
-        ├── chain scanners                  the scans of the chain: full, live, mempool, prices
+        ├── chain scanners                  the scans of the chain: full, live, mempool, prices, TAILs
         ├── all puzzles                     every layered puzzle seen, with its classification
         │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
         ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
         │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
         ├── compare trees (debug)           the current system beside the tree system
-        ├── lists                           families, puzzle types, custodies, projects
+        ├── lists                           families, puzzle types, custodies, issuances, projects
         └── known CATs                      the CATs with a name, their prices
 ```
 

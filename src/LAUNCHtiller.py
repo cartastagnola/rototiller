@@ -18,6 +18,10 @@ jobs:
   settlement coin not read yet, in chunks, each saved in DB_PRICES as it is read (resumable).
   Started by roto from the chain scanners view (PRICEtiller.FullScanJob).
   python -m src.LAUNCHtiller price_scan DB_PRICES --to END [--workers N] [--chunk N]
+- tail_scan: the full scan of the TAILs (SCANtiller.tail_full_scan, EXPLORING: TAILs): the heights
+  from the first CAT spend not read yet, in chunks, each saved in DB_TAILS as it is read
+  (resumable). Started by roto from the chain scanners view (SCANtiller.TailFullScanJob).
+  python -m src.LAUNCHtiller tail_scan DB_TAILS --to END [--workers N] [--chunk N]
 - refingerprint: compute the fingerprint of every puzzle of DB_PUZZLES again from its example
   reveal, with the current catalog and unroll (a puzzle added to the catalog or a change of the
   unroll changes the layers); rows that get the same fingerprint are merged. Run it with roto
@@ -78,6 +82,11 @@ def full_scan(a):
 def price_scan(a):
     import src.PRICEtiller as PRICE  # only this job needs it
     PRICE.full_scan(a.end, a.workers, a.chunk, db_path=a.db, log=lambda text: print(text, flush=True))
+
+
+# EXPLORING: TAILs (internal/tails.md)
+def tail_scan(a):
+    SCAN.tail_full_scan(a.end, a.workers, a.chunk, db_path=a.db, log=lambda text: print(text, flush=True))
 
 
 def tree_scan(a):
@@ -223,6 +232,13 @@ def main():
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--chunk', type=int, default=2_000)
     p.set_defaults(run=price_scan)
+
+    p = jobs.add_parser('tail_scan', help='read the TAILs of the heights not read yet')
+    p.add_argument('db')
+    p.add_argument('--to', dest='end', type=int, required=True, help='scan up to the height END (excluded)')
+    p.add_argument('--workers', type=int, default=12)
+    p.add_argument('--chunk', type=int, default=SCAN.TAIL_FULL_CHUNK)
+    p.set_defaults(run=tail_scan)
 
     p = jobs.add_parser('refingerprint', help='compute every fingerprint again from its example reveal')
     p.add_argument('db')

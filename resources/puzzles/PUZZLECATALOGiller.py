@@ -324,7 +324,7 @@ CODE_FIELDS = ("bytecode", "bytecode_disassembled", "clvm")
 # see resources/puzzles/README.md): roto merges them into the catalog when it loads it. The builder never
 # writes them: it lists the new builds of a lineage that has them (hand_fields_report)
 HAND_FIELDS_FILE = SCRIPT_DIR / "catalog" / "puzzle_hand_fields.json"
-HAND_FIELDS = ("family", "puzzle_type", "custody", "project", "inner_arg", "inner_arg_from")
+HAND_FIELDS = ("family", "puzzle_type", "custody", "issuance", "project", "inner_arg", "inner_arg_from")
 # the keys of an entry about the entry itself, not fields (as CONFtiller.HAND_ENTRY_NOTES): the
 # name, who wrote it ("person", an AI's model id, "unknown") and the date a person checked it
 HAND_ENTRY_NOTES = ("name", "by", "checked")
