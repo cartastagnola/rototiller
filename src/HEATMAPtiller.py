@@ -26,6 +26,8 @@ import time
 from array import array
 from datetime import datetime
 
+import src.COLORStiller as COLORS
+
 DAY = 86400
 WEEK = 7 * DAY
 
@@ -199,7 +201,7 @@ def make_ramp(seeds, steps: int):
 
 def ramp_from_seed(seed, steps: int, background):
     """A ramp from one color: from near the background, through the seed, to a light tint of it"""
-    return make_ramp([mix(background, seed, 0.3), seed, mix(seed, (255, 255, 255), 0.6)], steps)
+    return make_ramp([mix(background, seed, 0.3), seed, mix(seed, COLORS.HEAT_TINT, 0.6)], steps)
 
 
 class HeatmapStyle:
@@ -217,7 +219,7 @@ class HeatmapStyle:
     count_name: what a cell holds, in the selection line and the footer ("events", "forks")"""
 
     def __init__(self, ramp, expected_rate=None, presence=False, zero=None, over=None, over_ratio=1.2,
-                 no_data=(28, 36, 68), future=(0, 10, 45), cursor=(250, 250, 250), names=None,
+                 no_data=COLORS.HEAT_NO_DATA, future=COLORS.HEAT_FUTURE, cursor=COLORS.HEAT_CURSOR, names=None,
                  count_name='events', fixed_max=None):
         self.ramp = [tuple(c) for c in ramp]
         self.expected_rate = expected_rate

@@ -1221,6 +1221,37 @@ def load_trades(base: str, quote: str = XCH, since: int = None, until: int = Non
     return out
 
 
+def load_pair_stats(db_path=None) -> dict:
+    """(base, quote) -> (trades, timestamp of the last trade) of the distinct trade pairs in the
+    price DB, in the orientation used by load_trades: XCH is the quote; between two CATs the
+    lower asset id is the base"""
+    conn = connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT base, quote, COUNT(*), MAX(timestamp) FROM trades "
+            "WHERE base IS NOT NULL AND quote IS NOT NULL GROUP BY base, quote"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    stats = {}
+    for base, quote, count, last in rows:
+        base, quote = base.lower(), quote.lower()
+        if base == quote:
+            continue
+        if base == XCH or (quote != XCH and quote < base):
+            base, quote = quote, base
+        old_count, old_last = stats.get((base, quote), (0, None))
+        stats[(base, quote)] = (old_count + count, max(t for t in (old_last, last) if t is not None)
+                                if old_last is not None or last is not None else None)
+    return stats
+
+
+def load_pairs(db_path=None) -> list:
+    """The distinct trade pairs in the price DB, sorted (see load_pair_stats)"""
+    return sorted(load_pair_stats(db_path))
+
+
 MIN_PRICE_XCH = 0.01  # a trade worth less does not set a price (candles, last price): dust, test swaps
 DAY_SECONDS = 86_400
 

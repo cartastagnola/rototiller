@@ -9,12 +9,15 @@ import time
 import multiprocessing
 import math
 import calendar
+import unicodedata
 from math import floor
 
 import src.UIgraph as UIgraph
 import src.TEXTtiller as TEXT
 import src.KEYBOARDtiller as KEYBOARD
 import src.HEATMAPtiller as HEAT
+import src.COLORStiller as COLORS
+import src.CONFtiller as CONF
 
 from dataclasses import dataclass
 from typing import List, Tuple, Dict, Union, Callable
@@ -447,7 +450,8 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
             parent_scope.select_sub_scope(scope)
             screen_state.activeScope = scope
         else:
-            screen_state.footer_text += "| search=/ "
+            # named after the prompt's label: filter=/, search=/
+            screen_state.footer_text += f"| {pre_text.strip().rstrip(':') or 'search'}=/ "
     scope_exec_args = [screen_state]
     prompt = scope.data["prompt"]
     invalid_data_message = scope.data['invalid_data_message']
@@ -463,8 +467,11 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
         scope.mode = ScopeMode.INSERT
         screen_state.scope_exec_args = scope_exec_args
         scope_state = True
+        if search and pre_text.strip().rstrip(':') == 'filter':
+            screen_state.footer_text += FILTER_HELP  # how to write a filter (rule 4)
         P_select = P_selected
         scope.data["valid_data"] = True
+    scope.data["P_frame"] = P_select  # the selection line: create_prompt_dropdown draws it around its menu
 
     # text area
     # field = u'\u2591' * total_length  # old filler
@@ -531,13 +538,321 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
 
     # if pasted
     paste_scope = screen_state.scopes['paste']
-    if (keyboard_state.paste and scope_state) or (keyboard_state.paste and scope.selected) or screen_state.activeScope == paste_scope:
+    if (keyboard_state.paste and scope_state) or (keyboard_state.paste and scope.selected()) or screen_state.activeScope == paste_scope:
         # create a new over scope where you can select the bit of info you want
         def paste_action():
             create_paste_banner(stdscr, screen_state, scope, False)
         screen_state.pending_action.append([1, paste_action])
 
     return scope
+
+
+def prompt_dropdown_keyboard_exec(screen_state: ScreenState, keyboard_state: KeyboardState, active_scope: Scope):
+    """Move the dropdown selection while keeping focus in the prompt"""
+    options = active_scope.data.get("dropdown_options", [])
+    if keyboard_state.moveDown:
+        if options:
+            active_scope.cursor = min(active_scope.cursor + 1, len(options) - 1)
+        return
+    if keyboard_state.moveUp:
+        if options:
+            active_scope.cursor = max(active_scope.cursor - 1, 0)
+        return
+    KEYBOARD.default_execution(screen_state, keyboard_state, active_scope)
+
+
+# the text of a filter prompt (docs/ui-rules.md rule 4): words separated by spaces must all be
+# there (and), | splits the query in groups and one group is enough (or), -word must not be
+# there (not), "some words" is one exact text, spaces included. Case-insensitive
+FILTER_HELP = '| and=space or=| not=-word exact="words" '
+
+
+def parse_filter(query: str) -> list:
+    """The groups of a filter text (FILTER_HELP): a list of groups, each a list of (negated, text),
+    casefolded. An unclosed quote runs to the end; a lone - is ignored; empty groups are dropped"""
+    groups, group = [], []
+    i, n = 0, len(query)
+    while i < n:
+        ch = query[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if ch == '|':
+            if group:
+                groups.append(group)
+            group = []
+            i += 1
+            continue
+        negated = ch == '-'
+        if negated:
+            i += 1
+        if i < n and query[i] == '"':
+            end = query.find('"', i + 1)
+            end = n if end == -1 else end
+            text = query[i + 1:end]
+            i = end + 1
+        else:
+            start = i
+            while i < n and not query[i].isspace() and query[i] not in '|"':
+                i += 1
+            text = query[start:i]
+        if text:
+            group.append((negated, text.casefold()))
+    if group:
+        groups.append(group)
+    return groups
+
+
+def filter_match(groups: list, texts) -> bool:
+    """Whether the texts (a string or a list of strings) match the parsed filter (parse_filter): a
+    word is found when it is in one of the texts. No groups: everything matches"""
+    if not groups:
+        return True
+    if isinstance(texts, str):
+        texts = [texts]
+    texts = [t.casefold() for t in texts]
+    for group in groups:
+        if all(any(text in t for t in texts) != negated for negated, text in group):
+            return True
+    return False
+
+
+def filter_prompt_dropdown_options(options: list, query: str) -> list:
+    """Keep the options whose searchable text (option[0]) matches the filter text (FILTER_HELP)"""
+    groups = parse_filter(query)
+    return [option for option in options if filter_match(groups, option[0])]
+
+
+DROPDOWN_COLUMN_GAP = 3
+DROPDOWN_COLUMN_MIN = 12  # a column is made narrower down to this, before the last columns are dropped
+
+
+def text_width(text: str) -> int:
+    """Columns the text takes on the terminal, as ncurses and tmux count them: wide characters
+    (CJK, most emoji) take 2, the combining marks, the zero width joiner and the emoji selectors 0
+    (so ❤️ and ⚠️ take 1, the width of their first character)"""
+    width = 0
+    for ch in text:
+        if ch in '\u200d\ufe0e\ufe0f' or unicodedata.combining(ch):
+            continue
+        width += 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
+    return width
+
+
+def cut_text(text: str, width: int) -> str:
+    """The text in at most width columns (text_width), with … at the end when it is cut"""
+    if text_width(text) <= width:
+        return text
+    out = ''
+    for ch in text:
+        if text_width(out + ch) > width - 1:
+            break
+        out += ch
+    return out.rstrip() + '…'
+
+
+def pad_text(text: str, width: int) -> str:
+    """The text cut or filled with spaces to width columns. Without the emoji selectors: ncurses
+    counts ⚠️ as 1 column, tmux draws it in 2, so the columns after it would move; without the
+    selector both draw ⚠ in 1"""
+    text = cut_text(text.replace('\ufe0f', '').replace('\ufe0e', ''), width)
+    return text + ' ' * (width - text_width(text))
+
+
+DROPDOWN_WIDTHS = {}  # (id of the options, max_width, column_max) -> (the options, dropdown_widths)
+
+
+def dropdown_widths(options: list, max_width: int, column_max: list = None) -> list:
+    """The column widths of a dropdown, from all the options, so the columns stay in place while
+    the search narrows the list; a column is at most column_max[i] wide (None: no limit), its
+    longer cells cut with …; when they do not fit max_width the widest column with a limit gets
+    narrower, then the last columns are dropped. Kept for the same options (thousands of rows,
+    measured every frame otherwise)"""
+    key = (id(options), max_width, tuple(column_max or ()))
+    kept = DROPDOWN_WIDTHS.get(key)
+    if kept is not None and kept[0] is options and kept[2] == len(options):
+        return kept[1]
+    if len(DROPDOWN_WIDTHS) > 32:
+        DROPDOWN_WIDTHS.clear()
+    rows = [[str(cell) for cell in option[1]] for option in options]
+    if not rows:
+        return []
+    count = max(len(row) for row in rows)
+    widths = [max((text_width(row[i]) for row in rows if i < len(row)), default=0) for i in range(count)]
+    for i, limit in enumerate(column_max or []):
+        if limit is not None and i < count:
+            widths[i] = min(widths[i], limit)
+    # too wide: the widest column with a limit (a text, not a number) gets narrower, to
+    # DROPDOWN_COLUMN_MIN; then the last columns go
+    limited = [i for i, limit in enumerate(column_max or [None] * count) if limit is not None] or list(range(count))
+    while len(widths) > 1:
+        excess = sum(widths) + DROPDOWN_COLUMN_GAP * (len(widths) - 1) - max_width
+        if excess <= 0:
+            break
+        widest = max((i for i in limited if i < len(widths)), key=lambda i: widths[i], default=0)
+        if widths[widest] > DROPDOWN_COLUMN_MIN:
+            widths[widest] = max(widths[widest] - excess, DROPDOWN_COLUMN_MIN)
+        else:
+            widths.pop()
+    # a column dropped can leave room: the narrowed columns get it back, the first one first
+    full = widths[:]
+    full[:] = [max((text_width(row[i]) for row in rows if i < len(row)), default=0) for i in range(len(widths))]
+    for i, limit in enumerate(column_max or []):
+        if limit is not None and i < len(full):
+            full[i] = min(full[i], limit)
+    for i in limited:
+        if i >= len(widths):
+            continue
+        room = max_width - (sum(widths) + DROPDOWN_COLUMN_GAP * (len(widths) - 1))
+        if room <= 0:
+            break
+        widths[i] = min(full[i], widths[i] + room)
+    DROPDOWN_WIDTHS[key] = (options, widths, len(options))
+    return widths
+
+
+def dropdown_line_width(widths: list) -> int:
+    """Columns of a dropdown line with these column widths"""
+    shown = [w for w in widths if w]
+    return sum(shown) + DROPDOWN_COLUMN_GAP * max(len(shown) - 1, 0)
+
+
+def dropdown_labels(options: list, matches: list, max_width: int, column_max: list = None) -> list:
+    """The lines of a dropdown: the cells of each match in the columns of dropdown_widths"""
+    widths = dropdown_widths(options, max_width, column_max)
+    if not widths:
+        return []
+    count = max(len(option[1]) for option in options)
+    labels = []
+    gap = ' ' * DROPDOWN_COLUMN_GAP
+    for option in matches:
+        cells = [str(cell) for cell in option[1]] + [''] * count
+        line = gap.join(pad_text(cells[i], w) for i, w in enumerate(widths) if w).rstrip()
+        labels.append(cut_text(line, max_width))
+    return labels
+
+
+def create_prompt_dropdown(stdscr, screenState: ScreenState, keyboardState: KeyboardState,
+                           parent_scope: Scope, name: str, options: list, position: UIgraph.Point,
+                           prompt_length: int, dropdown_height: int, P_text_color,
+                           scope_activation_func, pre_text: str = "search: ",
+                           empty_label: str = "no matching item", column_max: list = None):
+    """A search prompt with its dropdown menu attached under the input. Each option is
+    (searchable_text, row, key); all whitespace-separated search terms must occur in its
+    searchable text, without regard to case. The prompt and menu share one scope: type to filter,
+    ↑↓ to move through the menu, enter to choose, esc to leave.
+    The menu opens when the search has text, right under the text field box (after pre_text),
+    its first column under the typed text; then the text field gets as long as the menu
+    (prompt_length at least, also without a search), and the selection line of the prompt goes
+    around both (ui-rules, 9). The rows alternate the two backgrounds of a table (create_tab)."""
+    win_h, win_w = stdscr.getmaxyx()
+    menu_x = position.x + len(pre_text)  # where the box of the text field starts
+    label_room = win_w - menu_x - 2  # a space after the line, the right line
+    widths = dropdown_widths(options, label_room, column_max)
+    menu_width = dropdown_line_width(widths) + 1
+    # the keys of this frame are already in the scope: open when the search has text and the
+    # prompt was selected (its selection of this frame comes with create_prompt)
+    before = screenState.scopes.get(f"{parent_scope.id}_{name}_search")
+    if (before is not None and before.data.get("prompt", "").strip()
+            and (before.selected() or before is screenState.activeScope)):
+        prompt_length = max(prompt_length, len(pre_text) + menu_width)
+    prompt_length = min(prompt_length, max(win_w - position.x - 1, 1))
+    prompt_scope = create_prompt(
+        stdscr, screenState, keyboardState, parent_scope, f"{name}_search", position,
+        pre_text, prompt_length, P_text_color, True, False, search=True)
+    prompt_scope.data["prompt_dropdown"] = True
+    prompt_scope.keyboard_exec = prompt_dropdown_keyboard_exec
+    query = prompt_scope.data.get("prompt", "")
+    matches = filter_prompt_dropdown_options(options, query)
+    option_key = (query, tuple(option[2] for option in matches))
+    if prompt_scope.data.get("dropdown_key") != option_key:
+        prompt_scope.data["dropdown_key"] = option_key
+        prompt_scope.cursor = 0
+    prompt_scope.data["dropdown_options"] = matches
+    prompt_scope.data["dropdown_select"] = scope_activation_func
+
+    def select_option(scope, screen_state, *args):
+        found = scope.data.get("dropdown_options", [])
+        if not found or not scope.data.get("prompt", "").strip():  # no menu without a search
+            return scope
+        idx = min(max(scope.cursor, 0), len(found) - 1)
+        return scope.data["dropdown_select"](scope, screen_state, found[idx][2])
+
+    prompt_scope.exec_own = select_option
+    prompt_scope.update_no_sub(len(matches), False)
+
+    # Like create_button_menu, draw the choices over the screen. Unlike a table, the dropdown is
+    # another part of this prompt scope. Only once the search has text.
+    if not (prompt_scope.selected() or prompt_scope is screenState.activeScope) or not query.strip():
+        return prompt_scope, matches
+
+    menu_y = position.y + 1  # right under the text field, in place of its selection line
+    menu_width = position.x + prompt_length - menu_x  # to the field's right end
+    room = min(dropdown_height, max(win_h - menu_y - 2, 0))  # a row left for the selection line
+    if room < 1 or menu_x >= win_w - 2:
+        return prompt_scope, matches
+    if prompt_scope is screenState.activeScope:
+        screenState.footer_text += "| choose=enter move=↑↓ "
+
+    labels = dropdown_labels(options, matches, label_room, column_max)
+    selectable = bool(labels)
+    if not labels:
+        labels = [empty_label]
+
+    # to the right end of the text field, which is as long as the menu
+    item_width = menu_width - 1
+    if item_width < 1:
+        return prompt_scope, matches
+    item_text_width = menu_width
+
+    # Reserve an indicator row when the list has more choices above or below the visible part.
+    count = len(labels)
+    cursor = prompt_scope.cursor if selectable else 0
+    visible = min(count, room)
+    first = 0
+    above = below = False
+    for _ in range(3):
+        visible = min(count, max(1, room - int(above) - int(below)))
+        first = min(max(cursor - visible // 2, 0), count - visible)
+        new_above, new_below = first > 0, first + visible < count
+        if (new_above, new_below) == (above, below):
+            break
+        above, below = new_above, new_below
+
+    # the colors of a table: the rows alternate tab_soft and tab_dark, the selected one tab_select
+    P_rows = [screenState.colorPairs["tab_soft"], screenState.colorPairs["tab_dark"]]
+    P_selected = screenState.colorPairs["tab_select"]
+
+    y = menu_y
+    if above:
+        stdscr.addstr(y, menu_x, pad_text(f"▲ {first} more", item_text_width),
+                      curses.color_pair(P_rows[(y - menu_y) % 2]) | curses.A_BOLD)
+        y += 1
+    for idx in range(first, first + visible):
+        text = f"{pad_text(labels[idx], item_width)} "
+        pair = P_selected if selectable and idx == cursor else P_rows[(y - menu_y) % 2]
+        stdscr.addstr(y, menu_x, text,
+                      curses.color_pair(pair) | curses.A_BOLD)
+        y += 1
+    if below:
+        stdscr.addstr(y, menu_x, pad_text(f"▼ {count - first - visible} more", item_text_width),
+                      curses.color_pair(P_rows[(y - menu_y) % 2]) | curses.A_BOLD)
+        y += 1
+
+    # the selection line around the text field and the menu (as long as each other): the field's
+    # right line goes on down the menu, then under it and under the label
+    P_frame = curses.color_pair(prompt_scope.data.get("P_frame", P_text_color))
+    right = menu_x + item_text_width  # the column of the right line
+    for row in range(menu_y, y):
+        stdscr.addstr(row, right, '▌', P_frame)
+    # under the label: the lighter background of a table on every row (not alternating), the
+    # line under it goes down with the menu
+    for row in range(menu_y, y):
+        stdscr.addstr(row, position.x, ' ' * (menu_x - position.x),
+                      curses.color_pair(screenState.colorPairs["tab_soft"]))
+    stdscr.addstr(y, position.x, '▀' * (menu_x - position.x + item_text_width) + '▘', P_frame)
+
+    return prompt_scope, matches
 
 
 def create_text_figlet(scr, pos: UIgraph.Point, figlet_font, text: str, P_text_color):
@@ -1448,9 +1763,13 @@ def confirm_banner_scope(screenState: ScreenState, parent_scope: Scope, banner_n
 
 
 def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope, banner_name: str,
-                          lines: list, confirm_text: str) -> bool:
+                          lines: list, confirm_text: str, fit: bool = False,
+                          C_confirm=None, C_cancel=None, C_button_text=None) -> bool:
     """Banner with a question and two buttons: confirm_text and cancel (esc cancels too).
     Draw it while its scope (confirm_banner_scope) or one of its buttons is active.
+    fit: as wide as its content and a quarter of it more on each side, 2 rows higher (one above,
+    one under), not 85% of the screen. C_confirm, C_cancel: the buttons (red and green by
+    default: a destructive action; ui-rules, 15); C_button_text: their text (white by default)
     Return True in the frame the user confirms, then the banner closes"""
     scope = confirm_banner_scope(screenState, parent_scope, banner_name)
     active = screenState.activeScope
@@ -1462,9 +1781,18 @@ def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
         screenState.scope_exec_args = [screenState]
 
     P_banner = screenState.colorPairs["copy_banner"]
+    C_background = screenState.colors['tab_softer']
+    cancel_text = 'cancel'
+    buttons_width = len(confirm_text) + 6 + 4 + len(cancel_text) + 6
     win_dim = UIgraph.Point(stdscr.getmaxyx()[1], stdscr.getmaxyx()[0])
-    width = int(win_dim.x * 0.85)
-    height = len(lines) + 6
+    if fit:
+        content = max([text_width(line) for line in lines] + [buttons_width])
+        width = min(content + 2 * math.ceil(content / 4), win_dim.x - 2)
+        height = len(lines) + 7  # 1 above, the lines, 1, the buttons (3), 1 under; the last row is not drawn
+    else:
+        width = int(win_dim.x * 0.85)
+        height = len(lines) + 6
+    height = min(height, win_dim.y - 1)
     banner = stdscr.subwin(height, width, win_dim.y // 2 - height // 2, (win_dim.x - width) // 2)
     banner.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
     for i in range(height - 1):
@@ -1476,22 +1804,21 @@ def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
         margin += UIgraph.Point(0, 1)
 
     # the two buttons on one row, centered
-    cancel_text = 'cancel'
-    bbox = UIgraph.Point(len(confirm_text) + 6 + 4 + len(cancel_text) + 6, 1)
+    bbox = UIgraph.Point(buttons_width, 1)
     margin += UIgraph.Point(0, 1)
     pos = align_bounding_box(banner, bbox, margin, align_h=1)
-    button_colors = dict(C_background=screenState.colors['tab_softer'],
-                         C_text=screenState.colors['white'],
-                         C_selection=screenState.colors['gray'])
+    white = C_button_text or screenState.colors['white']
+    C_selection = screenState.colors['gray']
     confirm_button = create_button(banner, screenState, scope, confirm_text, pos,
                                    custom_scope_function=ScopeActions.press_enter,
-                                   button_type='execution',
-                                   C_button=screenState.colors['red'], **button_colors)
+                                   button_type='execution', C_background=C_background,
+                                   C_text=white, C_selection=C_selection,
+                                   C_button=C_confirm or screenState.colors['red'])
     pos += UIgraph.Point(len(confirm_text) + 6 + 4, 0)
     create_button(banner, screenState, scope, cancel_text, pos,
                   custom_scope_function=ScopeActions.exit_scope_N(2),
-                  button_type='execution',
-                  C_button=screenState.colors['chia_green'], **button_colors)
+                  button_type='execution', C_background=C_background, C_text=white,
+                  C_selection=C_selection, C_button=C_cancel or screenState.colors['chia_green'])
 
     if confirm_button.data.get('pressed_enter'):
         confirm_button.data['pressed_enter'] = False
@@ -2984,6 +3311,59 @@ def draw_rect(stdscr, point: UIgraph.Point, dim: UIgraph.Point, P_color):
 
 
 
+# The color of a block on the band by its fullness: a ramp from the empty block (also the color of
+# the blocks without transactions) to the full block, in BLOCK_FULLNESS_STEPS steps. The block
+# colors screen shows the palettes and sets the one of the band (EXPLORING: UI tests,
+# internal/ui-tests.md), saved in the settings (CONF.SETTINGS_FILE)
+BLOCK_FULLNESS_STEPS = 6  # 0%, 20%, ... 100%: few colors, curses has about 240 free
+BLOCK_FULLNESS_DEFAULT = 'light mint'
+BLOCK_FULLNESS_SETTING = 'block_band_palette'
+BLOCK_FULLNESS_PALETTES = COLORS.BLOCK_FULLNESS_PALETTES  # the colors are in COLORStiller, block band
+BLOCK_FULLNESS_SAMPLE = [None, 0, None, 0.08, 0.2, None, 0.35, 0.5, None, 0.65, 0.8, 1.0]  # None: no transactions
+BLOCK_BAND_PAIRS = {}  # rgb color -> curses pair of the band's blocks
+BLOCK_BAND_RAMP = []
+MEMPOOL_BAND_RAMP = []  # the mempool blocks: COLORS.MEMPOOL_FULLNESS in BLOCK_FULLNESS_STEPS steps
+
+
+def block_fullness_step(cost: int, steps: int = BLOCK_FULLNESS_STEPS) -> int:
+    """Step of the ramp for a block cost: 0 only for an empty block, so a block with a few
+    transactions does not look like an empty one"""
+    fullness = min(max(cost or 0, 0) / BLOCK_MAX_COST, 1)
+    if fullness == 0:
+        return 0
+    return max(1, round(fullness * (steps - 1)))
+
+
+def block_band_palette() -> str:
+    """The name of the palette of the band: the one saved, if it is still in the list"""
+    name = CONF.load_setting(BLOCK_FULLNESS_SETTING, BLOCK_FULLNESS_DEFAULT)
+    return name if name in dict(BLOCK_FULLNESS_PALETTES) else BLOCK_FULLNESS_DEFAULT
+
+
+def set_block_band_palette(name: str):
+    """Use the palette name on the band from the next frame, and save it"""
+    CONF.save_setting(BLOCK_FULLNESS_SETTING, name)
+    BLOCK_BAND_RAMP.clear()
+
+
+def block_band_pair(screenState: ScreenState, cost):
+    """Pair of a block on the band: by its fullness, the first color for cost None (no transactions)"""
+    if not BLOCK_BAND_RAMP:
+        BLOCK_BAND_RAMP.extend(HEAT.make_ramp(dict(BLOCK_FULLNESS_PALETTES)[block_band_palette()],
+                                              BLOCK_FULLNESS_STEPS))
+    color = BLOCK_BAND_RAMP[0 if cost is None else block_fullness_step(cost)]
+    return heatmap_pair_fg(screenState, BLOCK_BAND_PAIRS, color)
+
+
+def mempool_band_pair(screenState: ScreenState, cost):
+    """Pair of a projected mempool block on the band: by its fullness, light azure (empty, or
+    cost None) to dark azure (full), in the steps of the blocks"""
+    if not MEMPOOL_BAND_RAMP:
+        MEMPOOL_BAND_RAMP.extend(HEAT.make_ramp(COLORS.MEMPOOL_FULLNESS, BLOCK_FULLNESS_STEPS))
+    color = MEMPOOL_BAND_RAMP[0 if cost is None else block_fullness_step(cost)]
+    return heatmap_pair_fg(screenState, BLOCK_BAND_PAIRS, color)
+
+
 def create_block_band(stdscr,
                       keyboardState: KeyboardState,
                       screenState: ScreenState,
@@ -3117,10 +3497,9 @@ def create_block_band(stdscr,
 
     P_text = screenState.colorPairs["body"]  # use for tx block
     P_block = screenState.colorPairs["block_band"]  # use for tx block
-    P_block_mini = screenState.colorPairs["block_band_mini"]
+    P_block_mini = block_band_pair(screenState, None)
     P_selected = screenState.colorPairs["win_selected"]
     P_not_selected = screenState.colorPairs["tab_soft_bg"]
-    P_azzure = screenState.colorPairs["up"]
     P_white = screenState.colorPairs["down"]  # for the commented separators
     P_separator = screenState.colorPairs["tab_soft_bg"]
     P_btc_text = screenState.colorPairs["btc_text"]
@@ -3252,29 +3631,31 @@ def create_block_band(stdscr,
             if len(mempool_blocks) > 0:
                 mempool_block: WDB.MempoolBlock = mempool_blocks[idx_item_mempool]
                 total_cost = mempool_block.total_cost
+                P_mempool = mempool_band_pair(screenState, total_cost)
 
                 p = base_point
-                create_text(win_band, p, f'mempool_{idx_item_mempool}', P_azzure, True)
+                create_text(win_band, p, f'mempool_{idx_item_mempool}', P_mempool, True)
                 p = p + UIgraph.Point(0, 1)
-                draw_rect(win_band, p, rec_dim, P_azzure)
+                draw_rect(win_band, p, rec_dim, P_mempool)
                 p = p + UIgraph.Point(0, 1)
-                create_text(win_band, p, f'txs: {human_int(len(mempool_block.transactions))}', P_azzure, True, inv_color=True)
+                create_text(win_band, p, f'txs: {human_int(len(mempool_block.transactions))}', P_mempool, True, inv_color=True)
 
                 #p = p + UIgraph.Point(0, 1)
                 #create_text(win_band, p, f'fee: {human_mojo(block.fees)}', P_azzure, True, inv_color=True)
                 p = p + UIgraph.Point(0, 1)
-                create_text(win_band, p, f'cost: {human_int(total_cost)}', P_azzure, True, inv_color=True)
+                create_text(win_band, p, f'cost: {human_int(total_cost)}', P_mempool, True, inv_color=True)
                 p = p + UIgraph.Point(0, 1)
                 fullness = truncate(total_cost / BLOCK_MAX_COST * 100, 2)
                 fullness = f"{fullness:.3g}%"
-                create_text(win_band, p, f'used: {fullness}', P_azzure, True, inv_color=True)
+                create_text(win_band, p, f'used: {fullness}', P_mempool, True, inv_color=True)
 
             else:
                 logging(debug_logger, "DEBUG", f"RAISE Mempool empty: ___")
                 p = base_point
-                create_text(win_band, p, f'mempool_empty', P_azzure, True)
+                P_mempool = mempool_band_pair(screenState, None)
+                create_text(win_band, p, f'mempool_empty', P_mempool, True)
                 p = p + UIgraph.Point(0, 1)
-                draw_rect(win_band, p, rec_dim, P_azzure)
+                draw_rect(win_band, p, rec_dim, P_mempool)
 
             if current_idx == selected_idx_local:
                 p = base_point
@@ -3426,27 +3807,28 @@ def create_block_band(stdscr,
             base_point += UIgraph.Point(rec_dim.x + 2, 0)
 
         elif block.is_transaction_block is True:
+            P_tx = block_band_pair(screenState, block.cost)
 
             p = base_point
             p = p + UIgraph.Point(0, 1)
-            draw_rect(win_band, p, rec_dim, P_text)
+            draw_rect(win_band, p, rec_dim, P_tx)
             p = p + UIgraph.Point(0, 1)
-            create_text(win_band, p, f'sp: {block.signage_point_index}', P_text, True, inv_color=True)
+            create_text(win_band, p, f'sp: {block.signage_point_index}', P_tx, True, inv_color=True)
             p = p + UIgraph.Point(0, 1)
-            create_text(win_band, p, f'fee: {human_mojo(block.fees)}', P_text, True, inv_color=True)
+            create_text(win_band, p, f'fee: {human_mojo(block.fees)}', P_tx, True, inv_color=True)
             p = p + UIgraph.Point(0, 1)
-            create_text(win_band, p, f'cost: {human_int(block.cost)}', P_text, True, inv_color=True)
+            create_text(win_band, p, f'cost: {human_int(block.cost)}', P_tx, True, inv_color=True)
             p = p + UIgraph.Point(0, 1)
             fullness = truncate(block.cost / BLOCK_MAX_COST * 100, 2)
             fullness = f"{fullness:.3g}%"
-            create_text(win_band, p, f'used: {fullness}', P_text, True, inv_color=True)
+            create_text(win_band, p, f'used: {fullness}', P_tx, True, inv_color=True)
 
             # block debugging
-            #create_text(win_band, p, f'idx: {current_idx}', P_text, True, inv_color=True)
+            #create_text(win_band, p, f'idx: {current_idx}', P_tx, True, inv_color=True)
 
             time_passed = time_ago(datetime.fromtimestamp(block.timestamp))
             p1 = base_point
-            P_option = P_text
+            P_option = P_tx
             if current_idx == selected_idx_local:
                 P_option = P_selected_block
 

@@ -21,6 +21,7 @@ ESCAPE_SEQUENCES = {
 CTRL_H = 8   # the terminals here send ^? (127) for backspace, so ^H is only ctrl-h
 CTRL_L = 12  # ctrl-j is not used: it is the same byte as enter (10)
 CTRL_F = 6
+CTRL_Q = 17  # quit, also in a text field: the terminal flow control (IXON) is off, see UI.interFace
 
 
 def ctrl_arrow(key: int):
@@ -80,6 +81,9 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
         if key == 27:
             keyboard_state.esc = True
             return
+        if key == CTRL_Q:
+            keyboard_state.quit = True
+            continue
         match active_scope.mode:
             case TYPE.ScopeMode.INSERT:
                 match key:
@@ -103,13 +107,17 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                     case curses.KEY_RIGHT:
                         active_scope.data['cursor'] += 1
                     case curses.KEY_UP:
-                        pass
+                        if active_scope.data.get('prompt_dropdown'):
+                            keyboard_state.moveUp = True
                     case curses.KEY_DOWN:
-                        pass
+                        if active_scope.data.get('prompt_dropdown'):
+                            keyboard_state.moveDown = True
                     case 22:  # ctrl-v
                         keyboard_state.paste = True
                     case k if k in (KEY_CTRL_LEFT, KEY_CTRL_RIGHT, CTRL_F):
                         pass  # not a character for the prompt
+                    case k if k >= curses.KEY_MIN:
+                        pass  # a curses key, not a character: KEY_RESIZE (410) wrote 'ƚ' in the prompt
                     case _:
                         idx = active_scope.data['cursor']
                         s = active_scope.data['prompt']
@@ -119,7 +127,7 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
             case TYPE.ScopeMode.VISUAL:
 
                 if key == ord('q'):
-                    exit_roto = True
+                    keyboard_state.quit = True  # the quit banner asks first (UI.quit_banner)
 
                 if key == KEY_CTRL_LEFT or key == CTRL_H:
                     keyboard_state.jumpLeft = True
@@ -139,7 +147,7 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                     # ctrl-c is not a copy key: curses runs in cbreak mode, so the terminal turns
                     # ctrl-c into SIGINT and getch never sees it (it closes the app).
                     # To use it as copy, catch SIGINT (signal.signal) and set yank there, or switch
-                    # to curses.raw() and match key 3; then the app has to be closed with 'q' only.
+                    # to curses.raw() and match key 3; then the app has to be closed with q or ctrl-q.
                     keyboard_state.yank = True
                 elif key == ord('0') or key == curses.KEY_HOME:
                     keyboard_state.home = True
@@ -155,6 +163,8 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
                     keyboard_state.search = True
                 elif key == ord('F'):  # the figlet font of the menus, on or off
                     CONF.FIGLET = not CONF.FIGLET
+                elif key == ord('?'):  # the banner with all the keys (UI.help_banner)
+                    keyboard_state.help = True
 
     return exit_roto
 

@@ -30,6 +30,7 @@ from clvm_tools.binutils import assemble, disassemble
 from clvm.EvalError import EvalError
 
 import src.UIgraph as UIgraph
+import src.COLORStiller as COLORS
 import src.KEYBOARDtiller as KEYBOARD
 import src.ELEMENTStiller as ELEMENTS
 import src.TEXTtiller as TEXT
@@ -251,10 +252,11 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
         menu_items = [
             ('full node', screen_full_node, ScopeActions.activate_scope, None),
             ('cacheDB', screen_cache_db, ScopeActions.activate_scope, None),
+            ('trading', screen_trading, ScopeActions.activate_scope, None),
             ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
             ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
-            ('block colors test', screen_block_colors_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
+            ('colors', screen_colors, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
         ]
         print("indiddiie")
         if DEBUGGING:
@@ -1695,8 +1697,7 @@ def factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState: 
         siblings = list(activeScope.parent_scope.sub_scopes) if activeScope.parent_scope is not None else []
         title = (f"{siblings.index(activeScope.name)} - {activeScope.name}" if activeScope.name in siblings
                  else activeScope.name)
-    C_mid_gray = UIgraph.addCustomColor((140, 141, 137), screenState.cursesColors)  # between gray and dark_gray
-    P_title = UIgraph.addCustomColorTuple((C_mid_gray, screenState.colors['background']), screenState.cursesColors)
+    P_title = screenState.colorPairs['menu_title']
 
     # new menu
     menu_select_def(test_win, activeScope, list(activeScope.sub_scopes.keys()),
@@ -1915,12 +1916,13 @@ def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNode
     else:
         menu_items = [
             ('blocks', screen_blocks, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
-            ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
             ('mempool', screen_mempool, ScopeActions.activate_scope, None),
             ('search puzzles and addresses', screen_full_node_search, ScopeActions.activate_scope, None),
-            ('address_watchlist', screen_address_watchlist, ScopeActions.activate_scope, None),
+            ('watchlist', screen_address_watchlist, ScopeActions.activate_scope, None),
             ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
+            ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
             ('log heat map', screen_log_heatmap, ScopeActions.activate_scope, None),
+            ('live log', screen_live_log, ScopeActions.activate_scope, None),
         ]
 
     active_scope: Scope = screenState.activeScope
@@ -4614,12 +4616,41 @@ def go_to_block(scope_go_to: Scope, main_scope: Scope, block_band_scope: Scope, 
         ScopeActions.select_next_scope(scope_go_to, screenState)
 
 
+# EXPLORING: UI tests (internal/ui-tests.md)
+BLOCK_COLORS_KEY = 'c'  # pressed BLOCK_COLORS_PRESSES times in the blocks view: the block colors screen
+BLOCK_COLORS_PRESSES = 3
+BLOCK_COLORS_WITHIN = 1.5  # seconds between the first and the last press
+
+
+def open_block_colors(main_scope: Scope, screenState: ScreenState, keyboardState: KeyboardState) -> bool:
+    """c three times in the blocks view (not while typing in a prompt) opens the block colors
+    screen, the palettes of the band. It is in no menu. True when it opened"""
+    pressed = keyboardState.keys.count(BLOCK_COLORS_KEY)  # a fast typist sends them in one frame
+    if not pressed or screenState.activeScope.mode == TYPES.ScopeMode.INSERT:
+        return False
+    now = time.time()
+    presses = [t for t in main_scope.data.get('block_colors_presses', []) if now - t < BLOCK_COLORS_WITHIN]
+    presses += [now] * pressed
+    main_scope.data['block_colors_presses'] = presses
+    if len(presses) < BLOCK_COLORS_PRESSES:
+        return False
+    main_scope.data['block_colors_presses'] = []
+    new_scope = Scope(f"{main_scope.name}_block_colors", screen_block_colors_test, screenState)
+    new_scope.parent_scope = screenState.activeScope
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return True
+
+
 def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
 
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update()
+
+    if open_block_colors(main_scope, screenState, keyboardState):
+        return
 
     # load blockchain database
     ## TODO: move it on startup
@@ -5550,8 +5581,6 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
     tab_selected = main_scope.cursor_x % len(coin_tabs)
     tab_key, tab_action = coin_tabs[tab_selected]
 
-    C_add = screenState.colors["azure_up"]
-    C_remove = screenState.colors["white"]
     C_gray = screenState.colors["gray"]
     legend = ['action', 'puzzle', 'amount', 'asset id', 'created by', 'ephemeral', 'hint',
               'coin id', 'parent coin info', 'puzzle hash']
@@ -5569,7 +5598,6 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                       r['coin_id'], r['parent'], r['puzzle_hash']])
         coin_keys.append(r['coin_id'])
         row_colors = [None] * len(legend)
-        row_colors[0] = C_add if r['action'] == 'add' else C_remove
         if not r['puzzle']:
             row_colors[1] = C_gray
         colors.append(row_colors)
@@ -5769,8 +5797,32 @@ def fresh_table_colors(rows: list):
     return [[None] * len(row) for row in rows]
 
 
+def view_entered(data: dict, key: str = 'drawn_at') -> bool:
+    """True in the first frame a view is drawn after it was not (opened, or back from a screen
+    opened from it): data is the view's main_scope.data"""
+    now = time.time()
+    previous = data.get(key)
+    data[key] = now
+    return previous is None or now - previous > 1.0
+
+
 def scopeAction_nothing(scope: Scope, screenState: ScreenState, *args):
     return scope
+
+
+def scopeAction_search_to_table(tab_name: str):
+    """enter in a search prompt: the focus goes to the table below it, on its selected row (↑↓
+    move through the results); back to the screen when the table has no rows. The screen keeps
+    the row count in main_scope.data[f"{tab_name}_rows"]"""
+    def to_table(scope: Scope, screenState: ScreenState, *args):
+        main = scope.parent_scope
+        tab = screenState.scopes.get(f"{main.id}_{tab_name}")
+        if tab is None or tab.name not in main.sub_scopes or not main.data.get(f"{tab_name}_rows"):
+            return ScopeActions.exit_scope(scope, screenState)
+        main.select_sub_scope(tab)
+        screenState.activeScope = tab
+        return tab
+    return to_table
 
 
 def list_tab_scope(screenState: ScreenState, main_scope: Scope, tab_name: str, scope_activation_func):
@@ -5841,7 +5893,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     pos += UIgraph.Point(0,2)
 
     legend = list(MEMPOOL_TX_LEGEND)
-    C_validated = screenState.colors["light_azure"]
+    C_validated = screenState.colors["white"]  # just validated: white, then the usual green
 
     def validated_color(tx):
         if tx.validated_at is None:
@@ -6008,51 +6060,251 @@ def screen_candle_test(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                trades, quote='XCH', base='CAT', top_left=tabs_end + 2)
 
 
-# TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): ramps for the fullness of a transaction block on the band. The first color
-# is the empty block and the block without transactions, the last one the full block
-BLOCK_FULLNESS_STEPS = 6  # 0%, 20%, ... 100%: few colors, curses has about 240 free
-BLOCK_FULLNESS_PALETTES = [
-    ('now', [(100, 200, 100), (47, 165, 67)]),  # today's two colors: mini_block, chia_green
-    ('light mint', [(175, 235, 180), (47, 165, 67)]),
-    ('white to chia', [(232, 245, 232), (47, 165, 67)]),
-    ('pale to deep', [(200, 240, 205), (24, 128, 54)]),
-    ('dull to vivid', [(150, 172, 158), (47, 165, 67)]),  # the fuller, the more saturated
-    ('sea to chia', [(150, 220, 215), (47, 165, 67)]),
-    ('lime to forest', [(215, 240, 140), (90, 200, 80), (30, 120, 60)]),
-    ('mint to gold', [(175, 235, 180), (47, 165, 67), (255, 190, 0)]),  # full blocks stand out
-]
-BLOCK_FULLNESS_SAMPLE = [None, 0, None, 0.08, 0.2, None, 0.35, 0.5, None, 0.65, 0.8, 1.0]  # None: no transactions
+COLORS_VIEW_TABS = ['palette', 'elements', 'data']
 
 
-def block_fullness_step(cost: int, steps: int = BLOCK_FULLNESS_STEPS) -> int:
-    """Step of the ramp for a block cost: 0 only for an empty block, so a block with a few
-    transactions does not look like an empty one"""
-    fullness = min(max(cost or 0, 0) / BLOCK_MAX_COST, 1)
-    if fullness == 0:
-        return 0
-    return max(1, round(fullness * (steps - 1)))
-
-
-def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): the color of a transaction block by its fullness, one tab a
-    palette (BLOCK_FULLNESS_PALETTES): the steps, a made up band, the last blocks of the chain and
-    all the palettes side by side"""
+def screen_colors(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """DEBUG (EXPLORING: UI tests, internal/ui-tests.md): every color in use (docs/ui-rules.md rule 15),
+    one tab a group: the palette with the role of each color, the elements drawn with it (text,
+    table, buttons, text field, banner, selection frame) and the data colors (graph bars, block
+    band, VDF chains, heat maps). Nothing in it can be selected: ←→ change the tab"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update()
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'block colors test')
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'colors')
     P_text = screenState.colorPairs["body"]
     P_white = screenState.colorPairs["down"]
-    tab = main_scope.cursor_x % len(BLOCK_FULLNESS_PALETTES)
+    tab = main_scope.cursor_x % len(COLORS_VIEW_TABS)
+    pairs = main_scope.data.setdefault('pairs', {})
+    screenState.footer_text += "| tab=←→ "
+    width = main_win_size.x - 2
+    bottom = main_win_size.y - 2  # the footer line stays free
+
+    def pair(rgb):
+        return ELEMENTS.heatmap_pair_fg(screenState, pairs, rgb)
+
+    def swatch(p, rgb, w=4):
+        ELEMENTS.create_text(win, p, '█' * w, pair(rgb))
+
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 3)
+    if tab == 0:
+        colors_view_palette(win, screenState, pos, width, bottom, swatch)
+    elif tab == 1:
+        colors_view_elements(win, screenState, keyboardState, main_scope, pos, width, bottom)
+    else:
+        colors_view_data(win, screenState, pos, width, bottom, swatch, pair)
+    titles = [f" {name} " for name in COLORS_VIEW_TABS]
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, width)
+
+
+def colors_view_palette(win, screenState, pos, width, bottom, swatch):
+    """The colors of COLORS.RGB: a swatch, the name, the value and the role (from the comment of
+    COLORStiller: the table there is the one place of the roles)"""
+    P_text = screenState.colorPairs["body"]
+    P_gray = screenState.colorPairs["menu_title"]
+    roles = colors_roles()
+    names = list(COLORS.RGB)
+    rows = bottom - pos.y
+    columns = 1 if len(names) <= rows else 2
+    column_w = width // columns
+    per_column = -(-len(names) // columns)
+    for i, name in enumerate(names):
+        p = pos + UIgraph.Point((i // per_column) * column_w, i % per_column)
+        if p.y >= bottom:
+            continue
+        rgb = COLORS.RGB[name]
+        swatch(p, rgb)
+        text = f"{name:<18}{'%d,%d,%d' % rgb:<12}"
+        put_text(win, p + UIgraph.Point(5, 0), fit_text(text, column_w - 6), P_text)
+        if column_w - 6 > len(text):
+            put_text(win, p + UIgraph.Point(5 + len(text), 0),
+                     fit_text(roles.get(name, ''), column_w - 6 - len(text)), P_gray)
+
+
+def colors_roles() -> dict:
+    """The role of each color of COLORS.RGB: the comment on its line in COLORStiller"""
+    roles = {}
+    try:
+        with open(COLORS.__file__) as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("'") and '#' in line:
+                    roles[line.split("'")[1]] = line.split('#', 1)[1].strip()
+    except OSError:
+        pass
+    return roles
+
+
+def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width, bottom):
+    """The elements with their colors: text, a table, buttons, a text field, a banner. They hang
+    from a scope of their own, out of main_scope: the arrows never reach them"""
+    P_text = screenState.colorPairs["body"]
+    C = screenState.colors
+    showcase_name = f"{main_scope.id}_colors_showcase"
+    if showcase_name not in screenState.scopes:
+        showcase = Scope(showcase_name, main_scope.screen, screenState)
+        showcase.parent_scope = main_scope
+    showcase = screenState.scopes[showcase_name]
+
+    # text, on the left
+    texts = [("text", "body"), ("not available", None), ("error", "error"), ("warning", None),
+             ("second warning", None), ("highlight for a moment", "down"), ("title of a sub menu", "menu_title")]
+    extra = {"not available": C["gray"], "warning": C["yellow_bee"], "second warning": C["orange_ee"]}
+    p = UIgraph.Point(pos.x, pos.y)
+    for text, pair_name in texts:
+        if pair_name is None:
+            P = UIgraph.addCustomColorTuple((extra[text], C["background"]), screenState.cursesColors)
+        else:
+            P = screenState.colorPairs[pair_name]
+        put_text(win, p, text, P)
+        p += UIgraph.Point(0, 1)
+    put_text(win, p, " white on red ", screenState.colorPairs["error_white"])
+    put_text(win, p + UIgraph.Point(15, 0), " title ", screenState.colorPairs["xch"])
+    put_text(win, p + UIgraph.Point(23, 0), " tab title ", screenState.colorPairs["title"])
+    p += UIgraph.Point(0, 2)
+    put_text(win, p, " selected row of the active table ", screenState.colorPairs["tab_select"])
+    p += UIgraph.Point(0, 1)
+
+    # on the right of the text: buttons, a text field, a banner
+    right = UIgraph.Point(pos.x + 38, pos.y)
+    y = right.y
+    buttons = [('delete', C["red"], C["white"]), ('ok', C["chia_green"], C["white"]),
+               ('quit', C["orange_ee"], C["background"]), ('cancel', C["yellow_bee"], C["background"])]
+    x = right.x
+    button_scopes = []
+    for name, C_button, C_label in buttons:
+        if x + len(name) + 8 > pos.x + width or y + 3 > bottom:
+            break
+        button_scopes.append(ELEMENTS.create_button(win, screenState, showcase, name, UIgraph.Point(x, y),
+                                                    custom_scope_function=scopeAction_nothing,
+                                                    button_type='execution', C_background=C["background"],
+                                                    C_text=C_label, C_button=C_button, C_selection=C["gray"]))
+        x += len(name) + 9
+    if len(button_scopes) > 2:
+        showcase.sub_scope_selected = button_scopes[2]  # the white selection line on quit
+    y += 4
+    put_text(win, UIgraph.Point(right.x, y), "deletes: red, cancel green / loses nothing: orange, cancel yellow",
+             screenState.colorPairs["menu_title"])
+
+    # a text field with its selection frame (rule 9): ▀ under it, ▌ on its right
+    y += 2
+    if y + 2 <= bottom:
+        label = "filter: "
+        field_w = min(24, width - 38 - len(label) - 2)
+        P_frame = screenState.colorPairs["win_selected"]
+        put_text(win, UIgraph.Point(right.x, y), label, P_text)
+        put_text(win, UIgraph.Point(right.x + len(label), y), fit_text("text", field_w).ljust(field_w),
+                 screenState.colorPairs["text_field"])
+        put_text(win, UIgraph.Point(right.x + len(label) + field_w, y), '▌', P_frame)
+        put_text(win, UIgraph.Point(right.x, y + 1), '▀' * (len(label) + field_w) + '▘', P_frame)
+
+    # a banner, beside the text field when there is room, else under it
+    if width >= 100:
+        banner = UIgraph.Point(right.x + 38, y - 1)
+    else:
+        banner = UIgraph.Point(right.x, y + 3)
+    banner_w = min(30, pos.x + width - banner.x)
+    lines = ['', ' banner: white on tab_softer', '']
+    for n, line in enumerate(lines):
+        if banner.y + n < bottom:
+            put_text(win, banner + UIgraph.Point(0, n), line.ljust(banner_w), screenState.colorPairs["copy_banner"],
+                     bold=(n == 1))
+
+    # a table under them all: alternating rows, a gray row, a yellow row (its selected row shows
+    # only while it is active: it is the label above)
+    p = UIgraph.Point(pos.x, max(p.y, banner.y + len(lines)) + 2)
+    table_w = width
+    rows = [['row 1', 'light', '1.00'], ['row 2', 'dark', '2.00'], ['row 3', 'light', '3.00'],
+            ['row 4', 'not available', '4.00'], ['row 5', 'warning', '5.00'], ['row 6', 'dark', '6.00']]
+    colors = fresh_table_colors(rows)
+    colors[3] = [C["gray"]] * 3
+    colors[4] = [C["yellow_bee"]] * 3
+    tab_name = f"{showcase.id}_colors_table"
+    room = max(bottom - p.y, 0)
+    if room >= 5:
+        ELEMENTS.create_tab(win, screenState, showcase, tab_name, rows, [r[0] for r in rows], colors,
+                                        False, p, UIgraph.Point(table_w, min(room, len(rows) + 4)), keyboardState,
+                                        scopeAction_nothing, True, False, ['name', 'kind', 'value'],
+                                        column_widths=[8, 14, None])
+
+
+def colors_view_data(win, screenState, pos, width, bottom, swatch, pair):
+    """The data colors: the graph bars, the block band, the VDF chains, the heat maps"""
+    P_white = screenState.colorPairs["down"]
+    C = screenState.colors
+    p = UIgraph.Point(pos.x, pos.y)
+
+    def row(title, items):
+        """title, then for each (label, rgb) a swatch and its label, 3 rows"""
+        nonlocal p
+        if p.y + 2 > bottom:
+            return
+        put_text(win, p, title, P_white, True)
+        x = p.x
+        for label, rgb in items:
+            w = max(len(label), 4)
+            if x + w > pos.x + width:
+                break
+            swatch(UIgraph.Point(x, p.y + 1), rgb, w)
+            put_text(win, UIgraph.Point(x, p.y + 2), label, screenState.colorPairs["menu_title"])
+            x += w + 2
+        p += UIgraph.Point(0, 3)
+
+    rgb = COLORS.RGB
+    # graph bars, as the candles and the price graphs draw them: on the right when there is room
+    bars = UIgraph.Point(pos.x + width - 22, pos.y) if width >= 100 else p
+    if bars.y + 6 <= bottom:
+        put_text(win, bars, "graph bars: up, down", P_white, True)
+        heights = [3, 4, 2, 5, 3, 4, 1, 3]
+        for i, h in enumerate(heights):
+            P = screenState.colorPairs["up" if i % 3 != 2 else "down"]
+            for k in range(h):
+                put_text(win, UIgraph.Point(bars.x + i * 2, bars.y + 6 - k), '█', P)
+        if bars is p:
+            p += UIgraph.Point(0, 8)
+
+    ramp = HEAT.make_ramp(dict(ELEMENTS.BLOCK_FULLNESS_PALETTES)[ELEMENTS.block_band_palette()],
+                          ELEMENTS.BLOCK_FULLNESS_STEPS)
+    row(f"block band: {ELEMENTS.block_band_palette()}, no tx then empty to full",
+        [('no tx', ramp[0])] + [(f"{i * 100 // (len(ramp) - 1)}%", c) for i, c in enumerate(ramp)])
+    mempool_ramp = HEAT.make_ramp(COLORS.MEMPOOL_FULLNESS, ELEMENTS.BLOCK_FULLNESS_STEPS)
+    row("block band: mempool blocks, empty to full",
+        [(f"{i * 100 // (len(mempool_ramp) - 1)}%", c) for i, c in enumerate(mempool_ramp)])
+    row("block band: node status", [('synced', rgb['chia_green']), ('syncing', rgb['orange_ee']),
+                                    ('not synced', rgb['red'])])
+    row("VDF chains", [('cc', rgb['azure_up']), ('icc', rgb['light_azure']), ('rc', rgb['azure_up']),
+                       ('overflow', rgb['yellow_bee']), ('dim', rgb['dark_gray']),
+                       ('long slot', rgb['orange_btc'])])
+    row("heat maps: reorg forks", [('none', COLORS.HEAT_ZERO)] + [('', c) for c in REORG_FORK_RAMP])
+    row("heat maps: reorg depth", [('none', COLORS.HEAT_ZERO)] + [('', c) for c in REORG_DEPTH_RAMP]
+        + [('4+', COLORS.HEAT_OVER)])
+    row("heat maps: harvester", [('', c) for c in HARVEST_STYLE.ramp] + [('more', COLORS.HEAT_OVER)])
+    row("heat maps: log lines", [('none', COLORS.HEAT_ZERO)] + [('', c) for c in COUNT_RAMP])
+
+
+def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """EXPLORING: UI tests (internal/ui-tests.md): the color of a transaction block by its fullness, one tab a
+    palette (ELEMENTS.BLOCK_FULLNESS_PALETTES): the steps, a made up band, the last blocks of the chain and
+    all the palettes side by side. A button sets the palette of the block band, after a confirmation"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'block colors')
+    P_text = screenState.colorPairs["body"]
+    P_white = screenState.colorPairs["down"]
+    tab = main_scope.cursor_x % len(ELEMENTS.BLOCK_FULLNESS_PALETTES)
     pairs = main_scope.data.setdefault('fullness_pairs', {})
     ramps = main_scope.data.setdefault('fullness_ramps', {})
     screenState.footer_text += "| palette=←→ "
 
     def ramp_of(idx):
         if idx not in ramps:
-            ramps[idx] = HEAT.make_ramp(BLOCK_FULLNESS_PALETTES[idx][1], BLOCK_FULLNESS_STEPS)
+            ramps[idx] = HEAT.make_ramp(ELEMENTS.BLOCK_FULLNESS_PALETTES[idx][1], ELEMENTS.BLOCK_FULLNESS_STEPS)
         return ramps[idx]
 
     def pair(color):
@@ -6065,15 +6317,36 @@ def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: 
         return p.x + w <= width and p.y + h <= bottom
 
     ramp = ramp_of(tab)
-    put_text(win, UIgraph.Point(1 + len('block colors test') + 4 + 2, 2),
-             f"{len(BLOCK_FULLNESS_PALETTES)} palettes, {BLOCK_FULLNESS_STEPS} steps", P_text, True)
+    tab_name = ELEMENTS.BLOCK_FULLNESS_PALETTES[tab][0]
+    in_use = ELEMENTS.block_band_palette()
+    put_text(win, UIgraph.Point(1 + len('block colors') + 4 + 2, 2),
+             f"{len(ELEMENTS.BLOCK_FULLNESS_PALETTES)} palettes, {ELEMENTS.BLOCK_FULLNESS_STEPS} steps"
+             f" | on the band: {in_use}", P_text, True)
+
+    # the palette of the tab on the band, after a confirmation (the banner is drawn at the end)
+    data = main_scope.data
+    if tab_name == in_use:
+        put_text(win, pos + UIgraph.Point(0, 1), "this palette is on the band", P_text, True)
+    else:
+        use_button = ELEMENTS.create_button(win, screenState, main_scope, 'use this palette', pos,
+                                            custom_scope_function=ScopeActions.press_enter,
+                                            button_type='execution')
+        if use_button.data.get('pressed_enter'):
+            use_button.data['pressed_enter'] = False
+            data['palette_to_use'] = tab_name
+            banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'palette_banner')
+            banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+            screenState.activeScope = banner_scope
+        if data.get('palette_message'):
+            put_text(win, pos + UIgraph.Point(24, 1), fit_text(data['palette_message'], width - 24), P_text)
+    pos += UIgraph.Point(0, 4)
 
     pos_tabs = pos
     pos += UIgraph.Point(0, 3)
 
     # the steps: the block without transactions, then empty to full
     p = UIgraph.Point(pos.x, pos.y)
-    labels = ['no tx'] + [f"{i * 100 // (BLOCK_FULLNESS_STEPS - 1)}%" for i in range(BLOCK_FULLNESS_STEPS)]
+    labels = ['no tx'] + [f"{i * 100 // (ELEMENTS.BLOCK_FULLNESS_STEPS - 1)}%" for i in range(ELEMENTS.BLOCK_FULLNESS_STEPS)]
     colors = [ramp[0]] + list(ramp)
     for label, color in zip(labels, colors):
         if not fits(p, 7, 2):
@@ -6105,7 +6378,7 @@ def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: 
             else:
                 if x + rec.x > width:
                     break
-                color = ramp[block_fullness_step(cost)]
+                color = ramp[ELEMENTS.block_fullness_step(cost)]
                 ELEMENTS.create_text(win, UIgraph.Point(x, p.y), label, pair(color), True)
                 ELEMENTS.draw_rect(win, UIgraph.Point(x, p.y + 1), rec, pair(color))
                 ELEMENTS.create_text(win, UIgraph.Point(x, p.y + 4), f"cost: {UTILS.human_int(cost)}", pair(color), True, inv_color=True)
@@ -6124,12 +6397,12 @@ def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: 
             real.append((f"{b.height:_}", b.cost if b.is_transaction_block else None))
     if real:
         pos = draw_band(pos, real, 'last blocks')
-    sample = [(f"{100 + i:_}", None if f is None else int(f * BLOCK_MAX_COST)) for i, f in enumerate(BLOCK_FULLNESS_SAMPLE)]
+    sample = [(f"{100 + i:_}", None if f is None else int(f * BLOCK_MAX_COST)) for i, f in enumerate(ELEMENTS.BLOCK_FULLNESS_SAMPLE)]
     pos = draw_band(pos, sample, 'made up')
 
     # all the palettes, one row each, the selected one in white
     if fits(pos, 40, 2):
-        for idx, (name, _) in enumerate(BLOCK_FULLNESS_PALETTES):
+        for idx, (name, _) in enumerate(ELEMENTS.BLOCK_FULLNESS_PALETTES):
             if not fits(pos, 40):
                 break
             put_text(win, pos, f"{name:<16}", P_white if idx == tab else P_text, idx == tab)
@@ -6137,10 +6410,23 @@ def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: 
             for i, color in enumerate(ramp_of(idx)):
                 ELEMENTS.create_text(win, UIgraph.Point(x, pos.y), '███', pair(color))
                 x += 4 if i == 0 else 3  # a gap after the first: it is also the block without transactions
+            if name == in_use and fits(UIgraph.Point(x + 1, pos.y), 11):
+                put_text(win, UIgraph.Point(x + 1, pos.y), "on the band", P_text)
             pos += UIgraph.Point(0, 1)
 
-    titles = [f" {name.upper()} " for name, _ in BLOCK_FULLNESS_PALETTES]
+    titles = [f" {name.upper()} " for name, _ in ELEMENTS.BLOCK_FULLNESS_PALETTES]
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, width - pos_tabs.x)
+
+    to_use = data.get('palette_to_use')
+    lines = [f"Use the palette {to_use} for the block band?",
+             f"The blocks are drawn in it from now on, in place of {in_use}.",
+             f"The choice is saved in {CONF.SETTINGS_FILE}."]
+    if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'palette_banner', lines, 'use it'):
+        try:
+            ELEMENTS.set_block_band_palette(to_use)
+            data['palette_message'] = f"the band uses {to_use}"
+        except OSError as e:
+            data['palette_message'] = f"not saved: {e}"
 
 
 def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -6180,17 +6466,219 @@ def volume_text(value) -> str:
     return f"{value:,.0f}" if value >= 100 else f"{value:,.2f}" if value >= 1 else CANDLE.format_price(value, 2)
 
 
+TRADING_PAIR_RELOAD = 60  # s between reads of the distinct pairs and their known CAT names
+
+
+def trading_asset_label(asset: str, cats: dict) -> str:
+    """The ticker and name of a traded asset, or its short id when it has no known name"""
+    if asset == PRICE.XCH:
+        return 'XCH'
+    cat = cats.get(asset) or {}
+    ticker, name = (cat.get('ticker') or '').strip(), (cat.get('name') or '').strip()
+    label = ticker or name or asset[:8]
+    if ticker and name and ticker.casefold() != name.casefold():
+        label = f"{ticker} · {name}"
+    return label
+
+
+TRADING_LEGEND = ['pair', 'names', 'trades', 'last trade', 'ids', 'asset ids']
+TRADING_WIDTHS = [16, 14, 13, 10, 8, None]  # at 80 columns (the asset ids are for the copy)
+TRADING_WIDTHS_WIDE = [24, 40, 13, 10, 17, None]  # from TRADING_WIDE_FROM columns
+TRADING_WIDE_FROM = 166
+
+
+def trading_widths(width: int) -> list:
+    """The column widths of the pair table at this screen width, from the 80 columns ones to the
+    wide ones"""
+    t = min(max((width - 80) / (TRADING_WIDE_FROM - 80), 0), 1)
+    return [None if a is None else round(a + (b - a) * t) for a, b in zip(TRADING_WIDTHS, TRADING_WIDTHS_WIDE)]
+
+
+def trading_ticker(asset: str, cats: dict) -> str:
+    """The ticker of a traded asset (its name, its short id when it has none)"""
+    if asset == PRICE.XCH:
+        return 'XCH'
+    cat = cats.get(asset) or {}
+    return (cat.get('ticker') or '').strip() or (cat.get('name') or '').strip() or asset[:8]
+
+
+def trading_pair_options(pairs: list, cats: dict, stats: dict = None) -> list:
+    """Prompt-dropdown options, the most traded pairs first: searchable ticker, name, source
+    aliases and asset ids; the row is the columns of the dropdown: the pair, the names, the trades,
+    the last trade and the short ids (only of the assets with a ticker: the others already show
+    their id in the pair)"""
+    stats = stats or {}
+    options = []
+    for base, quote in pairs:
+        search_text = []
+        names, ids = [], []
+        for asset in (base, quote):
+            search_text.extend((asset, f"0x{asset}"))
+            cat = cats.get(asset) or {}
+            search_text.extend((cat.get('ticker') or '', cat.get('name') or ''))
+            search_text.extend(text or '' for pair in cat.get('sources', {}).values() for text in pair)
+            if asset == PRICE.XCH:
+                continue
+            ticker = trading_ticker(asset, cats)
+            name = (cat.get('name') or '').strip()
+            if quote != PRICE.XCH:
+                names.append(name or ticker)  # a CAT/CAT pair: a name on each side
+            elif name and name.casefold() != ticker.casefold():
+                names.append(name)
+            if ticker != asset[:8]:
+                ids.append(asset[:8])
+        count, last = stats.get((base, quote), (None, None))
+        row = [f"{trading_ticker(base, cats)} / {trading_ticker(quote, cats)}",
+               ' / '.join(names),
+               f"{count:,} trades" if count is not None else '',
+               ago_text(last) if last else '',
+               ' '.join(ids)]
+        options.append((' '.join(search_text), row, (base, quote), count or 0))
+    options.sort(key=lambda option: (-option[3], option[1][0].casefold(), option[2]))
+    return [option[:3] for option in options]
+
+
+def scopeAction_open_trading_pair(scope: Scope, screenState: ScreenState, pair: tuple = None):
+    """Enter on a pair in the trading table opens its candle graph"""
+    if pair is None:
+        return scope
+    info = scope.parent_scope.data.get('trading_pair_info', {}).get(pair)
+    if info is None:
+        return scope
+    base, quote = pair
+    new_scope = Scope(f"trading_pair_{base}_{quote}", screen_trading_pair, screenState)
+    new_scope.parent_scope = scope
+    new_scope.data.update(base=base, quote=quote, base_label=info['base_label'],
+                          quote_label=info['quote_label'])
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The existing CAT/XCH and CAT/CAT pairs: search the pair list, then open its candle graph"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    data = main_scope.data
+
+    # opening the view checks for new CAT names (CATNAME.UPDATER); new ones: the pairs read again
+    if view_entered(data):
+        CATNAME.UPDATER.start()
+    names_changed = data.get('names_generation') != CATNAME.UPDATER.generation
+    if not data.get('pairs_loading') and (names_changed or time.time() - data.get('pairs_time', 0) > TRADING_PAIR_RELOAD):
+        data['pairs_loading'] = True
+        data['names_generation'] = CATNAME.UPDATER.generation
+
+        def load_pairs():
+            try:
+                stats = PRICE.load_pair_stats()
+                cats = CATNAME.load_cat_names()
+                with screenState.lock:
+                    data.update(trading_pairs=sorted(stats), trading_stats=stats, trading_cats=cats,
+                                pairs_error=None)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"TRADING pairs load error: {e}")
+                with screenState.lock:
+                    data['pairs_error'] = str(e)
+                UTILS.logging_traceback("TRADING PAIRS")
+            finally:
+                with screenState.lock:
+                    data['pairs_time'] = time.time()
+                    data['pairs_loading'] = False
+
+        thread = threading.Thread(target=load_pairs, daemon=True, name='trading pairs')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    with screenState.lock:
+        pairs = list(data.get('trading_pairs', []))
+        cats = dict(data.get('trading_cats', {}))
+        stats = data.get('trading_stats', {})
+        loading = data.get('pairs_loading', False)
+        error = data.get('pairs_error')
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'trading')
+    P_text = screenState.colorPairs["body"]
+    status = (f"{len(pairs):,} pairs" if pairs else "reading pairs..." if loading
+              else "pair list unavailable" if error else "no pairs found")
+    if CATNAME.UPDATER.job:
+        status += f" | names: {CATNAME.UPDATER.job}"
+    title_end = 1 + len('trading') + 4 + 2
+    if title_end + len(status) <= main_win_size.x - 2:
+        put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
+    else:
+        put_text(win, pos, status, P_text, True)
+        pos += UIgraph.Point(0, 1)
+    if error:
+        put_text(win, pos, fit_text(f"pairs not read: {error}", main_win_size.x - 3),
+                 screenState.colorPairs["error"], True)
+        pos += UIgraph.Point(0, 1)
+    pos += UIgraph.Point(0, 1)
+
+    # built again only when the pairs or the names change (2,000+ pairs, every frame is too much)
+    loaded = (id(data.get('trading_pairs')), id(data.get('trading_cats')))
+    if data.get('trading_options_of') != loaded:
+        data['trading_options_of'] = loaded
+        data['trading_options'] = trading_pair_options(pairs, cats, stats)
+        data['trading_pair_info'] = {
+            key: {'base_label': trading_asset_label(key[0], cats), 'quote_label': trading_asset_label(key[1], cats)}
+            for _, _, key in data['trading_options']
+        }
+    options = data['trading_options']
+
+    # the search: the table follows the text while it is typed (like known CATs)
+    prompt_length = min(60, main_win_size.x - 4)
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'trading_search', pos,
+                                          "filter: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table('trading_pairs'),
+                                          search=True)
+    search = search_scope.data.get('prompt', '')
+    found = ELEMENTS.filter_prompt_dropdown_options(options, search)
+    data['trading_pairs_rows'] = len(found)
+    put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), f"{len(found):,} found", P_text)
+    if screenState.activeScope is search_scope and found:
+        screenState.footer_text += "| results=enter "
+    pos += UIgraph.Point(0, 3)
+
+    if not found:
+        empty = "reading pairs..." if loading and not pairs else ("no trade pairs" if not pairs else "no pair found")
+        put_text(win, pos + UIgraph.Point(0, 1), empty, P_text)
+        return
+    # the whole asset ids at the end, for the copy banner (ui-rules, 14)
+    rows = [list(row) + [' '.join(a for a in key if a != PRICE.XCH)] for _, row, key in found]
+    keys = [key for _, _, key in found]
+
+    tab_name = 'trading_pairs'
+    full_name = f"{main_scope.id}_{tab_name}"
+    if full_name in screenState.scopes:
+        # the columns are sized on the rows: again when the search changes them
+        tab_scope = screenState.scopes[full_name]
+        if tab_scope.data.get('rows_search') != search:
+            tab_scope.data['rows_search'] = search
+            tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            tab_scope.cursor = 0
+        if screenState.activeScope is tab_scope:
+            screenState.footer_text += "| candle graph=enter "
+    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, fresh_table_colors(rows), False, pos,
+                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                        keyboardState, scopeAction_open_trading_pair, False, False, list(TRADING_LEGEND),
+                        column_widths=trading_widths(main_win_size.x), no_cache=True)
+
+
 def known_cat_rows(cats: dict, search: str, prices: dict = None):
     """The rows of the known CATs that match the search (in the ticker, the names of both
     sources, the asset id), sorted by ticker, with the last price in XCH and the XCH traded in
     the last 24 h (PRICE.cat_prices). Returns (rows, keys, checked flags)"""
     prices = prices or {}
-    search = search.strip().casefold().removeprefix('0x')
+    groups = ELEMENTS.parse_filter(search)  # and, or, not, exact text (ELEMENTS.FILTER_HELP)
     found = []
     for asset_id, c in cats.items():
-        if search:
-            texts = [asset_id] + [t or '' for pair in c['sources'].values() for t in pair]
-            if not any(search in t.casefold() for t in texts):
+        if groups:
+            texts = [asset_id, f"0x{asset_id}"] + [t or '' for pair in c['sources'].values() for t in pair]
+            if not ELEMENTS.filter_match(groups, texts):
                 continue
         found.append((asset_id, c))
     found.sort(key=lambda item: ((item[1]['ticker'] or '~').casefold(), item[0]))
@@ -6228,33 +6716,13 @@ def screen_known_cats(stdscr, keyboardState, screenState, fullNodeState: FullNod
     P_text = screenState.colorPairs["body"]
     data = main_scope.data
 
-    # the names: read from the wallet DB, the sources asked again in a thread when they are old
-    if 'cats' not in data:
+    # the names: from the names DB, read again when the updater saved new ones; opening the view
+    # checks for an update (CATNAME.UPDATER: the sources are asked when the names are old)
+    if view_entered(data):
+        CATNAME.UPDATER.start()
+    if data.get('cats_generation') != CATNAME.UPDATER.generation or 'cats' not in data:
+        data['cats_generation'] = CATNAME.UPDATER.generation
         data['cats'] = CATNAME.load_cat_names()
-        data['cats_job'] = None
-        data['cats_errors'] = {}
-
-        def refresh():
-            try:
-                errors = CATNAME.refresh(progress=lambda source: data.update(cats_job=f"asking {source}..."))
-                cats = CATNAME.load_cat_names()
-                with screenState.lock:
-                    data['cats'] = cats
-                    data['cats_errors'] = errors
-            except Exception as e:
-                with screenState.lock:
-                    data['cats_errors'] = {'names': str(e)}
-                UTILS.logging_traceback("KNOWN CATS")
-            finally:
-                with screenState.lock:
-                    data['cats_job'] = None
-
-        data['cats_job'] = "reading the names..."
-        thread = threading.Thread(target=refresh, daemon=True)
-        thread.start()
-        thread.setName("CAT names")
-        with screenState.lock:
-            screenState.running_threads.append(thread)
 
     # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
     if not data.get('prices_loading') and time.time() - data.get('prices_time', 0) > PRICES_RELOAD:
@@ -6274,10 +6742,9 @@ def screen_known_cats(stdscr, keyboardState, screenState, fullNodeState: FullNod
         with screenState.lock:
             screenState.running_threads.append(prices_thread)
 
-    with screenState.lock:
-        cats = data['cats']
-        job = data['cats_job']
-        errors = dict(data['cats_errors'])
+    cats = data['cats']
+    job = CATNAME.UPDATER.job
+    errors = dict(CATNAME.UPDATER.errors)
 
     # status on the title row: the counts, what is running
     by_source = {}
@@ -6302,10 +6769,14 @@ def screen_known_cats(stdscr, keyboardState, screenState, fullNodeState: FullNod
     # the search: the table follows the text while it is typed
     prompt_length = min(60, main_win_size.x - 4)
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'cat_search', pos,
-                                          "search: ", prompt_length, P_text, True, False,
-                                          custom_scope_function=ScopeActions.exit_scope, search=True)
+                                          "filter: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table('known_cats'),
+                                          search=True)
     search = search_scope.data.get('prompt', '')
     rows, keys, checked = known_cat_rows(cats, search, data.get('prices'))
+    data['known_cats_rows'] = len(rows)
+    if screenState.activeScope is search_scope and rows:
+        screenState.footer_text += "| results=enter "
     put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), f"{len(rows):,} found", P_text)
     pos += UIgraph.Point(0, 3)
 
@@ -6486,7 +6957,7 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
         if t.quote_amount < PRICE.MIN_PRICE_XCH:  # dust: no part in the prices
             colors[k] = [screenState.colors["gray"]] * len(CAT_TRADES_LEGEND)
         elif t.off_scale:  # in the candle's prices only while it is selected (CANDLE.mark_off_scale)
-            colors[k] = [screenState.colors["orange_ee"]] * len(CAT_TRADES_LEGEND)
+            colors[k] = [screenState.colors["orange_ee"]] * len(CAT_TRADES_LEGEND)  # the second warning, as the graph
     tab_name = 'cat_trades'
     full_name = f"{main_scope.id}_{tab_name}"
     if full_name in screenState.scopes:
@@ -6501,6 +6972,77 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
     ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
                         UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, scopeAction_nothing,
                         False, False, legend, column_widths=list(CAT_TRADES_WIDTHS), no_cache=True)
+
+
+def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState,
+                        figlet=False):
+    """The candle graph for the selected CAT/XCH or CAT/CAT pair"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    data = main_scope.data
+    base, quote = data['base'], data['quote']
+    base_label, quote_label = data['base_label'], data['quote_label']
+    min_quote = PRICE.MIN_PRICE_XCH if quote == PRICE.XCH else 0.0
+
+    if not data.get('trades_loading') and time.time() - data.get('trades_time', 0) > CAT_PRICE_RELOAD:
+        data['trades_loading'] = True
+
+        def load():
+            try:
+                trades = PRICE.load_trades(base, quote)
+                CANDLE.mark_off_scale(trades, min_quote)
+                with screenState.lock:
+                    data.update(trades=trades, trades_error=None)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"TRADING pair load error: {e}")
+                with screenState.lock:
+                    data['trades_error'] = str(e)
+                UTILS.logging_traceback("TRADING PAIR")
+            finally:
+                with screenState.lock:
+                    data['trades_time'] = time.time()
+                    data['trades_loading'] = False
+
+        thread = threading.Thread(target=load, daemon=True, name='trading pair')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    with screenState.lock:
+        trades = list(data.get('trades', []))
+        loading = data.get('trades_loading', False)
+        error = data.get('trades_error')
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'trading')
+    P_text = screenState.colorPairs["body"]
+    pair_name = f"{base_label} / {quote_label}"
+    last = next((trade for trade in reversed(trades) if trade.quote_amount >= min_quote), None)
+    status = pair_name
+    if trades:
+        status += f" | {len(trades):,} trades"
+    if last:
+        status += f" | last {CANDLE.format_price(last.price)} {quote_label} per {base_label}"
+    elif loading:
+        status += " | reading trades..."
+    elif error:
+        status += f" | {error}"
+
+    title_end = 1 + len('trading') + 4 + 2
+    if title_end + len(status) <= main_win_size.x - 2:
+        put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
+    else:
+        put_text(win, pos, fit_text(status, main_win_size.x - 3),
+                 screenState.colorPairs["error"] if error and not trades else P_text, True)
+        pos += UIgraph.Point(0, 1)
+    pos += UIgraph.Point(0, 1)
+
+    graph_pos = pos + UIgraph.Point(0, 3)
+    graph_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - graph_pos.y - 2, 5))
+    CANDLE.create_candle_graph(win, screenState, keyboardState, main_scope, "trading_candles",
+                               graph_pos, graph_size, trades, quote=quote_label, base=base_label,
+                               min_quote=min_quote)
 
 
 def chain_scanners_tabs() -> list:
@@ -8746,23 +9288,23 @@ REORG_SCALE = '6h'  # column scale when a heat map opens: a month of forks in ~1
 REORG_TABLE_LEGEND = ['time', 'ago', 'fork at height', 'depth', 'orphaned blocks', 'orphaned tip']
 REORG_TABLE_WIDTHS = [None, None, None, None, None, 70]
 
-REORG_FORK_RAMP = HEAT.ramp_from_seed((230, 120, 50), 7, (0, 10, 45))
+REORG_FORK_RAMP = HEAT.ramp_from_seed(COLORS.HEAT_FORK_SEED, 7, COLORS.RGB['background'])
 REORG_FORK_STYLE = HEAT.HeatmapStyle(
     REORG_FORK_RAMP,
-    zero=(20, 30, 65),
+    zero=COLORS.HEAT_ZERO,
     count_name='forks',
-    names=[((20, 30, 65), 'no fork'), (REORG_FORK_RAMP[len(REORG_FORK_RAMP) // 2], '½ busiest'),
+    names=[(COLORS.HEAT_ZERO, 'no fork'), (REORG_FORK_RAMP[len(REORG_FORK_RAMP) // 2], '½ busiest'),
            (REORG_FORK_RAMP[-1], 'busiest {max}')])
 # depth 1 is the common fork, so the colors are on a fixed scale: 3 blocks and more is deep
-REORG_DEPTH_RAMP = HEAT.make_ramp([(70, 130, 200), (240, 170, 40), (235, 75, 45)], 7)
+REORG_DEPTH_RAMP = HEAT.make_ramp(COLORS.HEAT_DEPTH_STOPS, 7)
 REORG_DEPTH_STYLE = HEAT.HeatmapStyle(
     REORG_DEPTH_RAMP,
     fixed_max=3,
-    zero=(20, 30, 65),
-    over=(245, 245, 238),
+    zero=COLORS.HEAT_ZERO,
+    over=COLORS.HEAT_OVER,
     count_name='deepest depth',
-    names=[((20, 30, 65), 'no fork'), (REORG_DEPTH_RAMP[2], 'depth 1'),
-           (REORG_DEPTH_RAMP[-1], 'depth 3'), ((245, 245, 238), '4+')])
+    names=[(COLORS.HEAT_ZERO, 'no fork'), (REORG_DEPTH_RAMP[2], 'depth 1'),
+           (REORG_DEPTH_RAMP[-1], 'depth 3'), (COLORS.HEAT_OVER, '4+')])
 
 
 def human_age_days(seconds: float) -> str:
@@ -9005,14 +9547,14 @@ LOG_LINES_MAX = 5000  # most log lines shown for each filter of a selection
 # the harvester checks its plots once for each signage point, every 9.375 s; the colors are the
 # ones of chiaharvestgraph: red none, orange too few, yellow as expected, white more
 HARVEST_STYLE = HEAT.HeatmapStyle(
-    HEAT.make_ramp([(224, 50, 44), (240, 140, 26), (242, 211, 60)], 7),
-    expected_rate=1 / 9.375, over=(245, 245, 238))
-COUNT_RAMP = HEAT.ramp_from_seed((80, 150, 210), 7, (0, 10, 45))
+    HEAT.make_ramp(COLORS.HEAT_HARVEST_STOPS, 7),
+    expected_rate=1 / 9.375, over=COLORS.HEAT_OVER)
+COUNT_RAMP = HEAT.ramp_from_seed(COLORS.HEAT_COUNT_SEED, 7, COLORS.RGB['background'])
 
 
 def count_style(count_name: str):
     """A heat map style that counts lines, named count_name (e.g. 'no warnings' on the legend)"""
-    return HEAT.HeatmapStyle(COUNT_RAMP, zero=(20, 30, 65), count_name=count_name)
+    return HEAT.HeatmapStyle(COUNT_RAMP, zero=COLORS.HEAT_ZERO, count_name=count_name)
 
 # (tab name, regex of the lines that are events, style, column scale when the tab opens)
 LOG_HEATMAP_FILTERS = [
@@ -9305,3 +9847,164 @@ def screen_log_lines(stdscr, keyboardState, screenState, fullNodeState: FullNode
         else:
             ELEMENTS.create_text(win, underline_pos, ' ' * (len(text) + 2), P_used, True)
         pos += UIgraph.Point(len(text) + 2, 0)
+
+
+LIVE_LOG_LEGEND = ['time', 'service', 'level', 'message']
+LIVE_LOG_WIDTHS = [12, 11, 8]  # the message takes the rest
+LIVE_LOG_FILTER_COLUMNS = ['all'] + LIVE_LOG_LEGEND  # where the filter looks
+
+
+def live_log_filter(lines: list, query: str, column: str) -> list:
+    """The indexes of the lines that match the filter text (and, or, not, exact text:
+    ELEMENTS.FILTER_HELP) in the column, or in the whole line for 'all'"""
+    groups = ELEMENTS.parse_filter(query)
+    if not groups:
+        return list(range(len(lines)))
+    col = LIVE_LOG_LEGEND.index(column) if column in LIVE_LOG_LEGEND else None
+    return [i for i, row in enumerate(lines)
+            if ELEMENTS.filter_match(groups, ' '.join(str(v) for v in row) if col is None else str(row[col]))]
+
+
+def live_log_color(screenState: ScreenState, level: str):
+    """errors in red, warnings in yellow, the other lines in the table color"""
+    if level in ('ERROR', 'CRITICAL'):
+        return screenState.colors["red"]
+    if level == 'WARNING':
+        return screenState.colors["yellow_bee"]
+    return None
+
+
+def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The current chia log as it is written, like `tail -F` (CHIALOG.LIVE_LOG). The table follows
+    the new lines while the screen is active; enter goes into it and stops it, to scroll and copy,
+    esc follows again. At the top a filter: the column it looks in (all, time, service, level,
+    message) and the filter prompt; the table follows the text, enter in the prompt goes into it"""
+
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update_2d()  # the column and the filter on a row, the table under them (rule 4)
+    data = main_scope.data
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
+
+    C_background = screenState.colors["background"]
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    P_title = screenState.colorPairs["xch"]
+
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, 'live log', P_title, C_background,
+                                      3, True, inv_color=False)
+    pos += UIgraph.Point(0, 3)
+
+    tail = CHIALOG.LIVE_LOG
+    tail.want()
+    lines, count = tail.snapshot()
+
+    # the filter: the prompt, on the text row of the button after it, the column it looks in (a
+    # drop-down, drawn again at the end: its open list goes over the table)
+    column_width = max(len(c) for c in LIVE_LOG_FILTER_COLUMNS)
+    column_button = len('column') + 2 + column_width + 7  # with its selection line
+    prompt_length = max(min(50, main_win_size.x - pos.x - len("filter: ") - 3 - column_button - 14), 10)
+    filter_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'live_log_filter',
+                                          pos + UIgraph.Point(0, 1), "filter: ", prompt_length,
+                                          P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table('live_log'),
+                                          search=True)
+    query = filter_scope.data.get('prompt', '')
+    pos_column = pos + UIgraph.Point(len("filter: ") + prompt_length + 3, 0)
+    draw_column = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'column',
+                                                                list(LIVE_LOG_FILTER_COLUMNS), pos_column,
+                                                                only_init, value_width=column_width)
+    column_scope = draw_column(True)
+    column = LIVE_LOG_FILTER_COLUMNS[column_scope.cursor % len(LIVE_LOG_FILTER_COLUMNS)]
+    pos += UIgraph.Point(0, 4)
+
+    # the scope of the table: enter on the screen goes into it, esc comes back here
+    tab_name = "live_log"
+    scope_name = f"{main_scope.id}_{tab_name}"
+    if scope_name not in screenState.scopes:
+        tab_scope = Scope(scope_name, main_scope.screen, screenState)
+        tab_scope.parent_scope = main_scope
+        tab_scope.main_scope = main_scope
+        tab_scope.exec = ScopeActions.activate_scope
+        tab_scope.exec_own = scopeAction_nothing
+        main_scope.sub_scopes[scope_name] = tab_scope
+        tab_scope.visible = True
+    tab_scope = screenState.scopes[scope_name]
+
+    # paused while the table is active: it keeps the lines it had when it was entered
+    paused = screenState.activeScope is tab_scope
+    if paused:
+        if 'paused' not in data:
+            data['paused'] = (lines, count)
+            tab_scope.cursor = max(len(live_log_filter(lines, query, column)) - 1, 0)
+        lines, paused_count = data['paused']
+
+    text = fit_text(f"{tail.path} | {len(lines):,} lines", main_win_size.x - 2)
+    put_text(win, pos, text, P_text)
+    pos += UIgraph.Point(0, 1)
+    if tail.error:
+        put_text(win, pos, fit_text(tail.error, main_win_size.x - 2), P_error, bold=True)
+    elif paused:
+        new = count - paused_count
+        put_text(win, pos, f"stopped | {new:,} new lines" if new else "stopped", P_text, bold=True)
+    else:
+        put_text(win, pos, "following", P_text)
+    pos += UIgraph.Point(0, 2)
+
+    if paused:
+        screenState.footer_text += "| follow=esc "
+    elif screenState.activeScope is main_scope and main_scope.sub_scope_selected is tab_scope:
+        screenState.footer_text += "| stop and scroll=enter "
+
+    rows_key = (query, column)
+    if 'rows' not in data or data['rows_of'] is not lines or data.get('rows_key') != rows_key:
+        if data.get('rows_key') != rows_key:  # other rows: the table starts again from the top
+            tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            tab_scope.data['idx_first_element'] = 0
+        data['rows_of'] = lines
+        data['rows_key'] = rows_key
+        shown = live_log_filter(lines, query, column)
+        data['rows'] = [list(lines[i]) for i in shown]
+        data['colors'] = [[live_log_color(screenState, lines[i][2])] * len(lines[i]) for i in shown]
+    if not paused:
+        data.pop('paused', None)
+        tab_scope.cursor = max(len(data['rows']) - 1, 0)  # the last line, so the table shows the end
+    data['live_log_rows'] = len(data['rows'])
+    if query.strip():
+        put_text(win, pos_column + UIgraph.Point(column_button + 2, 1), f"{len(data['rows']):,} found", P_text)
+    if screenState.activeScope is filter_scope and data['rows']:
+        screenState.footer_text += "| results=enter "
+    # the message takes the rest of the table (create_tab: width - 3), less a separator of 3 after
+    # each column and 3 more before the first; wider, create_tab drops it
+    table_width = main_win_size.x - 3
+    widths = LIVE_LOG_WIDTHS + [max(table_width - sum(LIVE_LOG_WIDTHS) - 3 * (len(LIVE_LOG_LEGEND) + 1), 10)]
+    tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
+    ELEMENTS.create_tab(win,
+                        screenState,
+                        main_scope,
+                        tab_name,
+                        data['rows'],
+                        None,
+                        data['colors'],
+                        False,
+                        pos,
+                        tab_size,
+                        keyboardState,
+                        scopeAction_nothing,
+                        True,
+                        False,
+                        list(LIVE_LOG_LEGEND),
+                        widths,
+                        prepped_scope=tab_scope)
+    draw_column(False)  # last: its open list goes over the table
+    if not data.get('opened'):  # it opens on the table (the second row): enter stops it, as before
+        data['opened'] = True
+        main_scope.cursor = 1

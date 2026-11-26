@@ -1,4 +1,7 @@
 import os
+import re
+import sys
+import termios
 import traceback
 import curses
 import time
@@ -29,6 +32,7 @@ import src.TYPEStiller as TYPES
 import src.UTILStiller as UTILS
 import src.SCANtiller as SCAN
 import src.PRICEtiller as PRICE
+import src.CATNAMEStiller as CATNAME
 import src.CHIALOGtiller as CHIALOG
 
 import src.DEBUGtiller as DEBUGtiller
@@ -40,6 +44,110 @@ DEBUG_OBJ = DEBUGtiller.DEBUG_OBJ
 # set the esc delay to 25 milliseconds
 # by default curses use one seconds
 os.environ.setdefault('ESCDELAY', '25')
+
+QUIT_BANNER = 'quit_banner'
+
+
+def flow_control_off():
+    """The terminal turns ctrl-q and ctrl-s into flow control (IXON): off, so ctrl-q reaches roto
+    (the quit key, KEYBOARD.CTRL_Q). curses puts the terminal back as it was at the end"""
+    try:
+        fd = sys.stdin.fileno()
+        attrs = termios.tcgetattr(fd)
+        attrs[0] &= ~termios.IXON
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    except (termios.error, ValueError, OSError):
+        pass
+
+
+def quit_banner_open(screenState: ScreenState) -> bool:
+    """The quit banner, or one of its buttons, has the keys"""
+    if screenState.quit_from is None:
+        return False
+    banner = ELEMENTS.confirm_banner_scope(screenState, screenState.quit_from, QUIT_BANNER)
+    active = screenState.activeScope
+    return active is banner or active.parent_scope is banner
+
+
+# the footer (docs/ui-rules.md rule 3): one line, the keys of the screen first, then the keys of
+# every screen; what does not fit is cut, with ▶ at the end. ? opens a banner with all the keys
+FOOTER_GENERAL = ['move=←↑↓→', 'open=enter', 'back=esc', 'quit=q ctrl-q', 'help=?']
+HELP_GENERAL = [('←↑↓→ hjkl', 'move'), ('ctrl-← ctrl-→', 'jump'), ('enter', 'open, confirm'),
+                ('esc', 'back'), ('q ctrl-q', 'quit (asks)'), ('y', 'copy'), ('p ctrl-v', 'paste'),
+                ('/ ctrl-f', 'filter prompt'), ('0 home', 'start, the peak'), ('pgup pgdn', 'page'),
+                ('F', 'big menu font'), ('?', 'this list')]
+HELP_FILTER = [('a b', 'and'), ('a | b', 'or'), ('-a', 'not'), ('"a b"', 'exact text')]
+
+def footer_items(text: str) -> list:
+    """The keys of a footer text ("| a=b | c=d"), one item each. Only a | after a space splits:
+    or=| (the filter help) stays one key"""
+    return [item.strip() for item in re.split(r'(?:^|\s)\|(?=\s|$)', text) if item.strip()]
+
+
+def footer_line(screen_text: str, width: int) -> str:
+    """The footer: the keys of the screen, then the general ones, cut at the width with ▶"""
+    line = ''.join(f"| {item} " for item in footer_items(screen_text) + FOOTER_GENERAL)
+    if len(line) > width - 1:
+        line = line[:width - 2] + '▶'
+    return line
+
+
+def help_banner(stdscr, screenState: ScreenState):
+    """The banner of ?: the keys of the screen (its footer), the keys of every screen and, with a
+    filter prompt, how to write a filter. Any key closes it"""
+    pairs = []
+    filter_help = ELEMENTS.FILTER_HELP.strip(' |')
+    has_filter = False
+    for item in screenState.footer_keys:
+        if item == filter_help:
+            has_filter = True
+            continue
+        action, _, key = item.partition('=')
+        pairs.append((key or action, action if key else ''))
+        has_filter = has_filter or action == 'filter'
+    sections = [("this screen", pairs)]
+    if has_filter:
+        sections.append(("filter", HELP_FILTER))
+    sections.append(("every screen", HELP_GENERAL))
+
+    def column(parts):
+        """The lines of some sections: (text, bold)"""
+        key_w = max([len(k) for _, items in parts for k, _ in items] + [0]) + 3
+        out = []
+        for title, items in parts:
+            if items:
+                out.append((title, True))
+                out += [(f"  {k:<{key_w}}{a}", False) for k, a in items]
+                out.append(('', False))
+        return out[:-1] if out else out
+
+    height, width = stdscr.getmaxyx()
+    columns = [column(sections)]
+    if len(columns[0]) + 2 > height - 4:  # too tall: the general keys in a second column
+        columns = [column(sections[:-1]), column(sections[-1:])]
+    widths = [max([len(text) for text, _ in c] + [0]) for c in columns]
+    w = min(sum(widths) + 4 * (len(columns) - 1) + 8, width - 2)
+    h = min(max(len(c) for c in columns) + 3, height - 2)
+    win = stdscr.subwin(h, w, (height - h) // 2, (width - w) // 2)
+    P = screenState.colorPairs["copy_banner"]
+    for y in range(h - 1):
+        ELEMENTS.create_text(win, UIgraph.Point(0, y), ' ' * w, P)
+    ELEMENTS.create_text(win, UIgraph.Point(4, 0), 'keys', P, True)
+    x = 4
+    for c, cw in zip(columns, widths):
+        for y, (text, bold) in enumerate(c[:h - 3]):
+            ELEMENTS.create_text(win, UIgraph.Point(x, y + 2), text[:max(w - x - 2, 0)], P, bold)
+        x += cw + 4
+
+
+def quit_banner_lines(screenState: ScreenState) -> list:
+    """The question, and the work that stops with roto (the threads of the screens)"""
+    with screenState.lock:
+        running = sorted({t.name for t in screenState.running_threads if t.is_alive()})
+    lines = ["Quit rototiller?"]
+    if running:
+        lines.append(f"still running, it stops: {', '.join(running)}")
+    return lines
 
 
 def interFace(stdscr):
@@ -53,6 +161,7 @@ def interFace(stdscr):
         stdscr.refresh()
         # Enable mouse events
         curses.mousemask(curses.ALL_MOUSE_EVENTS)
+        flow_control_off()
 
 
         ### wallets states ###
@@ -208,6 +317,7 @@ def interFace(stdscr):
             print("price scanner failed to start")
             print(e)
             traceback.print_exc()
+        CATNAME.UPDATER.start()  # the CAT names: downloaded when missing, asked again when old
 
         screenState = ScreenState()
         screenState.daemon_socket_dispatcher = daemon_dispatcher
@@ -254,7 +364,35 @@ def interFace(stdscr):
             # keyboard input processing
             activeScope: Scope = screenState.activeScope
             keyboardState = KeyboardState()
-            key = KEYBOARD.processing(stdscr, screenState, keyboardState, activeScope)
+            KEYBOARD.processing(stdscr, screenState, keyboardState, activeScope)
+
+            # the keys banner: ? opens it, any key closes it (the key does nothing else)
+            if screenState.help_open:
+                if keyboardState.keys or keyboardState.enter or keyboardState.esc:
+                    screenState.help_open = False
+                keyboardState = KeyboardState()
+            elif keyboardState.help:
+                screenState.help_open = True
+                keyboardState = KeyboardState()
+
+            # the quit banner: ctrl-q (anywhere) or q (outside a text field) opens it; y or its
+            # quit button quits; n, esc or cancel close it
+            if screenState.quit_from is not None and not quit_banner_open(screenState):
+                screenState.quit_from = None
+            quit_from = screenState.quit_from
+            if quit_from is None and keyboardState.quit:
+                screenState.quit_from = quit_from = activeScope
+                banner_scope = ELEMENTS.confirm_banner_scope(screenState, quit_from, QUIT_BANNER)
+                banner_scope.cursor_x = 1  # cancel is selected when it opens
+                screenState.activeScope = banner_scope
+                keyboardState = KeyboardState()  # the key only opens the banner
+            elif quit_from is not None:
+                if keyboardState.yank:  # y
+                    break
+                if 'n' in keyboardState.keys:
+                    screenState.activeScope = quit_from
+                    screenState.quit_from = quit_from = None
+                    keyboardState = KeyboardState()
 
             stdscr.erase()
 
@@ -281,6 +419,8 @@ def interFace(stdscr):
                 screenState.screen_resized = True
             windowDim = f"width={width}; height={height}"
             # the 32 and 16 can
+            if quit_from is not None and (width < 80 or height < 24 or not node_status):
+                break  # no screen under the banner (too small, no node): nothing to keep
             if width < 80 or height < 24:
                 if width < 32 or height < 4:
                     print("The window terminal is too small")
@@ -356,10 +496,12 @@ def interFace(stdscr):
                 screenState.headerLines = nLinesHeader
 
 
-                # helper footer
-                footerText = f"Movement: ←↑↓→ or vim | confirm=enter back=esc q=quit {screenState.footer_text}"
+                # helper footer: one line (footer_line), the keys of the last frame's screen
+                if not screenState.help_open:  # open, the footer is its own: keep the screen's keys
+                    screenState.footer_keys = footer_items(screenState.footer_text)
+                footerText = footer_line(screenState.footer_text, width)
                 screenState.footer_text = ""
-                nLines = int(len(footerText) / width + 1)
+                nLines = 1
                 footer = stdscr.subwin(nLines, width, height-nLines, 0)
                 P_footer = screenState.colorPairs["footer"]
                 P_footer = P_header
@@ -430,14 +572,32 @@ def interFace(stdscr):
 
 
                 # screen selection
-                activeScope.screen(stdscr, keyboardState,
-                                   screenState, fullNodeState)
+                if quit_from is not None:
+                    # under the quit banner: the screen as it was, without the keys
+                    banner_scope = screenState.activeScope
+                    screenState.activeScope = quit_from
+                    quit_from.screen(stdscr, KeyboardState(), screenState, fullNodeState)
+                    screenState.activeScope = banner_scope
+                    screenState.footer_text = "| quit=y cancel=n "
+                else:
+                    activeScope.screen(stdscr, keyboardState,
+                                       screenState, fullNodeState)
                 # the banners the elements of the screen asked for (the copy banner of a table,
                 # y): on top of the screen. A screen can run them itself, e.g. before a part it
                 # draws over its tables; then the list is empty here
                 for _, action in screenState.pending_action:
                     action()
                 screenState.pending_action = []
+                # the colors of a banner (ui-rules, 5 and 15): quitting loses nothing, so not red;
+                # the two warnings, dark text: quit orange, cancel yellow, neither looks the right choice
+                if screenState.help_open and quit_from is None:
+                    help_banner(stdscr, screenState)
+                    screenState.footer_text = "| close=any key "
+                if quit_from is not None and ELEMENTS.create_confirm_banner(
+                        stdscr, screenState, quit_from, QUIT_BANNER, quit_banner_lines(screenState), 'quit',
+                        fit=True, C_confirm=screenState.colors['orange_ee'], C_cancel=screenState.colors['yellow_bee'],
+                        C_button_text=screenState.colors['background']):
+                    break
 
                 # keyboard execution
                 activeScope.keyboard_exec(screenState, keyboardState, activeScope)

@@ -5,6 +5,7 @@ CAT a source). A name is checked when the two agree on the ticker. Another sourc
 name system) is one more fetcher in SOURCES: the screens read only load_cat_names.
 """
 import sqlite3
+import threading
 import time
 import unicodedata
 
@@ -94,6 +95,50 @@ def refresh(db_path=None, force=False, progress=None) -> dict:
     finally:
         conn.close()
     return errors
+
+
+class Updater:
+    """The names brought up to date in the background, one update at a time: at the start of roto
+    and when a view with names opens (start). It downloads them when the DB has none, asks the
+    sources again after REFRESH_AFTER (refresh). The views read job (what runs, None when nothing),
+    errors (source -> text of the last update) and generation (+1 when an update saved names: read
+    them again)"""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.thread = None
+        self.job = None
+        self.errors = {}
+        self.generation = 0
+
+    def start(self, force=False) -> bool:
+        """Start an update in a thread, unless one is running. True when it started"""
+        with self._lock:
+            if self.thread is not None and self.thread.is_alive():
+                return False
+            self.job = "checking the names..."
+            self.thread = threading.Thread(target=self._run, args=(force,), daemon=True, name="CAT names")
+            self.thread.start()
+            return True
+
+    def _run(self, force):
+        asked = []
+
+        def progress(source):
+            asked.append(source)
+            self.job = f"asking {source}..."
+        try:
+            self.errors = refresh(force=force, progress=progress)
+        except Exception as e:
+            self.errors = {'names': str(e)}
+            logging(debug_logger, "DEBUG", f"CAT names update failed: {e}")
+        finally:
+            if len(asked) > len(self.errors):  # a source answered: new names in the DB
+                self.generation += 1
+            self.job = None
+
+
+UPDATER = Updater()
 
 
 def same_text(a, b) -> bool:

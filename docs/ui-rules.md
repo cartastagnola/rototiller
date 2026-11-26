@@ -45,6 +45,11 @@ screenState.footer_text += "| delete address=d "
 - add it only while the shortcut works (e.g. only when the table is the active scope);
 - the footer is rebuilt every frame, so add the text every frame.
 
+The footer is one line: the keys of the screen first, then the keys of every screen
+(`move`, `open`, `back`, `quit`, `help`), cut with `▶` at the edge (`UI.footer_line`). `?`
+opens a banner with them all: the screen's, the general ones, and how to write a filter when
+the screen has a filter prompt (`UI.help_banner`). A screen never needs a second footer line.
+
 Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`).
 
 ## 4. Focus and navigation
@@ -61,11 +66,24 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`).
   visible rows and stop at the ends; 0 or home go to the first row (`create_tab`). Home comes
   from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
 - A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
-  screen, and the footer says `| search=/` while the focus is elsewhere
+  screen, and the footer says `| search=/` while the focus is elsewhere (named after the
+  prompt's label: `| filter=/` for a `filter:` prompt)
   (`create_prompt(..., search=True)`). One search prompt per screen.
+- A search prompt over a table filters it while the text is typed, and its label is `filter:`;
+  enter in the prompt goes to
+  the table, on its selected row, so ↑↓ move through the results
+  (`custom_scope_function=scopeAction_search_to_table(tab_name)`, the screen keeps the row count
+  in `main_scope.data[f"{tab_name}_rows"]`); without rows it goes back to the screen.
+- Every `filter:` prompt reads the same text (`ELEMENTS.parse_filter`, `filter_match`), case
+  insensitive: words separated by spaces must all be there (and); `|` splits the text in groups
+  and one group is enough (or); `-word` must not be there (not), in its group; `"some words"` is
+  one exact text, spaces included (an unclosed quote runs to the end). `warn | error -rpc` is
+  warn, or error without rpc. While the prompt is active the footer says how
+  (`ELEMENTS.FILTER_HELP`: `| and=space or=| not=-word exact="words"`).
 
 Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button),
-`screen_known_cats` (search prompt + table).
+`screen_known_cats` and `screen_trading` (search prompt + table), `screen_live_log` (a column
+drop-down and a filter prompt on one row, `update_2d`, + table).
 
 ## 5. Destructive actions ask for a confirmation
 
@@ -85,7 +103,12 @@ if ELEMENTS.create_confirm_banner(win, screenState, parent_scope, 'my_banner', l
   and what happens after (e.g. "it is not followed anymore");
 - `cancel` is selected when the banner opens, esc cancels too.
 
-Example: `screen_cache_db` (clear cache, delete address).
+A banner that asks before something that loses nothing (quit) is not red: its buttons are the
+two warnings, with dark text, so neither looks like the right choice: confirm `orange_ee`, cancel
+`yellow_bee` (rule 15). `create_confirm_banner(..., fit=True)` makes a banner
+as wide as its content and a quarter of it more on each side, with one row above and one under.
+
+Example: `screen_cache_db` (clear cache, delete address); the quit banner (`UI.interFace`).
 
 ## 6. Slow work runs in a thread
 
@@ -130,7 +153,17 @@ only while it is selected:
   (the keys go to it);
 - when it is not selected, nothing is drawn there (spaces), so only one element is framed.
 
-Example: `create_tab` (tables), `create_time_heatmap` (graphs).
+A search prompt with a dropdown (`create_prompt_dropdown`) opens the dropdown only when the
+search has text, right under the box of the text field (after the `search:` label), so its first
+column starts under the typed text. While it is open the text field is as long as the dropdown,
+and the prompt's selection line goes around both: down their right side, then under the
+dropdown and the label, on one row. Under the label, down to that line, the background is
+`tab_soft` on every row. The
+dropdown rows have the colors of a table: `tab_soft` and `tab_dark` alternating, the selected
+row `tab_select`.
+
+Example: `create_tab` (tables), `create_time_heatmap` (graphs). No screen uses the dropdown
+prompt now (`create_prompt_dropdown`, kept for later).
 
 In a graph, the selection is shown on these lines: the part of the bottom line under the
 selected columns is white, the row of column labels right above the grid is dark on white over
@@ -261,3 +294,41 @@ the row or all of it (`| copy=y` in the footer while the table is active).
   (`ELEMENTS.create_copy_banner`).
 
 Example: `screen_puzzles_compare_trees` (the fingerprints at the end), `screen_address_viewer`.
+
+## 15. Colors: only the palette, each color for its role
+
+The interface uses only these colors, each for the role it has here. Every color of rototiller
+is in `src/COLORStiller.py`, grouped by what it is for: the interface palette `COLORS.RGB` (each
+color with its role), the graphs (`CANDLE_*`, `GRAPH_*`), the block band
+(`BLOCK_FULLNESS_PALETTES`), the heat maps (`HEAT_*`) and the old UIgraph demo. No other module
+writes a color value: a screen asks for a color by name (`screenState.colors`,
+`screenState.colorPairs`, `COLORS.…`). A new color, or a
+color in a new role, is a decision of the user: ask first.
+
+| Role | Color (pair) |
+| --- | --- |
+| Screen background | `background` (0, 10, 45), the same as `tab_dark` |
+| Text | `chia_green` on the background (`body`) |
+| Table rows | `tab_soft` (light) and `tab_dark` (dark) alternating, green text |
+| Selected row of the active table | dark on green (`tab_select`) |
+| Title of a screen, selected tab, selected scale | white on green (`xch`) |
+| Tab titles, labels on a table background | white on `tab_soft` (`title`) |
+| Selection frame (rule 9) | `gray` (204, 205, 200: it reads as white) while selected, green while active |
+| Banners, buttons in them | white on `tab_softer` (`copy_banner`) |
+| Text field | green on `dark_green` (`text_field`); in a banner on `tab_even_softer` |
+| Panel of a button (rule 12) | `dark_green` |
+| Not available, not checked | `gray` text |
+| Error | `red` text (`error`), white on red (`error_white`) |
+| Warning | `yellow_bee` text |
+| Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
+| Highlight for a moment | `white` text (a mempool transaction just validated) |
+| Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
+| Graph bars | `azure_up` (up) and `white_down` (down) |
+| Title of a sub menu | `mid_gray` (`menu_title`) |
+
+Data colors are not interface colors: a heat map, the block band, the VDF chains have their
+own palette, used only there (in `COLORStiller` too).
+
+The **colors** screen (main menu) shows them all: the palette with each role, the elements
+(text, table, buttons, banner, text field, selection frame) and the data colors.
+

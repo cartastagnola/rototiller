@@ -397,6 +397,8 @@ class KeyboardState:
     pageDown: bool = False
     delete: bool = False
     search: bool = False  # / or ctrl-f: to the search prompt of the screen (create_prompt search=True)
+    quit: bool = False  # ctrl-q anywhere, q outside the text fields: the quit banner
+    help: bool = False  # ? outside the text fields: the banner with all the keys
 
 
 class FullNodeMeta:
@@ -589,6 +591,9 @@ class ScreenState:
         self.footer_message = ""
         self.footer_message_counter = 0
         self.pending_action = []
+        self.quit_from = None  # the scope active when the quit banner opened, None when it is closed
+        self.help_open = False  # the keys banner (?) is open
+        self.footer_keys = []  # the keys of the screen in the last footer, for the keys banner
         self.daemon_socket_dispatcher = None
         self.cache_updater = None  # WDB.CacheUpdater
         #self.session_search_list = []

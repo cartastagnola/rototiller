@@ -26,6 +26,7 @@ from typing import List, Optional
 import src.UIgraph as UIgraph
 import src.KEYBOARDtiller as KEYBOARD
 import src.HEATMAPtiller as HEAT
+import src.COLORStiller as COLORS
 from src.TYPEStiller import Scope, ScopeActions, ScreenState, KeyboardState
 
 # the time frames of the candles: (name, seconds)
@@ -33,10 +34,10 @@ TIME_FRAMES = [('1m', 60), ('5m', 300), ('15m', 900), ('1h', 3600), ('4h', 4 * 3
                ('1w', 7 * 86400)]
 WEEK_OFFSET = 3 * 86400  # 1970-01-01 is a Thursday: weeks start on Monday
 VOLUME_BLOCKS = ' ▁▂▃▄▅▆▇█'
-# the colors of the old candle test (UIgraph.menu): blue up, white down
-CANDLE_UP_RGB = (80, 150, 210)
-CANDLE_DOWN_RGB = (255, 255, 255)
-VOLUME_RGB = (140, 141, 137)  # mid gray, between gray and dark_gray
+# the colors of the candles and the volume: COLORStiller, graphs
+CANDLE_UP_RGB = COLORS.CANDLE_UP
+CANDLE_DOWN_RGB = COLORS.CANDLE_DOWN
+VOLUME_RGB = COLORS.CANDLE_VOLUME
 GRID_CHAR = '╌'  # the line at each price label
 # the background of the candles alternates two shades by time band, as the heat map: its graph
 # background (tab_soft) and the same color HEATMAP_AXIS_LIGHTNESS lighter in OKLab
