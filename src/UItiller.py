@@ -703,6 +703,8 @@ def interFace(stdscr):
         print(e)
         traceback.print_exc()
 
+    SERVICES.stop_splash()
+
 
 def curses_main_loop():
     # reduce the esc delay
@@ -719,4 +721,3 @@ def curses_main_loop():
 
     # start curses
     curses.wrapper(interFace)
-

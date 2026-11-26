@@ -1,14 +1,23 @@
 from __future__ import annotations
-import requests
-import time
+import atexit
+import hashlib
 import json
+import os
+import platform
+import requests
+import shutil
+import subprocess
+import time
 import csv
 import sqlite3
 import queue
 import traceback
 import asyncio
 import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import ssl
 import websockets
@@ -23,6 +32,300 @@ from src.CONFtiller import (
     logging, debug_logger, DB_WDB, SQL_TIMEOUT, BTC_FAKETAIL, XCH_FAKETAIL, XCH_MOJO,
     XCH_CUR, CAT_MOJO, USD_CUR)
 import src.TYPEStiller as TYPES
+
+
+SPLASH_RELEASE_API = "https://api.github.com/repos/dexie-space/splash/releases/latest"
+SPLASH_MAX_OFFER_BYTES = 120 * 1024
+
+
+def splash_release_asset(system=None, machine=None):
+    """Return the official Splash release asset name for this operating system and CPU."""
+    system = system or platform.system()
+    machine = (machine or platform.machine()).lower()
+    arch = {
+        "x86_64": "amd64",
+        "amd64": "amd64",
+        "aarch64": "arm64",
+        "arm64": "arm64",
+    }.get(machine)
+    if system == "Windows":
+        return f"splash-{arch}.exe" if arch == "amd64" else None
+    if system == "Darwin" and arch:
+        return f"splash-darwin-{arch}"
+    if system == "Linux" and arch:
+        return f"splash-linux-{arch}"
+    if system == "FreeBSD" and arch == "amd64":
+        return "splash-freebsd-amd64"
+    return None
+
+
+def splash_user_data_dir(system=None, environ=None, home=None):
+    """A per-user install location that never needs administrator privileges."""
+    system = system or platform.system()
+    environ = os.environ if environ is None else environ
+    home = Path(home or Path.home())
+    if system == "Windows":
+        base = Path(environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
+    elif system == "Darwin":
+        base = home / "Library" / "Application Support"
+    else:
+        base = Path(environ.get("XDG_DATA_HOME", home / ".local" / "share"))
+    return base / "rototiller" / "splash"
+
+
+class SplashManager:
+    """Install and supervise Splash, and receive its incoming-offer HTTP hook."""
+
+    def __init__(self, install_dir=None, db_path=None, config_dir=None):
+        self.install_dir = Path(install_dir or splash_user_data_dir())
+        self.db_path = Path(db_path or CONF.DB_SPLASH)
+        self.config_dir = Path(config_dir or CONF.DB_SPLASH_DATA)
+        self.binary_name = splash_release_asset()
+        self.process = None
+        self.server = None
+        self.server_thread = None
+        self.log_file = None
+        self.process_binary = None
+        self.lock = threading.RLock()
+
+    def managed_binary(self):
+        """Return Rototiller's private binary, never a system PATH installation."""
+        if not self.binary_name:
+            return None
+        managed = self.install_dir / self.binary_name
+        marker = self.install_dir / "version.txt"
+        return managed if managed.is_file() and marker.is_file() else None
+
+    def find_binary(self):
+        """Prefer a system PATH installation, then Rototiller's private install."""
+        system_binary = shutil.which("splash")
+        if system_binary:
+            return Path(system_binary)
+        return self.managed_binary()
+
+    def uninstall(self):
+        """Remove only Rototiller-managed executable files and metadata; keep user data."""
+        managed = self.managed_binary()
+        if managed is None:
+            raise RuntimeError("there is no Rototiller-managed Splash installation to remove")
+
+        with self.lock:
+            if (self.process is not None and self.process.poll() is None
+                    and self.process_binary == managed):
+                self.stop()
+
+            managed.unlink()
+            (self.install_dir / "version.txt").unlink(missing_ok=True)
+            (self.install_dir / f"{self.binary_name}.part").unlink(missing_ok=True)
+        return managed
+
+    @staticmethod
+    def version(binary):
+        result = subprocess.run(
+            [str(binary), "--version"], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        if result.returncode:
+            raise RuntimeError((result.stderr or result.stdout or "Splash could not start").strip())
+        return (result.stdout or result.stderr).strip()
+
+    def install(self):
+        """Download the latest official binary and verify its SHA-256 before installing."""
+        if not self.binary_name:
+            raise RuntimeError(f"Splash has no release binary for {platform.system()} / {platform.machine()}")
+
+        request = urllib.request.Request(
+            SPLASH_RELEASE_API, headers={"User-Agent": "rototiller-splash-integration"}
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            release = json.load(response)
+
+        assets = {asset["name"]: asset for asset in release.get("assets", [])}
+        asset = assets.get(self.binary_name)
+        if asset is None:
+            raise RuntimeError(f"Splash release {release.get('tag_name', 'latest')} has no {self.binary_name}")
+
+        self.install_dir.mkdir(parents=True, exist_ok=True)
+        download_path = self.install_dir / f"{self.binary_name}.part"
+        digest = hashlib.sha256()
+        request = urllib.request.Request(
+            asset["browser_download_url"], headers={"User-Agent": "rototiller-splash-integration"}
+        )
+        with urllib.request.urlopen(request, timeout=90) as response, download_path.open("wb") as output:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                output.write(chunk)
+
+        expected = asset.get("digest") or ""
+        if expected.startswith("sha256:"):
+            expected = expected.partition(":")[2].lower()
+        else:
+            checksum_asset = assets.get(f"{self.binary_name}.sha256")
+            if checksum_asset is None:
+                download_path.unlink(missing_ok=True)
+                raise RuntimeError("Splash release does not publish a SHA-256 checksum")
+            checksum_request = urllib.request.Request(
+                checksum_asset["browser_download_url"],
+                headers={"User-Agent": "rototiller-splash-integration"},
+            )
+            with urllib.request.urlopen(checksum_request, timeout=30) as response:
+                checksum_text = response.read(1024).decode("ascii", errors="replace")
+            expected = checksum_text.strip().split()[0].lower()
+
+        actual = digest.hexdigest()
+        if len(expected) != 64 or actual != expected:
+            download_path.unlink(missing_ok=True)
+            raise RuntimeError("Splash download failed SHA-256 verification")
+
+        if os.name != "nt":
+            download_path.chmod(0o755)
+        installed_path = self.install_dir / self.binary_name
+        os.replace(download_path, installed_path)
+        try:
+            version = self.version(installed_path)
+        except Exception:
+            installed_path.unlink(missing_ok=True)
+            raise
+        (self.install_dir / "version.txt").write_text(
+            f"{release.get('tag_name', 'unknown')}\n{version}\n", encoding="utf-8"
+        )
+        return installed_path
+
+    @staticmethod
+    def _offer_handler():
+        class OfferHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                if self.path != "/offers":
+                    self.send_error(404)
+                    return
+                try:
+                    content_length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    self.send_error(400, "invalid Content-Length")
+                    return
+                if content_length < 1 or content_length > SPLASH_MAX_OFFER_BYTES:
+                    self.send_error(413, "offer body too large or empty")
+                    return
+                try:
+                    payload = json.loads(self.rfile.read(content_length))
+                    offer = payload.get("offer") if isinstance(payload, dict) else None
+                    if not isinstance(offer, str) or not offer.strip():
+                        raise ValueError("missing offer")
+                    WDB.save_splash_offer(offer, self.server.db_path)
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError, sqlite3.Error):
+                    self.send_error(400, "invalid offer payload")
+                    return
+                except Exception:
+                    self.send_error(500, "could not store offer")
+                    return
+                self.send_response(204)
+                self.end_headers()
+
+            def log_message(self, _format, *_args):
+                return
+
+        return OfferHandler
+
+    def start(self):
+        """Start the localhost-only receiver and the managed Splash child process."""
+        with self.lock:
+            if self.process is not None and self.process.poll() is None:
+                return self.process.pid
+            binary = self.find_binary()
+            if binary is None:
+                raise RuntimeError("Splash is not installed; choose install Splash from the menu")
+
+            WDB.splash_connection(self.db_path).close()
+            self.config_dir.mkdir(parents=True, exist_ok=True)
+            self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._offer_handler())
+            self.server.daemon_threads = True
+            self.server.db_path = self.db_path
+            self.server_thread = threading.Thread(
+                target=self.server.serve_forever, name="Splash offer receiver", daemon=True
+            )
+            self.server_thread.start()
+            port = self.server.server_address[1]
+            log_path = self.config_dir / "splash.log"
+            try:
+                self.log_file = log_path.open("ab")
+                args = [
+                    str(binary),
+                    "--offer-hook", f"http://127.0.0.1:{port}/offers",
+                    "--identity-file", str(self.config_dir / "identity.json"),
+                ]
+                options = {
+                    "stdin": subprocess.DEVNULL,
+                    "stdout": self.log_file,
+                    "stderr": subprocess.STDOUT,
+                }
+                if os.name == "nt":
+                    options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                self.process = subprocess.Popen(args, **options)
+                self.process_binary = binary
+            except Exception:
+                self._stop_receiver()
+                if self.log_file is not None:
+                    self.log_file.close()
+                    self.log_file = None
+                self.process_binary = None
+                raise
+            time.sleep(0.1)
+            if self.process.poll() is not None:
+                return_code = self.process.returncode
+                self.stop()
+                raise RuntimeError(f"Splash exited during startup (status {return_code}); see {log_path}")
+            return self.process.pid
+
+    def _stop_receiver(self):
+        if self.server is not None:
+            self.server.shutdown()
+            self.server.server_close()
+            self.server = None
+        if self.server_thread is not None and self.server_thread.is_alive():
+            self.server_thread.join(timeout=2)
+        self.server_thread = None
+
+    def stop(self):
+        """Stop only the Splash process started by this Rototiller instance."""
+        with self.lock:
+            process = self.process
+            self.process = None
+            self.process_binary = None
+            if process is not None and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    try:
+                        process.kill()
+                        process.wait(timeout=5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
+            self._stop_receiver()
+            if self.log_file is not None:
+                self.log_file.close()
+                self.log_file = None
+
+    def is_running(self):
+        process = self.process
+        if process is not None and process.poll() is None:
+            return True
+        if process is not None:
+            self.stop()
+        return False
+
+
+SPLASH_MANAGER = SplashManager()
+
+
+def stop_splash():
+    SPLASH_MANAGER.stop()
+
+
+atexit.register(stop_splash)
 
 
 
@@ -1012,5 +1315,3 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
         logging(debug_logger, "DEBUG", "begin sleep")
         time.sleep(10)
         logging(debug_logger, "DEBUG", "end sleep")
-
-

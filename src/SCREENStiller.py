@@ -4,13 +4,14 @@ import sqlite3  # remove it
 from typing import List, Tuple, Dict, Union, Callable
 from types import SimpleNamespace
 import curses
-from datetime import datetime
+from datetime import datetime, timezone
 import threading
 import time
 import traceback
 import json
 import os
 import textwrap
+from pathlib import Path
 
 #from chia.rpc.full_node_rpc_client import FullNodeRpcClient
 #from chia.rpc.rpc_server import RpcServer
@@ -46,6 +47,7 @@ import src.PRICEtiller as PRICE
 import src.HEATMAPtiller as HEAT
 import src.CHIALOGtiller as CHIALOG
 import src.PLATFORMtiller as PLAT
+import src.SERVICEStiller as SERVICES
 from src.TYPEStiller import (
     FingerState, CoinPriceData, ScreenState, FullNodeState, Scope, KeyboardState,
     FullNodeState, ScreenState, ScopeActions)
@@ -254,6 +256,7 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             ('cacheDB', screen_cache_db, ScopeActions.activate_scope, None),
             ('trading', screen_trading, ScopeActions.activate_scope, None),
             ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
+            ('Splash', screen_splash, ScopeActions.activate_scope, None),
             ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('colors', screen_colors, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
@@ -281,6 +284,338 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
     print(f"scopes: {activeScope.sub_scopes}")
     print(f"scopes name main: {activeScope.name}")
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+def screen_splash(stdscr, keyboardState, screenState: ScreenState,
+                  fullNodeState: FullNodeState, figlet=False):
+    """Install Splash when missing, or open the live and saved offers views."""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    binary = SERVICES.SPLASH_MANAGER.find_binary()
+    managed_binary = SERVICES.SPLASH_MANAGER.managed_binary()
+    signature = (binary is not None, managed_binary is not None)
+    if active_scope.data.get("splash_menu_signature") != signature:
+        active_scope.sub_scopes.clear()
+        if binary is None:
+            menu_items = [('install Splash', screen_splash_install, ScopeActions.activate_scope, None)]
+        else:
+            menu_items = [
+                ('live offers', screen_splash_live, ScopeActions.activate_scope, None),
+                ('saved offers', screen_splash_saved, ScopeActions.activate_scope, None),
+            ]
+            if managed_binary is not None:
+                menu_items.append(
+                    ('uninstall Splash', screen_splash_uninstall, ScopeActions.activate_scope, None)
+                )
+        for name, handler, exec_fun, exec_key in menu_items:
+            child = Scope(name, handler, screenState)
+            child.exec = exec_fun
+            child.parent_scope = active_scope
+            active_scope.sub_scopes[name] = child
+            if exec_key:
+                child.keyboard_exec = exec_key
+        active_scope.data["splash_menu_signature"] = signature
+    factory_menu(list(active_scope.sub_scopes.values()), stdscr, keyboardState,
+                 screenState, fullNodeState, figlet=False)
+
+
+def screen_splash_install(stdscr, keyboardState, screenState: ScreenState,
+                          fullNodeState: FullNodeState, figlet=False):
+    """Download and verify the official Splash release outside the render loop."""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    win, _, pos = puzzle_screen_win(stdscr, screenState, "install Splash")
+    data = active_scope.data
+    if data.get("splash_install_error") and "r" in keyboardState.keys:
+        data["splash_install_started"] = False
+        data["splash_install_error"] = None
+        data["splash_install_status"] = "retrying installation..."
+    if data.get("splash_install_error"):
+        screenState.footer_text += "| retry=r "
+    if not data.get("splash_install_started"):
+        data["splash_install_started"] = True
+        data["splash_install_status"] = "downloading the official release..."
+
+        def install():
+            try:
+                path = SERVICES.SPLASH_MANAGER.install()
+                data["splash_install_path"] = str(path)
+                data["splash_install_status"] = f"installed at {path}"
+            except Exception as e:
+                data["splash_install_error"] = str(e)
+                data["splash_install_status"] = f"installation failed: {e}"
+
+        thread = threading.Thread(target=install, name="install Splash", daemon=True)
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    install_dir = str(SERVICES.SPLASH_MANAGER.install_dir)
+    home = str(Path.home())
+    if install_dir.startswith(home):
+        install_dir = "~" + install_dir[len(home):]
+    ELEMENTS.create_text(win, pos, f"per-user install (no sudo): {install_dir}"[:screenState.screen_size.x - 4],
+                         P_text)
+    message = data.get("splash_install_status", "preparing installation...")
+    ELEMENTS.create_text(win, pos + UIgraph.Point(0, 2), message[:screenState.screen_size.x - 4],
+                         P_error if data.get("splash_install_error") else P_text, bold=True)
+    if data.get("splash_install_path"):
+        ELEMENTS.create_text(win, pos + UIgraph.Point(0, 4),
+                             "The submenu will show live and saved offers when you go back.",
+                             P_text)
+
+
+def screen_splash_uninstall(stdscr, keyboardState, screenState: ScreenState,
+                            fullNodeState: FullNodeState, figlet=False):
+    """Confirm and remove only the private Splash binary installed by Rototiller."""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "uninstall Splash")
+    data = main_scope.data
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    managed = SERVICES.SPLASH_MANAGER.managed_binary()
+
+    if managed is None:
+        ELEMENTS.create_text(win, pos, "no Rototiller-managed Splash binary is installed", P_error)
+        return
+
+    if data.get("splash_uninstall_job"):
+        ELEMENTS.create_text(win, pos, "uninstalling Splash...", P_text, bold=True)
+    elif not data.get("splash_uninstall_done"):
+        message = "This removes Rototiller's binary and version marker; peer data and saved offers stay."
+        ELEMENTS.create_text(win, pos, message[:main_win_size.x - 3], P_text)
+        pos += UIgraph.Point(0, 2)
+        button = ELEMENTS.create_button(
+            win, screenState, main_scope, "uninstall Splash", pos,
+            custom_scope_function=ScopeActions.press_enter, button_type="execution",
+        )
+        if button.data.get("pressed_enter"):
+            button.data["pressed_enter"] = False
+            banner_scope = ELEMENTS.confirm_banner_scope(
+                screenState, main_scope, "splash_uninstall_banner"
+            )
+            banner_scope.cursor_x = 1
+            screenState.activeScope = banner_scope
+
+    lines = [
+        "Uninstall the Splash binary installed by Rototiller?",
+        "Remove only its binary, version marker, and partial download.",
+        "Keep peer identity, logs, and saved offers.",
+    ]
+    if ELEMENTS.create_confirm_banner(
+        win, screenState, main_scope, "splash_uninstall_banner", lines, "uninstall Splash"
+    ):
+        data["splash_uninstall_job"] = True
+        data["splash_uninstall_error"] = None
+
+        def uninstall():
+            try:
+                SERVICES.SPLASH_MANAGER.uninstall()
+                data["splash_uninstall_done"] = True
+            except Exception as e:
+                data["splash_uninstall_error"] = str(e)
+            finally:
+                data["splash_uninstall_job"] = False
+
+        _start_screen_thread(screenState, "uninstall Splash", uninstall)
+
+    if data.get("splash_uninstall_done"):
+        ELEMENTS.create_text(win, pos, "Splash was uninstalled; saved offers and peer data remain.", P_text)
+    elif data.get("splash_uninstall_error"):
+        ELEMENTS.create_text(
+            win, pos, f"uninstall failed: {data['splash_uninstall_error']}"[:main_win_size.x - 3], P_error
+        )
+
+
+def _splash_offer_rows(offers):
+    rows, keys = [], []
+    for offer in offers:
+        offer_digest = offer["offer_digest"]
+        seen = datetime.fromtimestamp(offer["last_seen"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        rows.append([seen, offer_digest[:12], offer["sightings"], offer["offer"], offer_digest])
+        keys.append(offer_digest)
+    return rows, keys
+
+
+def _start_screen_thread(screenState, name, target):
+    thread = threading.Thread(target=target, name=name, daemon=True)
+    thread.start()
+    with screenState.lock:
+        screenState.running_threads.append(thread)
+    return thread
+
+
+def screen_splash_live(stdscr, keyboardState, screenState: ScreenState,
+                       fullNodeState: FullNodeState, figlet=False):
+    """Show recently received offers while Splash is connected to the network."""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "live Splash offers")
+    data = main_scope.data
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+
+    if not data.get("splash_start_requested"):
+        data["splash_start_requested"] = True
+        data["splash_starting"] = True
+
+        def start_splash():
+            try:
+                SERVICES.SPLASH_MANAGER.start()
+                data["splash_start_error"] = None
+            except Exception as e:
+                data["splash_start_error"] = str(e)
+            finally:
+                data["splash_starting"] = False
+
+        _start_screen_thread(screenState, "start Splash", start_splash)
+    elif data.get("splash_start_error") and "r" in keyboardState.keys:
+        data["splash_start_requested"] = False
+        data["splash_start_error"] = None
+
+    running = SERVICES.SPLASH_MANAGER.is_running()
+    if not running and not data.get("splash_starting") and "r" in keyboardState.keys:
+        data["splash_start_requested"] = False
+        data["splash_start_error"] = None
+    if not running and not data.get("splash_starting"):
+        screenState.footer_text += "| retry=r "
+    if data.get("splash_start_error"):
+        status = f"could not start Splash: {data['splash_start_error']}"
+        status_color = P_error
+    elif running:
+        status = f"running | {data.get('splash_live_count', 0):,} saved offers"
+        status_color = P_text
+    elif data.get("splash_starting"):
+        status = "starting Splash and the local offer receiver..."
+        status_color = P_text
+    else:
+        status = "Splash is not running"
+        status_color = P_error
+    ELEMENTS.create_text(win, pos, status[:main_win_size.x - 3], status_color, bold=True)
+    pos += UIgraph.Point(0, 2)
+
+    now = time.monotonic()
+    if not data.get("splash_live_loading") and now - data.get("splash_live_refresh", 0) >= 1:
+        data["splash_live_loading"] = True
+
+        def refresh_live():
+            try:
+                data["splash_live_offers"] = WDB.load_splash_offers(limit=100)
+                data["splash_live_count"] = WDB.splash_offer_count()
+                data["splash_live_error"] = None
+            except Exception as e:
+                data["splash_live_error"] = str(e)
+            finally:
+                data["splash_live_refresh"] = time.monotonic()
+                data["splash_live_loading"] = False
+
+        _start_screen_thread(screenState, "load Splash offers", refresh_live)
+
+    if data.get("splash_live_error"):
+        ELEMENTS.create_text(win, pos, f"database error: {data['splash_live_error']}"[:main_win_size.x - 3],
+                             P_error)
+        return
+    offers = data.get("splash_live_offers", [])
+    if not offers:
+        ELEMENTS.create_text(win, pos, "waiting for the first offer...", P_text)
+        return
+
+    rows, keys = _splash_offer_rows(offers)
+    legends = ["last seen", "local digest", "seen", "offer", "full digest"]
+    ELEMENTS.create_tab(
+        win, screenState, main_scope, "splash_live_offers", rows, keys,
+        fresh_table_colors(rows), False, pos,
+        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+        keyboardState, ScopeActions.exit_scope, False, False, legends,
+        column_widths=[20, 12, 7, None, None], no_cache=True,
+    )
+
+
+def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
+                        fullNodeState: FullNodeState, figlet=False):
+    """The offers already received, saved in the local Splash database, with a filter prompt"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "saved Splash offers")
+    data = main_scope.data
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+
+    # the filter (rule 4): and, or, not, exact text, and the date words after: / before:
+    tab_name = "splash_saved_offers"
+    prompt_length = min(60, main_win_size.x - 4)
+    search_scope = ELEMENTS.create_prompt(
+        win, screenState, keyboardState, main_scope, "splash_offer_search", pos,
+        "filter: ", prompt_length, P_text, True, False,
+        custom_scope_function=scopeAction_search_to_table(tab_name), search=True,
+    )
+    search = search_scope.data.get("prompt", "")
+    if screenState.activeScope is search_scope:
+        screenState.footer_text += "| since=after:YYYY-MM-DD | until=before:YYYY-MM-DD "
+        if data.get(f"{tab_name}_rows"):
+            screenState.footer_text += "| results=enter "
+
+    now = time.monotonic()
+    if (not data.get("splash_saved_loading")
+            and (data.get("splash_saved_search") != search
+                 or now - data.get("splash_saved_refresh", 0) >= 2)):
+        data["splash_saved_loading"] = True
+
+        def refresh_saved():
+            try:
+                text, after, before = WDB.split_splash_dates(search)
+                data["splash_saved_offers"] = WDB.load_splash_offers(
+                    ELEMENTS.parse_filter(text), after, before, limit=200)
+                data["splash_saved_error"] = None
+            except Exception as e:
+                data["splash_saved_error"] = str(e)
+            finally:
+                data["splash_saved_search"] = search
+                data["splash_saved_refresh"] = time.monotonic()
+                data["splash_saved_loading"] = False
+
+        _start_screen_thread(screenState, "filter Splash offers", refresh_saved)
+
+    offers = [] if data.get("splash_saved_error") else data.get("splash_saved_offers", [])
+    data[f"{tab_name}_rows"] = len(offers)
+    found = f"{len(offers):,} found" + (" (the newest 200)" if len(offers) >= 200 else "")
+    if prompt_length + 3 + len(found) <= main_win_size.x - 3:
+        ELEMENTS.create_text(win, pos + UIgraph.Point(prompt_length + 3, 0), found, P_text)
+    pos += UIgraph.Point(0, 3)
+
+    if data.get("splash_saved_error"):
+        ELEMENTS.create_text(win, pos, f"error: {data['splash_saved_error']}"[:main_win_size.x - 3],
+                             P_error)
+        return
+    if not offers:
+        message = "filtering..." if data.get("splash_saved_loading") else "no saved offers match"
+        ELEMENTS.create_text(win, pos, message, P_text)
+        return
+
+    rows, keys = _splash_offer_rows(offers)
+    legends = ["last seen", "local digest", "seen", "offer", "full digest"]
+    full_name = f"{main_scope.id}_{tab_name}"
+    if full_name in screenState.scopes:
+        tab_scope = screenState.scopes[full_name]
+        if tab_scope.data.get("rows_search") != search:
+            tab_scope.data["rows_search"] = search
+            tab_scope.data["column_sizes"] = tab_scope.data["cached_data_table"] = None
+            tab_scope.cursor = 0
+    ELEMENTS.create_tab(
+        win, screenState, main_scope, tab_name, rows, keys, fresh_table_colors(rows),
+        False, pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+        keyboardState, ScopeActions.exit_scope, False, False, legends,
+        column_widths=[20, 12, 7, None, None], no_cache=True,
+    )
 
 
 def screen_dex(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):

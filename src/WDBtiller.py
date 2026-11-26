@@ -4,7 +4,9 @@ import copy
 import traceback
 import sqlite3
 import time
-from datetime import datetime
+import hashlib
+import re
+from datetime import datetime, timezone, timedelta
 from dataclasses import dataclass
 from typing import List, Tuple, Dict, Union, Callable
 
@@ -107,6 +109,117 @@ def get_connection(db_path):
     conn.execute("PRAGMA journal_mode=WAL;")  # allow writing and reading concurrently
     conn.execute("PRAGMA synchronous=NORMAL;")  # Recommended for WAL mode
     return conn
+
+
+def splash_connection(db_path=None):
+    """Open the local Splash offers database and ensure its schema exists."""
+    path = Path(db_path or CONF.DB_SPLASH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=CONF.SQL_TIMEOUT)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS splash_offers ("
+        "offer_digest TEXT PRIMARY KEY, "
+        "offer TEXT NOT NULL, "
+        "first_seen REAL NOT NULL, "
+        "last_seen REAL NOT NULL, "
+        "sightings INTEGER NOT NULL DEFAULT 1)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_splash_offers_last_seen "
+                 "ON splash_offers(last_seen DESC)")
+    conn.commit()
+    return conn
+
+
+def save_splash_offer(offer: str, db_path=None, seen_at=None) -> str:
+    """Save an offer received from Splash; repeated offers update sightings and last_seen."""
+    if not isinstance(offer, str) or not offer.strip():
+        raise ValueError("offer must be a non-empty string")
+    offer = offer.strip()
+    offer_digest = hashlib.sha256(offer.encode("utf-8")).hexdigest()
+    seen_at = time.time() if seen_at is None else float(seen_at)
+    conn = splash_connection(db_path)
+    try:
+        conn.execute(
+            "INSERT INTO splash_offers (offer_digest, offer, first_seen, last_seen, sightings) "
+            "VALUES (?, ?, ?, ?, 1) "
+            "ON CONFLICT(offer_digest) DO UPDATE SET "
+            "last_seen=excluded.last_seen, sightings=splash_offers.sightings + 1",
+            (offer_digest, offer, seen_at, seen_at),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return offer_digest
+
+
+SPLASH_DATE_FILTER = re.compile(r"(?:^|\s)(after|before):(\S+)")
+
+
+def split_splash_dates(text: str):
+    """Take the date words of a saved offers filter out of its text: ``after:YYYY-MM-DD`` and
+    ``before:YYYY-MM-DD`` (UTC, on last_seen; before includes its whole day). Returns
+    (the text without them, after timestamp or None, before timestamp or None)"""
+    after = before = None
+    for boundary, date_text in SPLASH_DATE_FILTER.findall(text):
+        try:
+            date = datetime.strptime(date_text, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError as e:
+            raise ValueError("date filters must use YYYY-MM-DD") from e
+        if boundary == "after":
+            after = date.timestamp()
+        else:
+            before = (date + timedelta(days=1)).timestamp()
+    return SPLASH_DATE_FILTER.sub(" ", text).strip(), after, before
+
+
+def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_path=None) -> list:
+    """The newest saved offers that match a parsed filter (ELEMENTS.parse_filter: groups of
+    (negated, text); one group is enough, every word of it must be in the digest or the offer)
+    and the date bounds of split_splash_dates, newest first"""
+    conn = splash_connection(db_path)
+    try:
+        conditions, params = [], []
+        if after is not None:
+            conditions.append("last_seen >= ?")
+            params.append(after)
+        if before is not None:
+            conditions.append("last_seen < ?")
+            params.append(before)
+        ors = []
+        for group in groups:
+            ands = []
+            for negated, text in group:
+                # LIKE ignores the case of ASCII letters (offers and digests are ASCII)
+                escaped = re.sub(r"([\\%_])", r"\\\1", text)
+                ands.append(f"(offer_digest || ' ' || offer) {'NOT ' if negated else ''}LIKE ? ESCAPE '\\'")
+                params.append(f"%{escaped}%")
+            if ands:
+                ors.append("(" + " AND ".join(ands) + ")")
+        if ors:
+            conditions.append("(" + " OR ".join(ors) + ")")
+        where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
+        rows = conn.execute(
+            "SELECT offer_digest, offer, first_seen, last_seen, sightings "
+            f"FROM splash_offers {where}"
+            "ORDER BY last_seen DESC LIMIT ?",
+            (*params, int(limit)),
+        ).fetchall()
+        return [
+            {"offer_digest": row[0], "offer": row[1], "first_seen": row[2],
+             "last_seen": row[3], "sightings": row[4]}
+            for row in rows
+        ]
+    finally:
+        conn.close()
+
+
+def splash_offer_count(db_path=None) -> int:
+    conn = splash_connection(db_path)
+    try:
+        return conn.execute("SELECT COUNT(*) FROM splash_offers").fetchone()[0]
+    finally:
+        conn.close()
 
 
 def create_cache_blockchain_db(conn):
@@ -5064,9 +5177,6 @@ if __name__ == "__main__":
                 print(f"{e} - {i}")
 
     conn.close()
-
-
-
 
 
 

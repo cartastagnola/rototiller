@@ -88,6 +88,8 @@ DB_CAT_NAMES = DB_FOLDER / 'DBiller_cat_names.db'
 DB_PRICES = DB_FOLDER / 'DBiller_prices.db'
 # the TAILs revealed on chain and the spends that ran them (SCANtiller, TAIL scan)
 DB_TAILS = DB_FOLDER / 'DBiller_tails.db'
+DB_SPLASH = DB_FOLDER / 'DBiller_splash_offers.db'
+DB_SPLASH_DATA = DB_FOLDER / 'splash'
 
 blockchain_db_path = config["full_node"]["database_path"].replace("CHALLENGE", chain_network)
 # database_path in config.yaml is relative to the chia root (e.g. db/blockchain_v2_CHALLENGE.sqlite)
@@ -244,5 +246,4 @@ TEXT.loadFontFTL(path_figlet_font / "smblock.tlf", SMBLOCK_FONT)
 class ScopeMode(Enum):
     VISUAL = 'visual'
     INSERT = 'insert'
-
 
