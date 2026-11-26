@@ -58,7 +58,10 @@ screens add the date to an old build: `slot (2025-07-26)` (`PUZ.catalog_short_na
 built in several places has one source item for each, with the `name` of its lineage there
 (the names not chosen stay in the entry; a hardcoded puzzle's item has its own name). A source
 item has the hash of the file compiled by the builder (`compiled_hash`) and of the `.hex` the
-repo committed (`committed_hex_hash`, at `compiled`): when they differ, both are builds.
+repo committed (`committed_hex_hash`, at `compiled`): when they differ, both are builds, except
+for a file in a modern dialect (`chialisp-23`, or `*standard-cl-2x*` in a `chialisp` source): its
+compile is not reproducible (the dialect's optimizer tries the functions in a random order, two
+runs can give two programs), so with a committed `.hex` only that one is a build.
 `source` is the source that builds it; its project is the source's own name, unless a project
 of `puzzle_types.json` lists the source in its `sources` (`cni`, `chia_blockchain`, … are
 `chia`), or the puzzle has a `project` set by hand (`PUZ.source_projects`).
@@ -379,8 +382,16 @@ Its input is `puzzle_sources.json`, next to the script, with two lists:
 
 ```bash
 cd resources/puzzles
-python PUZZLECATALOGiller.py
+python PUZZLECATALOGiller.py                       # build every source, then assemble the catalog
+python PUZZLECATALOGiller.py build --source jdid   # fetch and build some sources into build/
+python PUZZLECATALOGiller.py assemble              # the catalog from build/: nothing fetched or compiled
 ```
+
+`--jobs N` (default: the number of CPUs) sets how many compiles run at the same time; the
+sources of different repos are built side by side (the sources of one repo, one after the
+other), and each repo's output is printed when it is done. `--jobs 1` builds one thing at a
+time. `assemble` stops when a source has no builds of its current version in `build/` (its
+entry or the engine changed): build it first.
 
 It needs `git`, the venv of `requirements.txt` (`chia`, `clvm_tools`, `chialisp`) and Rust's
 cargo for the Rue sources. The paths are relative to the script. For each source:
@@ -399,7 +410,12 @@ cargo for the Rue sources. The paths are relative to the script. For each source
    (`<x>.hash.bin`, written by the repo's own build) gets it from the committed `<x>.hex`, else
    from `<x>` compiled. The committed `.hex` of a file is read too (next to it: `<file>.hex`,
    else `<stem>.hex` or `<stem>.clvm.hex`; or in `compiled_dir`, flat, or mirroring the folders
-   when it ends in `/**`): the output of the compiler of that time, what went on chain. Each version is
+   when it ends in `/**`): the output of the compiler of that time, what went on chain. Every
+   compile runs in its own process (so they run side by side; and a modern dialect gives the
+   same names in every run: the compiler numbers the names it makes with a counter of the
+   process, and a name can stay in the program). With `--jobs` above 1 the engine walks the
+   commits twice: the first walk gathers the compiles missing from the caches and runs them
+   together, the second finds them there. Each version is
    a build; a file renamed is one lineage (`git log -M`, two files that exist side by side are
    two). A compiled file is cached by its text and the files it includes or imports
    (`build/<source>_builds.json`; Rue: `build/rue_compiles/<source>.json`, so a version in it is

@@ -1,0 +1,226 @@
+{
+    "d76d5a8d21e2413fcc1ac01a59093c00a01d4338cf7082beb47bc753228475c0": {
+        "file_name": "secure_the_mint_direct_delegate.clsp",
+        "name": "--secure_the_mint-secure_the_mint_direct_delegate",
+        "puzzle_hash": "d76d5a8d21e2413fcc1ac01a59093c00a01d4338cf7082beb47bc753228475c0",
+        "build": {
+            "date": "2024-02-21",
+            "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff02ffff04ff05ffff04ffff0101ffff04ffff04ff05ff8080ff8080808080ff8080ffff04ffff0133ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2 (c 5 (c (q . 1) (c (c 5 ()) ())))) ()) (c (q . 51) 1))",
+        "clvm": "(mod (TARGET_PUZZLE_HASH)\n  (include condition_codes.clib)\n\n  (list\n    (list CREATE_COIN TARGET_PUZZLE_HASH 1 (list TARGET_PUZZLE_HASH))\n   )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_direct_delegate",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+                "path": "secure_the_mint/puzzles/secure_the_mint_direct_delegate.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d76d5a8d21e2413fcc1ac01a59093c00a01d4338cf7082beb47bc753228475c0",
+                "committed_hex_hash": "d76d5a8d21e2413fcc1ac01a59093c00a01d4338cf7082beb47bc753228475c0",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_direct_delegate.clsp.hex"
+            }
+        ]
+    },
+    "1e397a29753c03c5625f78680c955f330c5229428ba5cfc8a16ba736f3dfcad8": {
+        "file_name": "secure_the_mint_dynamic_launcher.clsp",
+        "name": "--secure_the_mint-secure_the_mint_dynamic_launcher",
+        "puzzle_hash": "1e397a29753c03c5625f78680c955f330c5229428ba5cfc8a16ba736f3dfcad8",
+        "build": {
+            "date": "2024-03-27",
+            "commit": "b13f731896bd20ea768c587cb31a1014cc481fef",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff822fffffff01ff04ffff04ff38ffff04ff825fffff808080ffff04ffff04ff34ffff04ff0bffff01ff01808080ffff04ffff04ff28ffff04ffff0bffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ffff02ff3effff04ff02ffff04ffff04ffff02ff2effff04ff02ffff04ff05ffff04ffff02ff2effff04ff02ffff04ff17ffff04ffff02ff2effff04ff02ffff04ff81bfffff04ff820bffffff04ffff02ff2effff04ff02ffff04ff82017fffff04ffff0bff3cff8205ff80ffff04ffff0bff3cff8202ff80ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff80808080808080ffff04ffff0bff3cff8080ffff04ffff0bff3cff81bf80ff8080808080808080ffff04ffff0bff3cff5f80ffff04ffff02ffff03ff82bfffffff0182bfffffff012f80ff0180ffff04ffff0bff3cff1780ff8080808080808080ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff808080808080ffff01ff01ff808080ff8080808080ff808080ffff04ffff02ffff03ff82bfffffff01ff04ff10ffff04ff8217ffffff04ff82bfffff80808080ffff01ff04ff32ff808080ff0180ff8080808080ffff01ff04ffff04ff10ffff04ff8217ffffff01ff01808080ff808080ff0180ffff04ffff01ffffff32ff3d46ffff0233ff0401ffffff0101ff0220ffffff02ffff03ff05ffff01ff02ff26ffff04ff02ffff04ff0dffff04ffff0bff2affff0bff3cff2c80ffff0bff2affff0bff2affff0bff3cff2280ff0980ffff0bff2aff0bffff0bff3cff8080808080ff8080808080ffff010b80ff0180ff02ffff03ffff22ffff09ffff0dff0580ff3a80ffff09ffff0dff0b80ff3a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff2affff0bff3cff2480ffff0bff2affff0bff2affff0bff3cff2280ff0580ffff0bff2affff02ff26ffff04ff02ffff04ff07ffff04ffff0bff3cff3c80ff8080808080ffff0bff3cff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 12287 (q 4 (c 56 (c 24575 ())) (c (c 52 (c 11 (q 1))) (c (c 40 (c (sha256 (a 54 (c 2 (c 24575 (c 11 (q 1))))) (a 62 (c 2 (c (c (a 46 (c 2 (c 5 (c (a 46 (c 2 (c 23 (c (a 46 (c 2 (c -65 (c 3071 (c (a 46 (c 2 (c 383 (c (sha256 60 1535) (c (sha256 60 767) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ())))))) (c (sha256 60 ()) (c (sha256 60 -65) ()))))))) (c (sha256 60 95) (c (a (i -16385 (q . -16385) (q . 47)) 1) (c (sha256 60 23) ()))))))) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ()))))) (q 1 ())) ())))) ())) (c (a (i -16385 (q 4 16 (c 6143 (c -16385 ()))) (q 4 50 ())) 1) ())))) (q 4 (c 16 (c 6143 (q 1))) ())) 1) (c (q ((50 61 . 70) (a . 51) 4 . 1) ((q . 1) 2 . 32) ((a (i 5 (q 2 38 (c 2 (c 13 (c (sha256 42 (sha256 60 44) (sha256 42 (sha256 42 (sha256 60 34) 9) (sha256 42 11 (sha256 60 ())))) ())))) (q . 11)) 1) 2 (i (all (= (strlen 5) 58) (= (strlen 11) 58) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 42 (sha256 60 36) (sha256 42 (sha256 42 (sha256 60 34) 5) (sha256 42 (a 38 (c 2 (c 7 (c (sha256 60 60) ())))) (sha256 60 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_MOD_HASH SINGLETON_LAUNCHER_PUZHASH\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      P2_PUZZLE_HASH\n      CREATOR_PUBLIC_KEY\n      mode ; 1 for mint, 0 for melt\n      my_id\n      updated_metadata_hash)\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (defun-inline nft_ownership_transfer_program_puzzle_hash (NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH SINGLETON_STRUCT ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n      (sha256 ONE TRADE_PRICE_PERCENTAGE)\n      (sha256 ONE ROYALTY_ADDRESS)\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline nft_ownership_layer_puzzle_hash (NFT_OWNERSHIP_LAYER_MOD_HASH CURRENT_OWNER TRANSFER_PROGRAM_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_LAYER_MOD_HASH\n      inner_puzzle_hash\n      TRANSFER_PROGRAM_HASH\n      (sha256 ONE CURRENT_OWNER)\n      (sha256 ONE NFT_OWNERSHIP_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline nft_state_layer_puzzle_hash (NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_STATE_LAYER_MOD_HASH\n      inner_puzzle_hash\n      (sha256 ONE METADATA_UPDATER_PUZZLE_HASH)\n      METADATA_HASH\n      (sha256 ONE NFT_STATE_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline calculate_singleton_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline calculate_full_puzzle_hash\n    (SINGLETON_STRUCT\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      inner_puzzle_hash\n    )\n    (calculate_singleton_puzzle_hash\n      SINGLETON_STRUCT\n      (nft_state_layer_puzzle_hash\n        NFT_STATE_LAYER_MOD_HASH\n        METADATA_HASH\n        METADATA_UPDATER_PUZZLE_HASH\n        (nft_ownership_layer_puzzle_hash\n          NFT_OWNERSHIP_LAYER_MOD_HASH\n          ()\n          (nft_ownership_transfer_program_puzzle_hash\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n            SINGLETON_STRUCT\n            ROYALTY_ADDRESS\n            TRADE_PRICE_PERCENTAGE\n          )\n          inner_puzzle_hash\n        )\n      )\n    )\n  )\n\n\n  (if mode\n    (list ; mint\n      (list ASSERT_MY_COIN_ID my_id)\n      (list CREATE_COIN SINGLETON_LAUNCHER_PUZHASH 1)\n      (list ASSERT_COIN_ANNOUNCEMENT\n        (sha256\n          (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1)\n          (sha256tree\n            (list\n              (calculate_full_puzzle_hash\n                (c SINGLETON_MOD_HASH (c (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1) SINGLETON_LAUNCHER_PUZHASH))\n                NFT_STATE_LAYER_MOD_HASH (if updated_metadata_hash updated_metadata_hash METADATA_HASH) METADATA_UPDATER_PUZZLE_HASH\n                NFT_OWNERSHIP_LAYER_MOD_HASH\n                NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n                P2_PUZZLE_HASH\n              )\n              1\n              ()\n            )\n          )\n        )\n      )\n      (if updated_metadata_hash (list AGG_SIG_ME CREATOR_PUBLIC_KEY updated_metadata_hash) (list REMARK))\n    )\n    (list ; melt\n      (list AGG_SIG_ME CREATOR_PUBLIC_KEY 1)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_dynamic_launcher",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "b13f731896bd20ea768c587cb31a1014cc481fef",
+                "path": "secure_the_mint/puzzles/secure_the_mint_dynamic_launcher.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1e397a29753c03c5625f78680c955f330c5229428ba5cfc8a16ba736f3dfcad8",
+                "committed_hex_hash": "1e397a29753c03c5625f78680c955f330c5229428ba5cfc8a16ba736f3dfcad8",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_dynamic_launcher.clsp.hex"
+            }
+        ]
+    },
+    "2948439fa5e69d8d084a0d0a9e8636c0835d219beaf5b340d622af9d625166ea": {
+        "file_name": "secure_the_mint_dynamic_launcher.clsp",
+        "name": "--secure_the_mint-secure_the_mint_dynamic_launcher",
+        "puzzle_hash": "2948439fa5e69d8d084a0d0a9e8636c0835d219beaf5b340d622af9d625166ea",
+        "build": {
+            "date": "2024-03-28",
+            "commit": "cef268f71c8bafd7f4beadd7ecd49c083bc7d9ff",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff8202ffffff01ff04ffff04ff38ffff04ff8205ffff808080ffff04ffff04ff34ffff04ff0bffff01ff01808080ffff04ffff04ff28ffff04ffff0bffff02ff36ffff04ff02ffff04ff8205ffffff04ff0bffff01ff018080808080ffff02ff3effff04ff02ffff04ffff04ffff02ff2effff04ff02ffff04ff05ffff04ffff02ff2effff04ff02ffff04ff17ffff04ffff02ff2effff04ff02ffff04ff5fffff04ff825fffffff04ffff02ff2effff04ff02ffff04ff81bfffff04ffff0bff3cff822fff80ffff04ffff0bff3cff8217ff80ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff8205ffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff80808080808080ffff04ffff0bff3cff8080ffff04ffff0bff3cff5f80ff8080808080808080ffff04ffff0bff3cff2f80ffff04ff820bffffff04ffff0bff3cff1780ff8080808080808080ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff8205ffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff808080808080ffff01ff01ff808080ff8080808080ff808080ffff04ffff04ff10ffff04ff82017fffff04ffff0bff820bffff8217ffff822fffff825fff80ff80808080ff8080808080ffff01ff04ffff04ff10ffff04ff82017fffff01ff01808080ff808080ff0180ffff04ffff01ffffff32ff3d46ffff0233ff0401ffff01ff0220ffffff02ffff03ff05ffff01ff02ff26ffff04ff02ffff04ff0dffff04ffff0bff2affff0bff3cff2c80ffff0bff2affff0bff2affff0bff3cff1280ff0980ffff0bff2aff0bffff0bff3cff8080808080ff8080808080ffff010b80ff0180ff02ffff03ffff22ffff09ffff0dff0580ff3a80ffff09ffff0dff0b80ff3a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff2affff0bff3cff2480ffff0bff2affff0bff2affff0bff3cff1280ff0580ffff0bff2affff02ff26ffff04ff02ffff04ff07ffff04ffff0bff3cff3c80ff8080808080ffff0bff3cff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 767 (q 4 (c 56 (c 1535 ())) (c (c 52 (c 11 (q 1))) (c (c 40 (c (sha256 (a 54 (c 2 (c 1535 (c 11 (q 1))))) (a 62 (c 2 (c (c (a 46 (c 2 (c 5 (c (a 46 (c 2 (c 23 (c (a 46 (c 2 (c 95 (c 24575 (c (a 46 (c 2 (c -65 (c (sha256 60 12287) (c (sha256 60 6143) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 1535 (c 11 (q 1))))) 11)) ()))) ())))))) (c (sha256 60 ()) (c (sha256 60 95) ()))))))) (c (sha256 60 47) (c 3071 (c (sha256 60 23) ()))))))) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 1535 (c 11 (q 1))))) 11)) ()))) ()))))) (q 1 ())) ())))) ())) (c (c 16 (c 383 (c (sha256 3071 6143 12287 24575) ()))) ())))) (q 4 (c 16 (c 383 (q 1))) ())) 1) (c (q ((50 61 . 70) (a . 51) 4 . 1) (q 2 . 32) ((a (i 5 (q 2 38 (c 2 (c 13 (c (sha256 42 (sha256 60 44) (sha256 42 (sha256 42 (sha256 60 18) 9) (sha256 42 11 (sha256 60 ())))) ())))) (q . 11)) 1) 2 (i (all (= (strlen 5) 58) (= (strlen 11) 58) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 42 (sha256 60 36) (sha256 42 (sha256 42 (sha256 60 18) 5) (sha256 42 (a 38 (c 2 (c 7 (c (sha256 60 60) ())))) (sha256 60 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_MOD_HASH SINGLETON_LAUNCHER_PUZHASH\n      NFT_STATE_LAYER_MOD_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n      CREATOR_PUBLIC_KEY\n      mode ; 1 for mint, 0 for melt\n      my_id\n      metadata_hash royalty_address trade_price_percentage p2_puzzle_hash)\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (defun-inline nft_ownership_transfer_program_puzzle_hash (NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH SINGLETON_STRUCT ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n      (sha256 ONE TRADE_PRICE_PERCENTAGE)\n      (sha256 ONE ROYALTY_ADDRESS)\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline nft_ownership_layer_puzzle_hash (NFT_OWNERSHIP_LAYER_MOD_HASH CURRENT_OWNER TRANSFER_PROGRAM_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_LAYER_MOD_HASH\n      inner_puzzle_hash\n      TRANSFER_PROGRAM_HASH\n      (sha256 ONE CURRENT_OWNER)\n      (sha256 ONE NFT_OWNERSHIP_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline nft_state_layer_puzzle_hash (NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_STATE_LAYER_MOD_HASH\n      inner_puzzle_hash\n      (sha256 ONE METADATA_UPDATER_PUZZLE_HASH)\n      METADATA_HASH\n      (sha256 ONE NFT_STATE_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline calculate_singleton_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline calculate_full_puzzle_hash\n    (SINGLETON_STRUCT\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      inner_puzzle_hash\n    )\n    (calculate_singleton_puzzle_hash\n      SINGLETON_STRUCT\n      (nft_state_layer_puzzle_hash\n        NFT_STATE_LAYER_MOD_HASH\n        METADATA_HASH\n        METADATA_UPDATER_PUZZLE_HASH\n        (nft_ownership_layer_puzzle_hash\n          NFT_OWNERSHIP_LAYER_MOD_HASH\n          ()\n          (nft_ownership_transfer_program_puzzle_hash\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n            SINGLETON_STRUCT\n            ROYALTY_ADDRESS\n            TRADE_PRICE_PERCENTAGE\n          )\n          inner_puzzle_hash\n        )\n      )\n    )\n  )\n\n\n  (if mode\n    (list ; mint\n      (list ASSERT_MY_COIN_ID my_id)\n      (list CREATE_COIN SINGLETON_LAUNCHER_PUZHASH 1)\n      (list ASSERT_COIN_ANNOUNCEMENT\n        (sha256\n          (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1)\n          (sha256tree\n            (list\n              (calculate_full_puzzle_hash\n                (c SINGLETON_MOD_HASH (c (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1) SINGLETON_LAUNCHER_PUZHASH))\n                NFT_STATE_LAYER_MOD_HASH metadata_hash METADATA_UPDATER_PUZZLE_HASH\n                NFT_OWNERSHIP_LAYER_MOD_HASH\n                NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH royalty_address trade_price_percentage\n                p2_puzzle_hash\n              )\n              1\n              ()\n            )\n          )\n        )\n      )\n      (list AGG_SIG_ME CREATOR_PUBLIC_KEY (sha256 metadata_hash royalty_address trade_price_percentage p2_puzzle_hash))\n    )\n    (list ; melt\n      (list AGG_SIG_ME CREATOR_PUBLIC_KEY 1)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_dynamic_launcher",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "cef268f71c8bafd7f4beadd7ecd49c083bc7d9ff",
+                "path": "secure_the_mint/puzzles/secure_the_mint_dynamic_launcher.clsp",
+                "language": "chialisp",
+                "compiled_hash": "2948439fa5e69d8d084a0d0a9e8636c0835d219beaf5b340d622af9d625166ea",
+                "committed_hex_hash": "2948439fa5e69d8d084a0d0a9e8636c0835d219beaf5b340d622af9d625166ea",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_dynamic_launcher.clsp.hex"
+            }
+        ]
+    },
+    "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7": {
+        "file_name": "secure_the_mint_launcher.clsp",
+        "name": "--secure_the_mint-secure_the_mint_launcher",
+        "puzzle_hash": "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7",
+        "build": {
+            "date": "2024-02-21",
+            "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+            "n": 1,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff822fffffff01ff04ffff04ff28ffff04ff825fffff808080ffff04ffff04ff34ffff04ff0bffff01ff01808080ffff04ffff04ff38ffff04ffff0bffff02ff2effff04ff02ffff04ff05ffff04ffff02ff2effff04ff02ffff04ff17ffff04ffff02ff2effff04ff02ffff04ff81bfffff04ff820bffffff04ffff02ff2effff04ff02ffff04ff82017fffff04ffff0bff3cff8205ff80ffff04ffff0bff3cff8202ff80ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff80808080808080ffff04ffff0bff3cff8080ffff04ffff0bff3cff81bf80ff8080808080808080ffff04ffff0bff3cff5f80ffff04ff2fffff04ffff0bff3cff1780ff8080808080808080ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff808080808080ff825fff80ff808080ff80808080ffff01ff04ffff04ff28ffff04ff825fffff808080ffff04ffff04ff10ffff04ff8217ffffff04ff825fffff80808080ff80808080ff0180ffff04ffff01ffffff32ff463fffff0233ff0401ffff01ff0220ffffff02ffff03ff05ffff01ff02ff26ffff04ff02ffff04ff0dffff04ffff0bff2affff0bff3cff2c80ffff0bff2affff0bff2affff0bff3cff1280ff0980ffff0bff2aff0bffff0bff3cff8080808080ff8080808080ffff010b80ff0180ff02ffff03ffff22ffff09ffff0dff0580ff3a80ffff09ffff0dff0b80ff3a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff2affff0bff3cff2480ffff0bff2affff0bff2affff0bff3cff1280ff0580ffff0bff2affff02ff26ffff04ff02ffff04ff07ffff04ffff0bff3cff3c80ff8080808080ffff0bff3cff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 12287 (q 4 (c 40 (c 24575 ())) (c (c 52 (c 11 (q 1))) (c (c 56 (c (sha256 (a 46 (c 2 (c 5 (c (a 46 (c 2 (c 23 (c (a 46 (c 2 (c -65 (c 3071 (c (a 46 (c 2 (c 383 (c (sha256 60 1535) (c (sha256 60 767) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ())))))) (c (sha256 60 ()) (c (sha256 60 -65) ()))))))) (c (sha256 60 95) (c 47 (c (sha256 60 23) ()))))))) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ()))))) 24575) ())) ()))) (q 4 (c 40 (c 24575 ())) (c (c 16 (c 6143 (c 24575 ()))) ()))) 1) (c (q ((50 70 . 63) (a . 51) 4 . 1) (q 2 . 32) ((a (i 5 (q 2 38 (c 2 (c 13 (c (sha256 42 (sha256 60 44) (sha256 42 (sha256 42 (sha256 60 18) 9) (sha256 42 11 (sha256 60 ())))) ())))) (q . 11)) 1) 2 (i (all (= (strlen 5) 58) (= (strlen 11) 58) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 42 (sha256 60 36) (sha256 42 (sha256 42 (sha256 60 18) 5) (sha256 42 (a 38 (c 2 (c 7 (c (sha256 60 60) ())))) (sha256 60 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_MOD_HASH SINGLETON_LAUNCHER_PUZHASH\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      P2_PUZZLE_HASH\n      MELT_PUBLIC_KEY\n      mode ; 1 for mint, 0 for melt\n      my_id)\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (defun-inline nft_ownership_transfer_program_puzzle_hash (NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH SINGLETON_STRUCT ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n      (sha256 ONE TRADE_PRICE_PERCENTAGE)\n      (sha256 ONE ROYALTY_ADDRESS)\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline nft_ownership_layer_puzzle_hash (NFT_OWNERSHIP_LAYER_MOD_HASH CURRENT_OWNER TRANSFER_PROGRAM_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_LAYER_MOD_HASH\n      inner_puzzle_hash\n      TRANSFER_PROGRAM_HASH\n      (sha256 ONE CURRENT_OWNER)\n      (sha256 ONE NFT_OWNERSHIP_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline nft_state_layer_puzzle_hash (NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_STATE_LAYER_MOD_HASH\n      inner_puzzle_hash\n      (sha256 ONE METADATA_UPDATER_PUZZLE_HASH)\n      METADATA_HASH\n      (sha256 ONE NFT_STATE_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline calculate_singleton_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline calculate_full_puzzle_hash\n    (SINGLETON_STRUCT\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      inner_puzzle_hash\n    )\n    (calculate_singleton_puzzle_hash\n      SINGLETON_STRUCT\n      (nft_state_layer_puzzle_hash\n        NFT_STATE_LAYER_MOD_HASH\n        METADATA_HASH\n        METADATA_UPDATER_PUZZLE_HASH\n        (nft_ownership_layer_puzzle_hash\n          NFT_OWNERSHIP_LAYER_MOD_HASH\n          ()\n          (nft_ownership_transfer_program_puzzle_hash\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n            SINGLETON_STRUCT\n            ROYALTY_ADDRESS\n            TRADE_PRICE_PERCENTAGE\n          )\n          inner_puzzle_hash\n        )\n      )\n    )\n  )\n\n\n  (if mode\n    (list ; mint\n      (list ASSERT_MY_COIN_ID my_id)\n      (list CREATE_COIN SINGLETON_LAUNCHER_PUZHASH 1)\n      (list ASSERT_PUZZLE_ANNOUNCEMENT\n        (sha256\n          (calculate_full_puzzle_hash\n            (c SINGLETON_MOD_HASH (c (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1) SINGLETON_LAUNCHER_PUZHASH))\n            NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n            NFT_OWNERSHIP_LAYER_MOD_HASH\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n            P2_PUZZLE_HASH\n          )\n          my_id\n        )\n      )\n    )\n    (list ; melt\n      (list ASSERT_MY_COIN_ID my_id)\n      (list AGG_SIG_ME MELT_PUBLIC_KEY my_id)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_launcher",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+                "path": "secure_the_mint/puzzles/secure_the_mint_launcher.clsp",
+                "language": "chialisp",
+                "compiled_hash": "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7",
+                "committed_hex_hash": "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_launcher.clsp.hex"
+            }
+        ]
+    },
+    "97c9335d13be9927812e5a07607cbb2415fd92d33fd9202bf4f311ee7bdab936": {
+        "file_name": "secure_the_mint_launcher.clsp",
+        "name": "--secure_the_mint-secure_the_mint_launcher",
+        "puzzle_hash": "97c9335d13be9927812e5a07607cbb2415fd92d33fd9202bf4f311ee7bdab936",
+        "build": {
+            "date": "2024-02-21",
+            "commit": "bcf6a0f49917cba98b3b1d0dc759cbc09003673a",
+            "n": 2,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff822fffffff01ff04ffff04ff28ffff04ff825fffff808080ffff04ffff04ff34ffff04ff0bffff01ff01808080ffff04ffff04ff38ffff04ffff0bffff02ff2effff04ff02ffff04ff05ffff04ffff02ff2effff04ff02ffff04ff17ffff04ffff02ff2effff04ff02ffff04ff81bfffff04ff820bffffff04ffff02ff2effff04ff02ffff04ff82017fffff04ffff0bff3cff8205ff80ffff04ffff0bff3cff8202ff80ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff80808080808080ffff04ffff0bff3cff8080ffff04ffff0bff3cff81bf80ff8080808080808080ffff04ffff0bff3cff5f80ffff04ff2fffff04ffff0bff3cff1780ff8080808080808080ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff808080808080ff825fff80ff808080ff80808080ffff01ff04ffff04ff28ffff04ff825fffff808080ffff04ffff04ff10ffff04ff8217ffffff01ff01808080ff80808080ff0180ffff04ffff01ffffff32ff463fffff0233ff0401ffff01ff0220ffffff02ffff03ff05ffff01ff02ff26ffff04ff02ffff04ff0dffff04ffff0bff2affff0bff3cff2c80ffff0bff2affff0bff2affff0bff3cff1280ff0980ffff0bff2aff0bffff0bff3cff8080808080ff8080808080ffff010b80ff0180ff02ffff03ffff22ffff09ffff0dff0580ff3a80ffff09ffff0dff0b80ff3a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff2affff0bff3cff2480ffff0bff2affff0bff2affff0bff3cff1280ff0580ffff0bff2affff02ff26ffff04ff02ffff04ff07ffff04ffff0bff3cff3c80ff8080808080ffff0bff3cff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 12287 (q 4 (c 40 (c 24575 ())) (c (c 52 (c 11 (q 1))) (c (c 56 (c (sha256 (a 46 (c 2 (c 5 (c (a 46 (c 2 (c 23 (c (a 46 (c 2 (c -65 (c 3071 (c (a 46 (c 2 (c 383 (c (sha256 60 1535) (c (sha256 60 767) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ())))))) (c (sha256 60 ()) (c (sha256 60 -65) ()))))))) (c (sha256 60 95) (c 47 (c (sha256 60 23) ()))))))) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ()))))) 24575) ())) ()))) (q 4 (c 40 (c 24575 ())) (c (c 16 (c 6143 (q 1))) ()))) 1) (c (q ((50 70 . 63) (a . 51) 4 . 1) (q 2 . 32) ((a (i 5 (q 2 38 (c 2 (c 13 (c (sha256 42 (sha256 60 44) (sha256 42 (sha256 42 (sha256 60 18) 9) (sha256 42 11 (sha256 60 ())))) ())))) (q . 11)) 1) 2 (i (all (= (strlen 5) 58) (= (strlen 11) 58) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 42 (sha256 60 36) (sha256 42 (sha256 42 (sha256 60 18) 5) (sha256 42 (a 38 (c 2 (c 7 (c (sha256 60 60) ())))) (sha256 60 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_MOD_HASH SINGLETON_LAUNCHER_PUZHASH\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      P2_PUZZLE_HASH\n      MELT_PUBLIC_KEY\n      mode ; 1 for mint, 0 for melt\n      my_id)\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (defun-inline nft_ownership_transfer_program_puzzle_hash (NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH SINGLETON_STRUCT ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n      (sha256 ONE TRADE_PRICE_PERCENTAGE)\n      (sha256 ONE ROYALTY_ADDRESS)\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline nft_ownership_layer_puzzle_hash (NFT_OWNERSHIP_LAYER_MOD_HASH CURRENT_OWNER TRANSFER_PROGRAM_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_LAYER_MOD_HASH\n      inner_puzzle_hash\n      TRANSFER_PROGRAM_HASH\n      (sha256 ONE CURRENT_OWNER)\n      (sha256 ONE NFT_OWNERSHIP_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline nft_state_layer_puzzle_hash (NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_STATE_LAYER_MOD_HASH\n      inner_puzzle_hash\n      (sha256 ONE METADATA_UPDATER_PUZZLE_HASH)\n      METADATA_HASH\n      (sha256 ONE NFT_STATE_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline calculate_singleton_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline calculate_full_puzzle_hash\n    (SINGLETON_STRUCT\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      inner_puzzle_hash\n    )\n    (calculate_singleton_puzzle_hash\n      SINGLETON_STRUCT\n      (nft_state_layer_puzzle_hash\n        NFT_STATE_LAYER_MOD_HASH\n        METADATA_HASH\n        METADATA_UPDATER_PUZZLE_HASH\n        (nft_ownership_layer_puzzle_hash\n          NFT_OWNERSHIP_LAYER_MOD_HASH\n          ()\n          (nft_ownership_transfer_program_puzzle_hash\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n            SINGLETON_STRUCT\n            ROYALTY_ADDRESS\n            TRADE_PRICE_PERCENTAGE\n          )\n          inner_puzzle_hash\n        )\n      )\n    )\n  )\n\n\n  (if mode\n    (list ; mint\n      (list ASSERT_MY_COIN_ID my_id)\n      (list CREATE_COIN SINGLETON_LAUNCHER_PUZHASH 1)\n      (list ASSERT_PUZZLE_ANNOUNCEMENT\n        (sha256\n          (calculate_full_puzzle_hash\n            (c SINGLETON_MOD_HASH (c (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1) SINGLETON_LAUNCHER_PUZHASH))\n            NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n            NFT_OWNERSHIP_LAYER_MOD_HASH\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n            P2_PUZZLE_HASH\n          )\n          my_id\n        )\n      )\n    )\n    (list ; melt\n      (list ASSERT_MY_COIN_ID my_id)\n      (list AGG_SIG_ME MELT_PUBLIC_KEY 1)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_launcher",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "bcf6a0f49917cba98b3b1d0dc759cbc09003673a",
+                "path": "secure_the_mint/puzzles/secure_the_mint_launcher.clsp",
+                "language": "chialisp",
+                "compiled_hash": "97c9335d13be9927812e5a07607cbb2415fd92d33fd9202bf4f311ee7bdab936",
+                "committed_hex_hash": "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_launcher.clsp.hex"
+            }
+        ]
+    },
+    "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c": {
+        "file_name": "secure_the_mint_launcher.clsp",
+        "name": "--secure_the_mint-secure_the_mint_launcher",
+        "puzzle_hash": "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c",
+        "build": {
+            "date": "2024-02-21",
+            "commit": "b030fc3ed035c84faa7d03c0c65bd05d11d1cf1d",
+            "n": 3,
+            "of": 3,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff822fffffff01ff04ffff04ff38ffff04ff825fffff808080ffff04ffff04ff34ffff04ff0bffff01ff01808080ffff04ffff04ff28ffff04ffff0bffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ffff02ff3effff04ff02ffff04ffff04ffff02ff2effff04ff02ffff04ff05ffff04ffff02ff2effff04ff02ffff04ff17ffff04ffff02ff2effff04ff02ffff04ff81bfffff04ff820bffffff04ffff02ff2effff04ff02ffff04ff82017fffff04ffff0bff3cff8205ff80ffff04ffff0bff3cff8202ff80ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff80808080808080ffff04ffff0bff3cff8080ffff04ffff0bff3cff81bf80ff8080808080808080ffff04ffff0bff3cff5f80ffff04ff2fffff04ffff0bff3cff1780ff8080808080808080ffff04ffff02ff3effff04ff02ffff04ffff04ff05ffff04ffff02ff36ffff04ff02ffff04ff825fffffff04ff0bffff01ff018080808080ff0b8080ff80808080ff808080808080ffff01ff01ff808080ff8080808080ff808080ff80808080ffff01ff04ffff04ff10ffff04ff8217ffffff01ff01808080ff808080ff0180ffff04ffff01ffffff32ff3d46ffff0233ff0401ffff01ff0220ffffff02ffff03ff05ffff01ff02ff26ffff04ff02ffff04ff0dffff04ffff0bff2affff0bff3cff2c80ffff0bff2affff0bff2affff0bff3cff1280ff0980ffff0bff2aff0bffff0bff3cff8080808080ff8080808080ffff010b80ff0180ff02ffff03ffff22ffff09ffff0dff0580ff3a80ffff09ffff0dff0b80ff3a80ffff15ff17ffff0181ff8080ffff01ff0bff05ff0bff1780ffff01ff088080ff0180ffff0bff2affff0bff3cff2480ffff0bff2affff0bff2affff0bff3cff1280ff0580ffff0bff2affff02ff26ffff04ff02ffff04ff07ffff04ffff0bff3cff3c80ff8080808080ffff0bff3cff8080808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff3effff04ff02ffff04ff09ff80808080ffff02ff3effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 12287 (q 4 (c 56 (c 24575 ())) (c (c 52 (c 11 (q 1))) (c (c 40 (c (sha256 (a 54 (c 2 (c 24575 (c 11 (q 1))))) (a 62 (c 2 (c (c (a 46 (c 2 (c 5 (c (a 46 (c 2 (c 23 (c (a 46 (c 2 (c -65 (c 3071 (c (a 46 (c 2 (c 383 (c (sha256 60 1535) (c (sha256 60 767) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ())))))) (c (sha256 60 ()) (c (sha256 60 -65) ()))))))) (c (sha256 60 95) (c 47 (c (sha256 60 23) ()))))))) (c (a 62 (c 2 (c (c 5 (c (a 54 (c 2 (c 24575 (c 11 (q 1))))) 11)) ()))) ()))))) (q 1 ())) ())))) ())) ()))) (q 4 (c 16 (c 6143 (q 1))) ())) 1) (c (q ((50 61 . 70) (a . 51) 4 . 1) (q 2 . 32) ((a (i 5 (q 2 38 (c 2 (c 13 (c (sha256 42 (sha256 60 44) (sha256 42 (sha256 42 (sha256 60 18) 9) (sha256 42 11 (sha256 60 ())))) ())))) (q . 11)) 1) 2 (i (all (= (strlen 5) 58) (= (strlen 11) 58) (> 23 (q . -1))) (q 11 5 11 23) (q 8)) 1) (sha256 42 (sha256 60 36) (sha256 42 (sha256 42 (sha256 60 18) 5) (sha256 42 (a 38 (c 2 (c 7 (c (sha256 60 60) ())))) (sha256 60 ())))) 2 (i (l 5) (q 11 (q . 2) (a 62 (c 2 (c 9 ()))) (a 62 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (SINGLETON_MOD_HASH SINGLETON_LAUNCHER_PUZHASH\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      P2_PUZZLE_HASH\n      MELT_PUBLIC_KEY\n      mode ; 1 for mint, 0 for melt\n      my_id)\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n  (defun-inline nft_ownership_transfer_program_puzzle_hash (NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH SINGLETON_STRUCT ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n      (sha256 ONE TRADE_PRICE_PERCENTAGE)\n      (sha256 ONE ROYALTY_ADDRESS)\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline nft_ownership_layer_puzzle_hash (NFT_OWNERSHIP_LAYER_MOD_HASH CURRENT_OWNER TRANSFER_PROGRAM_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_OWNERSHIP_LAYER_MOD_HASH\n      inner_puzzle_hash\n      TRANSFER_PROGRAM_HASH\n      (sha256 ONE CURRENT_OWNER)\n      (sha256 ONE NFT_OWNERSHIP_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline nft_state_layer_puzzle_hash (NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH inner_puzzle_hash)\n    (puzzle-hash-of-curried-function NFT_STATE_LAYER_MOD_HASH\n      inner_puzzle_hash\n      (sha256 ONE METADATA_UPDATER_PUZZLE_HASH)\n      METADATA_HASH\n      (sha256 ONE NFT_STATE_LAYER_MOD_HASH)\n    )\n  )\n\n  (defun-inline calculate_singleton_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n    (puzzle-hash-of-curried-function (f SINGLETON_STRUCT)\n      inner_puzzle_hash\n      (sha256tree SINGLETON_STRUCT)\n    )\n  )\n\n  (defun-inline calculate_full_puzzle_hash\n    (SINGLETON_STRUCT\n      NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n      NFT_OWNERSHIP_LAYER_MOD_HASH\n      NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n      inner_puzzle_hash\n    )\n    (calculate_singleton_puzzle_hash\n      SINGLETON_STRUCT\n      (nft_state_layer_puzzle_hash\n        NFT_STATE_LAYER_MOD_HASH\n        METADATA_HASH\n        METADATA_UPDATER_PUZZLE_HASH\n        (nft_ownership_layer_puzzle_hash\n          NFT_OWNERSHIP_LAYER_MOD_HASH\n          ()\n          (nft_ownership_transfer_program_puzzle_hash\n            NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH\n            SINGLETON_STRUCT\n            ROYALTY_ADDRESS\n            TRADE_PRICE_PERCENTAGE\n          )\n          inner_puzzle_hash\n        )\n      )\n    )\n  )\n\n\n  (if mode\n    (list ; mint\n      (list ASSERT_MY_COIN_ID my_id)\n      (list CREATE_COIN SINGLETON_LAUNCHER_PUZHASH 1)\n      (list ASSERT_COIN_ANNOUNCEMENT\n        (sha256\n          (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1)\n          (sha256tree\n            (list\n              (calculate_full_puzzle_hash\n                (c SINGLETON_MOD_HASH (c (calculate_coin_id my_id SINGLETON_LAUNCHER_PUZHASH 1) SINGLETON_LAUNCHER_PUZHASH))\n                NFT_STATE_LAYER_MOD_HASH METADATA_HASH METADATA_UPDATER_PUZZLE_HASH\n                NFT_OWNERSHIP_LAYER_MOD_HASH\n                NFT_OWNERSHIP_TRANSFER_PROGRAM_MOD_HASH ROYALTY_ADDRESS TRADE_PRICE_PERCENTAGE\n                P2_PUZZLE_HASH\n              )\n              1\n              ()\n            )\n          )\n        )\n      )\n    )\n    (list ; melt\n      (list AGG_SIG_ME MELT_PUBLIC_KEY 1)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_launcher",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "b030fc3ed035c84faa7d03c0c65bd05d11d1cf1d",
+                "path": "secure_the_mint/puzzles/secure_the_mint_launcher.clsp",
+                "language": "chialisp",
+                "compiled_hash": "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c",
+                "committed_hex_hash": "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_launcher.clsp.hex"
+            }
+        ]
+    },
+    "79955b44a8ce8326de7c5277dd2b64f4c5e0d00b6707b7f612c1ca9f4f604da5": {
+        "file_name": "secure_the_mint_offer_delegate.clsp",
+        "name": "--secure_the_mint-secure_the_mint_offer_delegate",
+        "puzzle_hash": "79955b44a8ce8326de7c5277dd2b64f4c5e0d00b6707b7f612c1ca9f4f604da5",
+        "build": {
+            "date": "2024-02-21",
+            "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff08ffff04ff2fff808080ffff04ffff04ff0affff04ff05ffff04ffff0101ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ff0cffff04ffff0bff05ffff02ff0effff04ff02ffff04ffff04ff2fff0b80ff8080808080ff808080ffff04ffff04ffff0181f6ffff04ff80ffff04ff17ffff01ff8080808080ff8080808080ffff04ffff01ffff463fff33ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff0effff04ff02ffff04ff09ff80808080ffff02ff0effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 8 (c 47 ())) (c (c 10 (c 5 (c (q . 1) (c (c 5 ()) ())))) (c (c 12 (c (sha256 5 (a 14 (c 2 (c (c 47 11) ())))) ())) (c (c (q . -10) (c () (c 23 (q ())))) ())))) (c (q (70 . 63) 51 2 (i (l 5) (q 11 (q . 2) (a 14 (c 2 (c 9 ()))) (a 14 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; This puzzle is meant to be inside the NFT and can only be spent if it is part of an offer that pays the payments curried in\n(mod (OFFER_MOD_HASH PAYMENTS TRADE_PRICES my_id)\n  (include condition_codes.clib)\n  (include curry-and-treehash.clib)\n\n\n  (defun-inline notarize_payments (nonce PAYMENTS)\n    (sha256tree (c nonce PAYMENTS ))\n  )\n\n  (list\n    (list ASSERT_MY_COIN_ID my_id)\n    (list CREATE_COIN OFFER_MOD_HASH 1 (list OFFER_MOD_HASH))\n    (list ASSERT_PUZZLE_ANNOUNCEMENT (sha256 OFFER_MOD_HASH (notarize_payments my_id PAYMENTS)))\n    (list -10 () TRADE_PRICES ())\n   )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_offer_delegate",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+                "path": "secure_the_mint/puzzles/secure_the_mint_offer_delegate.clsp",
+                "language": "chialisp",
+                "compiled_hash": "79955b44a8ce8326de7c5277dd2b64f4c5e0d00b6707b7f612c1ca9f4f604da5",
+                "committed_hex_hash": "79955b44a8ce8326de7c5277dd2b64f4c5e0d00b6707b7f612c1ca9f4f604da5",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_offer_delegate.clsp.hex"
+            }
+        ]
+    },
+    "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308": {
+        "file_name": "secure_the_mint_p2_delegated_puzzle.clsp",
+        "name": "--secure_the_mint-secure_the_mint_p2_delegated_puzzle",
+        "puzzle_hash": "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308",
+        "build": {
+            "date": "2024-02-21",
+            "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff02ffff04ff0bff808080ffff02ff05ff178080ffff04ffff013eff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2 (c 11 ())) (a 5 23)) (c (q . 62) 1))",
+        "clvm": "; This puzzle is very similar to the p2_delegate puzzle,\n; but it also announces the pre_launcher_id, so the pre_launcher can assert this spend actually happens\n(mod (DELEGATED_PUZZLE pre_launcher_id delegated_solution)\n  (include condition_codes.clib)\n\n  (c\n    (list CREATE_PUZZLE_ANNOUNCEMENT pre_launcher_id)\n    (a DELEGATED_PUZZLE delegated_solution)\n   )\n)\n",
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_p2_delegated_puzzle",
+                "source": "secure_the_mint",
+                "repo": "https://github.com/mintgarden-io/secure-the-mint.git",
+                "commit": "8e602384355d267fcdcb1d3ff43e1cfc6d0d1f75",
+                "path": "secure_the_mint/puzzles/secure_the_mint_p2_delegated_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308",
+                "committed_hex_hash": "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308",
+                "compiled": "secure_the_mint/puzzles/secure_the_mint_p2_delegated_puzzle.clsp.hex"
+            }
+        ]
+    }
+}

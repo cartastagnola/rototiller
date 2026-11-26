@@ -1,0 +1,641 @@
+{
+    "0f3a48c87a4d8cc9fe82ccc797d6e7f61c923bdf89c07c846423a0de680dee0a": {
+        "file_name": "after_auction.clsp",
+        "name": "--auction-actions-after_auction",
+        "puzzle_hash": "0f3a48c87a4d8cc9fe82ccc797d6e7f61c923bdf89c07c846423a0de680dee0a",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "e4b2846985786b9921cb659045ce46f8ffbc70af",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ff02ffff04ff02ffff04ffff02ff09ffff04ff02ffff04ff15ffff04ff2dffff04ff5dffff04ff81bdff80808080808080ff80808080",
+        "bytecode_disassembled": "(a 2 (c 2 (c (a 9 (c 2 (c 21 (c 45 (c 93 (c -67 ())))))) ())))",
+        "clvm": "(mod (\n        ROYALTY_LIST\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        \n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-actions-after_auction",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "e4b2846985786b9921cb659045ce46f8ffbc70af",
+                "path": "puzzles/actions/after_auction.clsp",
+                "language": "chialisp",
+                "compiled_hash": "0f3a48c87a4d8cc9fe82ccc797d6e7f61c923bdf89c07c846423a0de680dee0a"
+            }
+        ]
+    },
+    "62de7f871e3140bd20f09320f7775b311ef4b08a22f5c2e025ff3efe6235cfd8": {
+        "file_name": "bid.clsp",
+        "name": "--auction-actions-bid",
+        "puzzle_hash": "62de7f871e3140bd20f09320f7775b311ef4b08a22f5c2e025ff3efe6235cfd8",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "df3d9738eed66c011fb4d99fe20af96892507f9c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ffff04ffff05ffff02ff02ffff04ff05ffff04ff0bffff01ff936e65775f6269645f70757a7a6c655f686173688080808080ffff04ff0bffff04ff17ffff04ffff10ff2dffff010180ffff04ffff05ffff06ffff02ff02ffff04ff05ffff04ff0bffff01ff936e65775f6269645f70757a7a6c655f68617368808080808080ff808080808080ffff04ffff04ffff01924153534552545f54494d455f4245464f5245ffff04ff5dff808080ffff05ffff06ffff06ffff02ff02ffff04ff05ffff04ff0bffff01ff936e65775f6269645f70757a7a6c655f68617368808080808080808080",
+        "bytecode_disassembled": "(c (c (f (a 2 (c 5 (c 11 (q \"new_bid_puzzle_hash\"))))) (c 11 (c 23 (c (+ 45 (q . 1)) (c (f (r (a 2 (c 5 (c 11 (q \"new_bid_puzzle_hash\")))))) ()))))) (c (c (q . \"ASSERT_TIME_BEFORE\") (c 93 ())) (f (r (r (a 2 (c 5 (c 11 (q \"new_bid_puzzle_hash\")))))))))",
+        "clvm": "(mod (\n        BID_TRANSFORM_PROGRAM\n        Current_State ; (King_Committed_Amount King_Bid Current_King Bid_Index Auction_End)\n        new_bid\n        new_king\n    )\n\n    (defun-inline main (\n        (King_Committed_Amount Current_King Bid_Index Auction_End)\n        (amount_to_commit new_auction_end base_conditions)\n    )\n        (c\n            (list\n                amount_to_commit\n                new_bid\n                new_king\n                (+ Bid_Index 1)\n                new_auction_end\n            ) ; new state\n            (c\n                (list ASSERT_TIME_BEFORE Auction_End)\n                base_conditions\n            ) ; conditions\n        )\n    )\n\n    (main\n        Current_State\n        (a BID_TRANSFORM_PROGRAM (list Current_State new_bid new_bid_puzzle_hash))\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--auction-actions-bid",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "df3d9738eed66c011fb4d99fe20af96892507f9c",
+                "path": "puzzles/actions/bid.clsp",
+                "language": "chialisp",
+                "compiled_hash": "62de7f871e3140bd20f09320f7775b311ef4b08a22f5c2e025ff3efe6235cfd8"
+            }
+        ]
+    },
+    "c2c69ad665bd2cf52e14dcf377334c80ffa78417f90498ac00244bd19a2f8a99": {
+        "file_name": "auction.clsp",
+        "name": "--auction-auction",
+        "puzzle_hash": "c2c69ad665bd2cf52e14dcf377334c80ffa78417f90498ac00244bd19a2f8a99",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "c05e0d72c9edeee6e2e9528d096b6aedaa9658fd",
+            "n": 2,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff8202ffffff01ff04ffff04ff08ffff04ff82057fff808080ffff04ffff04ff14ffff04ffff0101ffff04ffff0bff56ffff0bff0affff0bff0aff66ff81bf80ffff0bff0affff0bff76ffff0bff0affff0bff0aff66ffff0bffff0101ff81bf8080ffff0bff0affff0bff76ffff0bff0affff0bff0aff66ffff02ff1effff04ff02ffff04ffff04ffff05ffff02ff2fff82017fff8203ff8080ffff04ffff05ffff06ffff02ff2fff82017fff8203ff808080ffff04ffff05ffff06ffff06ffff02ff2fff82017fff8203ff80808080ffff04ffff05ffff06ffff06ffff06ffff02ff2fff82017fff8203ff8080808080ffff04ffff10ff822f7fffff010180ff808080808080ff8080808080ffff0bff0aff66ff46808080ff46808080ff46808080ffff04ffff04ff5fff8080ff8080808080ffff04ffff04ff1cffff04ffff0117ffff04ffff02ff1effff04ff02ffff04ffff04ffff0101ffff04ffff04ff14ffff04ff0bffff04ffff05ffff02ff2fff82017fff8203ff8080ffff04ffff04ff0bff8080ff8080808080ffff05ffff06ffff06ffff06ffff06ffff02ff2fff82017fff8203ff8080808080808080ff80808080ffff04ffff30ff8202ffff05ff82027f80ff8080808080ff80808080ffff01ff02ffff03ffff09ff17ffff02ff1effff04ff02ffff04ff8205ffff8080808080ffff01ff02ff8205ffffff04ff82017fff8207ff8080ffff01ff088080ff018080ff0180ffff04ffff01ffff55ff3342ff02ffffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 767 (q 4 (c 8 (c 1407 ())) (c (c 20 (c (q . 1) (c (sha256 86 (sha256 10 (sha256 10 102 -65) (sha256 10 (sha256 118 (sha256 10 (sha256 10 102 (sha256 (q . 1) -65)) (sha256 10 (sha256 118 (sha256 10 (sha256 10 102 (a 30 (c 2 (c (c (f (a 47 383 1023)) (c (f (r (a 47 383 1023))) (c (f (r (r (a 47 383 1023)))) (c (f (r (r (r (a 47 383 1023))))) (c (+ 12159 (q . 1)) ()))))) ())))) (sha256 10 102 70))) 70))) 70))) (c (c 95 ()) ())))) (c (c 28 (c (q . 23) (c (a 30 (c 2 (c (c (q . 1) (c (c 20 (c 11 (c (f (a 47 383 1023)) (c (c 11 ()) ())))) (f (r (r (r (r (a 47 383 1023)))))))) ()))) (c (48 767 5 639) ())))) ()))) (q 2 (i (= 23 (a 30 (c 2 (c 1535 ())))) (q 2 1535 (c 383 2047)) (q 8)) 1)) 1) (c (q (85 51 . 66) 2 ((0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; auction.clsp by yakuhito\n; inner puzzle that sits inside the auction singleton while the auction is active\n\n(mod (\n        RESERVE_FULL_PUZZLE_HASH\n        RESERVE_INNER_PUZZLE_HASH\n        SETTLEMENT_PUZZLE_HASH ; see settlement_puzzle.clsp\n        BID_PROGRAM\n        HINT ; launcher id\n        SELF_HASH\n        ; 2nd curry\n        State ; (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        reserve_parent_or_0\n        . solution\n    )\n\n    (include curry.clib)\n    (include sha256tree.clib)\n    (include condition_codes.clib)\n\n    (defun-inline main (\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        (new_king_committed_amount new_auction_end new_king_bid new_current_king reserve_base_conditions)\n    )\n        (list\n            (list ASSERT_BEFORE_SECONDS_ABSOLUTE Auction_End) ; auction still running\n            (list\n                CREATE_COIN\n                1\n                (curry_hashes_inline SELF_HASH\n                    (sha256 1 SELF_HASH)\n                    (sha256tree (list\n                        new_king_committed_amount\n                        new_auction_end\n                        new_king_bid\n                        new_current_king\n                        (+ Bid_Index 1)\n                    ))\n                )\n                (list HINT)\n            ) ; re-create self\n            (list\n                SEND_MESSAGE\n                23 ; puzzle - coin\n                (sha256tree (c \n                    1 ; q . from (q . conditions)\n                    (c \n                        (list CREATE_COIN RESERVE_INNER_PUZZLE_HASH new_king_committed_amount (list RESERVE_INNER_PUZZLE_HASH))\n                        reserve_base_conditions\n                    )\n                    )\n                ) ; delegated puzzle hash\n                (coinid reserve_parent_or_0 RESERVE_FULL_PUZZLE_HASH King_Committed_Amount) ; receiver coin id\n            ) ; spend reserve\n        )\n    )\n\n    (if reserve_parent_or_0\n        (main State (a BID_PROGRAM State solution))\n        ; else - reserve_parent_or_0 = 0 -> auction over\n        ; solution is (c settlement_puzzle_reveal settlement_puzzle_solution)\n        (if (= SETTLEMENT_PUZZLE_HASH (sha256tree (f solution)))\n            (a (f solution) (c State (r solution)))\n            ; else\n            (x)\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-auction",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "c05e0d72c9edeee6e2e9528d096b6aedaa9658fd",
+                "path": "puzzles/auction.clsp",
+                "language": "chialisp",
+                "compiled_hash": "c2c69ad665bd2cf52e14dcf377334c80ffa78417f90498ac00244bd19a2f8a99"
+            }
+        ]
+    },
+    "074bfbc188a030198a8c4bbc9bc0a4d2a9a652b50aaaaa0ff83e5b37a54551fd": {
+        "file_name": "auction.clsp",
+        "name": "--auction-auction",
+        "puzzle_hash": "074bfbc188a030198a8c4bbc9bc0a4d2a9a652b50aaaaa0ff83e5b37a54551fd",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "fde052217f140a6dd68453a858c0e464e8a8ef30",
+            "n": 3,
+            "of": 3,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff8202ffffff01ff04ffff04ff08ffff04ff82057fff808080ffff04ffff04ff14ffff04ffff0101ffff04ffff0bff56ffff0bff0affff0bff0aff66ff81bf80ffff0bff0affff0bff76ffff0bff0affff0bff0aff66ffff0bffff0101ff81bf8080ffff0bff0affff0bff76ffff0bff0affff0bff0aff66ffff02ff1effff04ff02ffff04ffff05ffff02ff2fff82017fff8203ff8080ff8080808080ffff0bff0aff66ff46808080ff46808080ff46808080ffff04ffff04ff5fff8080ff8080808080ffff04ffff04ff1cffff04ffff0117ffff04ffff02ff1effff04ff02ffff04ffff04ffff0101ffff04ffff04ff14ffff04ff0bffff04ffff01996e65775f6b696e675f636f6d6d69747465645f616d6f756e74ffff04ffff04ff0bff8080ff8080808080ffff06ffff02ff2fff82017fff8203ff80808080ff80808080ffff04ffff30ff8202ffff05ff82027f80ff8080808080ff80808080ffff01ff02ffff03ffff09ff17ffff02ff1effff04ff02ffff04ff8205ffff8080808080ffff01ff02ff8205ffffff04ff82017fff8207ff8080ffff01ff088080ff018080ff0180ffff04ffff01ffff55ff3342ff02ffffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 767 (q 4 (c 8 (c 1407 ())) (c (c 20 (c (q . 1) (c (sha256 86 (sha256 10 (sha256 10 102 -65) (sha256 10 (sha256 118 (sha256 10 (sha256 10 102 (sha256 (q . 1) -65)) (sha256 10 (sha256 118 (sha256 10 (sha256 10 102 (a 30 (c 2 (c (f (a 47 383 1023)) ())))) (sha256 10 102 70))) 70))) 70))) (c (c 95 ()) ())))) (c (c 28 (c (q . 23) (c (a 30 (c 2 (c (c (q . 1) (c (c 20 (c 11 (c (q . \"new_king_committed_amount\") (c (c 11 ()) ())))) (r (a 47 383 1023)))) ()))) (c (48 767 5 639) ())))) ()))) (q 2 (i (= 23 (a 30 (c 2 (c 1535 ())))) (q 2 1535 (c 383 2047)) (q 8)) 1)) 1) (c (q (85 51 . 66) 2 ((0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; auction.clsp by yakuhito\n; inner puzzle that sits inside the auction singleton while the auction is active\n\n(mod (\n        RESERVE_FULL_PUZZLE_HASH\n        RESERVE_INNER_PUZZLE_HASH\n        SETTLEMENT_PUZZLE_HASH ; see settlement_puzzle.clsp\n        BID_PROGRAM\n        HINT ; launcher id\n        SELF_HASH\n        ; 2nd curry\n        State ; (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        reserve_parent_or_0\n        . solution\n    )\n\n    (include curry.clib)\n    (include sha256tree.clib)\n    (include condition_codes.clib)\n\n    (defun-inline main (\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        (new_state . reserve_base_conditions)\n    )\n        (list\n            (list ASSERT_BEFORE_SECONDS_ABSOLUTE Auction_End) ; auction still running\n            (list\n                CREATE_COIN\n                1\n                (curry_hashes_inline SELF_HASH\n                    (sha256 1 SELF_HASH)\n                    (sha256tree new_state)\n                )\n                (list HINT)\n            ) ; re-create self\n            (list\n                SEND_MESSAGE\n                23 ; puzzle - coin\n                (sha256tree (c \n                    1 ; q . from (q . conditions)\n                    (c \n                        (list CREATE_COIN RESERVE_INNER_PUZZLE_HASH new_king_committed_amount (list RESERVE_INNER_PUZZLE_HASH))\n                        reserve_base_conditions\n                    )\n                    )\n                ) ; delegated puzzle hash\n                (coinid reserve_parent_or_0 RESERVE_FULL_PUZZLE_HASH King_Committed_Amount) ; receiver coin id\n            ) ; spend reserve\n        )\n    )\n\n    (if reserve_parent_or_0\n        (main State (a BID_PROGRAM State solution))\n        ; else - reserve_parent_or_0 = 0 -> auction over\n        ; solution is (c settlement_puzzle_reveal settlement_puzzle_solution)\n        (if (= SETTLEMENT_PUZZLE_HASH (sha256tree (f solution)))\n            (a (f solution) (c State (r solution)))\n            ; else\n            (x)\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-auction",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "fde052217f140a6dd68453a858c0e464e8a8ef30",
+                "path": "puzzles/auction.clsp",
+                "language": "chialisp",
+                "compiled_hash": "074bfbc188a030198a8c4bbc9bc0a4d2a9a652b50aaaaa0ff83e5b37a54551fd"
+            }
+        ]
+    },
+    "8eed23b4b464ec3036692817a4e700f6cf5d64e6287228ac19ac3d584cc0f5af": {
+        "file_name": "default_bid_transform.clsp",
+        "name": "--auction-bid_programs-default_bid_transform",
+        "puzzle_hash": "8eed23b4b464ec3036692817a4e700f6cf5d64e6287228ac19ac3d584cc0f5af",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "fde052217f140a6dd68453a858c0e464e8a8ef30",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff15ff05ff1f80ffff01ff0880ffff01ff10ff0bffff02ff02ffff04ff02ffff04ff1fffff04ff17ff80808080808080ff0180ffff04ffff01ff02ffff03ff0bffff01ff10ffff05ffff14ffff12ff13ff0580ffff018227108080ffff02ff02ffff04ff02ffff04ff05ffff04ff1bff808080808080ffff010580ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (> 5 31) (q 8) (q 16 11 (a 2 (c 2 (c 31 (c 23 ())))))) 1) (c (q 2 (i 11 (q 16 (f (divmod (* 19 5) (q . 10000))) (a 2 (c 2 (c 5 (c 27 ()))))) (q . 5)) 1) 1))",
+        "clvm": "; default_bid_transform.clsp by yakuhito\n; this program receives a bid and returns the commited amount\n(mod (\n        MIN_BID\n        FLAT_FEE ; sum(comissions)\n        BPS_PERCENTS ; list(comissions_bps)\n        . bid\n    )\n    (defun add_comissions (bid comissions_bps)\n        (if comissions_bps\n            (+\n                (/ (* (f comissions_bps) bid) 10000)\n                (add_comissions bid (r comissions_bps))\n            )\n            ; else\n            bid\n        )\n    )\n\n    (if (> MIN_BID bid)\n        (x)\n        ; else\n        (+ FLAT_FEE (add_comissions bid BPS_PERCENTS))\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-bid_programs-default_bid_transform",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "fde052217f140a6dd68453a858c0e464e8a8ef30",
+                "path": "puzzles/bid_programs/default_bid_transform.clsp",
+                "language": "chialisp",
+                "compiled_hash": "8eed23b4b464ec3036692817a4e700f6cf5d64e6287228ac19ac3d584cc0f5af"
+            }
+        ]
+    },
+    "25f1b8f632a8a165d36b394b60410628607b5c52136262c3b991cd3ce6bd920e": {
+        "file_name": "initial_bid_program.clsp",
+        "name": "--auction-bid_programs-initial_bid_program",
+        "puzzle_hash": "25f1b8f632a8a165d36b394b60410628607b5c52136262c3b991cd3ce6bd920e",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "a2fe53768dfd84283286419b526392b67daac61b",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ffff09ff13ff8080ffff01ff02ffff03ffff15ff02ff1780ffff01ff0880ff8080ff0180ffff01ff02ff05ff0bff178080ff0180",
+        "bytecode_disassembled": "(a (i (= 19 ()) (q 2 (i (> 2 23) (q 8) ()) 1) (q 2 5 11 23)) 1)",
+        "clvm": "(mod (INITIAL_AMOUNT INNER_BID_PROGRAM prev amount)\n    (include auction_truths.clsp)\n\n    (if (= (bid_index prev) 0)\n        (if (> INITIAL_AMOUNT amount)\n            (x)\n            ()\n        )\n        (a INNER_BID_PROGRAM prev amount)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--auction-bid_programs-initial_bid_program",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a2fe53768dfd84283286419b526392b67daac61b",
+                "path": "bid_programs/initial_bid_program.clsp",
+                "language": "chialisp",
+                "compiled_hash": "25f1b8f632a8a165d36b394b60410628607b5c52136262c3b991cd3ce6bd920e",
+                "committed_hex_hash": "25f1b8f632a8a165d36b394b60410628607b5c52136262c3b991cd3ce6bd920e",
+                "compiled": "bid_programs/initial_bid_program.clsp.hex"
+            }
+        ]
+    },
+    "1ee705f5a58294df2f73790f056b16e1c2345d0daafd92ba05803997d3ff6a3e": {
+        "file_name": "innermost.clsp",
+        "name": "--auction-bid_programs-innermost",
+        "puzzle_hash": "1ee705f5a58294df2f73790f056b16e1c2345d0daafd92ba05803997d3ff6a3e",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "fde052217f140a6dd68453a858c0e464e8a8ef30",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff04ffff04ffff02ff02ff1380ffff04ff15ffff04ffff02ffff03ffff15ff13ff2d80ffff0113ffff01ff088080ff0180ffff04ff1bffff04ffff10ff81bdffff010180ff808080808080ffff04ffff04ffff01984352454154455f434f494e5f414e4e4f554e43454d454e54ffff04ffff0bffff0102ffff0bffff0101ff1380ffff0bffff0101ff1b8080ff808080ff808080",
+        "bytecode_disassembled": "(c (c (a 2 19) (c 21 (c (a (i (> 19 45) (q . 19) (q 8)) 1) (c 27 (c (+ -67 (q . 1)) ()))))) (c (c (q . \"CREATE_COIN_ANNOUNCEMENT\") (c (sha256 (q . 2) (sha256 (q . 1) 19) (sha256 (q . 1) 27)) ())) ()))",
+        "clvm": "; inenrmost.clsp by yakuhito\n; this is a bid program - it gets the current State as a truth\n; and is expected to output:\n; (c new_state base_reserve_conditions)\n(mod (\n        TRANSFORM_BID_AMOUNT\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index) ; State\n        (new_bid . new_king) ; solution\n    )\n\n    (c\n        (list \n            (a TRANSFORM_BID_AMOUNT new_bid)\n            Auction_End\n            (if (> new_bid King_Bid) new_bid (x))\n            new_king\n            (+ Bid_Index 1)\n        ) ; new state\n        (list\n            (list\n                CREATE_COIN_ANNOUNCEMENT\n                (sha256 2 (sha256 1 new_bid) (sha256 1 new_king)) ; (sha256tree (c new_bid new_king))\n            ) ; would not need this with create_coin asserts... just sayin'\n        ) ; base reserve conditions\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-bid_programs-innermost",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "fde052217f140a6dd68453a858c0e464e8a8ef30",
+                "path": "puzzles/bid_programs/innermost.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1ee705f5a58294df2f73790f056b16e1c2345d0daafd92ba05803997d3ff6a3e"
+            }
+        ]
+    },
+    "e1996db61be004b4a5a1f3b81a8893b9288c00ea96c0d8602006b98c4f1d63ef": {
+        "file_name": "innermost.clsp",
+        "name": "--auction-bid_programs-innermost",
+        "puzzle_hash": "e1996db61be004b4a5a1f3b81a8893b9288c00ea96c0d8602006b98c4f1d63ef",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "09b2f70f81a2337ff9f58fb9c3a810eadc3a021d",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff02ff05ff2780ffff04ff2bffff04ffff02ffff03ffff15ff27ff5b80ffff0127ffff01ff088080ff0180ffff04ff37ffff04ffff10ff82017bffff010180ff808080808080ffff04ffff04ff02ffff04ffff0bffff0102ffff0bffff0101ff2780ffff0bffff0101ff378080ff808080ff808080ffff04ffff013cff018080",
+        "bytecode_disassembled": "(a (q 4 (c (a 5 39) (c 43 (c (a (i (> 39 91) (q . 39) (q 8)) 1) (c 55 (c (+ 379 (q . 1)) ()))))) (c (c 2 (c (sha256 (q . 2) (sha256 (q . 1) 39) (sha256 (q . 1) 55)) ())) ())) (c (q . 60) 1))",
+        "clvm": "; inenrmost.clsp by yakuhito\n; this is a bid program - it gets the current State as a truth\n; and is expected to output:\n; (c new_state base_reserve_conditions)\n\n; idea is to wrap this inside 'filters' that can add conditions\n\n(mod (\n        TRANSFORM_BID_AMOUNT\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index) ; State\n        (new_bid . new_king) ; solution\n    )\n    (include condition_codes.clib)\n\n    (c\n        (list \n            (a TRANSFORM_BID_AMOUNT new_bid)\n            Auction_End\n            (if (> new_bid King_Bid) new_bid (x))\n            new_king\n            (+ Bid_Index 1)\n        ) ; new state\n        (list\n            (list\n                CREATE_COIN_ANNOUNCEMENT\n                (sha256 2 (sha256 1 new_bid) (sha256 1 new_king)) ; (sha256tree (c new_bid new_king))\n            ) ; would not need this with create_coin asserts... just sayin'\n        ) ; base reserve conditions\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-bid_programs-innermost",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "09b2f70f81a2337ff9f58fb9c3a810eadc3a021d",
+                "path": "puzzles/bid_programs/innermost.clsp",
+                "language": "chialisp",
+                "compiled_hash": "e1996db61be004b4a5a1f3b81a8893b9288c00ea96c0d8602006b98c4f1d63ef"
+            }
+        ]
+    },
+    "3a42383532b60c6f1d4cf4b88146ec7ebbd1a7caf39f85cbf9bc66b0361898c2": {
+        "file_name": "linear_bid_program.clsp",
+        "name": "--auction-bid_programs-linear_bid_program",
+        "puzzle_hash": "3a42383532b60c6f1d4cf4b88146ec7ebbd1a7caf39f85cbf9bc66b0361898c2",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "a2fe53768dfd84283286419b526392b67daac61b",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ffff15ffff12ff02ff0980ffff11ff0bff0d8080ffff01ff0880ffff010d80ff0180",
+        "bytecode_disassembled": "(a (i (> (* 2 9) (- 11 13)) (q 8) (q . 13)) 1)",
+        "clvm": "(mod (INCREASE_AMOUNT prev amount)\n    (include auction_truths.clsp)\n\n    (if (> (* INCREASE_AMOUNT (bid_index prev)) (- amount (bid_amount prev)))\n        (x)\n        (bid_amount prev)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--auction-bid_programs-linear_bid_program",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a2fe53768dfd84283286419b526392b67daac61b",
+                "path": "bid_programs/linear_bid_program.clsp",
+                "language": "chialisp",
+                "compiled_hash": "3a42383532b60c6f1d4cf4b88146ec7ebbd1a7caf39f85cbf9bc66b0361898c2",
+                "committed_hex_hash": "3a42383532b60c6f1d4cf4b88146ec7ebbd1a7caf39f85cbf9bc66b0361898c2",
+                "compiled": "bid_programs/linear_bid_program.clsp.hex"
+            }
+        ]
+    },
+    "e849f0912effcb4df4bc1b2fa66dfe2ef9c563c02a3e38c4f8350f9e5292dda1": {
+        "file_name": "static_bid_program.clsp",
+        "name": "--auction-bid_programs-static_bid_program",
+        "puzzle_hash": "e849f0912effcb4df4bc1b2fa66dfe2ef9c563c02a3e38c4f8350f9e5292dda1",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "a2fe53768dfd84283286419b526392b67daac61b",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ffff15ff02ffff11ff0bff0d8080ffff01ff0880ffff010d80ff0180",
+        "bytecode_disassembled": "(a (i (> 2 (- 11 13)) (q 8) (q . 13)) 1)",
+        "clvm": "(mod (INCREASE_AMOUNT prev amount)\n    (include auction_truths.clsp)\n\n    (if (> INCREASE_AMOUNT (- amount (bid_amount prev)))\n        (x)\n        (bid_amount prev)\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--auction-bid_programs-static_bid_program",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a2fe53768dfd84283286419b526392b67daac61b",
+                "path": "bid_programs/static_bid_program.clsp",
+                "language": "chialisp",
+                "compiled_hash": "e849f0912effcb4df4bc1b2fa66dfe2ef9c563c02a3e38c4f8350f9e5292dda1",
+                "committed_hex_hash": "e849f0912effcb4df4bc1b2fa66dfe2ef9c563c02a3e38c4f8350f9e5292dda1",
+                "compiled": "bid_programs/static_bid_program.clsp.hex"
+            }
+        ]
+    },
+    "20b63840c5b876fd8920d8846eeaff09f1d2ae39229667516c1975bdabe6afaa": {
+        "file_name": "last.clsp",
+        "name": "--auction-parasites-last",
+        "puzzle_hash": "20b63840c5b876fd8920d8846eeaff09f1d2ae39229667516c1975bdabe6afaa",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "4a96281e5a43bae8dcd08b874ab4409ecb8e1337",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff0bffff04ff17ff808080808080ffff04ffff01ff33ff02ffff03ff17ffff01ff04ff27ffff02ff06ffff04ff02ffff04ff05ffff04ffff11ff0bffff02ffff03ffff09ff47ff0480ffff01820167ff8080ff018080ffff04ff37ff80808080808080ffff01ff04ffff04ff04ffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ff808080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 11 (c 23 ()))))) (c (q 51 2 (i 23 (q 4 39 (a 6 (c 2 (c 5 (c (- 11 (a (i (= 71 4) (q . 359) ()) 1)) (c 55 ())))))) (q 4 (c 4 (c 5 (c 11 (c (c 5 ()) ())))) ())) 1) 1))",
+        "clvm": "; sends remaining amount to auction starter\n(mod (\n    AUCTION_STARTER\n    Bid_Amount\n    Conditions_So_Far\n    solution ; unused\n)\n    (include condition_codes.clib)\n\n    (defun process_conditions (AUCTION_STARTER remaining_amount conds)\n        (if conds \n            (c (f conds)\n                (process_conditions\n                    AUCTION_STARTER\n                    (- remaining_amount (if (= (f (f conds)) CREATE_COIN) (f (r (r (f conds)))) 0))\n                    (r conds)\n                )\n            )\n            ; else\n            (list\n                (list CREATE_COIN AUCTION_STARTER remaining_amount (list AUCTION_STARTER))\n            )\n        )\n    )\n\n    (process_conditions AUCTION_STARTER Bid_Amount Conditions_So_Far)\n)",
+        "sources": [
+            {
+                "name": "--auction-parasites-last",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "4a96281e5a43bae8dcd08b874ab4409ecb8e1337",
+                "path": "puzzles/parasites/last.clsp",
+                "language": "chialisp",
+                "compiled_hash": "20b63840c5b876fd8920d8846eeaff09f1d2ae39229667516c1975bdabe6afaa"
+            }
+        ]
+    },
+    "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5": {
+        "file_name": "percentage_comission.clsp",
+        "name": "--auction-parasites-percentage_comission",
+        "puzzle_hash": "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "4a96281e5a43bae8dcd08b874ab4409ecb8e1337",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ff02ffff04ff02ffff04ff05ffff04ff0bffff04ff17ff808080808080",
+        "bytecode_disassembled": "(a 2 (c 2 (c 5 (c 11 (c 23 ())))))",
+        "clvm": "; sends remaining amount to auction starter\n(mod (\n    AUCTION_STARTER\n    Bid_Amount\n    Conditions_So_Far\n    solution ; unused\n))",
+        "sources": [
+            {
+                "name": "--slot_machine-actions-auctions-bid_programs-static_increase",
+                "source": "slot_machine",
+                "repo": "https://github.com/Yakuhito/slot-machine.git",
+                "commit": "d948c0263dab322195c6dc31b7aa2798ce2e1930",
+                "path": "puzzles/actions/auctions/bid_programs/static_increase.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5"
+            },
+            {
+                "name": "--auction-parasites-percentage_comission",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "4a96281e5a43bae8dcd08b874ab4409ecb8e1337",
+                "path": "puzzles/parasites/percentage_comission.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5"
+            }
+        ]
+    },
+    "e0b8d61fef06bcbed6447c1e0b67d251518009edb22c2296405026ef87e59e5d": {
+        "file_name": "bps_comissions.clsp",
+        "name": "--auction-settlement_levels-bps_comissions",
+        "puzzle_hash": "e0b8d61fef06bcbed6447c1e0b67d251518009edb22c2296405026ef87e59e5d",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff0bffff04ff5fffff04ff17ffff04ff2fffff04ff05ff8080808080808080ffff04ffff01ff33ff04ffff04ff04ffff04ff82019fffff04ffff05ffff14ffff12ff82011fff1780ffff018227108080ffff04ffff04ff82019fff8080ff8080808080ffff02ff06ffff04ff02ffff04ff05ffff04ff0bffff04ff17ffff04ffff11ff2fffff05ffff14ffff12ff82011fff1780ffff01822710808080ffff04ff81dfff808080808080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 11 (c 95 (c 23 (c 47 (c 5 ()))))))) (c (q 51 4 (c 4 (c 415 (c (f (divmod (* 287 23) (q . 10000))) (c (c 415 ()) ())))) (a 6 (c 2 (c 5 (c 11 (c 23 (c (- 47 (f (divmod (* 287 23) (q . 10000)))) (c -33 ())))))))) 1))",
+        "clvm": "; bps_premiums.clsp by yakuhito\n; comissions affect the remaining bid amount\n; these comissions are in bps - they depend on the bid amount\n\n(mod (\n    COMISSION_LIST ; (list (bps . recipient))\n    INNER_LEVEL\n    Bid_Amount\n    Remaining_Bid_Amount\n    inner_level_solution\n)\n    (include condition_codes.clib)\n    \n    (defun pay_comissions (INNER_LEVEL inner_level_solution Bid_Amount Remaining_Bid_Amount remaining_list)\n        (if premium_list\n            (c \n                (list CREATE_COIN (r (f remaining_list)) (/ (* (f (f remaining_list)) Bid_Amount) 10000) (list (r (f remaining_list))))\n                (pay_comissions\n                    INNER_LEVEL inner_level_solution Bid_Amount\n                    (- Remaining_Bid_Amount (/ (* (f (f remaining_list)) Bid_Amount) 10000))\n                    (r remaining_list)\n                )\n            )\n            ; else\n            (a INNER_LEVEL (list Bid_Amount Remaining_Bid_Amount inner_level_solution))\n        )\n    )\n\n    (pay_comissions\n        INNER_LEVEL inner_level_solution Bid_Amount Remaining_Bid_Amount COMISSION_LIST\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-bps_comissions",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+                "path": "puzzles/settlement_levels/bps_comissions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "e0b8d61fef06bcbed6447c1e0b67d251518009edb22c2296405026ef87e59e5d"
+            }
+        ]
+    },
+    "55de5f125a50cc198df2283e50fd87d01f4033383c30122aaa0220b016b17f4b": {
+        "file_name": "bps_premiums.clsp",
+        "name": "--auction-settlement_levels-bps_premiums",
+        "puzzle_hash": "55de5f125a50cc198df2283e50fd87d01f4033383c30122aaa0220b016b17f4b",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff02ffff04ff02ffff04ff2fffff04ff05ffff04ffff02ff0bffff04ff17ffff04ff2fffff04ff5fff8080808080ff808080808080ffff04ffff01ff02ffff03ff0bffff01ff04ffff04ffff018b4352454154455f434f494effff04ff33ffff04ffff05ffff14ffff12ff23ff0580ffff018227108080ffff04ffff04ff33ff8080ff8080808080ffff02ff02ffff04ff02ffff04ff05ffff04ff1bffff04ff17ff80808080808080ffff011780ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 2 (c 2 (c 47 (c 5 (c (a 11 (c 23 (c 47 (c 95 ())))) ()))))) (c (q 2 (i 11 (q 4 (c (q . \"CREATE_COIN\") (c 51 (c (f (divmod (* 35 5) (q . 10000))) (c (c 51 ()) ())))) (a 2 (c 2 (c 5 (c 27 (c 23 ())))))) (q . 23)) 1) 1))",
+        "clvm": "; premiums do not affect the remaining bid amount\n(mod (\n    PREMIUM_LIST ; (list (bps . recipient))\n    INNER_LEVEL\n    Bid_Amount\n    Remaining_Bid_Amount\n    inner_level_solution\n)\n    (defun-inline create_coin_cond (bid_amount (bps . recipient))\n        (list CREATE_COIN recipient (/ (* bps bid_amount) 10000) (list recipient))\n    )\n\n    (defun pay_premiums (Bid_Amount premium_list inner_output)\n        (if premium_list\n            (c\n                (create_coin_cond Bid_Amount (f premium_list))\n                (pay_premiums Bid_Amount (r premium_list) inner_output)\n            )\n            ; else\n            inner_output\n        )\n    )\n\n    (pay_premiums\n        Remaining_Bid_Amount\n        PREMIUM_LIST\n        (a INNER_LEVEL (list Bid_Amount Remaining_Bid_Amount inner_level_solution))\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-bps_premiums",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+                "path": "puzzles/settlement_levels/percentage_premiums.clsp",
+                "language": "chialisp",
+                "compiled_hash": "55de5f125a50cc198df2283e50fd87d01f4033383c30122aaa0220b016b17f4b"
+            }
+        ]
+    },
+    "ce35e8cf150fcaa0f5a00db91de889eaadb09be2e7c51300e60d3000ec49a22e": {
+        "file_name": "bps_premiums.clsp",
+        "name": "--auction-settlement_levels-bps_premiums",
+        "puzzle_hash": "ce35e8cf150fcaa0f5a00db91de889eaadb09be2e7c51300e60d3000ec49a22e",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff2fffff04ff05ffff04ffff02ff0bffff04ff17ffff04ff2fffff04ff5fff8080808080ff808080808080ffff04ffff01ff33ff02ffff03ff0bffff01ff04ffff04ff04ffff04ff33ffff04ffff05ffff14ffff12ff23ff0580ffff018227108080ffff04ffff04ff33ff8080ff8080808080ffff02ff06ffff04ff02ffff04ff05ffff04ff1bffff04ff17ff80808080808080ffff011780ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 47 (c 5 (c (a 11 (c 23 (c 47 (c 95 ())))) ()))))) (c (q 51 2 (i 11 (q 4 (c 4 (c 51 (c (f (divmod (* 35 5) (q . 10000))) (c (c 51 ()) ())))) (a 6 (c 2 (c 5 (c 27 (c 23 ())))))) (q . 23)) 1) 1))",
+        "clvm": "; bps_premiums.clsp by yakuhito\n; premiums do not affect the remaining bid amount\n; these premiums are in bps - they depend on the bid amount\n\n(mod (\n    PREMIUM_LIST ; (list (bps . recipient))\n    INNER_LEVEL\n    Bid_Amount\n    Remaining_Bid_Amount\n    inner_level_solution\n)\n    (include condition_codes.clib)\n    \n    (defun-inline create_coin_cond (bid_amount (bps . recipient))\n        (list CREATE_COIN recipient (/ (* bps bid_amount) 10000) (list recipient))\n    )\n\n    (defun pay_premiums (Bid_Amount premium_list inner_output)\n        (if premium_list\n            (c\n                (create_coin_cond Bid_Amount (f premium_list))\n                (pay_premiums Bid_Amount (r premium_list) inner_output)\n            )\n            ; else\n            inner_output\n        )\n    )\n\n    (pay_premiums\n        Remaining_Bid_Amount\n        PREMIUM_LIST\n        (a INNER_LEVEL (list Bid_Amount Remaining_Bid_Amount inner_level_solution))\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-bps_premiums",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+                "path": "puzzles/settlement_levels/bps_premiums.clsp",
+                "language": "chialisp",
+                "compiled_hash": "ce35e8cf150fcaa0f5a00db91de889eaadb09be2e7c51300e60d3000ec49a22e"
+            }
+        ]
+    },
+    "25b6239f58cbef8e97cd47af3c24cff28818edac75985e7122f88bbce029f1e0": {
+        "file_name": "flat_comissions.clsp",
+        "name": "--auction-settlement_levels-flat_comissions",
+        "puzzle_hash": "25b6239f58cbef8e97cd47af3c24cff28818edac75985e7122f88bbce029f1e0",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff0bffff04ff5fffff04ff17ffff04ff2fffff04ff05ff8080808080808080ffff04ffff01ff33ff04ffff04ff04ffff04ff82019fffff04ff82011fffff04ffff04ff82019fff8080ff8080808080ffff02ff06ffff04ff02ffff04ff05ffff04ff0bffff04ff17ffff04ffff11ff2fff82011f80ffff04ff81dfff808080808080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 11 (c 95 (c 23 (c 47 (c 5 ()))))))) (c (q 51 4 (c 4 (c 415 (c 287 (c (c 415 ()) ())))) (a 6 (c 2 (c 5 (c 11 (c 23 (c (- 47 287) (c -33 ())))))))) 1))",
+        "clvm": "; flat_comissions.clsp by yakuhito\n; commissions affect the remaining bid amount\n; flat comissions are static - Bid Amount doesn't matter\n\n(mod (\n    COMISSION_LIST ; (list (comission . recipient))\n    INNER_LEVEL\n    Bid_Amount\n    Remaining_Bid_Amount\n    inner_level_solution\n)\n    (include condition_codes.clib)\n    \n    (defun pay_comissions (INNER_LEVEL inner_level_solution Bid_Amount Remaining_Bid_Amount remaining_list)\n        (if premium_list\n            (c \n                (list CREATE_COIN (r (f remaining_list)) (f (f remaining_list)) (list (r (f remaining_list))))\n                (pay_comissions\n                    INNER_LEVEL inner_level_solution Bid_Amount\n                    (- Remaining_Bid_Amount (f (f remaining_list)))\n                    (r remaining_list)\n                )\n            )\n            ; else\n            (a INNER_LEVEL (list Bid_Amount Remaining_Bid_Amount inner_level_solution))\n        )\n    )\n\n    (pay_comissions\n        INNER_LEVEL inner_level_solution Bid_Amount Remaining_Bid_Amount COMISSION_LIST\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-flat_comissions",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+                "path": "puzzles/settlement_levels/flat_comissions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "25b6239f58cbef8e97cd47af3c24cff28818edac75985e7122f88bbce029f1e0"
+            }
+        ]
+    },
+    "f179f397c412313ecce8a852ee2ec1ecf3eb9a7931e6ec413abfc1b2105af9da": {
+        "file_name": "flat_premiums.clsp",
+        "name": "--auction-settlement_levels-flat_premiums",
+        "puzzle_hash": "f179f397c412313ecce8a852ee2ec1ecf3eb9a7931e6ec413abfc1b2105af9da",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff02ffff04ff02ffff04ff2fffff04ff05ffff04ffff02ff0bffff04ff17ffff04ff2fffff04ff5fff8080808080ff808080808080ffff04ffff01ff02ffff03ff0bffff01ff04ffff04ffff018b4352454154455f434f494effff04ff0dffff04ff09ffff04ffff04ff0dff8080ff8080808080ffff02ff02ffff04ff02ffff04ff05ffff04ff1bffff04ff17ff80808080808080ffff011780ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 2 (c 2 (c 47 (c 5 (c (a 11 (c 23 (c 47 (c 95 ())))) ()))))) (c (q 2 (i 11 (q 4 (c (q . \"CREATE_COIN\") (c 13 (c 9 (c (c 13 ()) ())))) (a 2 (c 2 (c 5 (c 27 (c 23 ())))))) (q . 23)) 1) 1))",
+        "clvm": "; premiums do not affect the remaining bid amount\n(mod (\n    PREMIUM_LIST ; (list (premium . recipient))\n    INNER_LEVEL\n    Bid_Amount\n    Remaining_Bid_Amount\n    inner_level_solution\n)\n    (defun-inline create_coin_cond ((premium . recipient))\n        (list CREATE_COIN recipient premium (list recipient))\n    )\n\n    (defun pay_premiums (Remaining_Bid_Amount premium_list inner_output)\n        (if premium_list\n            (c\n                (create_coin_cond Remaining_Bid_Amount (f premium_list))\n                (pay_premiums Remaining_Bid_Amount (r premium_list) inner_output)\n            )\n            ; else\n            inner_output\n        )\n    )\n\n    (pay_premiums\n        Remaining_Bid_Amount\n        PREMIUM_LIST\n        (a INNER_LEVEL (list Bid_Amount Remaining_Bid_Amount inner_level_solution))\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-flat_premiums",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+                "path": "puzzles/settlement_levels/flat_premiums.clsp",
+                "language": "chialisp",
+                "compiled_hash": "f179f397c412313ecce8a852ee2ec1ecf3eb9a7931e6ec413abfc1b2105af9da"
+            }
+        ]
+    },
+    "09158acaa2ae9c0be38040153f299e25b6249def98483f35e414d500aa3cdcdc": {
+        "file_name": "flat_premiums.clsp",
+        "name": "--auction-settlement_levels-flat_premiums",
+        "puzzle_hash": "09158acaa2ae9c0be38040153f299e25b6249def98483f35e414d500aa3cdcdc",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff2fffff04ff05ffff04ffff02ff0bffff04ff17ffff04ff2fffff04ff5fff8080808080ff808080808080ffff04ffff01ff33ff02ffff03ff0bffff01ff04ffff04ff04ffff04ff0dffff04ff09ffff04ffff04ff0dff8080ff8080808080ffff02ff06ffff04ff02ffff04ff05ffff04ff1bffff04ff17ff80808080808080ffff011780ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 47 (c 5 (c (a 11 (c 23 (c 47 (c 95 ())))) ()))))) (c (q 51 2 (i 11 (q 4 (c 4 (c 13 (c 9 (c (c 13 ()) ())))) (a 6 (c 2 (c 5 (c 27 (c 23 ())))))) (q . 23)) 1) 1))",
+        "clvm": "; flat_premiums.clsp by yakuhito\n; premiums do not affect the remaining bid amount\n; flat premiums are static - Bid Amount doesn't matter\n\n(mod (\n    PREMIUM_LIST ; (list (premium . recipient))\n    INNER_LEVEL\n    Bid_Amount\n    Remaining_Bid_Amount\n    inner_level_solution\n)\n    (include condition_codes.clib)\n    \n    (defun-inline create_coin_cond ((premium . recipient))\n        (list CREATE_COIN recipient premium (list recipient))\n    )\n\n    (defun pay_premiums (Remaining_Bid_Amount premium_list inner_output)\n        (if premium_list\n            (c\n                (create_coin_cond Remaining_Bid_Amount (f premium_list))\n                (pay_premiums Remaining_Bid_Amount (r premium_list) inner_output)\n            )\n            ; else\n            inner_output\n        )\n    )\n\n    (pay_premiums\n        Remaining_Bid_Amount\n        PREMIUM_LIST\n        (a INNER_LEVEL (list Bid_Amount Remaining_Bid_Amount inner_level_solution))\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-flat_premiums",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "a02cdf6a4511350dd5c778eed2946d093058611a",
+                "path": "puzzles/settlement_levels/flat_premiums.clsp",
+                "language": "chialisp",
+                "compiled_hash": "09158acaa2ae9c0be38040153f299e25b6249def98483f35e414d500aa3cdcdc"
+            }
+        ]
+    },
+    "a305d7d1180748c02afe653223eace9d4c522a6708b68618666b49e552e94119": {
+        "file_name": "innermost.clsp",
+        "name": "--auction-settlement_levels-innermost",
+        "puzzle_hash": "a305d7d1180748c02afe653223eace9d4c522a6708b68618666b49e552e94119",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff02ffff04ff05ffff04ff17ffff04ffff04ff05ff8080ff8080808080ff8080ffff04ffff0133ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2 (c 5 (c 23 (c (c 5 ()) ())))) ()) (c (q . 51) 1))",
+        "clvm": "; auction starter gets whatever's left\n(mod (\n    AUCTION_STARTER\n    Bid_Amount\n    Remaining_Bid_Amount\n    solution ; unused\n)\n    (include condition_codes.clib)\n\n    (list\n        (list CREATE_COIN AUCTION_STARTER Remaining_Bid_Amount (list AUCTION_STARTER))\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_levels-innermost",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+                "path": "puzzles/settlement_levels/innermost_level.clsp",
+                "language": "chialisp",
+                "compiled_hash": "a305d7d1180748c02afe653223eace9d4c522a6708b68618666b49e552e94119"
+            }
+        ]
+    },
+    "cdb2f6c4f9cb29c0ee23c6e5c40c65ef1568e29f21ede91b004d470246fe0d86": {
+        "file_name": "settlement_puzzle.clsp",
+        "name": "--auction-settlement_puzzle",
+        "puzzle_hash": "cdb2f6c4f9cb29c0ee23c6e5c40c65ef1568e29f21ede91b004d470246fe0d86",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "e4b2846985786b9921cb659045ce46f8ffbc70af",
+            "n": 1,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xffff02ff04ffff04ff02ffff04ff0affff04ff16ffff04ff2effff04ff5eff8080808080808080",
+        "bytecode_disassembled": "((a 4 (c 2 (c 10 (c 22 (c 46 (c 94 ())))))))",
+        "clvm": "(mod (\n    (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n    ))",
+        "sources": [
+            {
+                "name": "--auction-settlement_puzzle",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "e4b2846985786b9921cb659045ce46f8ffbc70af",
+                "path": "puzzles/settlement_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "cdb2f6c4f9cb29c0ee23c6e5c40c65ef1568e29f21ede91b004d470246fe0d86"
+            }
+        ]
+    },
+    "73e99596130979d7fb05cabef41b0ab67cdc0eba774a1fb0ae754ca86ca44044": {
+        "file_name": "settlement_puzzle.clsp",
+        "name": "--auction-settlement_puzzle",
+        "puzzle_hash": "73e99596130979d7fb05cabef41b0ab67cdc0eba774a1fb0ae754ca86ca44044",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "c22bea254bb9c0f1c8a004a4d9a58bd8a7f9066f",
+            "n": 2,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff018c53454e445f4d455353414745ffff04ffff0117ffff04ffff02ff06ffff04ff02ffff04ffff04ffff0101ffff02ff04ffff04ff02ffff04ff81b7ffff04ff05ffff04ff5fffff04ff81b7ff8080808080808080ff80808080ffff04ffff30ff2fff0bff2780ff8080808080ffff04ffff04ffff01974153534552545f5345434f4e44535f4142534f4c555445ffff04ff57ff808080ffff04ffff04ffff018b4352454154455f434f494effff04ff820177ffff04ffff0101ffff04ffff04ff820177ff8080ff8080808080ff80808080ffff04ffff01ffff02ffff03ff0bffff01ff02ff13ffff04ff05ffff04ff2fffff04ff27ff8080808080ff8080ff0180ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . \"SEND_MESSAGE\") (c (q . 23) (c (a 6 (c 2 (c (c (q . 1) (a 4 (c 2 (c -73 (c 5 (c 95 (c -73 ()))))))) ()))) (c (48 47 11 39) ())))) (c (c (q . \"ASSERT_SECONDS_ABSOLUTE\") (c 87 ())) (c (c (q . \"CREATE_COIN\") (c 375 (c (q . 1) (c (c 375 ()) ())))) ()))) (c (q (a (i 11 (q 2 19 (c 5 (c 47 (c 39 ())))) ()) 1) 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (\n        PARASITE_LIST\n        RESERVE_FULL_PUZZLE_HASH\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        reserve_parent_id\n        parasite_solutions\n    )\n    (include sha256tree.clib)\n\n    (defun build_conditions (King_Bid remaining_parasites remaining_parasite_solutions remaining_amount)\n        (if remaining_parasites\n            (a\n                (f remaining_parasites)\n                (list\n                    King_Bid\n                    remaining_amount\n                    (f remaining_parasite_solutions)\n                )\n            )\n            ; else\n            ()\n        )\n    )\n\n    (list \n        (list\n            SEND_MESSAGE\n            23 ; puzzle - coin\n            (sha256tree (c \n                1 ; q . from (q . conditions)\n                (build_conditions King_Bid PARASITE_LIST parasite_solutions King_Bid))\n            ) ; delegated puzzle hash\n            (coinid reserve_parent_id RESERVE_FULL_PUZZLE_HASH King_Committed_Amount) ; receiver coin id\n        ) ; spend reserve\n        (list ASSERT_SECONDS_ABSOLUTE Auction_End) ; make sure the auction ended\n        (list CREATE_COIN Current_King 1 (list Current_King)) ; king gets singleton as well - as a memory\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_puzzle",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "c22bea254bb9c0f1c8a004a4d9a58bd8a7f9066f",
+                "path": "puzzles/settlement_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "73e99596130979d7fb05cabef41b0ab67cdc0eba774a1fb0ae754ca86ca44044"
+            }
+        ]
+    },
+    "27a7ff88a92e936e755ad943a3c3805153edde2d6fc57ea8caa7f6934fb94bbe": {
+        "file_name": "settlement_puzzle.clsp",
+        "name": "--auction-settlement_puzzle",
+        "puzzle_hash": "27a7ff88a92e936e755ad943a3c3805153edde2d6fc57ea8caa7f6934fb94bbe",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "4a96281e5a43bae8dcd08b874ab4409ecb8e1337",
+            "n": 3,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff018c53454e445f4d455353414745ffff04ffff0117ffff04ffff02ff06ffff04ff02ffff04ffff04ffff0101ffff02ff04ffff04ff02ffff04ff81b7ffff04ff05ffff04ff5fff80808080808080ff80808080ffff04ffff30ff2fff0bff2780ff8080808080ffff04ffff04ffff01974153534552545f5345434f4e44535f4142534f4c555445ffff04ff57ff808080ffff04ffff04ffff018b4352454154455f434f494effff04ff820177ffff04ffff0101ffff04ffff04ff820177ff8080ff8080808080ff80808080ffff04ffff01ffff02ffff03ff0bffff01ff02ff13ffff04ff05ffff04ffff02ff04ffff04ff02ffff04ff05ffff04ff1bffff04ff37ff808080808080ffff04ff27ff8080808080ff8080ff0180ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . \"SEND_MESSAGE\") (c (q . 23) (c (a 6 (c 2 (c (c (q . 1) (a 4 (c 2 (c -73 (c 5 (c 95 ())))))) ()))) (c (48 47 11 39) ())))) (c (c (q . \"ASSERT_SECONDS_ABSOLUTE\") (c 87 ())) (c (c (q . \"CREATE_COIN\") (c 375 (c (q . 1) (c (c 375 ()) ())))) ()))) (c (q (a (i 11 (q 2 19 (c 5 (c (a 4 (c 2 (c 5 (c 27 (c 55 ()))))) (c 39 ())))) ()) 1) 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (\n        PARASITE_LIST\n        RESERVE_FULL_PUZZLE_HASH\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        reserve_parent_id\n        parasite_solutions\n    )\n    (include sha256tree.clib)\n\n    (defun build_conditions (King_Bid remaining_parasites remaining_parasite_solutions)\n        (if remaining_parasites\n            (a\n                (f remaining_parasites)\n                (list\n                    King_Bid\n                    (build_conditions King_Bid (r remaining_parasites) (r remaining_parasite_solutions))\n                    (f remaining_parasite_solutions)\n                )\n            )\n            ; else\n            ()\n        )\n    )\n\n    (list \n        (list\n            SEND_MESSAGE\n            23 ; puzzle - coin\n            (sha256tree (c \n                1 ; q . from (q . conditions)\n                (build_conditions King_Bid PARASITE_LIST parasite_solutions))\n            ) ; delegated puzzle hash\n            (coinid reserve_parent_id RESERVE_FULL_PUZZLE_HASH King_Committed_Amount) ; receiver coin id\n        ) ; spend reserve\n        (list ASSERT_SECONDS_ABSOLUTE Auction_End) ; make sure the auction ended\n        (list CREATE_COIN Current_King 1 (list Current_King)) ; king gets singleton as well - as a memory\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_puzzle",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "4a96281e5a43bae8dcd08b874ab4409ecb8e1337",
+                "path": "puzzles/settlement_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "27a7ff88a92e936e755ad943a3c3805153edde2d6fc57ea8caa7f6934fb94bbe"
+            }
+        ]
+    },
+    "8eef881c7a0258e66b8ee6337115306b7f517a8f475a1994cfc86561945cec80": {
+        "file_name": "settlement_puzzle.clsp",
+        "name": "--auction-settlement_puzzle",
+        "puzzle_hash": "8eef881c7a0258e66b8ee6337115306b7f517a8f475a1994cfc86561945cec80",
+        "build": {
+            "date": "2025-03-27",
+            "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+            "n": 4,
+            "of": 5,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff018c53454e445f4d455353414745ffff04ffff0117ffff04ffff02ff02ffff04ff02ffff04ffff04ffff0101ffff02ff05ffff04ff81b7ffff04ff81b7ffff04ff5fff808080808080ff80808080ffff04ffff30ff2fff0bff2780ff8080808080ffff04ffff04ffff01974153534552545f5345434f4e44535f4142534f4c555445ffff04ff57ff808080ffff04ffff04ffff018b4352454154455f434f494effff04ff820177ffff04ffff0101ffff04ffff04ff820177ff8080ff8080808080ff80808080ffff04ffff01ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff02ffff04ff02ffff04ff09ff80808080ffff02ff02ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . \"SEND_MESSAGE\") (c (q . 23) (c (a 2 (c 2 (c (c (q . 1) (a 5 (c -73 (c -73 (c 95 ()))))) ()))) (c (48 47 11 39) ())))) (c (c (q . \"ASSERT_SECONDS_ABSOLUTE\") (c 87 ())) (c (c (q . \"CREATE_COIN\") (c 375 (c (q . 1) (c (c 375 ()) ())))) ()))) (c (q 2 (i (l 5) (q 11 (q . 2) (a 2 (c 2 (c 9 ()))) (a 2 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod (\n        TOP_LEVEL\n        RESERVE_FULL_PUZZLE_HASH\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        reserve_parent_id\n        top_level_solution\n    )\n    (include sha256tree.clib)\n\n    (list \n        (list\n            SEND_MESSAGE\n            23 ; puzzle - coin\n            (sha256tree (c \n                1 ; q . from (q . conditions)\n                (a TOP_LEVEL (list King_Bid King_Bid top_level_solution)))\n            ) ; delegated puzzle hash\n            (coinid reserve_parent_id RESERVE_FULL_PUZZLE_HASH King_Committed_Amount) ; receiver coin id\n        ) ; spend reserve\n        (list ASSERT_SECONDS_ABSOLUTE Auction_End) ; make sure the auction ended\n        (list CREATE_COIN Current_King 1 (list Current_King)) ; king gets singleton as well - as a memory\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_puzzle",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "8d60e961e790aab2501c192bcdb358976a2c9c57",
+                "path": "puzzles/settlement_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "8eef881c7a0258e66b8ee6337115306b7f517a8f475a1994cfc86561945cec80"
+            }
+        ]
+    },
+    "35bf406726463d4c25f36d480746c2b0c5272ebc3b948c8fbfcf543c4955dff9": {
+        "file_name": "settlement_puzzle.clsp",
+        "name": "--auction-settlement_puzzle",
+        "puzzle_hash": "35bf406726463d4c25f36d480746c2b0c5272ebc3b948c8fbfcf543c4955dff9",
+        "build": {
+            "date": "2025-03-28",
+            "commit": "f00a307106370369031d629e0e9bdcabd5163bec",
+            "n": 5,
+            "of": 5,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff0affff04ffff0117ffff04ffff02ff0effff04ff02ffff04ffff04ffff0101ffff02ff05ffff04ff81b7ffff04ff81b7ffff04ff5fff808080808080ff80808080ffff04ffff30ff2fff0bff2780ff8080808080ffff04ffff04ff08ffff04ff57ff808080ffff04ffff04ff0cffff04ff820177ffff04ffff0101ffff04ffff04ff820177ff8080ff8080808080ff80808080ffff04ffff01ffff5133ff42ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff0effff04ff02ffff04ff09ff80808080ffff02ff0effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 10 (c (q . 23) (c (a 14 (c 2 (c (c (q . 1) (a 5 (c -73 (c -73 (c 95 ()))))) ()))) (c (48 47 11 39) ())))) (c (c 8 (c 87 ())) (c (c 12 (c 375 (c (q . 1) (c (c 375 ()) ())))) ()))) (c (q (81 . 51) 66 2 (i (l 5) (q 11 (q . 2) (a 14 (c 2 (c 9 ()))) (a 14 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; settlement_puzzle.clsp by yakuhito\n; this is the puzzle that can always run in an auction\n; it make sure the auction ended, distributes the proceeds, and transfers the singleton to the king\n\n(mod (\n        TOP_LEVEL\n        RESERVE_FULL_PUZZLE_HASH\n        (King_Committed_Amount Auction_End King_Bid Current_King Bid_Index)\n        reserve_parent_id\n        top_level_solution\n    )\n    (include sha256tree.clib)\n    (include condition_codes.clib)\n\n    (list \n        (list\n            SEND_MESSAGE\n            23 ; puzzle - coin\n            (sha256tree (c \n                1 ; q . from (q . conditions)\n                (a TOP_LEVEL (list King_Bid King_Bid top_level_solution)))\n            ) ; delegated puzzle hash\n            (coinid reserve_parent_id RESERVE_FULL_PUZZLE_HASH King_Committed_Amount) ; receiver coin id\n        ) ; spend reserve\n        (list ASSERT_SECONDS_ABSOLUTE Auction_End) ; make sure the auction ended\n        (list CREATE_COIN Current_King 1 (list Current_King)) ; king gets singleton as well - as a memory\n    )\n)",
+        "sources": [
+            {
+                "name": "--auction-settlement_puzzle",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "f00a307106370369031d629e0e9bdcabd5163bec",
+                "path": "puzzles/settlement_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "35bf406726463d4c25f36d480746c2b0c5272ebc3b948c8fbfcf543c4955dff9"
+            }
+        ]
+    }
+}

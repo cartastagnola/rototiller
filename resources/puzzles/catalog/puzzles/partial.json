@@ -1,0 +1,158 @@
+{
+    "3f99548f5c089cfb1f2b8f8b04a63787b46a0700e74fc926528807fc996d8432": {
+        "file_name": "partial.clsp",
+        "name": "--partial-partial",
+        "puzzle_hash": "3f99548f5c089cfb1f2b8f8b04a63787b46a0700e74fc926528807fc996d8432",
+        "build": {
+            "date": "2025-07-20",
+            "commit": "f9ec3f5d701f2671d4992347789bde404decb2e4",
+            "n": 1,
+            "of": 6,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ffff0bff0bffff02ff1effff04ff02ffff04ffff04ff82027fffff04ffff04ff17ffff04ffff02ffff03ffff15ff2fff8202ff80ffff01ff0880ffff018202ff80ff0180ffff04ffff04ff17ff8080ff80808080ff808080ff8080808080ff808080ffff04ffff04ff08ffff04ffff30ff82027fffff02ff05ffff04ff82057fff8207ff8080ff820b7f80ff808080ffff04ffff02ff16ffff04ff02ffff04ff82057fffff04ffff11ff820b7fffff05ffff14ffff12ff8202ffff82013f80ff8201bf808080ff8080808080ffff03ff8205ffffff04ffff04ff1cff8205ff80ff5f80ff5f80808080ffff04ffff01ffff46ff3f33ff01ffff03ffff15ff0bff8080ffff04ff1cffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ffff04ff0aff808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c (sha256 11 (a 30 (c 2 (c (c 639 (c (c 23 (c (a (i (> 47 767) (q 8) (q . 767)) 1) (c (c 23 ()) ()))) ())) ())))) ())) (c (c 8 (c (48 639 (a 5 (c 1407 2047)) 2943) ())) (c (a 22 (c 2 (c 1407 (c (- 2943 (f (divmod (* 767 319) 447))) ())))) (i 1535 (c (c 28 1535) 95) 95)))) (c (q (70 63 . 51) 1 (i (> 11 ()) (c 28 (c 5 (c 11 (c (c 5 ()) ())))) (c 10 ())) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; partial.clsp by yakuhito\n;; Used to enable partial offers\n\n;; Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\n(mod (\n    CAT_MAKER\n    OTHER_ASSET_OFFER_MOD\n    RECEVIER_PUZZLE_HASH\n    MINIMUM_OTHER_ASSET_AMOUNT\n    INNER_CONDITIONS\n    (PRICE_PRECISION . PRECISION) ; allows precision to go up when CAT amount magnitude vs. the other asset's is large (e.g., CAT-XCH)\n    (my_parent my_inner_puzzle_hash my_amount)\n    other_asset_amount \n    create_coin_rest .\n    cat_maker_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (defun recreate_coin (ph amount)\n        (i (> amount 0) (list CREATE_COIN ph amount (list ph)) (list REMARK))\n    )\n\n    (c\n        (list ASSERT_PUZZLE_ANNOUNCEMENT (sha256\n            OTHER_ASSET_OFFER_MOD ; sender puzzle hash\n            (sha256tree \n                (list\n                    my_parent ; nonce\n                    (list\n                        RECEVIER_PUZZLE_HASH\n                        (if (> MINIMUM_OTHER_ASSET_AMOUNT other_asset_amount) (x) other_asset_amount)\n                        (list RECEVIER_PUZZLE_HASH)\n                    ) ; notarized payment\n                )\n            ) ; announcement\n        )) ; check other asset was paid\n        (c\n            (list ASSERT_MY_COIN_ID (coinid\n                my_parent\n                (a CAT_MAKER (c my_inner_puzzle_hash cat_maker_solution))\n                my_amount\n            ))\n            (c\n                (recreate_coin\n                    my_inner_puzzle_hash\n                    (- my_amount (/ (* other_asset_amount PRICE_PRECISION) PRECISION)) ; new amount\n                )\n                (i create_coin_rest\n                    (c\n                        (c CREATE_COIN create_coin_rest)\n                        INNER_CONDITIONS\n                    )\n                    ; else\n                    INNER_CONDITIONS\n                )\n            )\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--partial-partial",
+                "source": "partial",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "f9ec3f5d701f2671d4992347789bde404decb2e4",
+                "path": "puzzles/partial.clsp",
+                "language": "chialisp",
+                "compiled_hash": "3f99548f5c089cfb1f2b8f8b04a63787b46a0700e74fc926528807fc996d8432"
+            }
+        ]
+    },
+    "2e0446b44e4522c767fd51a03ab39e792bd0a08b04ee65d50af6126ad8142228": {
+        "file_name": "partial.clsp",
+        "name": "--partial-partial",
+        "puzzle_hash": "2e0446b44e4522c767fd51a03ab39e792bd0a08b04ee65d50af6126ad8142228",
+        "build": {
+            "date": "2025-07-30",
+            "commit": "f482b26c81e2e34b67b60a9964dc8e1f9f51d94f",
+            "n": 2,
+            "of": 6,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ffff0bff0bffff02ff1effff04ff02ffff04ffff04ff82013fffff04ffff04ff17ffff04ffff02ffff03ffff15ff82017fff8080ffff0182017fffff01ff088080ff0180ffff04ffff04ff17ff8080ff80808080ff808080ff8080808080ff808080ffff04ffff04ff08ffff04ffff30ff82013fffff02ff05ffff04ff8202bfff8203ff8080ff8205bf80ff808080ffff04ffff02ff16ffff04ff02ffff04ff8202bfffff04ffff11ff8205bfffff05ffff14ffff12ff82017fff819f80ff81df808080ff8080808080ffff03ff8202ffffff04ffff04ff1cff8202ff80ff2f80ff2f80808080ffff04ffff01ffff46ff3f33ff01ffff03ffff15ff0bff8080ffff04ff1cffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ffff04ff0aff808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c (sha256 11 (a 30 (c 2 (c (c 319 (c (c 23 (c (a (i (> 383 ()) (q . 383) (q 8)) 1) (c (c 23 ()) ()))) ())) ())))) ())) (c (c 8 (c (48 319 (a 5 (c 703 1023)) 1471) ())) (c (a 22 (c 2 (c 703 (c (- 1471 (f (divmod (* 383 -97) -33))) ())))) (i 767 (c (c 28 767) 47) 47)))) (c (q (70 63 . 51) 1 (i (> 11 ()) (c 28 (c 5 (c 11 (c (c 5 ()) ())))) (c 10 ())) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; partial.clsp by yakuhito\n;; Used to enable partial offers\n\n;; Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\n(mod (\n    CAT_MAKER\n    OTHER_ASSET_OFFER_MOD\n    RECEVIER_PUZZLE_HASH\n    INNER_CONDITIONS\n    (PRICE_PRECISION . PRECISION) ; allows precision to go up when CAT amount magnitude vs. the other asset's is large (e.g., CAT-XCH)\n    (my_parent my_inner_puzzle_hash my_amount)\n    other_asset_amount \n    create_coin_rest .\n    cat_maker_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (defun recreate_coin (ph amount)\n        (i (> amount 0) (list CREATE_COIN ph amount (list ph)) (list REMARK))\n    )\n\n    (c\n        (list ASSERT_PUZZLE_ANNOUNCEMENT (sha256\n            OTHER_ASSET_OFFER_MOD ; sender puzzle hash\n            (sha256tree \n                (list\n                    my_parent ; nonce\n                    (list\n                        RECEVIER_PUZZLE_HASH\n                        (if (> other_asset_amount 0) other_asset_amount (x))\n                        (list RECEVIER_PUZZLE_HASH)\n                    ) ; notarized payment\n                )\n            ) ; announcement\n        )) ; check other asset was paid\n        (c\n            (list ASSERT_MY_COIN_ID (coinid\n                my_parent\n                (a CAT_MAKER (c my_inner_puzzle_hash cat_maker_solution))\n                my_amount\n            ))\n            (c\n                (recreate_coin\n                    my_inner_puzzle_hash\n                    (- my_amount (/ (* other_asset_amount PRICE_PRECISION) PRECISION)) ; new amount\n                )\n                (i create_coin_rest\n                    (c\n                        (c CREATE_COIN create_coin_rest)\n                        INNER_CONDITIONS\n                    )\n                    ; else\n                    INNER_CONDITIONS\n                )\n            )\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--partial-partial",
+                "source": "partial",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "f482b26c81e2e34b67b60a9964dc8e1f9f51d94f",
+                "path": "puzzles/partial.clsp",
+                "language": "chialisp",
+                "compiled_hash": "2e0446b44e4522c767fd51a03ab39e792bd0a08b04ee65d50af6126ad8142228"
+            }
+        ]
+    },
+    "83dc065cf7f261338123f8ec988d092aa577af1ab3d2ab9dd37edde13e709cd9": {
+        "file_name": "partial.clsp",
+        "name": "--partial-partial",
+        "puzzle_hash": "83dc065cf7f261338123f8ec988d092aa577af1ab3d2ab9dd37edde13e709cd9",
+        "build": {
+            "date": "2025-08-06",
+            "commit": "6cbfcde0156a2450f6aa9e7cd17a09646ec7abb7",
+            "n": 3,
+            "of": 6,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ffff0bff0bffff02ff1effff04ff02ffff04ffff04ff82013fffff04ffff04ff17ffff04ffff02ffff03ffff15ff82017fff8080ffff0182017fffff01ff088080ff0180ffff04ffff04ff17ff8080ff80808080ff808080ff8080808080ff808080ffff04ffff04ff08ffff04ffff30ff82013fffff02ff05ffff04ff8202bfff8203ff8080ff8205bf80ff808080ffff04ffff02ff16ffff04ff02ffff04ff8202bfffff04ffff11ff8205bfffff05ffff14ffff12ff82017fff819f80ff81df808080ff8080808080ffff03ffff02ffff03ff8202ffffff01ff15ff820affffff0181ff80ff8080ff0180ffff04ffff04ff1cff8202ff80ff2f80ff2f80808080ffff04ffff01ffff46ff3f33ff01ffff03ffff15ff0bff8080ffff04ff1cffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ffff04ff0aff808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c (sha256 11 (a 30 (c 2 (c (c 319 (c (c 23 (c (a (i (> 383 ()) (q . 383) (q 8)) 1) (c (c 23 ()) ()))) ())) ())))) ())) (c (c 8 (c (48 319 (a 5 (c 703 1023)) 1471) ())) (c (a 22 (c 2 (c 703 (c (- 1471 (f (divmod (* 383 -97) -33))) ())))) (i (a (i 767 (q 21 2815 (q . -1)) ()) 1) (c (c 28 767) 47) 47)))) (c (q (70 63 . 51) 1 (i (> 11 ()) (c 28 (c 5 (c 11 (c (c 5 ()) ())))) (c 10 ())) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; partial.clsp by yakuhito\n;; Used to enable partial offers\n\n;; Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\n(mod (\n    CAT_MAKER\n    OTHER_ASSET_OFFER_MOD\n    RECEIVER_PUZZLE_HASH\n    INNER_CONDITIONS\n    (PRICE_PRECISION . PRECISION) ; allows precision to go up when CAT amount magnitude vs. the other asset's is large (e.g., CAT-XCH)\n    (my_parent my_inner_puzzle_hash my_amount)\n    other_asset_amount \n    (@ create_coin_rest (create_coin_amount_ph create_coin_amount . other_stuff)) .\n    cat_maker_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (defun recreate_coin (ph amount)\n        (i (> amount 0) (list CREATE_COIN ph amount (list ph)) (list REMARK))\n    )\n\n    (c\n        (list ASSERT_PUZZLE_ANNOUNCEMENT (sha256\n            OTHER_ASSET_OFFER_MOD ; sender puzzle hash\n            (sha256tree \n                (list\n                    my_parent ; nonce\n                    (list\n                        RECEIVER_PUZZLE_HASH\n                        (if (> other_asset_amount 0) other_asset_amount (x))\n                        (list RECEIVER_PUZZLE_HASH)\n                    ) ; notarized payment\n                )\n            ) ; announcement\n        )) ; check other asset was paid\n        (c\n            (list ASSERT_MY_COIN_ID (coinid\n                my_parent\n                (a CAT_MAKER (c my_inner_puzzle_hash cat_maker_solution))\n                my_amount\n            ))\n            (c\n                (recreate_coin\n                    my_inner_puzzle_hash\n                    (- my_amount (/ (* other_asset_amount PRICE_PRECISION) PRECISION)) ; new amount\n                )\n                (i (if create_coin_rest (> create_coin_amount -1) ())\n                    (c\n                        (c CREATE_COIN create_coin_rest)\n                        INNER_CONDITIONS\n                    )\n                    ; else\n                    INNER_CONDITIONS\n                )\n            )\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--partial-partial",
+                "source": "partial",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "6cbfcde0156a2450f6aa9e7cd17a09646ec7abb7",
+                "path": "puzzles/partial.clsp",
+                "language": "chialisp",
+                "compiled_hash": "83dc065cf7f261338123f8ec988d092aa577af1ab3d2ab9dd37edde13e709cd9"
+            }
+        ]
+    },
+    "0962ad16fcb5e9a609ac22f8c80b55976c86ef96d7c82291e1d7edcf99def8d8": {
+        "file_name": "partial.clsp",
+        "name": "--partial-partial",
+        "puzzle_hash": "0962ad16fcb5e9a609ac22f8c80b55976c86ef96d7c82291e1d7edcf99def8d8",
+        "build": {
+            "date": "2025-09-23",
+            "commit": "1249a3a42be0963dcf6f64b4cf2f9071f9aade79",
+            "n": 4,
+            "of": 6,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ffff0bff0bffff02ff1effff04ff02ffff04ffff04ff82027fffff04ffff04ff17ffff04ffff02ffff03ffff15ff8202ffff5f80ffff018202ffffff01ff088080ff0180ffff04ffff04ff17ff8080ff80808080ff808080ff8080808080ff808080ffff04ffff04ff08ffff04ffff30ff82027fffff02ff05ffff04ff82057fff820bff8080ff820b7f80ff808080ffff04ffff02ff16ffff04ff02ffff04ff82057fffff04ffff11ff820b7fffff05ffff14ffff12ff8202ffff82013f80ff8201bf808080ff8080808080ffff03ffff02ffff03ff8205ffffff01ff15ff8215ffffff0181ff80ff8080ff0180ffff04ffff04ff1cff8205ff80ffff02ff2fff820fff8080ffff02ff2fff820fff8080808080ffff04ffff01ffff46ff3f33ff01ffff03ffff15ff0bff8080ffff04ff1cffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ffff04ff0aff808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c (sha256 11 (a 30 (c 2 (c (c 639 (c (c 23 (c (a (i (> 767 95) (q . 767) (q 8)) 1) (c (c 23 ()) ()))) ())) ())))) ())) (c (c 8 (c (48 639 (a 5 (c 1407 3071)) 2943) ())) (c (a 22 (c 2 (c 1407 (c (- 2943 (f (divmod (* 767 319) 447))) ())))) (i (a (i 1535 (q 21 5631 (q . -1)) ()) 1) (c (c 28 1535) (a 47 4095)) (a 47 4095))))) (c (q (70 63 . 51) 1 (i (> 11 ()) (c 28 (c 5 (c 11 (c (c 5 ()) ())))) (c 10 ())) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; partial.clsp by yakuhito\n;; Used to enable partial offers\n\n;; Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\n(mod (\n    CAT_MAKER\n    OTHER_ASSET_OFFER_MOD\n    RECEIVER_PUZZLE_HASH\n    INNER_PUZZLE\n    MIN_OTHER_ASSET_AMOUNT_MINUS_ONE\n    (PRICE_PRECISION . PRECISION) ; allows precision to go up when CAT amount magnitude vs. the other asset's is large (e.g., CAT-XCH)\n    (my_parent my_inner_puzzle_hash my_amount)\n    other_asset_amount \n    (@ create_coin_rest (create_coin_amount_ph create_coin_amount . other_stuff))\n    cat_maker_solution .\n    inner_puzzle_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (defun recreate_coin (ph amount)\n        (i (> amount 0) (list CREATE_COIN ph amount (list ph)) (list REMARK))\n    )\n\n    (c\n        (list ASSERT_PUZZLE_ANNOUNCEMENT (sha256\n            OTHER_ASSET_OFFER_MOD ; sender puzzle hash\n            (sha256tree \n                (list\n                    my_parent ; nonce\n                    (list\n                        RECEIVER_PUZZLE_HASH\n                        (if (> other_asset_amount MIN_OTHER_ASSET_AMOUNT_MINUS_ONE) other_asset_amount (x))\n                        (list RECEIVER_PUZZLE_HASH)\n                    ) ; notarized payment\n                )\n            ) ; announcement\n        )) ; check other asset was paid\n        (c\n            (list ASSERT_MY_COIN_ID (coinid\n                my_parent\n                (a CAT_MAKER (c my_inner_puzzle_hash cat_maker_solution))\n                my_amount\n            ))\n            (c\n                (recreate_coin\n                    my_inner_puzzle_hash\n                    (- my_amount (/ (* other_asset_amount PRICE_PRECISION) PRECISION)) ; new amount\n                )\n                (i (if create_coin_rest (> create_coin_amount -1) ())\n                    (c\n                        (c CREATE_COIN create_coin_rest)\n                        (a INNER_PUZZLE inner_puzzle_solution)\n                    )\n                    ; else\n                    (a INNER_PUZZLE inner_puzzle_solution)\n                )\n            )\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--partial-partial",
+                "source": "partial",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "1249a3a42be0963dcf6f64b4cf2f9071f9aade79",
+                "path": "puzzles/partial.clsp",
+                "language": "chialisp",
+                "compiled_hash": "0962ad16fcb5e9a609ac22f8c80b55976c86ef96d7c82291e1d7edcf99def8d8"
+            }
+        ]
+    },
+    "fbae8af65e9a2854376cac792f02fa6b0d6a64ce3edf61a063d815a1db3d9e6c": {
+        "file_name": "partial.clsp",
+        "name": "--partial-partial",
+        "puzzle_hash": "fbae8af65e9a2854376cac792f02fa6b0d6a64ce3edf61a063d815a1db3d9e6c",
+        "build": {
+            "date": "2025-09-30",
+            "commit": "59fd664ab9bbed5e68eb11eb15f65dfe2bf6169e",
+            "n": 5,
+            "of": 6,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff14ffff04ffff0bff0bffff02ff1effff04ff02ffff04ffff04ff82027fffff04ffff04ff17ffff04ffff02ffff03ffff15ff8202ffff5f80ffff018202ffffff01ff088080ff0180ffff04ffff04ff17ff8080ff80808080ff808080ff8080808080ff808080ffff04ffff04ff08ffff04ffff30ff82027fffff02ff05ffff04ff82057fff820bff8080ff820b7f80ff808080ffff04ffff02ff16ffff04ff02ffff04ff82057fffff04ffff11ff820b7fffff05ffff14ffff12ff8202ffff82013f80ff8201bf808080ff8080808080ffff02ffff03ffff02ffff03ff8205ffffff01ff15ff8215ffffff0181ff80ff8080ff0180ffff01ff04ffff04ff1cff8205ff80ffff02ff2fff820fff8080ffff01ff02ff2fff820fff8080ff0180808080ffff04ffff01ffff46ff3f33ff01ffff03ffff15ff0bff8080ffff04ff1cffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ffff04ff0aff808080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 20 (c (sha256 11 (a 30 (c 2 (c (c 639 (c (c 23 (c (a (i (> 767 95) (q . 767) (q 8)) 1) (c (c 23 ()) ()))) ())) ())))) ())) (c (c 8 (c (48 639 (a 5 (c 1407 3071)) 2943) ())) (c (a 22 (c 2 (c 1407 (c (- 2943 (f (divmod (* 767 319) 447))) ())))) (a (i (a (i 1535 (q 21 5631 (q . -1)) ()) 1) (q 4 (c 28 1535) (a 47 4095)) (q 2 47 4095)) 1)))) (c (q (70 63 . 51) 1 (i (> 11 ()) (c 28 (c 5 (c 11 (c (c 5 ()) ())))) (c 10 ())) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; partial.clsp by yakuhito\n;; Used to enable partial offers\n\n;; Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\n(mod (\n    CAT_MAKER\n    OTHER_ASSET_OFFER_MOD\n    RECEIVER_PUZZLE_HASH\n    INNER_PUZZLE\n    MIN_OTHER_ASSET_AMOUNT_MINUS_ONE\n    (PRICE_PRECISION . PRECISION) ; allows precision to go up when CAT amount magnitude vs. the other asset's is large (e.g., CAT-XCH)\n    (my_parent my_inner_puzzle_hash my_amount)\n    other_asset_amount \n    (@ create_coin_rest (create_coin_amount_ph create_coin_amount . other_stuff))\n    cat_maker_solution .\n    inner_puzzle_solution\n)\n    (include condition_codes.clib)\n    (include sha256tree.clib)\n\n    (defun recreate_coin (ph amount)\n        (i (> amount 0) (list CREATE_COIN ph amount (list ph)) (list REMARK))\n    )\n\n    (c\n        (list ASSERT_PUZZLE_ANNOUNCEMENT (sha256\n            OTHER_ASSET_OFFER_MOD ; sender puzzle hash\n            (sha256tree \n                (list\n                    my_parent ; nonce\n                    (list\n                        RECEIVER_PUZZLE_HASH\n                        (if (> other_asset_amount MIN_OTHER_ASSET_AMOUNT_MINUS_ONE) other_asset_amount (x))\n                        (list RECEIVER_PUZZLE_HASH)\n                    ) ; notarized payment\n                )\n            ) ; announcement\n        )) ; check other asset was paid\n        (c\n            (list ASSERT_MY_COIN_ID (coinid\n                my_parent\n                (a CAT_MAKER (c my_inner_puzzle_hash cat_maker_solution))\n                my_amount\n            ))\n            (c\n                (recreate_coin\n                    my_inner_puzzle_hash\n                    (- my_amount (/ (* other_asset_amount PRICE_PRECISION) PRECISION)) ; new amount\n                )\n                (if (if create_coin_rest (> create_coin_amount -1) ())\n                    (c\n                        (c CREATE_COIN create_coin_rest)\n                        (a INNER_PUZZLE inner_puzzle_solution)\n                    )\n                    ; else\n                    (a INNER_PUZZLE inner_puzzle_solution)\n                )\n            )\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--partial-partial",
+                "source": "partial",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "59fd664ab9bbed5e68eb11eb15f65dfe2bf6169e",
+                "path": "puzzles/partial.clsp",
+                "language": "chialisp",
+                "compiled_hash": "fbae8af65e9a2854376cac792f02fa6b0d6a64ce3edf61a063d815a1db3d9e6c"
+            }
+        ]
+    },
+    "91fe76d50effb3b2e7079770f3c309d7c0aa8022b5034457121f61ba38df4b12": {
+        "file_name": "partial.clsp",
+        "name": "--partial-partial",
+        "puzzle_hash": "91fe76d50effb3b2e7079770f3c309d7c0aa8022b5034457121f61ba38df4b12",
+        "build": {
+            "date": "2025-09-30",
+            "commit": "baca3c925c2b2f67cded467064af19008d3278ae",
+            "n": 6,
+            "of": 6,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff013fffff04ffff0bff0bffff02ff06ffff04ff02ffff04ffff04ff82027fffff04ffff04ff17ffff04ffff02ffff03ffff15ff8202ffff5f80ffff018202ffffff01ff088080ff0180ffff04ffff04ff17ff8080ff80808080ff808080ff8080808080ff808080ffff04ffff04ffff0146ffff04ffff30ff82027fffff02ff05ffff04ff82057fff820bff8080ff820b7f80ff808080ffff04ffff02ff04ffff04ff02ffff04ff82057fffff04ffff11ff820b7fffff05ffff14ffff12ff8202ffff82013f80ff8201bf808080ff8080808080ffff02ffff03ffff02ffff03ff8205ffffff01ff15ff8215ffffff0181ff80ff8080ff0180ffff01ff04ffff04ffff0133ff8205ff80ffff02ff2fff820fff8080ffff01ff02ff2fff820fff8080ff0180808080ffff04ffff01ffff03ffff15ff0bff8080ffff04ffff0133ffff04ff05ffff04ff0bffff04ffff04ff05ff8080ff8080808080ffff01ff018080ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . 63) (c (sha256 11 (a 6 (c 2 (c (c 639 (c (c 23 (c (a (i (> 767 95) (q . 767) (q 8)) 1) (c (c 23 ()) ()))) ())) ())))) ())) (c (c (q . 70) (c (48 639 (a 5 (c 1407 3071)) 2943) ())) (c (a 4 (c 2 (c 1407 (c (- 2943 (f (divmod (* 767 319) 447))) ())))) (a (i (a (i 1535 (q 21 5631 (q . -1)) ()) 1) (q 4 (c (q . 51) 1535) (a 47 4095)) (q 2 47 4095)) 1)))) (c (q (i (> 11 ()) (c (q . 51) (c 5 (c 11 (c (c 5 ()) ())))) (q 1)) 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "; partial.clsp by yakuhito\n;; Used to enable partial offers\n\n;; Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\n(mod (\n    CAT_MAKER\n    OTHER_ASSET_OFFER_MOD\n    RECEIVER_PUZZLE_HASH\n    INNER_PUZZLE\n    MIN_OTHER_ASSET_AMOUNT_MINUS_ONE\n    (PRICE_PRECISION . PRECISION) ; allows precision to go up when CAT amount magnitude vs. the other asset's is large (e.g., CAT-XCH)\n    (my_parent my_inner_puzzle_hash my_amount)\n    other_asset_amount \n    (@ create_coin_rest (create_coin_ph create_coin_amount . other_stuff))\n    cat_maker_solution .\n    inner_puzzle_solution\n)\n    (include sha256tree.clib)\n\n    (defun recreate_coin (ph amount)\n        (i (> amount 0) (list 51 ph amount (list ph)) (list 1)) ; CREATE_COIN & REMARK\n    )\n\n    (c\n        (list 63 (sha256 ; ASSERT_PUZZLE_ANNOUNCEMENT\n            OTHER_ASSET_OFFER_MOD ; sender puzzle hash\n            (sha256tree \n                (list\n                    my_parent ; nonce\n                    (list\n                        RECEIVER_PUZZLE_HASH\n                        (if (> other_asset_amount MIN_OTHER_ASSET_AMOUNT_MINUS_ONE) other_asset_amount (x))\n                        (list RECEIVER_PUZZLE_HASH)\n                    ) ; notarized payment\n                )\n            ) ; announcement\n        )) ; check other asset was paid\n        (c\n            (list 70 (coinid ; ASSERT_MY_COIN_ID\n                my_parent\n                (a CAT_MAKER (c my_inner_puzzle_hash cat_maker_solution))\n                my_amount\n            ))\n            (c\n                (recreate_coin\n                    my_inner_puzzle_hash\n                    (- my_amount (/ (* other_asset_amount PRICE_PRECISION) PRECISION)) ; new amount\n                )\n                (if (if create_coin_rest (> create_coin_amount -1) ())\n                    (c\n                        (c 51 create_coin_rest) ; CREATE_COIN\n                        (a INNER_PUZZLE inner_puzzle_solution)\n                    )\n                    ; else\n                    (a INNER_PUZZLE inner_puzzle_solution)\n                )\n            )\n        )\n    )\n)",
+        "sources": [
+            {
+                "name": "--partial-partial",
+                "source": "partial",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "baca3c925c2b2f67cded467064af19008d3278ae",
+                "path": "puzzles/partial.clsp",
+                "language": "chialisp",
+                "compiled_hash": "91fe76d50effb3b2e7079770f3c309d7c0aa8022b5034457121f61ba38df4b12"
+            }
+        ]
+    }
+}

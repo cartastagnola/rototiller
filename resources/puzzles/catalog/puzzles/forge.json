@@ -1095,6 +1095,187 @@
             }
         ]
     },
+    "68712e0c84e31ddeedb81800a35f30b93420726c6256160c26a9f35d6ffff56c": {
+        "file_name": "passthrough_action.rue",
+        "name": "--forge-v14-puzzles-testing-passthrough_action",
+        "puzzle_hash": "68712e0c84e31ddeedb81800a35f30b93420726c6256160c26a9f35d6ffff56c",
+        "build": {
+            "date": "2026-09-10",
+            "commit": "f8fbcaab85dea9283565dc29d8abaacbf154b5e9",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff04ffff04ff04ff0580ff0780",
+        "bytecode_disassembled": "(c (c 4 5) 7)",
+        "clvm": "// passthrough_action.rue -- a TEST leaf, never shipped in a pool's merkle tree.\n//\n// Returns whatever state and conditions its solution names, so the action layer\n// and the multi-reserve finalizer can be driven with arbitrary states and\n// tagged conditions before any real action exists. A pool whose merkle root\n// contained this leaf would let anyone set its state; the integrity lane must\n// refuse any root that includes it.\n\nimport super::upstream::action::StateTruth;\n\nstruct Output {\n    state_truth: StateTruth,\n    ...conditions: List<Condition>,\n}\n\nfn main(\n    truth: StateTruth,\n    new_state: Any,\n    ...conditions: Any,\n) -> Output {\n    Output {\n        state_truth: StateTruth {\n            ephemeral_state: truth.ephemeral_state,\n            actual_state: new_state,\n        },\n        conditions: unchecked_cast::<List<Condition>>(conditions),\n    }\n}\n",
+        "sources": [
+            {
+                "name": "--forge-v14-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "f8fbcaab85dea9283565dc29d8abaacbf154b5e9",
+                "path": "contracts/v11/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "68712e0c84e31ddeedb81800a35f30b93420726c6256160c26a9f35d6ffff56c",
+                "compiled": "contracts/v11/compiled/passthrough_action.rue.hex"
+            }
+        ]
+    },
+    "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01": {
+        "file_name": "passthrough_action.rue",
+        "name": "--forge-v14-puzzles-testing-passthrough_action",
+        "puzzle_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+        "build": {
+            "date": "2026-09-14",
+            "commit": "7a31b32aa093f767a17298619f491065cb9ad0b1",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff04ffff04ff09ff0b80ff0f80",
+        "bytecode_disassembled": "(c (c 9 11) 15)",
+        "clvm": "// passthrough_action.rue -- a TEST leaf, never shipped in a pool's merkle tree.\n//\n// Returns whatever state and conditions its solution names, so the action layer\n// and the multi-reserve finalizer can be driven with arbitrary states and\n// tagged conditions before any real action exists. A pool whose merkle root\n// contained this leaf would let anyone set its state; the integrity lane must\n// refuse any root that includes it.\n\nimport super::upstream::action::StateTruth;\n\nstruct Output {\n    state_truth: StateTruth,\n    ...conditions: List<Condition>,\n}\n\n// V13: curried with the pool's config so six of it can sit behind the finalizer's\n// configuration binding (forge_action_common::config_root); the value is unused.\nfn main(\n    _config: Any,\n    truth: StateTruth,\n    new_state: Any,\n    ...conditions: Any,\n) -> Output {\n    Output {\n        state_truth: StateTruth {\n            ephemeral_state: truth.ephemeral_state,\n            actual_state: new_state,\n        },\n        conditions: unchecked_cast::<List<Condition>>(conditions),\n    }\n}\n",
+        "sources": [
+            {
+                "name": "--forge-v14-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "7a31b32aa093f767a17298619f491065cb9ad0b1",
+                "path": "contracts/v13/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+                "compiled": "contracts/v13/compiled/passthrough_action.rue.hex"
+            },
+            {
+                "name": "--forge-v15-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "fc00d1944bd2afcc391254c13b0395c740173ee2",
+                "path": "contracts/v15/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+                "compiled": "contracts/v15/compiled/passthrough_action.rue.hex"
+            },
+            {
+                "name": "--forge-v16-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "ba561e7072dfb3a8420d3932ffe736fd60a43b47",
+                "path": "contracts/v16/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+                "compiled": "contracts/v16/compiled/passthrough_action.rue.hex"
+            },
+            {
+                "name": "--forge-v18-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "1116b6009653cdee5f49b313daf195d2bcd82ea5",
+                "path": "contracts/v18/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+                "compiled": "contracts/v18/compiled/passthrough_action.rue.hex"
+            },
+            {
+                "name": "--forge-v19-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "72f9704ec9209faaaa54dad3826793c94741d32b",
+                "path": "contracts/v19/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+                "compiled": "contracts/v19/compiled/passthrough_action.rue.hex"
+            },
+            {
+                "name": "--forge-v20-puzzles-testing-passthrough_action",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "07b8f46d98cff6fe848853272cac5a0c90dc42e8",
+                "path": "contracts/v20/puzzles/testing/passthrough_action.rue",
+                "language": "rue",
+                "committed_hex_hash": "cebd1eac4ff0b4d7d7efb91f09be66e6759ca4113fab10b4afca5a3d07f26f01",
+                "compiled": "contracts/v20/compiled/passthrough_action.rue.hex"
+            }
+        ]
+    },
+    "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6": {
+        "file_name": "passthrough_observe.rue",
+        "name": "--forge-v14-puzzles-testing-passthrough_observe",
+        "puzzle_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+        "build": {
+            "date": "2026-09-14",
+            "commit": "7a31b32aa093f767a17298619f491065cb9ad0b1",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ffff04ff13ff1780ff1f80",
+        "bytecode_disassembled": "(c (c 19 23) 31)",
+        "clvm": "// passthrough_observe.rue -- the TEST leaf for the observe position, never shipped.\n//\n// The observe leaf is curried with (config, slot first-curry hash), so the six-leaf\n// root the V13 finalizer asserts curries two values into position 3. This is the\n// passthrough leaf with that arity, so a test pool built on passthroughs has a root\n// the finalizer accepts. Behaviour is passthrough_action's.\n\nimport super::upstream::action::StateTruth;\n\nstruct Output {\n    state_truth: StateTruth,\n    ...conditions: List<Condition>,\n}\n\nfn main(\n    _config: Any,\n    _slot_1st_curry_hash: Any,\n    truth: StateTruth,\n    new_state: Any,\n    ...conditions: Any,\n) -> Output {\n    Output {\n        state_truth: StateTruth {\n            ephemeral_state: truth.ephemeral_state,\n            actual_state: new_state,\n        },\n        conditions: unchecked_cast::<List<Condition>>(conditions),\n    }\n}\n",
+        "sources": [
+            {
+                "name": "--forge-v14-puzzles-testing-passthrough_observe",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "7a31b32aa093f767a17298619f491065cb9ad0b1",
+                "path": "contracts/v13/puzzles/testing/passthrough_observe.rue",
+                "language": "rue",
+                "committed_hex_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+                "compiled": "contracts/v13/compiled/passthrough_observe.rue.hex"
+            },
+            {
+                "name": "--forge-v15-puzzles-testing-passthrough_observe",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "fc00d1944bd2afcc391254c13b0395c740173ee2",
+                "path": "contracts/v15/puzzles/testing/passthrough_observe.rue",
+                "language": "rue",
+                "committed_hex_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+                "compiled": "contracts/v15/compiled/passthrough_observe.rue.hex"
+            },
+            {
+                "name": "--forge-v16-puzzles-testing-passthrough_observe",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "ba561e7072dfb3a8420d3932ffe736fd60a43b47",
+                "path": "contracts/v16/puzzles/testing/passthrough_observe.rue",
+                "language": "rue",
+                "committed_hex_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+                "compiled": "contracts/v16/compiled/passthrough_observe.rue.hex"
+            },
+            {
+                "name": "--forge-v18-puzzles-testing-passthrough_observe",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "1116b6009653cdee5f49b313daf195d2bcd82ea5",
+                "path": "contracts/v18/puzzles/testing/passthrough_observe.rue",
+                "language": "rue",
+                "committed_hex_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+                "compiled": "contracts/v18/compiled/passthrough_observe.rue.hex"
+            },
+            {
+                "name": "--forge-v19-puzzles-testing-passthrough_observe",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "72f9704ec9209faaaa54dad3826793c94741d32b",
+                "path": "contracts/v19/puzzles/testing/passthrough_observe.rue",
+                "language": "rue",
+                "committed_hex_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+                "compiled": "contracts/v19/compiled/passthrough_observe.rue.hex"
+            },
+            {
+                "name": "--forge-v20-puzzles-testing-passthrough_observe",
+                "source": "forge",
+                "repo": "https://github.com/awizardxch/forge-puzzles.git",
+                "commit": "07b8f46d98cff6fe848853272cac5a0c90dc42e8",
+                "path": "contracts/v20/puzzles/testing/passthrough_observe.rue",
+                "language": "rue",
+                "committed_hex_hash": "b7326a531af3152a1bf9a7e47e207a4d09e3e72f22da2fcc81c1cac428f344f6",
+                "compiled": "contracts/v20/compiled/passthrough_observe.rue.hex"
+            }
+        ]
+    },
     "2aea75cdd9617fedf018a5613cb3212d81a79d72ee93537f4d7b017e64898b8e": {
         "file_name": "forge_action_add.rue",
         "name": "--forge-v15-puzzles-forge_action_add",

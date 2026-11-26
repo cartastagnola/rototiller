@@ -1,0 +1,226 @@
+{
+    "fb0b46dc30cc0ed14a33b5d2ce1e0f474cd4d309571e27e865464bd73fccc09a": {
+        "file_name": "curry_and_treehash.clsp",
+        "name": "--crypto_utils-cat-puzzles-curry_and_treehash-curry_and_treehash",
+        "puzzle_hash": "fb0b46dc30cc0ed14a33b5d2ce1e0f474cd4d309571e27e865464bd73fccc09a",
+        "build": {
+            "date": "2022-03-22",
+            "commit": "be622348f59c055a0c3fd0107a2e043e983d535a",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff1effff04ff02ffff04ff05ffff04ff17ffff04ffff0bff1cff0b80ffff04ffff0bff1cff0580ff80808080808080ffff04ffff01ffff02ff0401ffff0102ffff02ffff03ff05ffff01ff02ff16ffff04ff02ffff04ff0dffff04ffff0bff1affff0bff1cff1480ffff0bff1affff0bff1affff0bff1cff1280ff0980ffff0bff1aff0bffff0bff1cff8080808080ff8080808080ffff010b80ff0180ff0bff1affff0bff1cff0880ffff0bff1affff0bff1affff0bff1cff1280ff0580ffff0bff1affff02ff16ffff04ff02ffff04ff07ffff04ffff0bff1cff1c80ff8080808080ffff0bff1cff8080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 30 (c 2 (c 5 (c 23 (c (sha256 28 11) (c (sha256 28 5) ())))))) (c (q (a 4 . 1) (q . 2) (a (i 5 (q 2 22 (c 2 (c 13 (c (sha256 26 (sha256 28 20) (sha256 26 (sha256 26 (sha256 28 18) 9) (sha256 26 11 (sha256 28 ())))) ())))) (q . 11)) 1) 11 26 (sha256 28 8) (sha256 26 (sha256 26 (sha256 28 18) 5) (sha256 26 (a 22 (c 2 (c 7 (c (sha256 28 28) ())))) (sha256 28 ())))) 1))",
+        "clvm": "; This mod is a port of the cat_puzzle_hash puzzle wrapping function from cat.clvm\n(mod (\n      cat_mod_hash\n      tail_program_hash\n      inner_puzzle_hash\n    )\n\n    (include curry_and_treehash.clib)\n\n    (puzzle-hash-of-curried-function cat_mod_hash\n        inner_puzzle_hash\n        (sha256 ONE tail_program_hash)\n        (sha256 ONE cat_mod_hash)\n    )\n)",
+        "sources": [
+            {
+                "name": "--crypto_utils-cat-puzzles-curry_and_treehash-curry_and_treehash",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "be622348f59c055a0c3fd0107a2e043e983d535a",
+                "path": "lib/src/cat/puzzles/curry_and_treehash/curry_and_treehash.clsp",
+                "language": "chialisp",
+                "compiled_hash": "fb0b46dc30cc0ed14a33b5d2ce1e0f474cd4d309571e27e865464bd73fccc09a",
+                "committed_hex_hash": "fb0b46dc30cc0ed14a33b5d2ce1e0f474cd4d309571e27e865464bd73fccc09a",
+                "compiled": "lib/src/cat/puzzles/curry_and_treehash/curry_and_treehash.clvm.hex"
+            }
+        ]
+    },
+    "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78": {
+        "file_name": "meltable_genesis_by_coin_id.clsp",
+        "name": "--crypto_utils-cat-puzzles-tails-meltable_genesis_by_coin_id-meltable_genesis_by_coin_id",
+        "puzzle_hash": "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78",
+        "build": {
+            "date": "2022-04-07",
+            "commit": "74c49a3ac475f2ce12113f56fb589c7e37ee83b6",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ff2fffff01ff02ffff03ffff15ff2fff8080ffff01ff0880ff8080ff0180ffff01ff02ffff03ffff09ff2dff0280ff80ffff01ff088080ff018080ff0180",
+        "bytecode_disassembled": "(a (i 47 (q 2 (i (> 47 ()) (q 8) ()) 1) (q 2 (i (= 45 2) () (q 8)) 1)) 1)",
+        "clvm": "(mod (\n      GENESIS_ID\n      Truths\n      parent_is_cat\n      lineage_proof\n      delta\n      inner_conditions\n      _\n    )\n\n    (include cat_truths.clib)\n\n    (if delta\n        ; if non issuance, fail if delta is greater than zero\n        (if (> delta 0)\n          (x)\n          ()\n        )\n        ; if issuance, check genesis\n        (if (= (my_parent_cat_truth Truths) GENESIS_ID)\n          ()\n          (x)\n        )\n    )\n)\n",
+        "sources": [
+            {
+                "name": "--crypto_utils-cat-puzzles-tails-meltable_genesis_by_coin_id-meltable_genesis_by_coin_id",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "74c49a3ac475f2ce12113f56fb589c7e37ee83b6",
+                "path": "lib/src/cat/puzzles/tails/meltable_genesis_by_coin_id/meltable_genesis_by_coin_id.clsp",
+                "language": "chialisp",
+                "compiled_hash": "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78",
+                "committed_hex_hash": "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78",
+                "compiled": "lib/src/cat/puzzles/tails/meltable_genesis_by_coin_id/meltable_genesis_by_coin_id.hex"
+            },
+            {
+                "name": "--wallet_lib-tails-meltable_genesis_by_coin_id",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/tails/meltable_genesis_by_coin_id.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78",
+                "compiled": "puzzles/tails/meltable_genesis_by_coin_id.clvm.hex"
+            }
+        ]
+    },
+    "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2": {
+        "file_name": "curried_condition.clsp",
+        "name": "--crypto_utils-custom_coins-dependent_coin-puzzles-curried_condition-curried_condition",
+        "puzzle_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2",
+        "build": {
+            "date": "2023-11-01",
+            "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ff02ff0580",
+        "bytecode_disassembled": "(c 2 5)",
+        "clvm": "(mod (ASSERTION_CONDITION conditions)\n    (c ASSERTION_CONDITION conditions)\n)\n",
+        "sources": [
+            {
+                "name": "--slot_machine-actions-auctions-commission_programs-static_commission",
+                "source": "slot_machine",
+                "repo": "https://github.com/Yakuhito/slot-machine.git",
+                "commit": "c227754f495c78ba8c026b5c535622a4e52879a8",
+                "path": "puzzles/actions/auctions/commission_programs/static_commission.clsp",
+                "language": "chialisp",
+                "compiled_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2"
+            },
+            {
+                "name": "--crypto_utils-custom_coins-dependent_coin-puzzles-curried_condition-curried_condition",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/custom_coins/dependent_coin/puzzles/curried_condition/curried_condition.clsp",
+                "language": "chialisp",
+                "compiled_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2",
+                "committed_hex_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2",
+                "compiled": "lib/src/custom_coins/dependent_coin/puzzles/curried_condition/curried_condition.clvm.hex"
+            }
+        ]
+    },
+    "b6703263d59745968e2020595cdf3fd24f10a1e054d2bd4ad91045255baca6a2": {
+        "file_name": "p2_committed_with_fee.clsp",
+        "name": "--crypto_utils-exchange-btc-puzzles-fee-p2_committed_with_fee",
+        "puzzle_hash": "b6703263d59745968e2020595cdf3fd24f10a1e054d2bd4ad91045255baca6a2",
+        "build": {
+            "date": "2022-12-25",
+            "commit": "3c75c6db9a9a11ae8b1f57bf2b68effbf3a6365f",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff05ffff010180ffff01ff02ff0effff04ff17ff8202ff8080ffff01ff02ff04ffff04ff0affff04ff0bffff04ff17ffff04ff2fffff04ff81bfffff04ff82017fff808080808080808080ff0180ffff04ffff01ffff02ffff01ff02ff04ffff04ff02ffff04ff05ffff04ff07ff8080808080ffff04ffff01ffff04ffff0102ffff04ffff04ffff0101ff0580ffff04ffff02ff06ffff04ff02ffff04ff0bffff01ff0180808080ff80808080ff02ffff03ff05ffff01ff04ffff0104ffff04ffff04ffff0101ff0980ffff04ffff02ff06ffff04ff02ffff04ff0dffff04ff0bff8080808080ff80808080ffff010b80ff0180ff018080ffff02ffff01ff02ffff03ff17ffff01ff02ffff03ffff09ffff0bff1780ff1380ffff01ff02ff06ffff04ff1bff2f8080ffff01ffff08808080ff0180ffff01ff04ffff04ff04ffff04ff09ff808080ffff02ff06ffff04ff0dff2f80808080ff0180ffff04ffff01ff50ff02ffff01ff02ffff03ff0bffff01ff02ffff03ffff09ff05ffff1dff0bffff1effff0bff0bffff02ff06ffff04ff02ffff04ff17ff8080808080808080ffff01ff02ff17ff2f80ffff01ff088080ff0180ffff01ff04ffff04ff04ffff04ff05ffff04ffff02ff06ffff04ff02ffff04ff17ff80808080ff80808080ffff02ff17ff2f808080ff0180ffff04ffff01ff32ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080ff018080ff02ffff01ff02ffff03ff0bffff01ff02ffff03ffff09ff05ffff1dff0bffff1effff0bff0bffff02ff06ffff04ff02ffff04ff17ff8080808080808080ffff01ff02ff17ff2f80ffff01ff088080ff0180ffff01ff04ffff04ff04ffff04ff05ffff04ffff02ff06ffff04ff02ffff04ff17ff80808080ff80808080ffff02ff17ff2f808080ff0180ffff04ffff01ff32ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= 5 (q . 1)) (q 2 14 (c 23 767)) (q 2 4 (c 10 (c 11 (c 23 (c 47 (c -65 (c 383 ())))))))) 1) (c (q (a (q 2 4 (c 2 (c 5 (c 7 ())))) (c (q (c (q . 2) (c (c (q . 1) 5) (c (a 6 (c 2 (c 11 (q 1)))) ()))) 2 (i 5 (q 4 (q . 4) (c (c (q . 1) 9) (c (a 6 (c 2 (c 13 (c 11 ())))) ()))) (q . 11)) 1) 1)) (a (q 2 (i 23 (q 2 (i (= (sha256 23) 19) (q 2 6 (c 27 47)) (q (x))) 1) (q 4 (c 4 (c 9 ())) (a 6 (c 13 47)))) 1) (c (q 80 2 (q 2 (i 11 (q 2 (i (= 5 (point_add 11 (pubkey_for_exp (sha256 11 (a 6 (c 2 (c 23 ()))))))) (q 2 23 47) (q 8)) 1) (q 4 (c 4 (c 5 (c (a 6 (c 2 (c 23 ()))) ()))) (a 23 47))) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1)) 1)) 2 (q 2 (i 11 (q 2 (i (= 5 (point_add 11 (pubkey_for_exp (sha256 11 (a 6 (c 2 (c 23 ()))))))) (q 2 23 47) (q 8)) 1) (q 4 (c 4 (c 5 (c (a 6 (c 2 (c 23 ()))) ()))) (a 23 47))) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1)) 1))",
+        "clvm": "\n;; prepuzzle\n\n(mod (PATH CLAWBACK_DELAY_SECONDS CLAWBACK_PUBKEY SWEEP_RECEIPT_HASH clawback_solution SWEEP_PUBKEY sweep_preimage p2_dpohp_solution)\n\n;; Take back fund (cancel)\n;; Create a real puzzle\n;; ((CLAWBACK_DELAY_SECONDS . CLAWBACK_PUBKEY) (SWEEP_RECEIPT_HASH . SWEEP_PUBKEY) sweep_preimage p2_dpohp_solution)\n;; start: CLAWBACK_DELAY_SECONDS, CLAWBACK_PUBKEY, SWEEP_RECEIPT_HASH\n;; spend: SWEEP_PUBKEY, \n;; solution on real puzzle spend is sweep_preimage or p2_dpohp_solution\n;; (CLAWBACK_DELAY_SECONDS . CLAWBACK_PUBKEY) (SWEEP_RECEIPT_HASH . SWEEP_PUBKEY) \n\n\n(defconstant CURRY (a (q #a 4 (c 2 (c 5 (c 7 0)))) (c (q (c (q . 2) (c (c (q . 1) 5) (c (a 6 (c 2 (c 11 (q 1)))) 0))) #a (i 5 (q 4 (q . 4) (c (c (q . 1) 9) (c (a 6 (c 2 (c 13 (c 11 0)))) 0))) (q . 11)) 1) 1)))\n(defconstant P2_DELEGATED_PUZZLE_OR_HIDDEN_PUZZLE (a (q 2 (i 11 (q 2 (i (= 5 (point_add 11 (pubkey_for_exp (sha256 11 (a 6 (c 2 (c 23 ()))))))) (q 2 23 47) (q 8)) 1) (q 4 (c 4 (c 5 (c (a 6 (c 2 (c 23 ()))) ()))) (a 23 47))) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1)))\n(defconstant P2_DELAYED_OR_PREIMAGE (a (q 2 (i 23 (q 2 (i (= (sha256 23) 19) (q 2 6 (c 27 47)) (q (x))) 1) (q 4 (c 4 (c 9 ())) (a 6 (c 13 47)))) 1) (c (q 80 2 (q 2 (i 11 (q 2 (i (= 5 (point_add 11 (pubkey_for_exp (sha256 11 (a 6 (c 2 (c 23 ()))))))) (q 2 23 47) (q 8)) 1) (q 4 (c 4 (c 5 (c (a 6 (c 2 (c 23 ()))) ()))) (a 23 47))) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1)) 1)))\n(defconstant FIRST CLAWBACK_DELAY_SECONDS CLAWBACK_PUBKEY)\n\n(defun-inline clawback (CLAWBACK_PUBKEY clawback_solution)\n  (a P2_DELEGATED_PUZZLE_OR_HIDDEN_PUZZLE (c CLAWBACK_PUBKEY clawback_solution))\n)\n\n(if (= PATH 1)\n (clawback CLAWBACK_PUBKEY p2_dpohp_solution)\n (a CURRY (list P2_DELAYED_OR_PREIMAGE CLAWBACK_DELAY_SECONDS CLAWBACK_PUBKEY SWEEP_RECEIPT_HASH SWEEP_PUBKEY sweep_preimage))\n)\n\n;; 1) Create a puzzle (import the puzzle from below)\n;; 2) Curry in args that we have available\n;; 3) Create coin condition with hash of that puzzle ()\n;; 4) Create coin condition for the fee amount (payout address and fee amount)\n\n;;if 2 {\n  ;; create fee coin\n  ;;additional args in the solution that we are going curry into  \"puzzle\" \n;;}\n)\n",
+        "sources": [
+            {
+                "name": "--crypto_utils-exchange-btc-puzzles-fee-p2_committed_with_fee",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "3c75c6db9a9a11ae8b1f57bf2b68effbf3a6365f",
+                "path": "lib/src/exchange/btc/puzzles/fee/p2_committed_with_fee.clsp",
+                "language": "chialisp",
+                "compiled_hash": "b6703263d59745968e2020595cdf3fd24f10a1e054d2bd4ad91045255baca6a2"
+            }
+        ]
+    },
+    "1cfeaf3605bef52358e3ac19256d637b28fa0aefc707c4678a34b0584c97f69e": {
+        "file_name": "p2_delayed_or_preimage.clsp",
+        "name": "--crypto_utils-exchange-btc-puzzles-p2_delayed_or_preimage-p2_delayed_or_preimage",
+        "puzzle_hash": "1cfeaf3605bef52358e3ac19256d637b28fa0aefc707c4678a34b0584c97f69e",
+        "build": {
+            "date": "2022-12-25",
+            "commit": "3c75c6db9a9a11ae8b1f57bf2b68effbf3a6365f",
+            "n": 2,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff5fffff01ff02ffff03ffff09ffff0bff5f80ff1780ffff01ff02ff06ffff04ff2fff81bf8080ffff01ffff08808080ff0180ffff01ff04ffff04ff04ffff04ff05ff808080ffff02ff06ffff04ff0bff81bf80808080ff0180ffff04ffff01ff50ff02ffff01ff02ffff03ff0bffff01ff02ffff03ffff09ff05ffff1dff0bffff1effff0bff0bffff02ff06ffff04ff02ffff04ff17ff8080808080808080ffff01ff02ff17ff2f80ffff01ff088080ff0180ffff01ff04ffff04ff04ffff04ff05ffff04ffff02ff06ffff04ff02ffff04ff17ff80808080ff80808080ffff02ff17ff2f808080ff0180ffff04ffff01ff32ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 95 (q 2 (i (= (sha256 95) 23) (q 2 6 (c 47 -65)) (q (x))) 1) (q 4 (c 4 (c 5 ())) (a 6 (c 11 -65)))) 1) (c (q 80 2 (q 2 (i 11 (q 2 (i (= 5 (point_add 11 (pubkey_for_exp (sha256 11 (a 6 (c 2 (c 23 ()))))))) (q 2 23 47) (q 8)) 1) (q 4 (c 4 (c 5 (c (a 6 (c 2 (c 23 ()))) ()))) (a 23 47))) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1)) 1))",
+        "clvm": ";; This puzzle is like `p2_delegated_puzzle_or_hidden_puzzle` except it allows for\n;; TWO public keys with different restrictions. There is a \"clawback\" key and a\n;; \"sweep\" key.\n;;\n;; The \"clawback\" key is only valid after a timeout of `CLAWBACK_DELAY_SECONDS`, using\n;; the `ASSERT_SECONDS_RELATIVE` condition.\n;;\n;; The \"sweep\" public key has a corresponding secret `sweep_preimage`, committed to by\n;; `SWEEP_RECEIPT_HASH`. To use this key, the `sweep_preimage` must be revealed.\n;;\n;; With this puzzle, two parties can do an atomic swap based on a pre-image reveal in a\n;; trustless way. Revealing the pre-image releases the XCH coin to the sweep public key.\n\n(mod (CLAWBACK_DELAY_SECONDS CLAWBACK_PUBKEY SWEEP_RECEIPT_HASH SWEEP_PUBKEY sweep_preimage p2_dpohp_solution)\n  ; set sweep_preimage to 0 to do clawback case\n  ;\n  ; p2_dpohp_solution = \"pay to delegated puzzle or hidden puzzle\" solution\n  ;  That is, treat the activated `PUBKEY` as a synthetic key used in `p2_delegated_puzzle_or_hidden_puzzle`.\n  ;  This allows all the graftroot and taproot features to be used here.\n\n  ; This is the compiled standard `p2_delegated_puzzle_or_hidden_puzzle`\n  (defconstant P2_DELEGATED_PUZZLE_OR_HIDDEN_PUZZLE (a (q 2 (i 11 (q 2 (i (= 5 (point_add 11 (pubkey_for_exp (sha256 11 (a 6 (c 2 (c 23 ()))))))) (q 2 23 47) (q 8)) 1) (q 4 (c 4 (c 5 (c (a 6 (c 2 (c 23 ()))) ()))) (a 23 47))) 1) (c (q 50 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1)))\n\n  (defconstant ASSERT_SECONDS_RELATIVE 80)\n\n  (defmacro assert items\n      (if (r items)\n          (list if (f items) (c assert (r items)) (q (x)))\n          (f items)\n      )\n  )\n\n  (defun-inline clawback (CLAWBACK_DELAY_SECONDS CLAWBACK_PUBKEY p2_dpohp_solution)\n    (c (list ASSERT_SECONDS_RELATIVE CLAWBACK_DELAY_SECONDS) (a P2_DELEGATED_PUZZLE_OR_HIDDEN_PUZZLE (c CLAWBACK_PUBKEY p2_dpohp_solution)))\n  )\n\n  (defun-inline sweep (SWEEP_RECEIPT_HASH SWEEP_PUBKEY sweep_preimage p2_dpohp_solution)\n    (assert (= (sha256 sweep_preimage) SWEEP_RECEIPT_HASH)\n      (a P2_DELEGATED_PUZZLE_OR_HIDDEN_PUZZLE (c SWEEP_PUBKEY p2_dpohp_solution))\n    )\n  )\n\n  ; look at `sweep_preimage` to determine if we are in the \"sweep\" or \"clawback\" case\n  ; if `sweep_preimage` is 0, then we are in the clawback case\n  (if sweep_preimage\n    (sweep SWEEP_RECEIPT_HASH SWEEP_PUBKEY sweep_preimage p2_dpohp_solution)\n    (clawback CLAWBACK_DELAY_SECONDS CLAWBACK_PUBKEY p2_dpohp_solution)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--crypto_utils-exchange-btc-puzzles-p2_delayed_or_preimage-p2_delayed_or_preimage",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "3c75c6db9a9a11ae8b1f57bf2b68effbf3a6365f",
+                "path": "lib/src/exchange/btc/puzzles/p2_delayed_or_preimage/p2_delayed_or_preimage.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1cfeaf3605bef52358e3ac19256d637b28fa0aefc707c4678a34b0584c97f69e",
+                "committed_hex_hash": "aa90e3be283bfe97d81f3dafa75a8967d0450c905adac7a390465f348384ae79",
+                "compiled": "lib/src/exchange/btc/puzzles/p2_delayed_or_preimage/p2_delayed_or_preimage.clvm.hex"
+            }
+        ]
+    },
+    "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3": {
+        "file_name": "singleton_output_inner_puzzle.clsp",
+        "name": "--crypto_utils-singleton-puzzles-singleton_output_inner_puzzle-singleton_output_inner_puzzle",
+        "puzzle_hash": "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3",
+        "build": {
+            "date": "2023-11-02",
+            "commit": "86dcbd6773205aaf4d184476bb973e83d61e96bd",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0x05",
+        "bytecode_disassembled": "5",
+        "clvm": "(mod (Truths conditions)\n    conditions\n)\n",
+        "sources": [
+            {
+                "name": "--circuit-circuit_puzzles-test_acs",
+                "source": "circuit",
+                "repo": "https://github.com/circuitdao/puzzles.git",
+                "commit": "890a144ef93e72eacbade43055d4d38545024bd5",
+                "path": "circuit_puzzles/test_acs.clsp",
+                "language": "chialisp",
+                "compiled_hash": "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3",
+                "committed_hex_hash": "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3",
+                "compiled": "circuit_puzzles/test_acs.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_output_inner_puzzle-singleton_output_inner_puzzle",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "86dcbd6773205aaf4d184476bb973e83d61e96bd",
+                "path": "lib/src/singleton/puzzles/singleton_output_inner_puzzle/singleton_output_inner_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3",
+                "committed_hex_hash": "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3",
+                "compiled": "lib/src/singleton/puzzles/singleton_output_inner_puzzle/singleton_output_inner_puzzle.clsp.hex"
+            }
+        ]
+    },
+    "4b17d04204cf1c8f56a4add4761b15d5a10c1cda233f934f8543586418194d45": {
+        "file_name": "singleton_top_layer_debugging.clsp",
+        "name": "--crypto_utils-singleton-puzzles-singleton_top_layer-singleton_top_layer_debugging",
+        "puzzle_hash": "4b17d04204cf1c8f56a4add4761b15d5a10c1cda233f934f8543586418194d45",
+        "build": {
+            "date": "2023-11-02",
+            "commit": "86dcbd6773205aaf4d184476bb973e83d61e96bd",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff18ff2fffff010180ffff01ff02ff36ffff04ff02ffff04ff05ffff04ff17ffff04ffff02ff26ffff04ff02ffff04ff0bff80808080ffff04ff2fffff04ff0bffff04ff5fff808080808080808080ffff01ff088080ff0180ffff04ffff01ffffffff4602ff3304ffff0101ff02ffff02ffff03ff05ffff01ff02ff5cffff04ff02ffff04ff0dffff04ffff0bff2cffff0bff24ff3880ffff0bff2cffff0bff2cffff0bff24ff3480ff0980ffff0bff2cff0bffff0bff24ff8080808080ff8080808080ffff010b80ff0180ff02ffff03ff0bffff01ff02ff32ffff04ff02ffff04ff05ffff04ff0bffff04ff17ffff04ffff02ff2affff04ff02ffff04ffff02ffff03ffff09ff23ff2880ffff0181b3ff8080ff0180ff80808080ff80808080808080ffff01ff02ffff03ff17ff80ffff01ff088080ff018080ff0180ffffffff0bffff0bff17ffff02ff3affff04ff02ffff04ff09ffff04ff2fffff04ffff02ff26ffff04ff02ffff04ff05ff80808080ff808080808080ff5f80ff0bff81bf80ff02ffff03ffff20ffff22ff4fff178080ffff01ff02ff7effff04ff02ffff04ff6fffff04ffff04ffff02ffff03ff4fffff01ff04ff23ffff04ffff02ff3affff04ff02ffff04ff09ffff04ff53ffff04ffff02ff26ffff04ff02ffff04ff05ff80808080ff808080808080ffff04ff81b3ff80808080ffff011380ff0180ffff02ff7cffff04ff02ffff04ff05ffff04ff1bffff04ffff21ff4fff1780ff80808080808080ff8080808080ffff01ff088080ff0180ffff04ffff09ffff18ff05ffff010180ffff010180ffff09ff05ffff01818f8080ff0bff2cffff0bff24ff3080ffff0bff2cffff0bff2cffff0bff24ff3480ff0580ffff0bff2cffff02ff5cffff04ff02ffff04ff07ffff04ffff0bff24ff2480ff8080808080ffff0bff24ff8080808080ffffff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff26ffff04ff02ffff04ff09ff80808080ffff02ff26ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff02ff5effff04ff02ffff04ff05ffff04ff0bffff04ffff02ff3affff04ff02ffff04ff09ffff04ff17ffff04ffff02ff26ffff04ff02ffff04ff05ff80808080ff808080808080ffff04ff17ffff04ff2fffff04ff5fffff04ff81bfff80808080808080808080ffff04ffff04ff20ffff04ff17ff808080ffff02ff7cffff04ff02ffff04ff05ffff04ffff02ff82017fffff04ffff04ffff04ff17ff2f80ffff04ffff04ff5fff81bf80ffff04ff0bff05808080ff8202ff8080ffff01ff80808080808080ffff02ff2effff04ff02ffff04ff05ffff04ff0bffff04ffff02ffff03ff3bffff01ff02ff22ffff04ff02ffff04ffff08ffff02ff05ffff04ff02ffff04ff17ffff04ff13ffff04ff2bffff04ff5bffff04ff5fff808080808080808080ffff04ff05ffff04ff17ffff04ff13ffff04ff2bffff04ff5bffff04ff5fff80808080808080808080ffff01ff02ffff03ffff09ff15ffff0bff13ff1dff2b8080ffff01ff0bff15ff17ff5f80ffff01ff088080ff018080ff0180ffff04ff17ffff04ff2fffff04ff5fffff04ff81bfffff04ff82017fff8080808080808080808080ff02ffff03ff05ffff011bffff010b80ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (logand 47 (q . 1)) (q 2 54 (c 2 (c 5 (c 23 (c (a 38 (c 2 (c 11 ()))) (c 47 (c 11 (c 95 ())))))))) (q 8)) 1) (c (q (((70 . 2) 51 . 4) (q . 1) 2 (a (i 5 (q 2 92 (c 2 (c 13 (c (sha256 44 (sha256 36 56) (sha256 44 (sha256 44 (sha256 36 52) 9) (sha256 44 11 (sha256 36 ())))) ())))) (q . 11)) 1) 2 (i 11 (q 2 50 (c 2 (c 5 (c 11 (c 23 (c (a 42 (c 2 (c (a (i (= 35 40) (q . -77) ()) 1) ()))) ())))))) (q 2 (i 23 () (q 8)) 1)) 1) (((sha256 (sha256 23 (a 58 (c 2 (c 9 (c 47 (c (a 38 (c 2 (c 5 ()))) ()))))) 95) 11 -65) 2 (i (not (all 79 23)) (q 2 126 (c 2 (c 111 (c (c (a (i 79 (q 4 35 (c (a 58 (c 2 (c 9 (c 83 (c (a 38 (c 2 (c 5 ()))) ()))))) (c -77 ()))) (q . 19)) 1) (a 124 (c 2 (c 5 (c 27 (c (any 79 23) ())))))) ())))) (q 8)) 1) (c (= (logand 5 (q . 1)) (q . 1)) (= 5 (q . -113))) 11 44 (sha256 36 48) (sha256 44 (sha256 44 (sha256 36 52) 5) (sha256 44 (a 92 (c 2 (c 7 (c (sha256 36 36) ())))) (sha256 36 ())))) ((a (i (l 5) (q 11 (q . 2) (a 38 (c 2 (c 9 ()))) (a 38 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 2 94 (c 2 (c 5 (c 11 (c (a 58 (c 2 (c 9 (c 23 (c (a 38 (c 2 (c 5 ()))) ()))))) (c 23 (c 47 (c 95 (c -65 ()))))))))) (c (c 32 (c 23 ())) (a 124 (c 2 (c 5 (c (a 383 (c (c (c 23 47) (c (c 95 -65) (c 11 5))) 767)) (q ())))))) (a 46 (c 2 (c 5 (c 11 (c (a (i 59 (q 2 34 (c 2 (c (x (a 5 (c 2 (c 23 (c 19 (c 43 (c 91 (c 95 ())))))))) (c 5 (c 23 (c 19 (c 43 (c 91 (c 95 ()))))))))) (q 2 (i (= 21 (sha256 19 29 43)) (q 11 21 23 95) (q 8)) 1)) 1) (c 23 (c 47 (c 95 (c -65 (c 383 ())))))))))) 2 (i 5 (q . 27) (q . 11)) 1) 1))",
+        "clvm": "(mod (SINGLETON_STRUCT INNER_PUZZLE lineage_proof my_amount inner_solution)\n\n;; SINGLETON_STRUCT = (MOD_HASH . (LAUNCHER_ID . LAUNCHER_PUZZLE_HASH))\n\n; SINGLETON_STRUCT, INNER_PUZZLE are curried in by the wallet\n\n; EXAMPLE SOLUTION '(0xfadeddab 0xdeadbeef 1 (0xdeadbeef 200) 50 ((51 0xfadeddab 100) (60 \"trash\") (51 deadbeef 0)))'\n\n\n; This puzzle is a wrapper around an inner smart puzzle which guarantees uniqueness.\n; It takes its singleton identity from a coin with a launcher puzzle which guarantees that it is unique.\n\n  (include condition_codes.clvm)\n  (include curry-and-treehash.clinc)\n  (include singleton_truths.clib)\n\n  ; takes a lisp tree and returns the hash of it\n  (defun sha256tree1 (TREE)\n      (if (l TREE)\n          (sha256 2 (sha256tree1 (f TREE)) (sha256tree1 (r TREE)))\n          (sha256 1 TREE)\n      )\n  )\n\n  ; \"assert\" is a macro that wraps repeated instances of \"if\"\n  ; usage: (assert A0 A1 ... An R)\n  ; all of A0, A1, ... An must evaluate to non-null, or an exception is raised\n  ; return the value of R (if we get that far)\n\n  (defmacro assert items\n    (if (r items)\n        (list if (f items) (c assert (r items)) (q . (x)))\n        (f items)\n    )\n  )\n\n  (defun-inline mod_hash_for_singleton_struct (SINGLETON_STRUCT) (f SINGLETON_STRUCT))\n  (defun-inline launcher_id_for_singleton_struct (SINGLETON_STRUCT) (f (r SINGLETON_STRUCT)))\n  (defun-inline launcher_puzzle_hash_for_singleton_struct (SINGLETON_STRUCT) (r (r SINGLETON_STRUCT)))\n\n  ;; return the full puzzlehash for a singleton with the innerpuzzle curried in\n  ; puzzle-hash-of-curried-function is imported from curry-and-treehash.clinc\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_STRUCT inner_puzzle_hash)\n     (puzzle-hash-of-curried-function (mod_hash_for_singleton_struct SINGLETON_STRUCT)\n                                      inner_puzzle_hash\n                                      (sha256tree1 SINGLETON_STRUCT)\n     )\n  )\n\n  ; assembles information from the solution to create our own full ID including asserting our parent is a singleton\n  (defun create_my_ID (SINGLETON_STRUCT full_puzzle_hash parent_parent parent_inner_puzzle_hash parent_amount my_amount)\n    (sha256 (sha256 parent_parent (calculate_full_puzzle_hash SINGLETON_STRUCT parent_inner_puzzle_hash) parent_amount)\n            full_puzzle_hash\n            my_amount)\n  )\n\n  ;; take a boolean and a non-empty list of conditions\n  ;; strip off the first condition if a boolean is set\n  ;; this is used to remove `(CREATE_COIN xxx -113)`\n  ;; pretty sneaky, eh?\n  (defun strip_first_condition_if (boolean condition_list)\n    (if boolean\n      (r condition_list)\n      condition_list\n    )\n  )\n\n  (defun-inline morph_condition (condition SINGLETON_STRUCT)\n    (list (f condition) (calculate_full_puzzle_hash SINGLETON_STRUCT (f (r condition))) (f (r (r condition))))\n  )\n\n  ;; return the value of the coin created if this is a `CREATE_COIN` condition, or 0 otherwise\n  (defun-inline created_coin_value_or_0 (condition)\n    (if (= (f condition) CREATE_COIN)\n        (f (r (r condition)))\n        0\n    )\n  )\n\n  ;; Returns a (bool . bool)\n  (defun odd_cons_m113 (output_amount)\n    (c\n      (= (logand output_amount 1) 1) ;; is it odd?\n      (= output_amount -113) ;; is it the escape value?\n    )\n  )\n\n  ; Assert exactly one output with odd value exists - ignore it if value is -113\n\n  ;; this function iterates over the output conditions from the inner puzzle & solution\n  ;; and both checks that exactly one unique singleton child is created (with odd valued output),\n  ;; and wraps the inner puzzle with this same singleton wrapper puzzle\n  ;;\n  ;; The special case where the output value is -113 means a child singleton is intentionally\n  ;; *NOT* being created, thus forever ending this singleton's existence\n\n  (defun check_and_morph_conditions_for_singleton (SINGLETON_STRUCT conditions has_odd_output_been_found)\n    (if conditions\n        (morph_next_condition SINGLETON_STRUCT conditions has_odd_output_been_found (odd_cons_m113 (created_coin_value_or_0 (f conditions))))\n          (if has_odd_output_been_found\n              0\n              (x)  ;; no odd output found\n          )\n        )\n   )\n\n   ;; a continuation of `check_and_morph_conditions_for_singleton` with booleans `is_output_odd` and `is_output_m113`\n   ;; precalculated\n   (defun morph_next_condition (SINGLETON_STRUCT conditions has_odd_output_been_found (is_output_odd . is_output_m113))\n       (assert\n          (not (all is_output_odd has_odd_output_been_found))\n          (strip_first_condition_if\n             is_output_m113\n             (c (if is_output_odd\n                    (morph_condition (f conditions) SINGLETON_STRUCT)\n                    (f conditions)\n                )\n                (check_and_morph_conditions_for_singleton SINGLETON_STRUCT (r conditions) (any is_output_odd has_odd_output_been_found))\n             )\n          )\n      )\n   )\n\n  ; this final stager asserts our ID\n  ; it also runs the innerpuz with the innersolution with the \"truths\" added\n  ; it then passes that output conditions from the innerpuz to the morph conditions function\n  (defun stager_three (SINGLETON_STRUCT lineage_proof my_id full_puzhash innerpuzhash my_amount INNER_PUZZLE inner_solution)\n    (c (list ASSERT_MY_COIN_ID my_id) (check_and_morph_conditions_for_singleton SINGLETON_STRUCT (a INNER_PUZZLE (c (truth_data_to_truth_struct my_id full_puzhash innerpuzhash my_amount lineage_proof SINGLETON_STRUCT) inner_solution)) 0))\n  )\n\n  ; this checks whether we are an eve spend or not and calculates our full coin ID appropriately and passes it on to the final stager\n  ; if we are the eve spend it also adds the additional checks that our parent's puzzle is the standard launcher format and that out parent ID is the same as our singleton ID\n\n  (defun stager_two (SINGLETON_STRUCT lineage_proof full_puzhash innerpuzhash my_amount INNER_PUZZLE inner_solution)\n    (stager_three\n      SINGLETON_STRUCT\n      lineage_proof\n      (if (is_not_eve_proof lineage_proof)\n          (create_my_ID\n            SINGLETON_STRUCT\n            full_puzhash\n            (parent_info_for_lineage_proof lineage_proof)\n            (puzzle_hash_for_lineage_proof lineage_proof)\n            (amount_for_lineage_proof lineage_proof)\n            my_amount\n          )\n          (if (=\n                (launcher_id_for_singleton_struct SINGLETON_STRUCT)\n                (sha256 (parent_info_for_eve_proof lineage_proof) (launcher_puzzle_hash_for_singleton_struct SINGLETON_STRUCT) (amount_for_eve_proof lineage_proof))\n              )\n              (sha256 (launcher_id_for_singleton_struct SINGLETON_STRUCT) full_puzhash my_amount)\n              (x)\n          )\n      )\n      full_puzhash\n      innerpuzhash\n      my_amount\n      INNER_PUZZLE\n      inner_solution\n    )\n  )\n\n  ; this calculates our current full puzzle hash and passes it to stager two\n  (defun stager_one (SINGLETON_STRUCT lineage_proof my_innerpuzhash my_amount INNER_PUZZLE inner_solution)\n    (stager_two SINGLETON_STRUCT lineage_proof (calculate_full_puzzle_hash SINGLETON_STRUCT my_innerpuzhash) my_innerpuzhash my_amount INNER_PUZZLE inner_solution)\n  )\n\n\n  ; main\n\n  ; if our value is not an odd amount then we are invalid\n  ; this calculates my_innerpuzhash and passes all values to stager_one\n  (if (logand my_amount 1)\n    (stager_one SINGLETON_STRUCT lineage_proof (sha256tree1 INNER_PUZZLE) my_amount INNER_PUZZLE inner_solution)\n    (x)\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_top_layer-singleton_top_layer_debugging",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "86dcbd6773205aaf4d184476bb973e83d61e96bd",
+                "path": "lib/src/singleton/puzzles/singleton_top_layer/singleton_top_layer_debugging.clsp",
+                "language": "chialisp",
+                "compiled_hash": "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
+                "committed_hex_hash": "4b17d04204cf1c8f56a4add4761b15d5a10c1cda233f934f8543586418194d45",
+                "compiled": "lib/src/singleton/puzzles/singleton_top_layer/singleton_top_layer_debugging.clsp.hex"
+            }
+        ]
+    }
+}

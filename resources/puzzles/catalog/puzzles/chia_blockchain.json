@@ -91,6 +91,37 @@
                 "compiled_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
                 "committed_hex_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
                 "compiled": "chia/wallet/puzzles/calculate_synthetic_public_key.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-core-puzzles-calculate_synthetic_public_key-calculate_synthetic_public_key",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "8216655851b1b1935bc045aa1603937b4f047d31",
+                "path": "lib/src/core/puzzles/calculate_synthetic_public_key/calculate_synthetic_public_key.clsp",
+                "language": "chialisp",
+                "compiled_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
+                "committed_hex_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
+                "compiled": "lib/src/core/puzzles/calculate_synthetic_public_key/calculate_synthetic_public_key.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-synthetic_public_key",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/synthetic_public_key.clsp",
+                "language": "chialisp",
+                "compiled_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
+                "committed_hex_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
+                "compiled": "puzzles/synthetic_public_key.clvm.hex"
+            },
+            {
+                "name": "--chialisp_puzzles-calculate_synthetic_public_key",
+                "source": "chialisp_puzzles",
+                "repo": "https://github.com/richardkiss/chialisp_puzzles.git",
+                "commit": "088b1db5a2e69af9692cf01df2b9dfca018de0bf",
+                "path": "chialisp_puzzles/puzzles/calculate_synthetic_public_key.clsp",
+                "language": "chialisp",
+                "compiled_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e"
             }
         ]
     },
@@ -1598,6 +1629,90 @@
             }
         ]
     },
+    "90cb6c15eea38a1c4f3d72f66ee448c7c1dcc7b3bc4c121511f5d85eed0ba803": {
+        "file_name": "claim_pool_rewards_dpuz.clsp",
+        "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+        "puzzle_hash": "90cb6c15eea38a1c4f3d72f66ee448c7c1dcc7b3bc4c121511f5d85eed0ba803",
+        "build": {
+            "date": "2025-12-16",
+            "commit": "49524346622325f640f71781371cb33bb05c2180",
+            "n": 1,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff10ffff04ffff02ff16ffff04ff02ffff04ff0bffff04ff17ffff04ff81bfff808080808080ff808080ffff04ffff04ff18ffff04ff81bfffff01ff01808080ffff04ffff04ff14ffff04ffff0117ffff04ff5fffff04ffff30ffff19ffff16ff05ffff0182008080ffff18ffff019100ffffffffffffffffffffffffffffffffff82017f8080ff2fff8202ff80ff8080808080ff80808080ffff04ffff01ffffff4833ff4202ffffff02ffff03ff05ffff01ff0bff7affff02ff1effff04ff02ffff04ff09ffff04ffff02ff12ffff04ff02ffff04ff0dff80808080ff808080808080ffff016a80ff0180ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ffff0bff5affff02ff1effff04ff02ffff04ff05ffff04ffff02ff12ffff04ff02ffff04ff07ff80808080ff808080808080ff0bff1cffff0bff1cff6aff0580ffff0bff1cff0bff4a8080ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 16 (c (a 22 (c 2 (c 11 (c 23 (c -65 ()))))) ())) (c (c 24 (c -65 (q 1))) (c (c 20 (c (q . 23) (c 95 (c (48 (logior (ash 5 (q . 128)) (logand (q . 0x00ffffffffffffffffffffffffffffffff) 383)) 47 767) ())))) ()))) (c (q ((72 . 51) 66 . 2) ((a (i 5 (q 11 122 (a 30 (c 2 (c 9 (c (a 18 (c 2 (c 13 ()))) ()))))) (q . 106)) 1) (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) (sha256 90 (a 30 (c 2 (c 5 (c (a 18 (c 2 (c 7 ()))) ()))))) 11 28 (sha256 28 106 5) (sha256 28 11 74)) 1))",
+        "clvm": "(mod (\n    GENESIS_PREFIX\n    SINGLETON_MOD_HASH\n    SINGLETON_STRUCT_HASH\n    REWARD_HASH\n    REWARD_MESSAGE\n    inner_puzzle_hash\n    reward_height\n    reward_amount\n  )\n\n  (include condition_codes.clib)\n  (include curry.clib)\n\n  (defun-inline calculate_pool_parent_id (GENESIS_PREFIX reward_height)\n    (logior (ash GENESIS_PREFIX (q . 128)) (logand (- (lsh (q . 1) (q . 128)) (q . 1)) reward_height))\n  )\n\n\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_MOD_HASH SINGLETON_STRUCT_HASH inner_puzzle_hash)\n    (curry_hashes SINGLETON_MOD_HASH\n      SINGLETON_STRUCT_HASH\n      inner_puzzle_hash\n    )\n  )\n\n  (list\n    (list ASSERT_MY_PUZZLEHASH (calculate_full_puzzle_hash SINGLETON_MOD_HASH SINGLETON_STRUCT_HASH inner_puzzle_hash))\n    (list CREATE_COIN inner_puzzle_hash 1)\n    (list\n      SEND_MESSAGE\n      0x17  ; mode = puzzle sender, coin receiver -> 0x00 010 111\n      REWARD_MESSAGE\n      (coinid (calculate_pool_parent_id GENESIS_PREFIX reward_height) REWARD_HASH reward_amount)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "49524346622325f640f71781371cb33bb05c2180",
+                "path": "chia/pools/claim_pool_rewards_dpuz.clsp",
+                "language": "chialisp",
+                "compiled_hash": "90cb6c15eea38a1c4f3d72f66ee448c7c1dcc7b3bc4c121511f5d85eed0ba803",
+                "committed_hex_hash": "90cb6c15eea38a1c4f3d72f66ee448c7c1dcc7b3bc4c121511f5d85eed0ba803",
+                "compiled": "chia/pools/claim_pool_rewards_dpuz.clsp.hex"
+            }
+        ]
+    },
+    "d7e70674bedbdae8d3c9e6278f4458a584687683428aa27c0e81671a097f2e2b": {
+        "file_name": "claim_pool_rewards_dpuz.clsp",
+        "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+        "puzzle_hash": "d7e70674bedbdae8d3c9e6278f4458a584687683428aa27c0e81671a097f2e2b",
+        "build": {
+            "date": "2026-01-15",
+            "commit": "4c3dcf07d45132b948e7e6931226619bfa832138",
+            "n": 2,
+            "of": 3,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff10ffff04ffff02ff16ffff04ff02ffff04ff0bffff04ff17ffff04ff81bfff808080808080ff808080ffff04ffff04ff18ffff04ff81bfffff04ffff0101ffff04ffff04ff17ff8080ff8080808080ffff04ffff04ff14ffff04ffff0117ffff04ff5fffff04ffff30ffff19ffff16ff05ffff0182008080ffff18ffff019100ffffffffffffffffffffffffffffffffff82017f8080ff2fff8202ff80ff8080808080ff80808080ffff04ffff01ffffff4833ff4202ffffff02ffff03ff05ffff01ff0bff7affff02ff1effff04ff02ffff04ff09ffff04ffff02ff12ffff04ff02ffff04ff0dff80808080ff808080808080ffff016a80ff0180ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ffff0bff5affff02ff1effff04ff02ffff04ff05ffff04ffff02ff12ffff04ff02ffff04ff07ff80808080ff808080808080ff0bff1cffff0bff1cff6aff0580ffff0bff1cff0bff4a8080ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 16 (c (a 22 (c 2 (c 11 (c 23 (c -65 ()))))) ())) (c (c 24 (c -65 (c (q . 1) (c (c 23 ()) ())))) (c (c 20 (c (q . 23) (c 95 (c (48 (logior (ash 5 (q . 128)) (logand (q . 0x00ffffffffffffffffffffffffffffffff) 383)) 47 767) ())))) ()))) (c (q ((72 . 51) 66 . 2) ((a (i 5 (q 11 122 (a 30 (c 2 (c 9 (c (a 18 (c 2 (c 13 ()))) ()))))) (q . 106)) 1) (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) (sha256 90 (a 30 (c 2 (c 5 (c (a 18 (c 2 (c 7 ()))) ()))))) 11 28 (sha256 28 106 5) (sha256 28 11 74)) 1))",
+        "clvm": "(mod (\n    GENESIS_PREFIX\n    SINGLETON_MOD_HASH\n    SINGLETON_STRUCT_HASH\n    REWARD_HASH\n    REWARD_MESSAGE\n    inner_puzzle_hash\n    reward_height\n    reward_amount\n  )\n\n  (include condition_codes.clib)\n  (include curry.clib)\n\n  (defun-inline calculate_pool_parent_id (GENESIS_PREFIX reward_height)\n    (logior (ash GENESIS_PREFIX (q . 128)) (logand (- (lsh (q . 1) (q . 128)) (q . 1)) reward_height))\n  )\n\n\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_MOD_HASH SINGLETON_STRUCT_HASH inner_puzzle_hash)\n    (curry_hashes SINGLETON_MOD_HASH\n      SINGLETON_STRUCT_HASH\n      inner_puzzle_hash\n    )\n  )\n\n  (list\n    (list ASSERT_MY_PUZZLEHASH (calculate_full_puzzle_hash SINGLETON_MOD_HASH SINGLETON_STRUCT_HASH inner_puzzle_hash))\n    (list CREATE_COIN inner_puzzle_hash 1 (list SINGLETON_STRUCT_HASH))\n    (list\n      SEND_MESSAGE\n      0x17  ; mode = puzzle sender, coin receiver -> 0x00 010 111\n      REWARD_MESSAGE\n      (coinid (calculate_pool_parent_id GENESIS_PREFIX reward_height) REWARD_HASH reward_amount)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "4c3dcf07d45132b948e7e6931226619bfa832138",
+                "path": "chia/pools/claim_pool_rewards_dpuz.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d7e70674bedbdae8d3c9e6278f4458a584687683428aa27c0e81671a097f2e2b",
+                "committed_hex_hash": "d7e70674bedbdae8d3c9e6278f4458a584687683428aa27c0e81671a097f2e2b",
+                "compiled": "chia/pools/claim_pool_rewards_dpuz.clsp.hex"
+            }
+        ]
+    },
+    "a505dffda8f601f2cddf7e01b6272222614c21807d26bbc447256cae220f0e47": {
+        "file_name": "claim_pool_rewards_dpuz.clsp",
+        "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+        "puzzle_hash": "a505dffda8f601f2cddf7e01b6272222614c21807d26bbc447256cae220f0e47",
+        "build": {
+            "date": "2026-01-21",
+            "commit": "3e5906dc254cad542a7d037c8b217b541c77c633",
+            "n": 3,
+            "of": 3,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff08ffff04ffff0bff5effff0bff16ffff0bff16ff6eff0b80ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6eff1780ffff0bff16ffff0bff7effff0bff16ffff0bff16ff6eff81bf80ffff0bff16ff6eff4e808080ff4e808080ff4e808080ff808080ffff04ffff04ff0cffff04ff81bfffff04ffff0101ffff04ffff04ff17ff8080ff8080808080ffff04ffff04ff0affff04ffff0117ffff04ff5fffff04ffff30ffff19ffff16ff05ffff0182008080ffff18ffff019100ffffffffffffffffffffffffffffffffff82017f8080ff2fff8202ff80ff8080808080ff80808080ffff04ffff01ffff4833ff42ff02ffffa04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459aa09dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2ffa102a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222a102a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 8 (c (sha256 94 (sha256 22 (sha256 22 110 11) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 23) (sha256 22 (sha256 126 (sha256 22 (sha256 22 110 -65) (sha256 22 110 78))) 78))) 78))) ())) (c (c 12 (c -65 (c (q . 1) (c (c 23 ()) ())))) (c (c 10 (c (q . 23) (c 95 (c (48 (logior (ash 5 (q . 128)) (logand (q . 0x00ffffffffffffffffffffffffffffffff) 383)) 47 767) ())))) ()))) (c (q (72 . 51) 66 2 (0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a . 0x9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2) 0x02a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222 . 0x02a8d5dd63fba471ebcb1f3e8f7c1e1879b7152a6e7298a91ce119a63400ade7c5) 1))",
+        "clvm": "(mod (\n    GENESIS_PREFIX\n    SINGLETON_MOD_HASH\n    SINGLETON_STRUCT_HASH\n    REWARD_HASH\n    REWARD_MESSAGE\n    inner_puzzle_hash\n    reward_height\n    reward_amount\n  )\n\n  (include condition_codes.clib)\n  (include curry.clib)\n\n  (defun-inline calculate_pool_parent_id (GENESIS_PREFIX reward_height)\n    (logior (ash GENESIS_PREFIX (q . 128)) (logand (- (lsh (q . 1) (q . 128)) (q . 1)) reward_height))\n  )\n\n\n  (defun-inline calculate_full_puzzle_hash (SINGLETON_MOD_HASH SINGLETON_STRUCT_HASH inner_puzzle_hash)\n    (curry_hashes_inline SINGLETON_MOD_HASH\n      SINGLETON_STRUCT_HASH\n      inner_puzzle_hash\n    )\n  )\n\n  (list\n    (list ASSERT_MY_PUZZLEHASH (calculate_full_puzzle_hash SINGLETON_MOD_HASH SINGLETON_STRUCT_HASH inner_puzzle_hash))\n    (list CREATE_COIN inner_puzzle_hash 1 (list SINGLETON_STRUCT_HASH))\n    (list\n      SEND_MESSAGE\n      0x17  ; mode = puzzle sender, coin receiver -> 0x00 010 111\n      REWARD_MESSAGE\n      (coinid (calculate_pool_parent_id GENESIS_PREFIX reward_height) REWARD_HASH reward_amount)\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "3e5906dc254cad542a7d037c8b217b541c77c633",
+                "path": "chia/pools/claim_pool_rewards_dpuz.clsp",
+                "language": "chialisp",
+                "compiled_hash": "a505dffda8f601f2cddf7e01b6272222614c21807d26bbc447256cae220f0e47",
+                "committed_hex_hash": "a505dffda8f601f2cddf7e01b6272222614c21807d26bbc447256cae220f0e47",
+                "compiled": "chia/pools/claim_pool_rewards_dpuz.clsp.hex"
+            }
+        ]
+    },
     "7d3df9f05b853cb6b4f492e43b70f21da4c44bb828e7b23d26445c7834d1956f": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
@@ -2713,6 +2828,34 @@
                 "compiled_hash": "d5058d5a2437b793f71fa8e5fbb32f5433314b9bb0208dd16821635a34f720c0",
                 "committed_hex_hash": "d5058d5a2437b793f71fa8e5fbb32f5433314b9bb0208dd16821635a34f720c0",
                 "compiled": "chia/wallet/puzzles/everything_with_signature.clvm.hex"
+            }
+        ]
+    },
+    "db11ed2af1ed92c759f99d8cfeeb7a945c2fc81ee846fc0a61b0e048d6aeb770": {
+        "file_name": "forward_to_pool_puzzle_hash_dpuz.clsp",
+        "name": "--chia_blockchain-forward_to_pool_puzzle_hash_dpuz",
+        "puzzle_hash": "db11ed2af1ed92c759f99d8cfeeb7a945c2fc81ee846fc0a61b0e048d6aeb770",
+        "build": {
+            "date": "2026-06-17",
+            "commit": "56ecda7077b91feffb8881205c5e77247e167dce",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ffff04ffff0149ffff04ff0bff808080ffff04ffff04ffff0133ffff04ff02ffff04ff0bff05808080ff808080",
+        "bytecode_disassembled": "(c (c (q . 73) (c 11 ())) (c (c (q . 51) (c 2 (c 11 5))) ()))",
+        "clvm": "; Intended to be run by a pooling reward when being claimed by a pool\n;\n; This puzzle checks the existing amount and then forwards the whole amount to a dedicated puzzle hash with dedicated memos\n(mod (REWARD_HASH REWARD_REST reward_amount)\n  (list (list 73 reward_amount) (c 51 (c REWARD_HASH (c reward_amount REWARD_REST))))\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain-forward_to_pool_puzzle_hash_dpuz",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "56ecda7077b91feffb8881205c5e77247e167dce",
+                "path": "chia/pools/forward_to_pool_puzzle_hash_dpuz.clsp",
+                "language": "chialisp",
+                "compiled_hash": "db11ed2af1ed92c759f99d8cfeeb7a945c2fc81ee846fc0a61b0e048d6aeb770",
+                "committed_hex_hash": "db11ed2af1ed92c759f99d8cfeeb7a945c2fc81ee846fc0a61b0e048d6aeb770",
+                "compiled": "chia/pools/forward_to_pool_puzzle_hash_dpuz.clsp.hex"
             }
         ]
     },
@@ -9220,6 +9363,44 @@
             }
         ]
     },
+    "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac": {
+        "file_name": "send_message_banned.clsp",
+        "name": "--chia_blockchain-send_message_banned",
+        "puzzle_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
+        "build": {
+            "date": "2025-12-16",
+            "commit": "49524346622325f640f71781371cb33bb05c2180",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff05ff8080808080ffff04ffff01ff42ff02ffff03ff05ffff01ff02ffff03ffff09ff11ff0480ffff01ff0880ffff01ff02ff06ffff04ff02ffff04ff0dffff04ff0bff808080808080ff0180ffff010b80ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 5 ())))) (c (q 66 2 (i 5 (q 2 (i (= 17 4) (q 8) (q 2 6 (c 2 (c 13 (c 11 ()))))) 1) (q . 11)) 1) 1))",
+        "clvm": "(mod (Conditions)\n\n  (include condition_codes.clib)\n\n  (defun check_conditions (conditions return)\n    (if conditions\n        (if (= (f (f conditions)) SEND_MESSAGE)\n            (x)\n            (check_conditions (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions Conditions Conditions)\n)\n",
+        "sources": [
+            {
+                "name": "--chia_blockchain_custody-send_message_banned",
+                "source": "chia_blockchain_custody",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "7878ebfced4e48f46ed86d80099117dc97a6a1a0",
+                "path": "chia/wallet/puzzles/custody/send_message_banned.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
+                "compiled": "chia/wallet/puzzles/custody/send_message_banned.clsp.hex"
+            },
+            {
+                "name": "--chia_blockchain-send_message_banned",
+                "source": "chia_blockchain",
+                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
+                "commit": "49524346622325f640f71781371cb33bb05c2180",
+                "path": "chia/pools/send_message_banned.clsp",
+                "language": "chialisp",
+                "compiled_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
+                "committed_hex_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
+                "compiled": "chia/pools/send_message_banned.clsp.hex"
+            }
+        ]
+    },
     "eb4ead6576048c9d730b5ced00646c7fdd390649cfdf48a00de1590cdd8ee18f": {
         "file_name": "sha256tree_module.clsp",
         "name": "--chia_blockchain-sha256tree_module",
@@ -9500,6 +9681,16 @@
                 "compiled_hash": "ffc0846eea5898e9aefea956b7d0e08df97a1c080910648270d979a4900d88aa",
                 "committed_hex_hash": "ffc0846eea5898e9aefea956b7d0e08df97a1c080910648270d979a4900d88aa",
                 "compiled": "cic/clsp/singleton_top_layer_v1_1.clsp.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_top_layer_v1_1-singleton_top_layer_v1_1",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "f862a9f10c44d08b8bfd9e1c5533c4d3ee350293",
+                "path": "lib/src/singleton/puzzles/singleton_top_layer_v1_1/singleton_top_layer_v1_1.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "ffc0846eea5898e9aefea956b7d0e08df97a1c080910648270d979a4900d88aa",
+                "compiled": "lib/src/singleton/puzzles/singleton_top_layer_v1_1/singleton_top_layer_v1_1.clvm.hex"
             }
         ]
     },

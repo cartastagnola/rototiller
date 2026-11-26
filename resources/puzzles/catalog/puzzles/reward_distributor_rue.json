@@ -4,25 +4,24 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-add_incentives",
         "puzzle_hash": "b696b29055d73c5f514eaff390c51d4e64adbc0ff13b8e9a280330b7be372de6",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "464f7491675abcf6fc772f5132d24a3117310b10",
             "n": 1,
             "of": 2,
             "current": false
         },
         "bytecode": "0xff02ffff03ffff22ffff22ffff15ff8203f7ff8202f780ffff15ff2fff808080ffff09ff3fffff13ffff12ff2fff0580ffff01822710808080ffff01ff04ffff04ff27ffff04ffff11ffff10ff57ff2f80ff3f80ffff04ff81b7ffff04ffff04ff820277ffff10ff820377ffff12ffff11ff2fff3f80ff0b808080ff8201f780808080ffff04ffff04ffff013effff04ffff0effff0169ffff0bffff0102ffff0bffff0101ff2f80ffff0bffff0101ff8203f7808080ff808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff02ffff04ff3fffff04ffff04ff02ff8080ff808080808080ff80808080ffff01ff088080ff0180",
         "bytecode_disassembled": "(a (i (all (all (> 1015 759) (> 47 ())) (= 63 (/ (* 47 5) (q . 10000)))) (q 4 (c 39 (c (- (+ 87 47) 63) (c -73 (c (c 631 (+ 887 (* (- 47 63) 11))) 503)))) (c (c (q . 62) (c (concat (q . 105) (sha256 (q . 2) (sha256 (q . 1) 47) (sha256 (q . 1) 1015))) ())) (c (c (q . -42) (c (q . 51) (c 2 (c 63 (c (c 2 ()) ()))))) ()))) (q 8)) 1)",
-        "clvm": "// add_incentives.rue by yakuhito\n// Adds incentives for the current epoch\n\nimport super::super::reward_distributor::*;\n\nexport fn main(\n    FEE_PAYOUT_PUZZLE_HASH: Bytes32,\n    FEE_BPS: Int, // * amount / 10000 will be given to the validator - rest is distributed to mirrors\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    amount: Int,\n    ...manager_fee: Int,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let epoch_active = Truth.State.round_time_info.epoch_end > Truth.State.round_time_info.last_update;\n    let manager_fee_correct = manager_fee == amount * FEE_BPS / 10000;\n    assert (epoch_active) & (amount > 0) & (manager_fee_correct);\n    \n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves + amount - manager_fee,\n            active_shares: Truth.State.active_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + (amount - manager_fee) * PRECISION,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        CreatePuzzleAnnouncement {\n            message: \"i\" + tree_hash_pair(\n                tree_hash_atom(amount as Bytes),\n                tree_hash_atom(Truth.State.round_time_info.epoch_end as Bytes),\n            ),\n        },\n        // condition will be returned by the reserve\n        ReserveCreateCoin {\n            puzzle_hash: FEE_PAYOUT_PUZZLE_HASH,\n            amount: manager_fee,\n            memos: [FEE_PAYOUT_PUZZLE_HASH],\n        }\n    ])\n}",
+        "clvm": "// add_incentives.rue by yakuhito\n// Adds incentives for the current epoch\n\nimport super::super::reward_distributor::*;\n\nexport fn main(\n    FEE_PAYOUT_PUZZLE_HASH: Bytes32,\n    FEE_BPS: Int, // * amount / 10000 will be given to the validator - rest is distributed to mirrors\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    amount: Int,\n    ...manager_fee: Int,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let epoch_active = Truth.State.round_time_info.epoch_end > Truth.State.round_time_info.last_update;\n    let manager_fee_correct = manager_fee == amount * FEE_BPS / 10000;\n    \n    if (epoch_active) & (amount > 0) & (manager_fee_correct) {\n        (RewardDistributorStateTruth {\n            Ephemeral_State: Truth.Ephemeral_State,\n            State: RewardDistributorState {\n                total_reserves: Truth.State.total_reserves + amount - manager_fee,\n                active_shares: Truth.State.active_shares,\n                reward_info: RewardInfo {\n                    cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                    remaining_rewards: Truth.State.reward_info.remaining_rewards + (amount - manager_fee) * PRECISION,\n                },\n                round_time_info: Truth.State.round_time_info,\n            },\n        }, [\n            CreatePuzzleAnnouncement {\n                message: \"i\" + tree_hash_pair(\n                    tree_hash_atom(amount as Bytes),\n                    tree_hash_atom(Truth.State.round_time_info.epoch_end as Bytes),\n                ),\n            },\n            // condition will be returned by the reserve\n            ReserveCreateCoin {\n                puzzle_hash: FEE_PAYOUT_PUZZLE_HASH,\n                amount: manager_fee,\n                memos: [FEE_PAYOUT_PUZZLE_HASH],\n            }\n        ])\n    } else {\n        raise \"Checks failed\";\n    }\n}",
         "sources": [
             {
                 "name": "--reward_distributor_rue-actions-reward_distributor-add_incentives",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "464f7491675abcf6fc772f5132d24a3117310b10",
                 "path": "rue-puzzles/actions/reward-distributor/add_incentives.rue",
                 "language": "rue",
-                "committed_hex_hash": "b696b29055d73c5f514eaff390c51d4e64adbc0ff13b8e9a280330b7be372de6",
-                "compiled": "rue-puzzles/actions/reward-distributor/add_incentives.rue.hex"
+                "compiled_hash": "b696b29055d73c5f514eaff390c51d4e64adbc0ff13b8e9a280330b7be372de6"
             }
         ]
     },
@@ -48,6 +47,7 @@
                 "commit": "4205e004881b43da716e326027c9eca8e881bbed",
                 "path": "rue-puzzles/actions/reward_distributor/add_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "01146475a5ece9f0625beb4a82298e37dc864a3c162e7533585967517b37bee7",
                 "committed_hex_hash": "01146475a5ece9f0625beb4a82298e37dc864a3c162e7533585967517b37bee7",
                 "compiled": "rue-puzzles/actions/reward_distributor/add_incentives.rue.hex"
             }
@@ -58,8 +58,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
         "puzzle_hash": "b4d6325d63ce2b4b118d4871c04f24ae865b92b92038657dde556f281bf88a04",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "04a5720ce1f150a95ad39f5b17d480fe646fb448",
             "n": 1,
             "of": 5,
             "current": false
@@ -72,11 +72,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "04a5720ce1f150a95ad39f5b17d480fe646fb448",
                 "path": "rue-puzzles/actions/reward-distributor/commit_incentives.rue",
                 "language": "rue",
-                "committed_hex_hash": "b4d6325d63ce2b4b118d4871c04f24ae865b92b92038657dde556f281bf88a04",
-                "compiled": "rue-puzzles/actions/reward-distributor/commit_incentives.rue.hex"
+                "compiled_hash": "b4d6325d63ce2b4b118d4871c04f24ae865b92b92038657dde556f281bf88a04"
             }
         ]
     },
@@ -102,6 +101,7 @@
                 "commit": "7ee6bb811432c9ea8a28d555acac19c13c98f35f",
                 "path": "rue-puzzles/actions/reward-distributor/commit_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "c31e384e34b6905da6bca3c7bb7e920d21b647f1d1d3cb7ec22436c878b7fc86",
                 "committed_hex_hash": "c31e384e34b6905da6bca3c7bb7e920d21b647f1d1d3cb7ec22436c878b7fc86",
                 "compiled": "rue-puzzles/actions/reward-distributor/commit_incentives.rue.hex"
             }
@@ -129,6 +129,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/commit_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "c9abc3edba829c1af181eb143634a5ef68ab29cf944a8032c6781183b8925c85",
                 "committed_hex_hash": "c9abc3edba829c1af181eb143634a5ef68ab29cf944a8032c6781183b8925c85",
                 "compiled": "rue-puzzles/actions/reward_distributor/commit_incentives.rue.hex"
             }
@@ -156,6 +157,7 @@
                 "commit": "6ead12361cb766c964006b1ea7f6b6d34619154d",
                 "path": "rue-puzzles/actions/reward_distributor/commit_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "d55ae83d5d234b87e41fd703cd191d2d36f84a51dc3180dd657dc945f883ee3e",
                 "committed_hex_hash": "d55ae83d5d234b87e41fd703cd191d2d36f84a51dc3180dd657dc945f883ee3e",
                 "compiled": "rue-puzzles/actions/reward_distributor/commit_incentives.rue.hex"
             }
@@ -183,6 +185,7 @@
                 "commit": "85d571ef3c4c80eaa8cf44b3087db10cc4a130b5",
                 "path": "rue-puzzles/actions/reward_distributor/commit_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "dd092298c7331f56f00b34cb68425a4f34bac28729a60daff7384a517087d3ec",
                 "committed_hex_hash": "dd092298c7331f56f00b34cb68425a4f34bac28729a60daff7384a517087d3ec",
                 "compiled": "rue-puzzles/actions/reward_distributor/commit_incentives.rue.hex"
             }
@@ -193,25 +196,24 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_with_approval",
         "puzzle_hash": "03a98b9392f21d751043a880245558f06c348eeed8265bf09b94d6f2da693445",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "cdc1367d27ac548665b0dc89f795eb389bdf208a",
             "n": 1,
             "of": 4,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff8204efff8203ff80ff8202ff80ffff10ffff12ff5fff1780ff82017f8080ffff15ff82017fffff0181ff8080ffff15ff17ff82017f8080ffff21ffff15ff5fff0b80ffff09ff5fff0b808080ffff01ff04ffff04ff4fffff04ffff11ff81afff5f80ffff04ff82016fffff04ffff04ff8204efffff10ff8206efff82017f8080ff8203ef80808080ffff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff04ffff04ff06ffff04ff05ffff04ffff0bffff0101ffff0bffff0102ffff0bffff0101ff81bf80ffff0bffff0102ffff0bffff0101ff8203ff80ffff0bffff0101ff8202ff80808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff04ffff04ff06ffff04ff05ffff04ffff0bffff0101ffff0bffff0102ffff0bffff0101ff81bf80ffff0bffff0102ffff0bffff0101ff8204ef80ffff0bffff0101ff8202ff80808080ff8080808080ffff04ff80ffff04ffff04ff81bfff8080ff8080808080ffff04ffff04ffff013effff04ffff0effff0170ffff0bffff0102ffff0bffff0101ff81bf80ffff0bffff0101ff5f808080ff808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff81bfffff04ff5fffff04ffff04ff81bfff8080ff808080808080ffff04ffff04ffff0143ffff04ffff0112ffff04ffff0effff0170ffff0bffff0102ffff0bffff0101ff5f80ffff0bffff0101ff82017f808080ffff04ff81bfff8080808080ff80808080808080ffff01ff088080ff0180ffff04ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff018080ff018080",
         "bytecode_disassembled": "(a (q 2 (i (all (all (all (= (* (- 1263 1023) 767) (+ (* 95 23) 383)) (> 383 (q . -1))) (> 23 383)) (any (> 95 11) (= 95 11))) (q 4 (c 79 (c (- -81 95) (c 367 (c (c 1263 (+ 1775 383)) 1007)))) (c (c (q . 66) (c (q . 18) (c () (c (a 4 (c 6 (c 5 (c (sha256 (q . 1) (sha256 (q . 2) (sha256 (q . 1) -65) (sha256 (q . 2) (sha256 (q . 1) 1023) (sha256 (q . 1) 767)))) ())))) ())))) (c (c (q . 51) (c (a 4 (c 6 (c 5 (c (sha256 (q . 1) (sha256 (q . 2) (sha256 (q . 1) -65) (sha256 (q . 2) (sha256 (q . 1) 1263) (sha256 (q . 1) 767)))) ())))) (c () (c (c -65 ()) ())))) (c (c (q . 62) (c (concat (q . 112) (sha256 (q . 2) (sha256 (q . 1) -65) (sha256 (q . 1) 95))) ())) (c (c (q . -42) (c (q . 51) (c -65 (c 95 (c (c -65 ()) ()))))) (c (c (q . 67) (c (q . 18) (c (concat (q . 112) (sha256 (q . 2) (sha256 (q . 1) 95) (sha256 (q . 1) 383))) (c -65 ())))) ())))))) (q 8)) 1) (c (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)) 1))",
-        "clvm": "// initiate_payout_with_approval.clsp by yakuhito\n// Initiates a payout for a mirror. Requires the receiver to send a message to the reward distributor.\n\nimport super::super::reward_distributor::*;\nimport super::super::slot::*;\n\nexport fn main(\n    // after 1st curry\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32,\n    // to prevent spam, payout needs to be >= PAYOUT_THRESHOLD\n    PAYOUT_THRESHOLD: Int,\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    entry_payout_amount: Int,\n    entry_payout_puzzle_hash: Bytes32,\n    payout_rounding_error: Int,\n    entry_shares: Int,\n    ...entry_initial_cumulative_payout: Int,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let expected_diff1 = (Truth.State.reward_info.cumulative_payout - entry_initial_cumulative_payout) * entry_shares;\n    let expected_diff2 = entry_payout_amount * PRECISION + payout_rounding_error;\n\n    assert (\n        expected_diff1 == expected_diff2\n    ) & (\n        payout_rounding_error > -1\n    ) & (\n        PRECISION > payout_rounding_error\n    ) & (\n        entry_payout_amount >= PAYOUT_THRESHOLD\n    );\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves - entry_payout_amount,\n            active_shares: Truth.State.active_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + payout_rounding_error,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        spend_slot(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            slot_value_hash_inline(\n                entry_payout_puzzle_hash,\n                entry_initial_cumulative_payout as Bytes,\n                entry_shares as Bytes,\n            ),\n        ),\n        create_slot_with_hint(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            slot_value_hash_inline(\n                entry_payout_puzzle_hash,\n                Truth.State.reward_info.cumulative_payout as Bytes,\n                entry_shares as Bytes,\n            ),\n            entry_payout_puzzle_hash,\n        ),\n        CreatePuzzleAnnouncement {\n            message: \"p\" + tree_hash_pair(\n                tree_hash_atom(entry_payout_puzzle_hash),\n                tree_hash_atom(entry_payout_amount as Bytes),\n            ),\n        },\n        // condition will be returned by the reserve\n        ReserveCreateCoin {\n            puzzle_hash: entry_payout_puzzle_hash,\n            amount: entry_payout_amount,\n            memos: [entry_payout_puzzle_hash],\n        },\n        // approval message contains everything 'important' about the payout\n        ReceiveMessage {\n            mode: 18,\n            message: \"p\" + tree_hash_pair(\n                tree_hash_atom(entry_payout_amount as Bytes),\n                tree_hash_atom(payout_rounding_error as Bytes),\n            ),\n            sender: [\n                entry_payout_puzzle_hash,\n            ]\n        }\n    ])\n}\n",
+        "clvm": "// initiate_payout_without_approval.clsp by yakuhito\n// Initiates a payout for a mirror. May be called by anyone for *any* mirror.\n\nimport super::super::reward_distributor::*;\nimport super::super::slot::*;\n\nexport fn main(\n    // after 1st curry\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32,\n    // to prevent spam, payout needs to be >= PAYOUT_THRESHOLD\n    PAYOUT_THRESHOLD: Int,\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    entry_payout_amount: Int,\n    entry_payout_puzzle_hash: Bytes32,\n    payout_rounding_error: Int,\n    entry_shares: Int,\n    ...entry_initial_cumulative_payout: Int,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let expected_diff1 = (Truth.State.reward_info.cumulative_payout - entry_initial_cumulative_payout) * entry_shares;\n    let expected_diff2 = entry_payout_amount * PRECISION + payout_rounding_error;\n\n    assert (\n        expected_diff1 == expected_diff2\n    ) & (\n        payout_rounding_error > -1\n    ) & (\n        PRECISION > payout_rounding_error\n    ) & (\n        entry_payout_amount >= PAYOUT_THRESHOLD\n    );\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves - entry_payout_amount,\n            active_shares: Truth.State.active_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + payout_rounding_error,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        spend_slot(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            slot_value_hash_inline(\n                entry_payout_puzzle_hash,\n                entry_initial_cumulative_payout as Bytes,\n                entry_shares as Bytes,\n            ),\n        ),\n        create_slot_with_hint(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            slot_value_hash_inline(\n                entry_payout_puzzle_hash,\n                Truth.State.reward_info.cumulative_payout as Bytes,\n                entry_shares as Bytes,\n            ),\n            entry_payout_puzzle_hash,\n        ),\n        CreatePuzzleAnnouncement {\n            message: \"p\" + tree_hash_pair(\n                tree_hash_atom(entry_payout_puzzle_hash),\n                tree_hash_atom(entry_payout_amount as Bytes),\n            ),\n        },\n        // condition will be returned by the reserve\n        ReserveCreateCoin {\n            puzzle_hash: entry_payout_puzzle_hash,\n            amount: entry_payout_amount,\n            memos: [entry_payout_puzzle_hash],\n        },\n        // approval message contains everything 'important' about the payout\n        ReceiveMessage {\n            mode: 18,\n            message: \"p\" + tree_hash_pair(\n                tree_hash_atom(entry_payout_amount as Bytes),\n                tree_hash_atom(payout_rounding_error as Bytes),\n            ),\n            sender: [\n                entry_payout_puzzle_hash,\n            ]\n        }\n    ])\n}\n",
         "sources": [
             {
                 "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_with_approval",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "cdc1367d27ac548665b0dc89f795eb389bdf208a",
                 "path": "rue-puzzles/actions/reward-distributor/initiate_payout_with_approval.rue",
                 "language": "rue",
-                "committed_hex_hash": "03a98b9392f21d751043a880245558f06c348eeed8265bf09b94d6f2da693445",
-                "compiled": "rue-puzzles/actions/reward-distributor/initiate_payout_with_approval.rue.hex"
+                "compiled_hash": "03a98b9392f21d751043a880245558f06c348eeed8265bf09b94d6f2da693445"
             }
         ]
     },
@@ -237,6 +239,7 @@
                 "commit": "7ee6bb811432c9ea8a28d555acac19c13c98f35f",
                 "path": "rue-puzzles/actions/reward-distributor/initiate_payout_with_approval.rue",
                 "language": "rue",
+                "compiled_hash": "a424af712119ead264299c7859db494764edf94815a648f98fb5d4c3ac38e38b",
                 "committed_hex_hash": "a424af712119ead264299c7859db494764edf94815a648f98fb5d4c3ac38e38b",
                 "compiled": "rue-puzzles/actions/reward-distributor/initiate_payout_with_approval.rue.hex"
             }
@@ -264,6 +267,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/initiate_payout_with_approval.rue",
                 "language": "rue",
+                "compiled_hash": "4b405cbb838b10d4996816aa2b65d0f4a8add9fb7871f9aa8ccf3ba57a91ea5d",
                 "committed_hex_hash": "4b405cbb838b10d4996816aa2b65d0f4a8add9fb7871f9aa8ccf3ba57a91ea5d",
                 "compiled": "rue-puzzles/actions/reward_distributor/initiate_payout_with_approval.rue.hex"
             }
@@ -291,6 +295,7 @@
                 "commit": "6ead12361cb766c964006b1ea7f6b6d34619154d",
                 "path": "rue-puzzles/actions/reward_distributor/initiate_payout_with_approval.rue",
                 "language": "rue",
+                "compiled_hash": "af5655ab9e43acce002073b7efc9a9a4ce6a5c3aabd215d594d9ec999d6c0492",
                 "committed_hex_hash": "af5655ab9e43acce002073b7efc9a9a4ce6a5c3aabd215d594d9ec999d6c0492",
                 "compiled": "rue-puzzles/actions/reward_distributor/initiate_payout_with_approval.rue.hex"
             }
@@ -301,8 +306,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_without_approval",
         "puzzle_hash": "504b496d9e36ebcdae99c2dfdfbc0a7e6f3df4d3104eddc0debe8bcd8c6f96fc",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "cdc1367d27ac548665b0dc89f795eb389bdf208a",
             "n": 1,
             "of": 4,
             "current": false
@@ -315,11 +320,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_without_approval",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "cdc1367d27ac548665b0dc89f795eb389bdf208a",
                 "path": "rue-puzzles/actions/reward-distributor/initiate_payout_without_approval.rue",
                 "language": "rue",
-                "committed_hex_hash": "504b496d9e36ebcdae99c2dfdfbc0a7e6f3df4d3104eddc0debe8bcd8c6f96fc",
-                "compiled": "rue-puzzles/actions/reward-distributor/initiate_payout_without_approval.rue.hex"
+                "compiled_hash": "504b496d9e36ebcdae99c2dfdfbc0a7e6f3df4d3104eddc0debe8bcd8c6f96fc"
             }
         ]
     },
@@ -345,6 +349,7 @@
                 "commit": "7ee6bb811432c9ea8a28d555acac19c13c98f35f",
                 "path": "rue-puzzles/actions/reward-distributor/initiate_payout_without_approval.rue",
                 "language": "rue",
+                "compiled_hash": "0ef50c990e1f4fb4faf6f22af91555ce5889eef155e1f8f0f8a3e4c66718b640",
                 "committed_hex_hash": "0ef50c990e1f4fb4faf6f22af91555ce5889eef155e1f8f0f8a3e4c66718b640",
                 "compiled": "rue-puzzles/actions/reward-distributor/initiate_payout_without_approval.rue.hex"
             }
@@ -372,6 +377,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/initiate_payout_without_approval.rue",
                 "language": "rue",
+                "compiled_hash": "2936969bd12dde18486ea4cf8f8d8bb3f05d11170d445b5c1a046539449e1896",
                 "committed_hex_hash": "2936969bd12dde18486ea4cf8f8d8bb3f05d11170d445b5c1a046539449e1896",
                 "compiled": "rue-puzzles/actions/reward_distributor/initiate_payout_without_approval.rue.hex"
             }
@@ -399,6 +405,7 @@
                 "commit": "6ead12361cb766c964006b1ea7f6b6d34619154d",
                 "path": "rue-puzzles/actions/reward_distributor/initiate_payout_without_approval.rue",
                 "language": "rue",
+                "compiled_hash": "3ac00fa8db24e15d425af0624502a9ff7c588eeb2726bd5d7f83b39897484b66",
                 "committed_hex_hash": "3ac00fa8db24e15d425af0624502a9ff7c588eeb2726bd5d7f83b39897484b66",
                 "compiled": "rue-puzzles/actions/reward_distributor/initiate_payout_without_approval.rue.hex"
             }
@@ -409,8 +416,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-add_entry",
         "puzzle_hash": "131c6e0e9bcb2071a281c6186403e51b5fa22635c90b406687ba99242a870823",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "1f71812d2419699a251d337190b1b653ab0f08d8",
             "n": 1,
             "of": 3,
             "current": false
@@ -423,11 +430,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-manager-add_entry",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "1f71812d2419699a251d337190b1b653ab0f08d8",
                 "path": "rue-puzzles/actions/reward-distributor/manager/add_entry.rue",
                 "language": "rue",
-                "committed_hex_hash": "131c6e0e9bcb2071a281c6186403e51b5fa22635c90b406687ba99242a870823",
-                "compiled": "rue-puzzles/actions/reward-distributor/manager/add_entry.rue.hex"
+                "compiled_hash": "131c6e0e9bcb2071a281c6186403e51b5fa22635c90b406687ba99242a870823"
             }
         ]
     },
@@ -453,6 +459,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/manager/add_entry.rue",
                 "language": "rue",
+                "compiled_hash": "a0d70d0f2ba82613b43593b53b610abde3008661d0f1f90c90e23740229c3d96",
                 "committed_hex_hash": "a0d70d0f2ba82613b43593b53b610abde3008661d0f1f90c90e23740229c3d96",
                 "compiled": "rue-puzzles/actions/reward_distributor/manager/add_entry.rue.hex"
             }
@@ -480,6 +487,7 @@
                 "commit": "ce814d52576f5b655671b42305d18743e0ef1f38",
                 "path": "rue-puzzles/actions/reward_distributor/manager/add_entry.rue",
                 "language": "rue",
+                "compiled_hash": "9a25633bc5b34abc08bf75b62ad5d44caa37270065161c1800189aabe2ae45ec",
                 "committed_hex_hash": "9a25633bc5b34abc08bf75b62ad5d44caa37270065161c1800189aabe2ae45ec",
                 "compiled": "rue-puzzles/actions/reward_distributor/manager/add_entry.rue.hex"
             }
@@ -490,8 +498,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-remove_entry",
         "puzzle_hash": "3007f9987445c9bd442b11231023627bf086b0f4410956d49e3874bcc85f9645",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "eb34d42bd84e61cbdf0be6b1dad1466f95cb3c0d",
             "n": 1,
             "of": 2,
             "current": false
@@ -504,11 +512,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-manager-remove_entry",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "eb34d42bd84e61cbdf0be6b1dad1466f95cb3c0d",
                 "path": "rue-puzzles/actions/reward-distributor/manager/remove_entry.rue",
                 "language": "rue",
-                "committed_hex_hash": "3007f9987445c9bd442b11231023627bf086b0f4410956d49e3874bcc85f9645",
-                "compiled": "rue-puzzles/actions/reward-distributor/manager/remove_entry.rue.hex"
+                "compiled_hash": "3007f9987445c9bd442b11231023627bf086b0f4410956d49e3874bcc85f9645"
             }
         ]
     },
@@ -534,6 +541,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/manager/remove_entry.rue",
                 "language": "rue",
+                "compiled_hash": "6cdf7feefe369fa694e71ee9c40a383bfda5ef43eab52034195990d20086d2b9",
                 "committed_hex_hash": "6cdf7feefe369fa694e71ee9c40a383bfda5ef43eab52034195990d20086d2b9",
                 "compiled": "rue-puzzles/actions/reward_distributor/manager/remove_entry.rue.hex"
             }
@@ -544,8 +552,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-new_epoch",
         "puzzle_hash": "6dc911f4b4af06b922610ebd297bca8413ea7736d9c9abfcdca3422c08134684",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "fb18061b85bd951f6762f42719f6c76cb54f2261",
             "n": 1,
             "of": 4,
             "current": false
@@ -558,11 +566,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-new_epoch",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "fb18061b85bd951f6762f42719f6c76cb54f2261",
                 "path": "rue-puzzles/actions/reward-distributor/new_epoch.rue",
                 "language": "rue",
-                "committed_hex_hash": "6dc911f4b4af06b922610ebd297bca8413ea7736d9c9abfcdca3422c08134684",
-                "compiled": "rue-puzzles/actions/reward-distributor/new_epoch.rue.hex"
+                "compiled_hash": "6dc911f4b4af06b922610ebd297bca8413ea7736d9c9abfcdca3422c08134684"
             }
         ]
     },
@@ -588,6 +595,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/new_epoch.rue",
                 "language": "rue",
+                "compiled_hash": "2b18e5c69af11362bd7fe29c6ebbce78e51042a126de1a38148f9dcd7ad539b5",
                 "committed_hex_hash": "2b18e5c69af11362bd7fe29c6ebbce78e51042a126de1a38148f9dcd7ad539b5",
                 "compiled": "rue-puzzles/actions/reward_distributor/new_epoch.rue.hex"
             }
@@ -615,6 +623,7 @@
                 "commit": "136dee0bb1642aa5597642d71c10f78831f40e39",
                 "path": "rue-puzzles/actions/reward_distributor/new_epoch.rue",
                 "language": "rue",
+                "compiled_hash": "78874b22611a7975d9addf70854206845c716ca40630a44c5b0b8f1107d37a4f",
                 "committed_hex_hash": "78874b22611a7975d9addf70854206845c716ca40630a44c5b0b8f1107d37a4f",
                 "compiled": "rue-puzzles/actions/reward_distributor/new_epoch.rue.hex"
             }
@@ -642,6 +651,7 @@
                 "commit": "dea743f8a63630d7ea35b0735f52d599127c250d",
                 "path": "rue-puzzles/actions/reward_distributor/new_epoch.rue",
                 "language": "rue",
+                "compiled_hash": "1b2c758b5a4da560bf177ab23b9500dcdb302bc7724b39c82b641c214d13332f",
                 "committed_hex_hash": "1b2c758b5a4da560bf177ab23b9500dcdb302bc7724b39c82b641c214d13332f",
                 "compiled": "rue-puzzles/actions/reward_distributor/new_epoch.rue.hex"
             }
@@ -652,25 +662,24 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-cat",
         "puzzle_hash": "857775fceed6d057afb1ef70861c5dc138d9a620f04fc6404a84c29fa50c11c8",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-30",
+            "commit": "116d3d188f866421ed1e87869b02fce32be9073d",
             "n": 1,
             "of": 4,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ffff01ff04ff8205ffffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ffff04ffff04ffff0146ffff04ff8202ffff808080ff8080808080ffff04ffff0bffff02ff05ffff04ff0bff8203ff8080ffff02ff04ffff04ff04ffff04ffff02ff04ffff04ff04ffff04ff5fff82017f808080ffff04ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff1780ffff0bffff0102ffff02ff06ffff04ff06ffff04ffff02ff04ffff04ff04ffff04ff81bfff8202ff808080ffff04ff2fff8080808080ffff0bffff010180808080ffff04ff8202ffffff04ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff1780ffff0bffff0102ffff02ff06ffff04ff06ffff04ffff02ff04ffff04ff04ffff04ff81bfff8202ff808080ffff04ff2fff8080808080ffff0bffff010180808080ff8080ff80808080ff808080808080ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff018080ff018080",
         "bytecode_disassembled": "(a (q 2 (q 4 1535 (c (c (q . 63) (c 2 ())) (c (c (q . 62) (c (concat (q . 108) 2) ())) (c (c (q . 70) (c 767 ())) ())))) (c (sha256 (a 5 (c 11 1023)) (a 4 (c 4 (c (a 4 (c 4 (c 95 383))) (c (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 23) (sha256 (q . 2) (a 6 (c 6 (c (a 4 (c 4 (c -65 767))) (c 47 ())))) (sha256 (q . 1))))) (c 767 (c (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 23) (sha256 (q . 2) (a 6 (c 6 (c (a 4 (c 4 (c -65 767))) (c 47 ())))) (sha256 (q . 1))))) ()) ()))) ()))))) 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)) 1))",
-        "clvm": "// cat.rue by yakuhito\n// Allows a certain CAT to be staked. Share number is equal to the number of CATs.\n\n// This is a staking puzzle - output is (new_active_shares . output_conditions).\n// Ephemeral_State & Entry_Custody_Puzzle_Hash are Truths verified and passed by 'stake.clsp'.\n\nimport super::stake::LockPuzzleOutput;\n\nexport type CatMakerSolution = Any;\nexport type CatMaker = fn(\n    inner_puzzle_hash: Bytes32,\n    ...solution: CatMakerSolution,\n) -> Bytes32;\n\nexport inline fn notarize_payment(\n    ph: Bytes32,\n    amount: Int,\n) -> List<Any> {\n    [ph, amount, [ph]]\n}\n\nexport fn main(\n    CAT_MAKER: CatMaker,\n    OFFER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    Ephemeral_State: Int,\n    Entry_Custody_Puzzle_Hash: Bytes32,\n    my_id: Bytes32,\n    cat_amount: Int,\n    ...cat_maker_solution: CatMakerSolution,\n) -> LockPuzzleOutput {\n    let offer_cat_full_puzzle_hash = CAT_MAKER(\n        OFFER_MOD_HASH, ...cat_maker_solution\n    );\n    let cat_destination_puzzle_hash = curry_tree_hash(\n        NONCE_MOD_HASH,\n        [\n            tree_hash((Entry_Custody_Puzzle_Hash, cat_amount)),\n            MY_P2_PUZZLE_HASH\n        ]\n    );\n    let offer_announcement = tree_hash(\n        (\n            tree_hash((Ephemeral_State, my_id)), // nonce\n            (\n                notarize_payment(\n                    cat_destination_puzzle_hash,\n                    cat_amount\n                ),\n                nil\n            )\n        )\n    );\n    let announcement_id = sha256(\n        offer_cat_full_puzzle_hash + offer_announcement\n    );\n    LockPuzzleOutput {\n        newly_locked_shares: cat_amount,\n        locking_conditions: [\n            AssertPuzzleAnnouncement {\n                id: announcement_id,\n            },\n            CreatePuzzleAnnouncement {\n                message: \"l\" + announcement_id,\n            },\n            AssertMyCoinId {\n                coin_id: my_id,\n            },\n        ]\n    }\n}\n",
+        "clvm": "// cat.rue by yakuhito\n// Allows a certain CAT to be staked. Share number is equal to the number of CATs.\n\n// This is a staking puzzle - output is (new_active_shares . output_conditions).\n// Ephemeral_State & Entry_Custody_Puzzle_Hash are Truths verified and passed by 'stake.clsp'.\n\nimport super::stake::LockPuzzleOutput;\n\ntype CatMakerSolution = Any;\ntype CatMaker = fn(\n    inner_puzzle_hash: Bytes32,\n    ...solution: CatMakerSolution,\n) -> Bytes32;\n\ninline fn notarize_payment(\n    ph: Bytes32,\n    amount: Int,\n) -> List<Any> {\n    [ph, amount, [ph]]\n}\n\nexport fn main(\n    CAT_MAKER: CatMaker,\n    OFFER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    Ephemeral_State: Int,\n    Entry_Custody_Puzzle_Hash: Bytes32,\n    my_id: Bytes32,\n    cat_amount: Int,\n    ...cat_maker_solution: CatMakerSolution,\n) -> LockPuzzleOutput {\n    let offer_cat_full_puzzle_hash = CAT_MAKER(\n        OFFER_MOD_HASH, ...cat_maker_solution\n    );\n    let cat_destination_puzzle_hash = curry_tree_hash(\n        NONCE_MOD_HASH,\n        [\n            tree_hash((Entry_Custody_Puzzle_Hash, cat_amount)),\n            MY_P2_PUZZLE_HASH\n        ]\n    );\n    let offer_announcement = tree_hash(\n        (\n            tree_hash((Ephemeral_State, my_id)), // nonce\n            (\n                notarize_payment(\n                    cat_destination_puzzle_hash,\n                    cat_amount\n                ),\n                nil\n            )\n        )\n    );\n    let announcement_id = sha256(\n        offer_cat_full_puzzle_hash + offer_announcement\n    );\n    LockPuzzleOutput {\n        newly_locked_shares: cat_amount,\n        locking_conditions: [\n            AssertPuzzleAnnouncement {\n                id: announcement_id,\n            },\n            CreatePuzzleAnnouncement {\n                message: \"l\" + announcement_id,\n            },\n            AssertMyCoinId {\n                coin_id: my_id,\n            },\n        ]\n    }\n}\n",
         "sources": [
             {
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-cat",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "116d3d188f866421ed1e87869b02fce32be9073d",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/cat.rue",
                 "language": "rue",
-                "committed_hex_hash": "857775fceed6d057afb1ef70861c5dc138d9a620f04fc6404a84c29fa50c11c8",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/cat.rue.hex"
+                "compiled_hash": "857775fceed6d057afb1ef70861c5dc138d9a620f04fc6404a84c29fa50c11c8"
             }
         ]
     },
@@ -696,6 +705,7 @@
                 "commit": "5f72d6650779e578ddf62610e09b7d89bac758ef",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/cat.rue",
                 "language": "rue",
+                "compiled_hash": "e44f5a224b24daea738a0380bab1149cee38707dc1d385af6dc9d26b8dc7c28e",
                 "committed_hex_hash": "e44f5a224b24daea738a0380bab1149cee38707dc1d385af6dc9d26b8dc7c28e",
                 "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/cat.rue.hex"
             }
@@ -723,6 +733,7 @@
                 "commit": "01470e2185b9584b7c51ee09ea9b522a6259abe3",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/cat.rue",
                 "language": "rue",
+                "compiled_hash": "3e541eddff4520b17742f867c2789528db7a18d99a3bf9e5cc141f12e6ecffd1",
                 "committed_hex_hash": "3e541eddff4520b17742f867c2789528db7a18d99a3bf9e5cc141f12e6ecffd1",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/cat.rue.hex"
             }
@@ -750,8 +761,61 @@
                 "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/cat.rue",
                 "language": "rue",
+                "compiled_hash": "b429e5ee56a5b155135c9cce3c21a8bd72a7a90dc68167230c9ce7f2bb12e4eb",
                 "committed_hex_hash": "b429e5ee56a5b155135c9cce3c21a8bd72a7a90dc68167230c9ce7f2bb12e4eb",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/cat.rue.hex"
+            }
+        ]
+    },
+    "4b6692a8076ebd057a4f14c4d96745f03c8f55aa811e00c9798dc831206eea81": {
+        "file_name": "nfts_from_did.rue",
+        "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "puzzle_hash": "4b6692a8076ebd057a4f14c4d96745f03c8f55aa811e00c9798dc831206eea81",
+        "build": {
+            "date": "2026-01-30",
+            "commit": "9af35310f2feb8051691d287e7e6cc4f18c66394",
+            "n": 1,
+            "of": 10,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ffff04ffff04ff05ff0b80ffff04ff17ff8203ff8080ffff04ffff04ff80ffff04ff2fff5f8080ffff04ffff04ff81bfff82017f80ffff04ff8202ffff80808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff3dffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ffff04ff27ffff04ff57ffff04ff81b7ff8201f7808080ffff04ffff04ffff10ff4fffff010180ff6f80ffff04ff5fffff04ff81bfffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff81ff8080808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff43ffff04ffff02ff09ffff04ff09ffff04ff43ffff04ffff02ffff01ff02ff81bbffff04ff81bbffff04ff06ffff30ff08ffff02ff2bffff04ff5bffff04ff8187ffff04ffff02ff13ffff04ff13ffff04ff47ff14808080ff8080808080ff1c80808080ffff04ff3eff018080ff81e380808080ffff04ffff02ff15ffff04ff2dffff04ff33ffff04ffff0bffff0101ff3380ffff04ff04ffff04ff0affff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ffff0bffff0101ff1680ffff04ff2effff04ff57ff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff27ffff04ff6fff5b80808080ffff04ffff04ffff02ff15ffff04ff2dffff04ff77ffff04ffff02ff09ffff04ff09ffff04ff5fffff0101808080ffff04ff4fff808080808080ffff04ffff0101ffff04ffff04ffff02ff15ffff04ff2dffff04ff77ffff04ffff02ff09ffff04ff09ffff04ff5fffff0101808080ffff04ff4fff808080808080ff8080ff80808080ff808080808080ff018080ffff04ff5dff018080ffff01ff04ff13ffff04ffff04ffff0146ffff04ff2dff808080ff3f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff02ffff01ff30ffff02ff05ffff04ff05ffff04ff1bff0f808080ff04ff0680ffff04ff09ff018080ffff010780ff018080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 22 (c (c 4 (c 10 (c 46 (c 62 22)))) (c (c (c 5 11) (c 23 1023)) (c (c () (c 47 95)) (c (c -65 383) (c 767 ())))))) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (c (q 2 (i 61 (q 2 (q 2 (q 2 -5 (c 11 (c (c 39 (c 87 (c -73 503))) (c (c (+ 79 (q . 1)) 111) (c 95 (c -65 (c (c (q . 63) (c 2 ())) (c (c (q . 62) (c (concat (q . 108) 2) ())) -1)))))))) (c (sha256 (a 21 (c 45 (c 67 (c (a 9 (c 9 (c 67 (c (a (q 2 -69 (c -69 (c 6 (48 8 (a 43 (c 91 (c -121 (c (a 19 (c 19 (c 71 20))) ())))) 28)))) (c 62 1)) -29)))) (c (a 21 (c 45 (c 51 (c (sha256 (q . 1) 51) (c 4 (c 10 (c (a 21 (c 45 (c 43 (c (sha256 (q . 1) 43) (c (sha256 (q . 1) 22) (c 46 (c 87 ()))))))) ()))))))) ()))))) (a 9 (c 9 (c (a 9 (c 9 (c 39 (c 111 91)))) (c (c (a 21 (c 45 (c 119 (c (a 9 (c 9 (c 95 (q . 1)))) (c 79 ()))))) (c (q . 1) (c (c (a 21 (c 45 (c 119 (c (a 9 (c 9 (c 95 (q . 1)))) (c 79 ()))))) ()) ()))) ()))))) 1)) (c 93 1)) (q 4 19 (c (c (q . 70) (c 45 ())) 63))) 1) (c (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1) (q 2 (i 5 (q 2 (q 48 (a 5 (c 5 (c 27 15))) 4 6) (c 9 1)) (q . 7)) 1))))) 1))",
+        "clvm": "// nfts_from_did.rue by yakuhito\n// Allows any NFTs minted by a preset DID to be staked. All weights are equal (1).\n\n// This is a staking puzzle - output is (new_active_shares . output_conditions).\n// Ephemeral_State & Entry_Custody_Puzzle_Hash are Truths verified and passed by 'stake.clsp'.\n\nimport super::super::reward_distributor::*;\nimport super::stake::LockPuzzleOutput;\nimport cat::notarize_payment;\n\nstruct OneNftProof {\n    puzzle_hash: Bytes32,\n    ...amount: Int,\n}\nstruct DidProof {\n    parent_info: Bytes32,\n    inner_ph: Bytes32,\n    ...amount: Int,\n}\ntype NftProof = (DidProof, List<OneNftProof>);\n\nstruct NftInfo {\n    nft_metadata_hash: Bytes32,\n    nft_metadata_updater_hash_hash: Bytes32,\n    nft_owner: Bytes32,\n    nft_transfer_porgram_hash: Bytes32,\n    ...nft_launcher_proof: NftProof,\n}\n\nfn nft_lancher_id(\n    did_coin_id: Bytes32,\n    nft_proofs: List<OneNftProof>,\n) -> Bytes32 {\n    if nft_proofs is nil {\n        did_coin_id\n    } else {\n        let { puzzle_hash, amount } = nft_proofs.first;\n        coinid(\n            nft_lancher_id(did_coin_id, nft_proofs.rest),\n            puzzle_hash,\n            amount,\n        )\n    }\n}\n\ninline fn nft_launcher_id_stager(\n    DID_SINGLETON_STRUCT: SingletonStruct,\n    proof: NftProof,\n) -> Bytes32 {\n    let (did_proof, nft_proofs) = proof;\n    let did_coin_id = coinid(\n        did_proof.parent_info,\n        curry_tree_hash(DID_SINGLETON_STRUCT.singleton_mod_hash, [\n            tree_hash((DID_SINGLETON_STRUCT, did_proof.inner_ph)),\n        ]),\n        did_proof.amount,\n    );\n    \n    nft_lancher_id(did_coin_id, nft_proofs)\n}\n\nfn add_multiple_nfts(\n    DID_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    OFFER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    Ephemeral_State: Int,\n    Entry_Custody_Puzzle_Hash: Bytes32,\n    my_id: Bytes32,\n    nft_infos: List<NftInfo>,\n    shares_so_far: Int,\n    conditions_so_far: List<Condition>,\n) -> LockPuzzleOutput {\n    if nft_infos is nil {\n        LockPuzzleOutput {\n            newly_locked_shares: shares_so_far,\n            locking_conditions: [\n                AssertMyCoinId {\n                    coin_id: my_id,\n                },\n                ...conditions_so_far\n            ],\n        }\n    } else {\n        let {\n            nft_metadata_hash,\n            nft_metadata_updater_hash_hash,\n            nft_owner,\n            nft_transfer_porgram_hash,\n            nft_launcher_proof,\n        } = nft_infos.first;\n\n        let nft_launcher_id = nft_launcher_id_stager(DID_SINGLETON_STRUCT, nft_launcher_proof);\n        let nft_inner_puzzle_hash = curry_tree_hash(\n            NFT_STATE_LAYER_MOD_HASH,\n            [\n                tree_hash_atom(NFT_STATE_LAYER_MOD_HASH),\n                nft_metadata_hash,\n                nft_metadata_updater_hash_hash,\n                curry_tree_hash(\n                    NFT_OWNERSHIP_LAYER_MOD_HASH,\n                    [\n                        tree_hash_atom(NFT_OWNERSHIP_LAYER_MOD_HASH),\n                        tree_hash_atom(nft_owner),\n                        nft_transfer_porgram_hash,\n                        OFFER_MOD_HASH,\n                    ]\n                ),\n            ]\n        );\n        let nft_puzzle_hash = curry_tree_hash(\n            DID_SINGLETON_STRUCT.singleton_mod_hash,\n            [\n                tree_hash((DID_SINGLETON_STRUCT.singleton_mod_hash, (nft_launcher_id, DID_SINGLETON_STRUCT.launcher_puzzle_hash))),\n                nft_inner_puzzle_hash,\n            ]\n        );\n\n        let target_inner_puzzle_hash = curry_tree_hash(\n            NONCE_MOD_HASH,\n            [\n                // 1 share per NFT\n                tree_hash((Entry_Custody_Puzzle_Hash, 1)),\n                MY_P2_PUZZLE_HASH,\n            ]\n        );\n        let offer_announcement = tree_hash((\n            // nonce\n            tree_hash((shares_so_far, (Ephemeral_State, my_id))),\n            (\n                notarize_payment(target_inner_puzzle_hash, 1),\n                nil\n            )\n        ));\n\n        let announcement_id = sha256(\n            nft_puzzle_hash + offer_announcement\n        );\n\n        let new_conditions_so_far = [\n            AssertPuzzleAnnouncement {\n                id: announcement_id,\n            },\n            CreatePuzzleAnnouncement {\n                message: \"l\" + announcement_id,\n            },\n            ...conditions_so_far,\n        ];\n        \n        add_multiple_nfts(\n           DID_SINGLETON_STRUCT,\n            NFT_STATE_LAYER_MOD_HASH,\n            NFT_OWNERSHIP_LAYER_MOD_HASH,\n            OFFER_MOD_HASH,\n            NONCE_MOD_HASH,\n            MY_P2_PUZZLE_HASH,\n            Ephemeral_State,\n            Entry_Custody_Puzzle_Hash,\n            my_id, \n            nft_infos.rest,\n            shares_so_far + 1,\n            new_conditions_so_far,\n        )\n    }\n}\n\nexport fn main(\n    DID_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    OFFER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    Ephemeral_State: Int,\n    Entry_Custody_Puzzle_Hash: Bytes32,\n    my_id: Bytes32,\n    ...nft_infos: List<NftInfo>,\n) -> LockPuzzleOutput {\n    add_multiple_nfts(\n        DID_SINGLETON_STRUCT,\n        NFT_STATE_LAYER_MOD_HASH,\n        NFT_OWNERSHIP_LAYER_MOD_HASH,\n        OFFER_MOD_HASH,\n        NONCE_MOD_HASH,\n        MY_P2_PUZZLE_HASH,\n        Ephemeral_State,\n        Entry_Custody_Puzzle_Hash,\n        my_id,\n        nft_infos,\n        0,\n        []\n    )\n}",
+        "sources": [
+            {
+                "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+                "source": "reward_distributor_rue",
+                "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
+                "commit": "9af35310f2feb8051691d287e7e6cc4f18c66394",
+                "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue",
+                "language": "rue",
+                "compiled_hash": "4b6692a8076ebd057a4f14c4d96745f03c8f55aa811e00c9798dc831206eea81"
+            }
+        ]
+    },
+    "ff77c82d24a17e7b7824e452553cb057a5e4ea16c49a3c863b3e9eff54f757c2": {
+        "file_name": "nfts_from_did.rue",
+        "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "puzzle_hash": "ff77c82d24a17e7b7824e452553cb057a5e4ea16c49a3c863b3e9eff54f757c2",
+        "build": {
+            "date": "2026-01-30",
+            "commit": "eb94edd363a766d01e915809680207e549d087ca",
+            "n": 2,
+            "of": 10,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ffff04ffff04ff05ff0b80ffff04ff17ff8203ff8080ffff04ffff04ff80ffff04ff2fff5f8080ffff04ffff04ff81bfff82017f80ffff04ff8202ffff80808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff3dffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ffff04ff27ffff04ff57ffff04ff81b7ff8201f7808080ffff04ffff04ffff10ff4fffff010180ff6f80ffff04ff5fffff04ff81bfffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff81ff8080808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff43ffff04ffff02ff09ffff04ff09ffff04ff43ffff04ffff02ffff01ff02ff81bbffff04ff81bbffff04ff06ffff30ff08ffff02ff2bffff04ff5bffff04ff8187ffff04ffff02ff13ffff04ff13ff478080ffff04ff14ff808080808080ff1c80808080ffff04ff3eff018080ff81e380808080ffff04ffff02ff15ffff04ff2dffff04ff33ffff04ffff0bffff0101ff3380ffff04ff04ffff04ff0affff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ffff0bffff0101ff1680ffff04ff2effff04ff57ff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff27ffff04ff6fff5b80808080ffff04ffff04ffff02ff15ffff04ff2dffff04ff77ffff04ffff02ff09ffff04ff09ffff04ff5fffff0101808080ffff04ff4fff808080808080ffff04ffff0101ffff04ffff04ffff02ff15ffff04ff2dffff04ff77ffff04ffff02ff09ffff04ff09ffff04ff5fffff0101808080ffff04ff4fff808080808080ff8080ff80808080ff808080808080ff018080ffff04ff5dff018080ffff01ff04ff13ffff04ffff04ffff0146ffff04ff2dff808080ff3f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff02ffff01ff30ffff02ff05ffff04ff05ffff04ff1bff0f808080ff04ff0680ffff04ff09ff018080ffff010780ff018080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 22 (c (c 4 (c 10 (c 46 (c 62 22)))) (c (c (c 5 11) (c 23 1023)) (c (c () (c 47 95)) (c (c -65 383) (c 767 ())))))) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (c (q 2 (i 61 (q 2 (q 2 (q 2 -5 (c 11 (c (c 39 (c 87 (c -73 503))) (c (c (+ 79 (q . 1)) 111) (c 95 (c -65 (c (c (q . 63) (c 2 ())) (c (c (q . 62) (c (concat (q . 108) 2) ())) -1)))))))) (c (sha256 (a 21 (c 45 (c 67 (c (a 9 (c 9 (c 67 (c (a (q 2 -69 (c -69 (c 6 (48 8 (a 43 (c 91 (c -121 (c (a 19 (c 19 71)) (c 20 ()))))) 28)))) (c 62 1)) -29)))) (c (a 21 (c 45 (c 51 (c (sha256 (q . 1) 51) (c 4 (c 10 (c (a 21 (c 45 (c 43 (c (sha256 (q . 1) 43) (c (sha256 (q . 1) 22) (c 46 (c 87 ()))))))) ()))))))) ()))))) (a 9 (c 9 (c (a 9 (c 9 (c 39 (c 111 91)))) (c (c (a 21 (c 45 (c 119 (c (a 9 (c 9 (c 95 (q . 1)))) (c 79 ()))))) (c (q . 1) (c (c (a 21 (c 45 (c 119 (c (a 9 (c 9 (c 95 (q . 1)))) (c 79 ()))))) ()) ()))) ()))))) 1)) (c 93 1)) (q 4 19 (c (c (q . 70) (c 45 ())) 63))) 1) (c (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1) (q 2 (i 5 (q 2 (q 48 (a 5 (c 5 (c 27 15))) 4 6) (c 9 1)) (q . 7)) 1))))) 1))",
+        "clvm": "// nfts_from_did.rue by yakuhito\n// Allows any NFTs minted by a preset DID to be staked. All weights are equal (1).\n\n// This is a staking puzzle - output is (new_active_shares . output_conditions).\n// Ephemeral_State & Entry_Custody_Puzzle_Hash are Truths verified and passed by 'stake.clsp'.\n\nimport super::super::reward_distributor::*;\nimport super::stake::LockPuzzleOutput;\nimport cat::notarize_payment;\n\nstruct OneNftProof {\n    puzzle_hash: Bytes32,\n    ...amount: Int,\n}\nstruct DidProof {\n    parent_info: Bytes32,\n    inner_ph: Bytes32,\n    ...amount: Int,\n}\ntype NftProof = (DidProof, List<OneNftProof>);\n\nstruct NftInfo {\n    nft_metadata_hash: Bytes32,\n    nft_metadata_updater_hash_hash: Bytes32,\n    nft_owner: Bytes32,\n    nft_transfer_porgram_hash: Bytes32,\n    ...nft_launcher_proof: NftProof,\n}\n\nfn nft_lancher_id(\n    did_coin_id: Bytes32,\n    nft_proofs: List<OneNftProof>,\n) -> Bytes32 {\n    if nft_proofs is nil {\n        did_coin_id\n    } else {\n        let { puzzle_hash, amount } = nft_proofs.first;\n        coinid(\n            nft_lancher_id(did_coin_id, nft_proofs.rest),\n            puzzle_hash,\n            amount,\n        )\n    }\n}\n\ninline fn nft_launcher_id_stager(\n    DID_SINGLETON_STRUCT: SingletonStruct,\n    proof: NftProof,\n) -> Bytes32 {\n    let (did_proof, nft_proofs) = proof;\n    let did_coin_id = coinid(\n        did_proof.parent_info,\n        curry_tree_hash(DID_SINGLETON_STRUCT.singleton_mod_hash, [\n            tree_hash(DID_SINGLETON_STRUCT),\n            did_proof.inner_ph,\n        ]),\n        did_proof.amount,\n    );\n    \n    nft_lancher_id(did_coin_id, nft_proofs)\n}\n\nfn add_multiple_nfts(\n    DID_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    OFFER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    Ephemeral_State: Int,\n    Entry_Custody_Puzzle_Hash: Bytes32,\n    my_id: Bytes32,\n    nft_infos: List<NftInfo>,\n    shares_so_far: Int,\n    conditions_so_far: List<Condition>,\n) -> LockPuzzleOutput {\n    if nft_infos is nil {\n        LockPuzzleOutput {\n            newly_locked_shares: shares_so_far,\n            locking_conditions: [\n                AssertMyCoinId {\n                    coin_id: my_id,\n                },\n                ...conditions_so_far\n            ],\n        }\n    } else {\n        let {\n            nft_metadata_hash,\n            nft_metadata_updater_hash_hash,\n            nft_owner,\n            nft_transfer_porgram_hash,\n            nft_launcher_proof,\n        } = nft_infos.first;\n\n        let nft_launcher_id = nft_launcher_id_stager(DID_SINGLETON_STRUCT, nft_launcher_proof);\n        let nft_inner_puzzle_hash = curry_tree_hash(\n            NFT_STATE_LAYER_MOD_HASH,\n            [\n                tree_hash_atom(NFT_STATE_LAYER_MOD_HASH),\n                nft_metadata_hash,\n                nft_metadata_updater_hash_hash,\n                curry_tree_hash(\n                    NFT_OWNERSHIP_LAYER_MOD_HASH,\n                    [\n                        tree_hash_atom(NFT_OWNERSHIP_LAYER_MOD_HASH),\n                        tree_hash_atom(nft_owner),\n                        nft_transfer_porgram_hash,\n                        OFFER_MOD_HASH,\n                    ]\n                ),\n            ]\n        );\n        let nft_puzzle_hash = curry_tree_hash(\n            DID_SINGLETON_STRUCT.singleton_mod_hash,\n            [\n                tree_hash((DID_SINGLETON_STRUCT.singleton_mod_hash, (nft_launcher_id, DID_SINGLETON_STRUCT.launcher_puzzle_hash))),\n                nft_inner_puzzle_hash,\n            ]\n        );\n\n        let target_inner_puzzle_hash = curry_tree_hash(\n            NONCE_MOD_HASH,\n            [\n                // 1 share per NFT\n                tree_hash((Entry_Custody_Puzzle_Hash, 1)),\n                MY_P2_PUZZLE_HASH,\n            ]\n        );\n        let offer_announcement = tree_hash((\n            // nonce\n            tree_hash((shares_so_far, (Ephemeral_State, my_id))),\n            (\n                notarize_payment(target_inner_puzzle_hash, 1),\n                nil\n            )\n        ));\n\n        let announcement_id = sha256(\n            nft_puzzle_hash + offer_announcement\n        );\n\n        let new_conditions_so_far = [\n            AssertPuzzleAnnouncement {\n                id: announcement_id,\n            },\n            CreatePuzzleAnnouncement {\n                message: \"l\" + announcement_id,\n            },\n            ...conditions_so_far,\n        ];\n        \n        add_multiple_nfts(\n           DID_SINGLETON_STRUCT,\n            NFT_STATE_LAYER_MOD_HASH,\n            NFT_OWNERSHIP_LAYER_MOD_HASH,\n            OFFER_MOD_HASH,\n            NONCE_MOD_HASH,\n            MY_P2_PUZZLE_HASH,\n            Ephemeral_State,\n            Entry_Custody_Puzzle_Hash,\n            my_id, \n            nft_infos.rest,\n            shares_so_far + 1,\n            new_conditions_so_far,\n        )\n    }\n}\n\nexport fn main(\n    DID_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    OFFER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    Ephemeral_State: Int,\n    Entry_Custody_Puzzle_Hash: Bytes32,\n    my_id: Bytes32,\n    ...nft_infos: List<NftInfo>,\n) -> LockPuzzleOutput {\n    add_multiple_nfts(\n        DID_SINGLETON_STRUCT,\n        NFT_STATE_LAYER_MOD_HASH,\n        NFT_OWNERSHIP_LAYER_MOD_HASH,\n        OFFER_MOD_HASH,\n        NONCE_MOD_HASH,\n        MY_P2_PUZZLE_HASH,\n        Ephemeral_State,\n        Entry_Custody_Puzzle_Hash,\n        my_id,\n        nft_infos,\n        0,\n        []\n    )\n}",
+        "sources": [
+            {
+                "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+                "source": "reward_distributor_rue",
+                "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
+                "commit": "eb94edd363a766d01e915809680207e549d087ca",
+                "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue",
+                "language": "rue",
+                "compiled_hash": "ff77c82d24a17e7b7824e452553cb057a5e4ea16c49a3c863b3e9eff54f757c2"
             }
         ]
     },
@@ -760,10 +824,10 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
         "puzzle_hash": "7d513ecf5745baef359d5a28a6f869a2819307d84fae0cd14ac420c2d99648e1",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
-            "n": 1,
-            "of": 8,
+            "date": "2026-01-30",
+            "commit": "03087411d3b0c98b80693feaf7210beaaf86eda1",
+            "n": 3,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff04ff80ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ff17ffff04ff6fffff04ffff10ff5fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff7f80808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ffff04ff23ffff04ffff02ffff01ff02ff81bbffff04ff81bbffff04ff06ffff30ff08ffff02ff2bffff04ff5bffff04ff47ffff04ffff02ff13ffff04ff13ff278080ffff04ff14ff808080808080ff1c80808080ffff04ff3eff018080ff7380808080ffff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ff04ffff04ff0affff04ffff02ff15ffff04ff2dffff04ff5bffff04ffff0bffff0101ff5b80ffff04ffff0bffff0101ff1680ffff04ff2effff04ff81bbff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff2fffff04ff8205fbff8217fb80808080ffff04ffff04ffff02ff15ffff04ff2dffff04ff82017bffff04ffff02ff09ffff04ff09ffff04ff820bfbffff0101808080ffff04ff8202fbff808080808080ffff04ffff0101ffff04ffff04ffff02ff15ffff04ff2dffff04ff82017bffff04ffff02ff09ffff04ff09ffff04ff820bfbffff0101808080ffff04ff8202fbff808080808080ff8080ff80808080ff808080808080ff018080ffff04ff13ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff02ffff01ff30ffff02ff05ffff04ff05ffff04ff1bff0f808080ff04ff0680ffff04ff09ff018080ffff010780ff018080808080ff018080",
@@ -774,11 +838,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "03087411d3b0c98b80693feaf7210beaaf86eda1",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
-                "committed_hex_hash": "7d513ecf5745baef359d5a28a6f869a2819307d84fae0cd14ac420c2d99648e1",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
+                "compiled_hash": "7d513ecf5745baef359d5a28a6f869a2819307d84fae0cd14ac420c2d99648e1"
             }
         ]
     },
@@ -789,8 +852,8 @@
         "build": {
             "date": "2026-02-01",
             "commit": "5f72d6650779e578ddf62610e09b7d89bac758ef",
-            "n": 2,
-            "of": 8,
+            "n": 4,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff04ff80ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ff17ffff04ff6fffff04ffff10ff5fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff7f80808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ffff04ff23ffff04ffff02ffff01ff02ff81bbffff04ff81bbffff04ff06ffff30ff08ffff02ff2bffff04ff5bffff04ff47ffff04ffff02ff13ffff04ff13ff278080ffff04ff14ff808080808080ff1c80808080ffff04ff7cff018080ff7380808080ffff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ff08ffff04ff14ffff04ffff02ff15ffff04ff2dffff04ff5bffff04ffff0bffff0101ff5b80ffff04ffff0bffff0101ff2c80ffff04ff5cffff04ff81bbff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff2fffff04ff8205fbff8217fb80808080ffff04ffff04ff06ffff04ffff0101ffff04ffff04ff06ff8080ff80808080ff808080808080ff018080ffff04ffff04ff13ffff02ff0affff04ff16ffff04ff81bdffff04ffff02ff04ffff04ff04ffff04ff8205fdffff0101808080ffff04ff82017dff80808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff02ffff01ff30ffff02ff05ffff04ff05ffff04ff1bff0f808080ff04ff0680ffff04ff09ff018080ffff010780ff018080808080ff018080",
@@ -804,6 +867,7 @@
                 "commit": "5f72d6650779e578ddf62610e09b7d89bac758ef",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "8762a2d82e5344dfb59720ac7f788727d27a38ac14993a253c3a611a60d29ce5",
                 "committed_hex_hash": "8762a2d82e5344dfb59720ac7f788727d27a38ac14993a253c3a611a60d29ce5",
                 "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -816,8 +880,8 @@
         "build": {
             "date": "2026-02-02",
             "commit": "dcdbf90e46499a56bc0fac19165a685d7b88bf01",
-            "n": 3,
-            "of": 8,
+            "n": 5,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff04ff80ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ff17ffff04ff6fffff04ffff10ff5fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff7f80808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ffff04ff23ffff04ffff02ff5dffff04ff5dffff04ff8207e7ffff30ff8209e7ffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ff138080ffff04ff8215e7ff808080808080ff821de780808080ff7380808080ffff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ff47ffff04ff81a7ffff04ffff02ff15ffff04ff2dffff04ff5bffff04ffff0bffff0101ff5b80ffff04ffff0bffff0101ff82016780ffff04ff8202e7ffff04ff81bbff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff2fffff04ff8205fbff8217fb80808080ffff04ffff04ff02ffff04ffff0101ffff04ffff04ff02ff8080ff80808080ff808080808080ff018080ffff04ffff02ff0affff04ff16ffff04ff81bdffff04ffff02ff04ffff04ff04ffff04ff8205fdffff0101808080ffff04ff82017dff808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff30ffff02ff02ffff04ff02ffff04ff0dff07808080ff11ff1980ffff010780ff018080808080ff018080",
@@ -831,6 +895,7 @@
                 "commit": "dcdbf90e46499a56bc0fac19165a685d7b88bf01",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "2b39fa5f7dd59c3244dd406238a0d5f4a054d8ede2244d1dc7ee849a5859c416",
                 "committed_hex_hash": "2b39fa5f7dd59c3244dd406238a0d5f4a054d8ede2244d1dc7ee849a5859c416",
                 "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -843,8 +908,8 @@
         "build": {
             "date": "2026-02-16",
             "commit": "3179d02aa61e16c5ace1a73ad704bda1a679e293",
-            "n": 4,
-            "of": 8,
+            "n": 6,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff04ff80ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ff17ffff04ff6fffff04ffff10ff5fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff7f80808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ffff04ff23ffff04ffff02ff5dffff04ff5dffff04ff8207e7ffff04ffff30ff8209e7ffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ff138080ffff04ff8215e7ff808080808080ff821de780ff8080808080ff7380808080ffff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ff47ffff04ff81a7ffff04ffff02ff15ffff04ff2dffff04ff5bffff04ffff0bffff0101ff5b80ffff04ffff0bffff0101ff82016780ffff04ff8202e7ffff04ff81bbff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff2fffff04ff8205fbff8217fb80808080ffff04ffff04ff02ffff04ffff0101ffff04ffff04ff02ff8080ff80808080ff808080808080ff018080ffff04ffff02ff0affff04ff16ffff04ff81bdffff04ffff02ff04ffff04ff04ffff04ff8205fdffff0101808080ffff04ff82017dff808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff30ffff02ff02ffff04ff02ffff04ff0dffff04ff0bffff010180808080ff11ffff03ffff22ff0fffff3dff19ffff01028080ffff0181ffff198080ffff010b80ff018080808080ff018080",
@@ -858,6 +923,7 @@
                 "commit": "3179d02aa61e16c5ace1a73ad704bda1a679e293",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "f69ea9bbc5856d5a060c65bb35a8b6c9c4a6487a75fa298505ad469a73d10a67",
                 "committed_hex_hash": "f69ea9bbc5856d5a060c65bb35a8b6c9c4a6487a75fa298505ad469a73d10a67",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -870,8 +936,8 @@
         "build": {
             "date": "2026-07-08",
             "commit": "bfbb2c1d59869299ab48502625a556adcb5ff86b",
-            "n": 5,
-            "of": 8,
+            "n": 7,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff04ff80ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ff17ffff04ff6fffff04ffff10ff5fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff7f80808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ffff04ff23ffff04ffff02ff5dffff04ff5dffff04ff8207e7ffff04ffff30ff8209e7ffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ff138080ffff04ff8215e7ff808080808080ff821de780ffff04ff73ff808080808080ff7380808080ffff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ff47ffff04ff81a7ffff04ffff02ff15ffff04ff2dffff04ff5bffff04ffff0bffff0101ff5b80ffff04ffff0bffff0101ff82016780ffff04ff8202e7ffff04ff81bbff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff2fffff04ff8205fbff8217fb80808080ffff04ffff04ff02ffff04ffff0101ffff04ffff04ff02ff8080ff80808080ff808080808080ff018080ffff04ffff02ff0affff04ff16ffff04ff81bdffff04ffff02ff04ffff04ff04ffff04ff8205fdffff0101808080ffff04ff82017dff808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff30ffff02ff02ffff04ff02ffff04ff0dffff04ff0bffff04ff17ffff01018080808080ff11ffff03ffff22ff1fffff09ff11ff178080ffff0181ffff198080ffff010b80ff018080808080ff018080",
@@ -885,6 +951,7 @@
                 "commit": "bfbb2c1d59869299ab48502625a556adcb5ff86b",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "41e6c58326310e6d3f377cb8be48f94674e19da3d92b96ba37a752b75346818b",
                 "committed_hex_hash": "41e6c58326310e6d3f377cb8be48f94674e19da3d92b96ba37a752b75346818b",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -897,8 +964,8 @@
         "build": {
             "date": "2026-07-09",
             "commit": "01470e2185b9584b7c51ee09ea9b522a6259abe3",
-            "n": 6,
-            "of": 8,
+            "n": 8,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff04ff80ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ff7dffff04ff05ffff04ff0bffff04ff37ffff04ffff10ff2fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff3f80808080808080ffff04ffff0bffff02ff0affff04ff16ffff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ffff02ff2effff04ff2effff04ff8203f3ffff04ffff30ff8204f3ffff02ff0affff04ff16ffff04ff11ffff04ffff02ff04ffff04ff04ff098080ffff04ff820af3ff808080808080ff820ef380ffff04ff39ff808080808080ff3980808080ffff04ffff02ff0affff04ff16ffff04ff15ffff04ffff0bffff0101ff1580ffff04ff23ffff04ff53ffff04ffff02ff0affff04ff16ffff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff81b380ffff04ff820173ffff04ff5dff8080808080808080ff8080808080808080ff808080808080ffff02ff04ffff04ff04ffff04ffff02ff04ffff04ff04ffff04ff17ffff04ff8202fdff820bfd80808080ffff04ffff04ffff02ff0affff04ff16ffff04ff81bdffff04ffff02ff04ffff04ff04ffff04ff8205fdffff0101808080ffff04ff82017dff808080808080ffff04ffff0101ffff04ffff04ffff02ff04ffff04ff04ffff04ff8205fdff82017d808080ff8080ff80808080ff808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff30ffff02ff02ffff04ff02ffff04ff0dffff04ff0bffff04ff17ffff01018080808080ff11ffff03ffff22ff1fffff09ff11ff178080ffff0181ffff198080ffff010b80ff018080808080ff018080",
@@ -912,6 +979,7 @@
                 "commit": "01470e2185b9584b7c51ee09ea9b522a6259abe3",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "bdb04abcb54d92c900ccfd7665fa5d04eade1aa89aec13702368e22b8d864a25",
                 "committed_hex_hash": "bdb04abcb54d92c900ccfd7665fa5d04eade1aa89aec13702368e22b8d864a25",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -924,8 +992,8 @@
         "build": {
             "date": "2026-07-25",
             "commit": "85d571ef3c4c80eaa8cf44b3087db10cc4a130b5",
-            "n": 7,
-            "of": 8,
+            "n": 9,
+            "of": 10,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff01ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ff7dffff04ff05ffff04ff0bffff04ff37ffff04ffff10ff2fffff010180ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff3f80808080808080ffff04ffff0bffff02ff0affff04ff16ffff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ffff02ff2effff04ff2effff04ff8203f3ffff04ffff30ff8204f3ffff02ff0affff04ff16ffff04ff11ffff04ffff02ff04ffff04ff04ff098080ffff04ff820af3ff808080808080ff820ef380ffff04ff39ff808080808080ff3980808080ffff04ffff02ff0affff04ff16ffff04ff15ffff04ffff0bffff0101ff1580ffff04ff23ffff04ff53ffff04ffff02ff0affff04ff16ffff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff81b380ffff04ff820173ffff04ff5dff8080808080808080ff8080808080808080ff808080808080ffff02ff04ffff04ff04ffff04ffff02ff04ffff04ff04ffff04ff17ffff04ff8202fdff820bfd80808080ffff04ffff04ffff02ff0affff04ff16ffff04ff81bdffff04ffff02ff04ffff04ff04ffff04ff8205fdffff0101808080ffff04ff82017dff808080808080ffff04ffff0101ffff04ffff04ffff02ff04ffff04ff04ffff04ff8205fdff82017d808080ff8080ff80808080ff808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff30ffff02ff02ffff04ff02ffff04ff0dffff04ff0bffff04ff17ffff01018080808080ff11ffff03ffff22ff1fffff09ff11ff178080ffff0181ffff198080ffff010b80ff018080808080ff018080",
@@ -939,6 +1007,7 @@
                 "commit": "85d571ef3c4c80eaa8cf44b3087db10cc4a130b5",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "d7358112fd4b1c1f384c150eb56e70cce2ae2108a510e0a184c413ad69b32363",
                 "committed_hex_hash": "d7358112fd4b1c1f384c150eb56e70cce2ae2108a510e0a184c413ad69b32363",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -951,8 +1020,8 @@
         "build": {
             "date": "2026-08-28",
             "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
-            "n": 8,
-            "of": 8,
+            "n": 10,
+            "of": 10,
             "current": true
         },
         "bytecode": "0xff02ffff01ff02ff16ffff04ffff04ff04ffff04ff0affff04ff2effff04ff3eff1680808080ffff04ff03ffff04ff8207ffffff01ff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff01ff02ffff03ff0bffff01ff02ffff01ff02ffff01ff02ff81fbffff04ff0bffff04ff17ffff04ff6fffff04ffff10ff5fffff010180ffff04ffff04ffff0133ffff04ffff02ff2bffff04ff5bffff04ff8202f7ffff04ffff0bffff0101ffff02ff13ffff04ff13ffff04ff8217f7ffff04ffff0101ff058080808080ff8080808080ffff04ff80ffff04ffff04ff8217f7ff8080ff8080808080ffff04ffff04ffff013fffff04ff02ff808080ffff04ffff04ffff013effff04ffff0effff016cff0280ff808080ff7f8080808080808080ffff04ffff0bffff02ff15ffff04ff2dffff04ff23ffff04ffff02ff09ffff04ff09ffff04ff23ffff04ff02ff7380808080ffff04ffff02ff15ffff04ff2dffff04ff2bffff04ffff0bffff0101ff2b80ffff04ff47ffff04ff81a7ffff04ffff02ff15ffff04ff2dffff04ff5bffff04ffff0bffff0101ff5b80ffff04ffff0bffff0101ff82016780ffff04ff8202e7ffff04ff81bbff8080808080808080ff8080808080808080ff808080808080ffff02ff09ffff04ff09ffff04ffff02ff09ffff04ff09ffff04ff2fffff04ff8205fbff8217fb80808080ffff04ffff04ff8202fbffff04ffff0101ffff04ffff04ffff02ff09ffff04ff09ffff04ff820bfbff8202fb808080ff8080ff80808080ff808080808080ff018080ffff04ffff02ff2effff04ff2effff04ff8203f3ffff04ffff30ff8204f3ffff02ff0affff04ff16ffff04ff11ffff04ffff02ff04ffff04ff04ff098080ffff04ff820af3ff808080808080ff820ef380ffff04ff39ff808080808080ff018080ffff01ff04ff17ffff04ffff04ffff0146ffff04ff820bfdff808080ff1f808080ff0180ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff05ffff01ff30ffff02ff02ffff04ff02ffff04ff0dffff04ff0bffff04ff17ffff01018080808080ff11ffff03ffff22ff1fffff09ff11ff178080ffff0181ffff198080ffff010b80ff018080808080ff018080",
@@ -966,6 +1035,7 @@
                 "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue",
                 "language": "rue",
+                "compiled_hash": "65a9dd0fed6d55f59a7a4adb6f33474fc69f43afa1565e465ed7512038f24c0a",
                 "committed_hex_hash": "65a9dd0fed6d55f59a7a4adb6f33474fc69f43afa1565e465ed7512038f24c0a",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_did.rue.hex"
             }
@@ -976,8 +1046,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
         "puzzle_hash": "ec3ba679e1ad93a662ecbdb723dca66b79f76538437f140707150eb052b0a86f",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-30",
+            "commit": "7e5f4247e5bae0d97c31922a39c32607e3f9c850",
             "n": 1,
             "of": 6,
             "current": false
@@ -990,11 +1060,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "7e5f4247e5bae0d97c31922a39c32607e3f9c850",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_dl.rue",
                 "language": "rue",
-                "committed_hex_hash": "ec3ba679e1ad93a662ecbdb723dca66b79f76538437f140707150eb052b0a86f",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_dl.rue.hex"
+                "compiled_hash": "ec3ba679e1ad93a662ecbdb723dca66b79f76538437f140707150eb052b0a86f"
             }
         ]
     },
@@ -1020,6 +1089,7 @@
                 "commit": "5f72d6650779e578ddf62610e09b7d89bac758ef",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "0dc6a1d7f604b713a4e9d1df6b82ac483a13de300f8f3e582fd81c1a65645a28",
                 "committed_hex_hash": "0dc6a1d7f604b713a4e9d1df6b82ac483a13de300f8f3e582fd81c1a65645a28",
                 "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_dl.rue.hex"
             }
@@ -1047,6 +1117,7 @@
                 "commit": "dcdbf90e46499a56bc0fac19165a685d7b88bf01",
                 "path": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "b05dfa1c88c19507af40251e0b120b2a77f0f2a96794958dc33074f63967a2ec",
                 "committed_hex_hash": "b05dfa1c88c19507af40251e0b120b2a77f0f2a96794958dc33074f63967a2ec",
                 "compiled": "rue-puzzles/actions/reward-distributor/staking/locking_puzzles/nfts_from_dl.rue.hex"
             }
@@ -1074,6 +1145,7 @@
                 "commit": "01470e2185b9584b7c51ee09ea9b522a6259abe3",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "bd1ba6dc4b6b6f0b3d01d912b895e105c3fb7fd361eb30eafef856c592529ec2",
                 "committed_hex_hash": "bd1ba6dc4b6b6f0b3d01d912b895e105c3fb7fd361eb30eafef856c592529ec2",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_dl.rue.hex"
             }
@@ -1101,6 +1173,7 @@
                 "commit": "85d571ef3c4c80eaa8cf44b3087db10cc4a130b5",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "40cd1303aad4496bb53e05b826669ecdf8ef0139bada26d75d96b0279e443b56",
                 "committed_hex_hash": "40cd1303aad4496bb53e05b826669ecdf8ef0139bada26d75d96b0279e443b56",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_dl.rue.hex"
             }
@@ -1128,8 +1201,61 @@
                 "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
                 "path": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "b53e7d84cdf203fbbb2a56982d68af7f559976bb9b869b56b1e3e17a9008fb1a",
                 "committed_hex_hash": "b53e7d84cdf203fbbb2a56982d68af7f559976bb9b869b56b1e3e17a9008fb1a",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/locking_puzzles/nfts_from_dl.rue.hex"
+            }
+        ]
+    },
+    "f021a10e88b7be401c8b99e2d9b42d41eeac1efea1e5b310ce33ba69f980f777": {
+        "file_name": "refresh_nfts_from_dl.rue",
+        "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "puzzle_hash": "f021a10e88b7be401c8b99e2d9b42d41eeac1efea1e5b310ce33ba69f980f777",
+        "build": {
+            "date": "2026-01-30",
+            "commit": "c2c5118bd95082d76564125e86f07986accd6226",
+            "n": 1,
+            "of": 8,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff0effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff0effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff01a04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a80ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ff80808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff01808080ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2559 (c (- 5631 20479) (c (+ 11775 -20481) (c (c -25089 (+ -8705 -4097)) 32255)))) (c (c (q . 85) (c (+ -16897 383) ())) (c (c (q . 63) (c (sha256 (a 10 (c 14 (c 9 (c (a 4 (c 4 5)) (c (a 10 (c 14 (c 11 (c (sha256 (q . 1) 11) (c (sha256 (q . 2) (sha256 (q . 1) 3071) (a (i 10239 (q . 10239) (q 1 . 0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a)) 1)) (c 22527 (c 30719 ()))))))) ()))))) (q . 36)) ())) ()))) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1))) 1))",
+        "clvm": "// refresh_nfts_from_dl.rue by yakuhito\n// Refreshes entries of *refreshable* NFT distributors. Anyone can call this action to update any\n//   entries where one or more NFTs now have a different number of associated shares than they did\n//   when they were initially staked.\n\n// Note: This puzzle was specifically optimized for DL-based NFTs. It assumes the locking puzzle is\n//   'nfts_from_dl.clsp' and the unlocking puzzle is 'nfts.clsp'.\n\nimport super::super::super::reward_distributor::*;\nimport super::super::super::merkle_utils::*;\nimport super::super::super::slot::*;\n\nstruct DlMetadataPack {\n    dl_metadata_rest_hash_or_null: Bytes32 | nil,\n    dl_metadata_updater_hash_hash: Bytes32,\n    ...dl_inner_puzzle_hash: Bytes32,\n}\n\nstruct TotalsPack {\n    total_entry_payout_amount: Int,\n    total_shares_delta: Int,\n    ...total_payout_rounding_error: Int,\n}\n\nstruct NftData {\n    nft_shares_delta: Int,\n    new_nft_shares: Int,\n    nft_parent_id: Bytes32,\n    nft_launcher_id: Bytes32,\n    nft_metadata_hash: Bytes32,\n    nft_metadata_updater_hash_hash: Bytes32,\n    nft_transfer_porgram_hash: Bytes32,\n    nft_owner: Bytes32,\n    ...nft_inclusion_proof: MerkleProof,\n}\n\nstruct NftAndSlotData {\n    existing_slot_value: EntrySlotValue,\n    payout_info: EntryPayoutInfo,\n    nfts_total_shares_delta: Int,\n    ...nft_data: List<NftData>,\n}\n\ninline fn singleton_full_puzzle_hash(\n    SINGLETON_MOD_HASH: Bytes32,\n    LAUNCHER_PUZZLE_HASH: Bytes32,\n    launcher_id: Bytes32,\n    inner_puzzle_hash: Bytes32,\n) -> Bytes32 {\n    curry_tree_hash(SINGLETON_MOD_HASH, [\n        tree_hash((SINGLETON_MOD_HASH, (launcher_id, LAUNCHER_PUZZLE_HASH))),\n        inner_puzzle_hash,\n    ])\n}\n\nfn create_coin_1_with_hint(ph: Bytes32) -> Condition {\n    CreateCoin {\n        puzzle_hash: ph,\n        amount: 1,\n        memos: Memos { value: [ph] },\n    }\n}\n\nfn restake_nfts(\n    DL_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32,\n    MAX_SECONDS_OFFSET: Int,\n    PRECISION: Int,\n    dl_root_hash: Bytes32,\n    entry_slot : EntrySlotValue,\n    nft_data: List<NftData>,\n    remaining_shares_delta: Int,\n    conditions_so_far: List<Condition | ReserveCreateCoin>,\n) -> List<Condition | ReserveCreateCoin> {\n    if nft_data is nil {\n        assert remaining_shares_delta == 0;\n        // remaining shares delta is 0\n        conditions_so_far\n    } else {\n        inline let {\n            nft_shares_delta,\n            new_nft_shares,\n            nft_parent_id,\n            nft_launcher_id,\n            nft_metadata_hash,\n            nft_metadata_updater_hash_hash,\n            nft_transfer_porgram_hash,\n            nft_owner,\n            nft_inclusion_proof,\n        } = nft_data.first;\n\n        let new_nft_puzle_hash = curry_tree_hash(\n            NONCE_MOD_HASH,\n            [\n                tree_hash((entry_slot.payout_puzzle_hash, new_nft_shares)),\n                MY_P2_PUZZLE_HASH\n            ]\n        );\n        let delegated_puzzle_hash = tree_hash(\n            // 1 is the leading 'q . ' in the delegated puzzle\n            (1, [create_coin_1_with_hint(new_nft_puzle_hash)])\n        );\n\n        let nft_inner_puzzle_hash = curry_tree_hash(\n            NFT_STATE_LAYER_MOD_HASH,\n            [\n                tree_hash_atom(NFT_STATE_LAYER_MOD_HASH),\n                nft_metadata_hash,\n                nft_metadata_updater_hash_hash,\n                curry_tree_hash(\n                    NFT_OWNERSHIP_LAYER_MOD_HASH,\n                    [\n                        tree_hash_atom(NFT_OWNERSHIP_LAYER_MOD_HASH),\n                        tree_hash_atom(nft_owner),\n                        nft_transfer_porgram_hash,\n                        curry_tree_hash(NONCE_MOD_HASH, [\n                            tree_hash((entry_slot.payout_puzzle_hash, (new_nft_shares - nft_shares_delta))),\n                            MY_P2_PUZZLE_HASH\n                        ])\n                    ]\n                )\n            ]\n        );\n        let nft_coin_id = coinid(\n            nft_parent_id,\n            singleton_full_puzzle_hash(\n                DL_SINGLETON_STRUCT.singleton_mod_hash,\n                DL_SINGLETON_STRUCT.launcher_puzzle_hash,\n                nft_launcher_id,\n                nft_inner_puzzle_hash\n            ),\n            1,\n        );\n\n        assert (\n            nft_shares_delta != 0\n        ) & (\n            dl_root_hash == simplify_merkle_proof(\n                tree_hash((nft_launcher_id, new_nft_shares)),\n                nft_inclusion_proof,\n            )\n        );\n\n        [\n            SendMessage {\n                mode: 23, // sender puzzle hash, receiver coin id\n                message: delegated_puzzle_hash,\n                receiver: [\n                    nft_coin_id,\n                ]\n            },\n            CreatePuzzleAnnouncement {\n                message: \"r\" + nft_launcher_id,\n            },\n            ...restake_nfts(\n                DL_SINGLETON_STRUCT,\n                NFT_STATE_LAYER_MOD_HASH,\n                NFT_OWNERSHIP_LAYER_MOD_HASH,\n                NONCE_MOD_HASH,\n                MY_P2_PUZZLE_HASH,\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                MAX_SECONDS_OFFSET,\n                PRECISION,\n                dl_root_hash,\n                entry_slot,\n                nft_data.rest,\n                remaining_shares_delta - nft_shares_delta,\n                conditions_so_far,\n            )\n        ]\n    }\n}\n\nexport fn main(\n    DL_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32, // after 1st curry\n    MAX_SECONDS_OFFSET: Int, // at most this amount of seconds can pass since last update\n    // /\\ this prevents the reward distributor from 'stealing' earned rewards while not\n    //    dropping the remove mirror tx from the mempool after each block\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    // dl-related data\n    dl_root_hash: Bytes32,\n    {\n        dl_metadata_rest_hash_or_null,\n        dl_metadata_updater_hash_hash,\n        dl_inner_puzzle_hash,\n    }: DlMetadataPack,\n    // totals\n    {\n        total_entry_payout_amount,\n        total_shares_delta,\n        total_payout_rounding_error,\n    }: TotalsPack,\n    // slot and nft data\n    ...slot_and_nft_data: List<NftAndSlotData>,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    \n    let dl_inner_puzzle_hash = curry_tree_hash(\n        NFT_STATE_LAYER_MOD_HASH,\n        [\n            tree_hash_atom(NFT_STATE_LAYER_MOD_HASH),\n            tree_hash_pair(\n                tree_hash_atom(dl_root_hash),\n                if dl_metadata_rest_hash_or_null is nil {\n                    sha256_inline(0x01)\n                } else {\n                    dl_metadata_rest_hash_or_null\n                }\n            ), // metadata hash\n            dl_metadata_updater_hash_hash,\n            dl_inner_puzzle_hash,\n        ]\n    );\n    let dl_full_puzzle_hash = curry_tree_hash(\n        DL_SINGLETON_STRUCT.singleton_mod_hash,\n        [\n            tree_hash(DL_SINGLETON_STRUCT),\n            dl_inner_puzzle_hash,\n        ]\n    );\n    \n    (\n        RewardDistributorStateTruth {\n            Ephemeral_State: Truth.Ephemeral_State,\n            State: RewardDistributorState {\n                total_reserves: Truth.State.total_reserves - total_entry_payout_amount,\n                active_shares: Truth.State.active_shares + total_shares_delta,\n                reward_info: RewardInfo {\n                    cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                    remaining_rewards: Truth.State.reward_info.remaining_rewards + total_payout_rounding_error,\n                },\n                round_time_info: Truth.State.round_time_info,\n            },\n        }, [\n            // make sure the reward info is up to date\n            AssertBeforeSecondsAbsolute {\n                seconds: Truth.State.round_time_info.last_update + MAX_SECONDS_OFFSET,\n            },\n            // assert DL root hash\n            AssertPuzzleAnnouncement {\n                id: sha256(dl_full_puzzle_hash + \"$\"),\n            },\n        ]\n    )\n}",
+        "sources": [
+            {
+                "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+                "source": "reward_distributor_rue",
+                "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
+                "commit": "c2c5118bd95082d76564125e86f07986accd6226",
+                "path": "rue-puzzles/actions/reward-distributor/staking/refresh_nfts_from_dl.rue",
+                "language": "rue",
+                "compiled_hash": "f021a10e88b7be401c8b99e2d9b42d41eeac1efea1e5b310ce33ba69f980f777"
+            }
+        ]
+    },
+    "65fceaa374679b631aee813013b82e744dbfe09a51ae646e375c72732113d579": {
+        "file_name": "refresh_nfts_from_dl.rue",
+        "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "puzzle_hash": "65fceaa374679b631aee813013b82e744dbfe09a51ae646e375c72732113d579",
+        "build": {
+            "date": "2026-01-30",
+            "commit": "fc4ef4756f2580af429660b5cec696e1d6266fb8",
+            "n": 2,
+            "of": 8,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff2effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff2effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff01a04bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a80ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff26ffff04ff02ffff04ffff04ffff04ff81bfff8202ff80ffff04ff8205ffffff04ff823fffff05808080ffff04ffff04ffff04ff0bff1780ffff04ff2fff5f8080ffff04ffff04ff82017fff820bff80ffff04ff824fffffff04ff82efffff82afff80808080808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff04ffff01ff02ffff03ff2dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff820275ff82028d80ff82038d80ffff10ffff12ff82024dff1980ff82034d8080ffff15ff82034dffff0181ff8080ffff15ff19ff82034d8080ffff21ffff15ff82038dff8202cd80ffff09ff8202cdff82038d808080ffff01ff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff0affff04ff2effff04ff11ffff04ffff0bffff0101ffff02ff04ffff04ff04ff818d808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff11ffff04ffff0bffff0101ffff02ff04ffff04ff04ffff04ff82010dffff04ff820275ffff10ff82038dff8202cd808080808080ff8080808080ffff04ff80ffff04ffff04ff82010dff8080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff82010dffff04ff82024dffff04ffff04ff82010dff8080ff808080808080ffff02ff36ffff04ffff04ff04ffff04ff0affff04ffff04ff36ff2e80ff3e808080ffff04ffff04ffff04ff3dff2380ffff04ff33ff1b8080ffff04ffff04ff818dffff04ff8203cdff378080ffff04ffff04ff8202cdffff02ff26ffff04ff02ffff04ffff04ff09ffff04ff15ffff04ff6dff3d808080ffff04ff0bffff04ff17ffff04ffff11ff2fff82024d80ffff04ffff11ff5fff82034d80ffff11ff7fff8202cd808080808080808080ffff04ff11ffff04ff27ff1980808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff20ff2f80ffff20ff5f8080ffff0180ffff01ff088080ff018080ff0180ffff01ff02ffff03ff2bffff01ff02ffff03ffff22ff818bffff09ff3bffff02ff2effff04ff2effff04ff827fcbffff0bffff0101ffff02ff04ffff04ff04ffff04ff8205cbff82014b808080808080808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff02ff3effff02ff0affff04ff36ffff04ff2dffff04ffff02ff04ffff04ff04ffff04ff23ff82014b808080ffff04ff3dff80808080808080ff8080808080ffff04ffff30ff8202cbffff02ff0affff04ff36ffff04ff21ffff04ffff02ff04ffff04ff04ffff04ff21ffff04ff8205cbff7180808080ffff04ffff02ff0affff04ff36ffff04ff19ffff04ffff0bffff0101ff1980ffff04ff820bcbffff04ff8217cbffff04ffff02ff0affff04ff36ffff04ff15ffff04ffff0bffff0101ff1580ffff04ffff0bffff0101ff825fcb80ffff04ff822fcbffff04ffff02ff0affff04ff36ffff04ff2dffff04ffff02ff04ffff04ff04ffff04ff23ffff11ff82014bff818b80808080ffff04ff3dff808080808080ff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8205cb80ff808080ffff02ff26ffff04ff02ffff04ff05ffff04ffff04ff13ffff04ff6bff3b8080ffff04ffff04ffff11ff27ff818b80ff3780ff1f80808080808080ffff01ff088080ff0180ffff01ff02ffff03ff27ffff01ff0880ffff013780ff018080ff018080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff04ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff0180ffff01ff04ffff0133ffff04ff01ffff04ffff0101ffff04ffff04ff01ff8080ff80808080808080808080ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2559 (c (- 5631 20479) (c (+ 11775 -20481) (c (c -25089 (+ -8705 -4097)) 32255)))) (c (c (q . 85) (c (+ -16897 383) ())) (c (c (q . 63) (c (sha256 (a 10 (c 46 (c 9 (c (a 4 (c 4 5)) (c (a 10 (c 46 (c 11 (c (sha256 (q . 1) 11) (c (sha256 (q . 2) (sha256 (q . 1) 3071) (a (i 10239 (q . 10239) (q 1 . 0x4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a)) 1)) (c 22527 (c 30719 ()))))))) ()))))) (q . 36)) ())) (a 38 (c 2 (c (c (c -65 767) (c 1535 (c 16383 5))) (c (c (c 11 23) (c 47 95)) (c (c 383 3071) (c 20479 (c -4097 -20481)))))))))) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (c (c (q 2 (i 45 (q 2 (i (all (all (all (= (* (- 629 653) 909) (+ (* 589 25) 845)) (> 845 (q . -1))) (> 25 845)) (any (> 909 717) (= 717 909))) (q 4 (c (q . 66) (c (q . 18) (c () (c (a 10 (c 46 (c 17 (c (sha256 (q . 1) (a 4 (c 4 -115))) ())))) ())))) (c (c (q . 51) (c (a 10 (c 46 (c 17 (c (sha256 (q . 1) (a 4 (c 4 (c 269 (c 629 (+ 909 717)))))) ())))) (c () (c (c 269 ()) ())))) (c (c (q . -42) (c (q . 51) (c 269 (c 589 (c (c 269 ()) ()))))) (a 54 (c (c 4 (c 10 (c (c 54 46) 62))) (c (c (c 61 35) (c 51 27)) (c (c -115 (c 973 55)) (c (c 717 (a 38 (c 2 (c (c 9 (c 21 (c 109 61))) (c 11 (c 23 (c (- 47 589) (c (- 95 845) (- 127 717))))))))) (c 17 (c 39 25)))))))))) (q 8)) 1) (q 2 (i (all (not 47) (not 95)) (q) (q 8)) 1)) 1) (q 2 (i 43 (q 2 (i (all -117 (= 59 (a 46 (c 46 (c 32715 (sha256 (q . 1) (a 4 (c 4 (c 1483 331))))))))) (q 4 (c (q . 66) (c (q . 23) (c (a 4 (c 4 (c (q . 1) (c (a 62 (a 10 (c 54 (c 45 (c (a 4 (c 4 (c 35 331))) (c 61 ())))))) ())))) (c (48 715 (a 10 (c 54 (c 33 (c (a 4 (c 4 (c 33 (c 1483 113)))) (c (a 10 (c 54 (c 25 (c (sha256 (q . 1) 25) (c 3019 (c 6091 (c (a 10 (c 54 (c 21 (c (sha256 (q . 1) 21) (c (sha256 (q . 1) 24523) (c 12235 (c (a 10 (c 54 (c 45 (c (a 4 (c 4 (c 35 (- 331 -117)))) (c 61 ()))))) ()))))))) ()))))))) ()))))) (q . 1)) ())))) (c (c (q . 62) (c (concat (q . 114) 1483) ())) (a 38 (c 2 (c 5 (c (c 19 (c 107 59)) (c (c (- 39 -117) 55) 31))))))) (q 8)) 1) (q 2 (i 39 (q 8) (q . 55)) 1)) 1)) (c (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1) (c (q 2 (i 13 (q 2 2 (c 2 (c (c (lsh 9 (q . -1)) 29) (sha256 (q . 2) (i (logand 9 (q . 1)) 21 7) (i (logand 9 (q . 1)) 7 21))))) (q . 7)) 1) (q 4 (q . 51) (c 1 (c (q . 1) (c (c 1 ()) ()))))))))) 1))",
+        "clvm": "// refresh_nfts_from_dl.rue by yakuhito\n// Refreshes entries of *refreshable* NFT distributors. Anyone can call this action to update any\n//   entries where one or more NFTs now have a different number of associated shares than they did\n//   when they were initially staked.\n\n// Note: This puzzle was specifically optimized for DL-based NFTs. It assumes the locking puzzle is\n//   'nfts_from_dl.clsp' and the unlocking puzzle is 'nfts.clsp'.\n\nimport super::super::super::reward_distributor::*;\nimport super::super::super::merkle_utils::*;\nimport super::super::super::slot::*;\n\nstruct DlMetadataPack {\n    dl_metadata_rest_hash_or_null: Bytes32 | nil,\n    dl_metadata_updater_hash_hash: Bytes32,\n    ...dl_inner_puzzle_hash: Bytes32,\n}\n\nstruct TotalsPack {\n    total_entry_payout_amount: Int,\n    total_shares_delta: Int,\n    ...total_payout_rounding_error: Int,\n}\n\nstruct NftData {\n    nft_shares_delta: Int,\n    new_nft_shares: Int,\n    nft_parent_id: Bytes32,\n    nft_launcher_id: Bytes32,\n    nft_metadata_hash: Bytes32,\n    nft_metadata_updater_hash_hash: Bytes32,\n    nft_transfer_porgram_hash: Bytes32,\n    nft_owner: Bytes32,\n    ...nft_inclusion_proof: MerkleProof,\n}\n\nstruct NftAndSlotData {\n    existing_slot_value: EntrySlotValue,\n    payout_info: EntryPayoutInfo,\n    nfts_total_shares_delta: Int,\n    ...nft_data: List<NftData>,\n}\n\ninline fn singleton_full_puzzle_hash(\n    SINGLETON_MOD_HASH: Bytes32,\n    LAUNCHER_PUZZLE_HASH: Bytes32,\n    launcher_id: Bytes32,\n    inner_puzzle_hash: Bytes32,\n) -> Bytes32 {\n    curry_tree_hash(SINGLETON_MOD_HASH, [\n        tree_hash((SINGLETON_MOD_HASH, (launcher_id, LAUNCHER_PUZZLE_HASH))),\n        inner_puzzle_hash,\n    ])\n}\n\nfn create_coin_1_with_hint(ph: Bytes32) -> Condition {\n    CreateCoin {\n        puzzle_hash: ph,\n        amount: 1,\n        memos: Memos { value: [ph] },\n    }\n}\n\nfn restake_nfts(\n    DL_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32,\n    MAX_SECONDS_OFFSET: Int,\n    PRECISION: Int,\n    dl_root_hash: Bytes32,\n    entry_slot : EntrySlotValue,\n    nft_data: List<NftData>,\n    remaining_shares_delta: Int,\n    conditions_so_far: List<Condition | ReserveCreateCoin>,\n) -> List<Condition | ReserveCreateCoin> {\n    if nft_data is nil {\n        assert remaining_shares_delta == 0;\n        // remaining shares delta is 0\n        conditions_so_far\n    } else {\n        inline let {\n            nft_shares_delta,\n            new_nft_shares,\n            nft_parent_id,\n            nft_launcher_id,\n            nft_metadata_hash,\n            nft_metadata_updater_hash_hash,\n            nft_transfer_porgram_hash,\n            nft_owner,\n            nft_inclusion_proof,\n        } = nft_data.first;\n\n        let new_nft_puzle_hash = curry_tree_hash(\n            NONCE_MOD_HASH,\n            [\n                tree_hash((entry_slot.payout_puzzle_hash, new_nft_shares)),\n                MY_P2_PUZZLE_HASH\n            ]\n        );\n        let delegated_puzzle_hash = tree_hash(\n            // 1 is the leading 'q . ' in the delegated puzzle\n            (1, [create_coin_1_with_hint(new_nft_puzle_hash)])\n        );\n\n        let nft_inner_puzzle_hash = curry_tree_hash(\n            NFT_STATE_LAYER_MOD_HASH,\n            [\n                tree_hash_atom(NFT_STATE_LAYER_MOD_HASH),\n                nft_metadata_hash,\n                nft_metadata_updater_hash_hash,\n                curry_tree_hash(\n                    NFT_OWNERSHIP_LAYER_MOD_HASH,\n                    [\n                        tree_hash_atom(NFT_OWNERSHIP_LAYER_MOD_HASH),\n                        tree_hash_atom(nft_owner),\n                        nft_transfer_porgram_hash,\n                        curry_tree_hash(NONCE_MOD_HASH, [\n                            tree_hash((entry_slot.payout_puzzle_hash, (new_nft_shares - nft_shares_delta))),\n                            MY_P2_PUZZLE_HASH\n                        ])\n                    ]\n                )\n            ]\n        );\n        let nft_coin_id = coinid(\n            nft_parent_id,\n            singleton_full_puzzle_hash(\n                DL_SINGLETON_STRUCT.singleton_mod_hash,\n                DL_SINGLETON_STRUCT.launcher_puzzle_hash,\n                nft_launcher_id,\n                nft_inner_puzzle_hash\n            ),\n            1,\n        );\n\n        assert (\n            nft_shares_delta != 0\n        ) & (\n            dl_root_hash == simplify_merkle_proof(\n                tree_hash((nft_launcher_id, new_nft_shares)),\n                nft_inclusion_proof,\n            )\n        );\n\n        [\n            SendMessage {\n                mode: 23, // sender puzzle hash, receiver coin id\n                message: delegated_puzzle_hash,\n                receiver: [\n                    nft_coin_id,\n                ]\n            },\n            CreatePuzzleAnnouncement {\n                message: \"r\" + nft_launcher_id,\n            },\n            ...restake_nfts(\n                DL_SINGLETON_STRUCT,\n                NFT_STATE_LAYER_MOD_HASH,\n                NFT_OWNERSHIP_LAYER_MOD_HASH,\n                NONCE_MOD_HASH,\n                MY_P2_PUZZLE_HASH,\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                MAX_SECONDS_OFFSET,\n                PRECISION,\n                dl_root_hash,\n                entry_slot,\n                nft_data.rest,\n                remaining_shares_delta - nft_shares_delta,\n                conditions_so_far,\n            )\n        ]\n    }\n}\n\nfn process_slot_and_nft_data(\n    DL_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32,\n    MAX_SECONDS_OFFSET: Int,\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    dl_root_hash: Bytes32,\n    nft_and_slot_data: List<NftAndSlotData>,\n    remaining_payout_amount: Int,\n    remaining_shares_delta: Int,\n    remaining_rounding_error: Int,\n) -> List<Condition | ReserveCreateCoin> {\n    if nft_and_slot_data is nil {\n        assert (\n            remaining_payout_amount == 0\n        ) & (\n            remaining_rounding_error == 0\n        );\n\n        []\n    } else {\n        inline let {\n            existing_slot_value,\n            payout_info,\n            nfts_total_shares_delta,\n            nft_data,\n        } = nft_and_slot_data.first;\n        inline let {\n            payout_puzzle_hash: entry_custody_puzzle_hash,\n            initial_cumulative_payout: existing_slot_cumulative_payout,\n            shares: existing_slot_shares,\n        } = existing_slot_value;\n        inline let {\n            entry_payout_amount,\n            payout_rounding_error,\n        } = payout_info;\n\n        let expected_val1 = (Truth.State.reward_info.cumulative_payout - existing_slot_cumulative_payout) * existing_slot_shares;\n        let expected_val2 = entry_payout_amount * PRECISION + payout_rounding_error;\n\n        assert (\n            expected_val1 == expected_val2\n        ) & (\n            payout_rounding_error > -1\n        ) & (\n            PRECISION > payout_rounding_error\n        ) & (\n            // can safely remove these shares\n            nfts_total_shares_delta <= existing_slot_shares\n        );\n\n        [\n            // consume slot\n            spend_slot(\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                tree_hash(existing_slot_value),\n            ),\n            // re-issue slot\n            create_slot_with_hint(\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                tree_hash(EntrySlotValue {\n                    payout_puzzle_hash: entry_custody_puzzle_hash,\n                    initial_cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                    shares: existing_slot_shares + nfts_total_shares_delta,\n                }),\n                entry_custody_puzzle_hash,\n            ),\n            // payout - condition will be returned by the reserve\n            ReserveCreateCoin {\n                puzzle_hash: entry_custody_puzzle_hash,\n                amount: entry_payout_amount,\n                memos: [entry_custody_puzzle_hash],\n            },\n            // restake NFTs\n            ...restake_nfts(\n                DL_SINGLETON_STRUCT,\n                NFT_STATE_LAYER_MOD_HASH,\n                NFT_OWNERSHIP_LAYER_MOD_HASH,\n                NONCE_MOD_HASH,\n                MY_P2_PUZZLE_HASH,\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                MAX_SECONDS_OFFSET,\n                PRECISION,\n                dl_root_hash,\n                existing_slot_value,\n                nft_data,\n                nfts_total_shares_delta,\n                process_slot_and_nft_data(\n                    DL_SINGLETON_STRUCT,\n                    NFT_STATE_LAYER_MOD_HASH,\n                    NFT_OWNERSHIP_LAYER_MOD_HASH,\n                    NONCE_MOD_HASH,\n                    MY_P2_PUZZLE_HASH,\n                    ENTRY_SLOT_1ST_CURRY_HASH,\n                    MAX_SECONDS_OFFSET,\n                    PRECISION,\n                    Truth,\n                    dl_root_hash,\n                    nft_and_slot_data.rest,\n                    remaining_payout_amount - entry_payout_amount,\n                    remaining_shares_delta - nfts_total_shares_delta,\n                    remaining_rounding_error - payout_rounding_error,\n                ),\n            )\n        ]\n    }\n}\n\nexport fn main(\n    DL_SINGLETON_STRUCT: SingletonStruct,\n    NFT_STATE_LAYER_MOD_HASH: Bytes32,\n    NFT_OWNERSHIP_LAYER_MOD_HASH: Bytes32,\n    NONCE_MOD_HASH: Bytes32,\n    MY_P2_PUZZLE_HASH: Bytes32,\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32, // after 1st curry\n    MAX_SECONDS_OFFSET: Int, // at most this amount of seconds can pass since last update\n    // /\\ this prevents the reward distributor from 'stealing' earned rewards while not\n    //    dropping the remove mirror tx from the mempool after each block\n    PRECISION: Int,\n    Truth: RewardDistributorStateTruth,\n    // dl-related data\n    dl_root_hash: Bytes32,\n    {\n        dl_metadata_rest_hash_or_null,\n        dl_metadata_updater_hash_hash,\n        dl_inner_puzzle_hash,\n    }: DlMetadataPack,\n    // totals\n    {\n        total_entry_payout_amount,\n        total_shares_delta,\n        total_payout_rounding_error,\n    }: TotalsPack,\n    // slot and nft data\n    ...slot_and_nft_data: List<NftAndSlotData>,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    \n    let dl_inner_puzzle_hash = curry_tree_hash(\n        NFT_STATE_LAYER_MOD_HASH,\n        [\n            tree_hash_atom(NFT_STATE_LAYER_MOD_HASH),\n            tree_hash_pair(\n                tree_hash_atom(dl_root_hash),\n                if dl_metadata_rest_hash_or_null is nil {\n                    sha256_inline(0x01)\n                } else {\n                    dl_metadata_rest_hash_or_null\n                }\n            ), // metadata hash\n            dl_metadata_updater_hash_hash,\n            dl_inner_puzzle_hash,\n        ]\n    );\n    let dl_full_puzzle_hash = curry_tree_hash(\n        DL_SINGLETON_STRUCT.singleton_mod_hash,\n        [\n            tree_hash(DL_SINGLETON_STRUCT),\n            dl_inner_puzzle_hash,\n        ]\n    );\n    \n    (\n        RewardDistributorStateTruth {\n            Ephemeral_State: Truth.Ephemeral_State,\n            State: RewardDistributorState {\n                total_reserves: Truth.State.total_reserves - total_entry_payout_amount,\n                active_shares: Truth.State.active_shares + total_shares_delta,\n                reward_info: RewardInfo {\n                    cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                    remaining_rewards: Truth.State.reward_info.remaining_rewards + total_payout_rounding_error,\n                },\n                round_time_info: Truth.State.round_time_info,\n            },\n        }, [\n            // make sure the reward info is up to date\n            AssertBeforeSecondsAbsolute {\n                seconds: Truth.State.round_time_info.last_update + MAX_SECONDS_OFFSET,\n            },\n            // assert DL root hash\n            AssertPuzzleAnnouncement {\n                id: sha256(dl_full_puzzle_hash + \"$\"),\n            },\n            ...process_slot_and_nft_data(\n                DL_SINGLETON_STRUCT,\n                NFT_STATE_LAYER_MOD_HASH,\n                NFT_OWNERSHIP_LAYER_MOD_HASH,\n                NONCE_MOD_HASH,\n                MY_P2_PUZZLE_HASH,\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                MAX_SECONDS_OFFSET,\n                PRECISION,\n                Truth,\n                dl_root_hash,\n                slot_and_nft_data,\n                total_entry_payout_amount,\n                total_shares_delta,\n                total_payout_rounding_error,\n            ),\n        ]\n    )\n}",
+        "sources": [
+            {
+                "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+                "source": "reward_distributor_rue",
+                "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
+                "commit": "fc4ef4756f2580af429660b5cec696e1d6266fb8",
+                "path": "rue-puzzles/actions/reward-distributor/staking/refresh_nfts_from_dl.rue",
+                "language": "rue",
+                "compiled_hash": "65fceaa374679b631aee813013b82e744dbfe09a51ae646e375c72732113d579"
             }
         ]
     },
@@ -1138,10 +1264,10 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
         "puzzle_hash": "fb2b73b94771fbc4013d5e49e3016cf9082a4f122bf2fed4fb827196d375da59",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
-            "n": 1,
-            "of": 6,
+            "date": "2026-01-30",
+            "commit": "03087411d3b0c98b80693feaf7210beaaf86eda1",
+            "n": 3,
+            "of": 8,
             "current": false
         },
         "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff2effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff2effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff0bffff01018080ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff26ffff04ff02ffff04ffff04ff03ff823fff80ffff04ff824fffffff04ff82efffff82afff8080808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff04ffff01ff02ffff03ff0dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff830277f9ff81a580ff81e580ffff10ffff12ff8195ff820bf980ff81d58080ffff15ff81d5ffff0181ff8080ffff15ff820bf9ff81d58080ffff21ffff15ff81e5ff81b580ffff09ff81b5ff81e5808080ffff01ff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ff25808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ffff04ff45ffff04ff830277f9ffff10ff81e5ff81b5808080808080ff8080808080ffff04ff80ffff04ffff04ff45ff8080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff45ffff04ff8195ffff04ffff04ff45ff8080ff808080808080ffff02ff36ffff04ffff04ff04ffff04ff0affff04ffff04ff36ff2e80ff3e808080ffff04ff09ffff04ffff04ff25ff81f580ffff04ff81b5ffff02ff26ffff04ff02ffff04ffff04ff09ff1d80ffff04ffff11ff0bff819580ffff04ffff11ff17ff81d580ffff11ff1fff81b58080808080808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff20ff0b80ffff20ff178080ffff0180ffff01ff088080ff018080ff0180ffff01ff02ffff03ff1bffff01ff02ffff03ffff22ff4bffff09ff8217fdffff02ff2effff04ff2effff04ff823febffff0bffff0101ffff02ff04ffff04ff04ffff04ff8202ebff81ab808080808080808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff02ff3effff02ff0affff04ff36ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff23ff81ab808080ffff04ff81bdff80808080808080ff8080808080ffff04ffff30ff82016bffff02ff0affff04ff36ffff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ff8202ebff3980808080ffff04ffff02ff0affff04ff36ffff04ff15ffff04ffff0bffff0101ff1580ffff04ff8205ebffff04ff820bebffff04ffff02ff0affff04ff36ffff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff822feb80ffff04ff8217ebffff04ffff02ff0affff04ff36ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff23ffff11ff81abff4b80808080ffff04ff81bdff808080808080ff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8202eb80ff808080ffff02ff26ffff04ff02ffff04ff05ffff04ffff04ff13ff3b80ffff04ffff11ff17ff4b80ff1f80808080808080ffff01ff088080ff0180ffff01ff02ffff03ff17ffff01ff0880ffff011f80ff018080ff018080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff04ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff0180ffff01ff04ffff0133ffff04ff01ffff04ffff0101ffff04ffff04ff01ff8080ff80808080808080808080ff018080",
@@ -1152,11 +1278,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "03087411d3b0c98b80693feaf7210beaaf86eda1",
                 "path": "rue-puzzles/actions/reward-distributor/staking/refresh_nfts_from_dl.rue",
                 "language": "rue",
-                "committed_hex_hash": "fb2b73b94771fbc4013d5e49e3016cf9082a4f122bf2fed4fb827196d375da59",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/refresh_nfts_from_dl.rue.hex"
+                "compiled_hash": "fb2b73b94771fbc4013d5e49e3016cf9082a4f122bf2fed4fb827196d375da59"
             }
         ]
     },
@@ -1167,8 +1292,8 @@
         "build": {
             "date": "2026-06-10",
             "commit": "23045eeb186a32e1c1227bc974e052d3566706a5",
-            "n": 2,
-            "of": 6,
+            "n": 4,
+            "of": 8,
             "current": false
         },
         "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff2effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff2effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff0bffff01018080ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff26ffff04ff02ffff04ffff04ff03ff823fff80ff822fff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff04ffff01ff02ffff03ff0dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff830277f9ff81a580ff81e580ffff10ffff12ff8195ff820bf980ff81d58080ffff15ff81d5ffff0181ff8080ffff15ff820bf9ff81d58080ffff21ffff15ff81e5ff81b580ffff09ff81b5ff81e5808080ffff01ff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ff25808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ffff04ff45ffff04ff830277f9ffff10ff81e5ff81b5808080808080ff8080808080ffff04ff80ffff04ffff04ff45ff8080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff45ffff04ff8195ffff04ffff04ff45ff8080ff808080808080ffff02ff36ffff04ffff04ff04ffff04ff0affff04ffff04ff36ff2e80ff3e808080ffff04ff09ffff04ffff04ff25ff81f580ffff04ff81b5ffff02ff26ffff04ff02ffff04ffff04ff09ff1d80ffff04ffff11ff0bff819580ffff04ffff11ff17ff81b580ffff11ff1fff81d58080808080808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff22ffff20ff0b80ffff20ff1f8080ffff20ff178080ffff0180ffff01ff088080ff018080ff0180ffff01ff02ffff03ff1bffff01ff02ffff03ffff22ff4bffff09ff8217fdffff02ff2effff04ff2effff04ff823febffff0bffff0101ffff02ff04ffff04ff04ffff04ff8202ebff81ab808080808080808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff02ff3effff02ff0affff04ff36ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff23ff81ab808080ffff04ff81bdff80808080808080ff8080808080ffff04ffff30ff82016bffff02ff0affff04ff36ffff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ff8202ebff3980808080ffff04ffff02ff0affff04ff36ffff04ff15ffff04ffff0bffff0101ff1580ffff04ff8205ebffff04ff820bebffff04ffff02ff0affff04ff36ffff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff822feb80ffff04ff8217ebffff04ffff02ff0affff04ff36ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff23ffff11ff81abff4b80808080ffff04ff81bdff808080808080ff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8202eb80ff808080ffff02ff26ffff04ff02ffff04ff05ffff04ffff04ff13ff3b80ffff04ffff11ff17ff4b80ff1f80808080808080ffff01ff088080ff0180ffff01ff02ffff03ff17ffff01ff0880ffff011f80ff018080ff018080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff04ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff0180ffff01ff04ffff0133ffff04ff01ffff04ffff0101ffff04ffff04ff01ff8080ff80808080808080808080ff018080",
@@ -1182,6 +1307,7 @@
                 "commit": "23045eeb186a32e1c1227bc974e052d3566706a5",
                 "path": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "54b17f0d045c077137a19ce117c6b1a0d38e5fffcf67afeb9deb92145f3c125c",
                 "committed_hex_hash": "54b17f0d045c077137a19ce117c6b1a0d38e5fffcf67afeb9deb92145f3c125c",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue.hex"
             }
@@ -1194,8 +1320,8 @@
         "build": {
             "date": "2026-06-17",
             "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
-            "n": 3,
-            "of": 6,
+            "n": 5,
+            "of": 8,
             "current": false
         },
         "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff2effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff2effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff0bffff01018080ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff26ffff04ff02ffff04ffff04ff03ff823fff80ff822fff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff04ffff01ff02ffff03ff0dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff830277f9ff82016580ff8201e580ffff10ffff12ff8195ff820bf980ff81d58080ffff15ff81d5ffff0181ff8080ffff15ff820bf9ff81d58080ffff21ffff15ff8201e5ff81b580ffff09ff81b5ff8201e5808080ffff01ff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ff25808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ffff04ffff10ff45ffff010180ffff04ff81a5ffff04ff830277f9ffff10ff8201e5ff81b580808080808080ff8080808080ffff04ff80ffff04ffff04ff81a5ff8080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff81a5ffff04ff8195ffff04ffff04ff81a5ff8080ff808080808080ffff02ff36ffff04ffff04ff04ffff04ff0affff04ffff04ff36ff2e80ff3e808080ffff04ff09ffff04ffff04ff25ff81f580ffff04ff81b5ffff02ff26ffff04ff02ffff04ffff04ff09ff1d80ffff04ffff11ff0bff819580ffff04ffff11ff17ff81b580ffff11ff1fff81d58080808080808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff22ffff20ff0b80ffff20ff1f8080ffff20ff178080ffff0180ffff01ff088080ff018080ff0180ffff01ff02ffff03ff1bffff01ff02ffff03ffff22ff4bffff09ff8217fdffff02ff2effff04ff2effff04ff823febffff0bffff0101ffff02ff04ffff04ff04ffff04ff8202ebff81ab808080808080808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff02ff3effff02ff0affff04ff36ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff53ff81ab808080ffff04ff81bdff80808080808080ff8080808080ffff04ffff30ff82016bffff02ff0affff04ff36ffff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ff8202ebff3980808080ffff04ffff02ff0affff04ff36ffff04ff15ffff04ffff0bffff0101ff1580ffff04ff8205ebffff04ff820bebffff04ffff02ff0affff04ff36ffff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff822feb80ffff04ff8217ebffff04ffff02ff0affff04ff36ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff53ffff11ff81abff4b80808080ffff04ff81bdff808080808080ff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8202eb80ff808080ffff02ff26ffff04ff02ffff04ff05ffff04ffff04ff13ff3b80ffff04ffff11ff17ff4b80ff1f80808080808080ffff01ff088080ff0180ffff01ff02ffff03ff17ffff01ff0880ffff011f80ff018080ff018080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff04ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff0180ffff01ff04ffff0133ffff04ff01ffff04ffff0101ffff04ffff04ff01ff8080ff80808080808080808080ff018080",
@@ -1209,6 +1335,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "c7a0e804ec55f8dd19a4add0d0633d56fda7669ae8314fe47a5e1eb951bd9b15",
                 "committed_hex_hash": "c7a0e804ec55f8dd19a4add0d0633d56fda7669ae8314fe47a5e1eb951bd9b15",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue.hex"
             }
@@ -1221,8 +1348,8 @@
         "build": {
             "date": "2026-07-09",
             "commit": "39b6ce97283461bfa20616c18c3514067639f218",
-            "n": 4,
-            "of": 6,
+            "n": 6,
+            "of": 8,
             "current": false
         },
         "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff2effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff2effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff0bffff01018080ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff26ffff04ff02ffff04ffff04ff03ff823fff80ff822fff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff04ffff01ff02ffff03ff0dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff830277f9ff82016580ff8201e580ffff10ffff12ff8195ff820bf980ff81d58080ffff15ff81d5ffff0181ff8080ffff15ff820bf9ff81d58080ffff21ffff15ff8201e5ff81b580ffff09ff81b5ff8201e5808080ffff01ff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ff25808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ffff04ffff10ff45ffff010180ffff04ff81a5ffff04ff830277f9ffff10ff8201e5ff81b580808080808080ff8080808080ffff04ff80ffff04ffff04ff81a5ff8080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff81a5ffff04ff8195ffff04ffff04ff81a5ff8080ff808080808080ffff02ff36ffff04ffff04ff04ffff04ff0affff04ff36ff1e808080ffff04ff09ffff04ff25ffff04ff81f5ffff04ff81b5ffff02ff26ffff04ff02ffff04ffff04ff09ff1d80ffff04ffff11ff0bff819580ffff04ffff11ff17ff81b580ffff11ff1fff81d5808080808080808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff22ffff20ff0b80ffff20ff1f8080ffff20ff178080ffff0180ffff01ff088080ff018080ff0180ffff01ff02ffff03ff17ffff01ff02ffff03ffff22ff47ffff09ff8217fdffff02ff3effff04ff3effff04ff823fe7ffff0bffff0101ffff02ff04ffff04ff04ffff04ff8202e7ff81a7808080808080808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff5dffff04ffff02ff04ffff04ff04ffff04ff2bff81a7808080ffff04ff81bdff808080808080ffff04ffff0101ffff04ffff04ffff02ff04ffff04ff04ffff04ff2bff81bd808080ff8080ff8080808080ff8080808080ffff04ffff30ff820167ffff02ff0affff04ff2effff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ff8202e7ff3980808080ffff04ffff02ff0affff04ff2effff04ff15ffff04ffff0bffff0101ff1580ffff04ff8205e7ffff04ff820be7ffff04ffff02ff0affff04ff2effff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff822fe780ffff04ff8217e7ffff04ffff02ff0affff04ff2effff04ff5dffff04ffff02ff04ffff04ff04ffff04ff2bffff11ff81a7ff4780808080ffff04ff81bdff808080808080ff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8202e780ff808080ffff02ff16ffff04ff02ffff04ff05ffff04ff0bffff04ff37ffff04ffff11ff2fff4780ff3f8080808080808080ffff01ff088080ff0180ffff01ff02ffff03ff2fffff01ff0880ffff013f80ff018080ff018080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff018080808080ff018080",
@@ -1236,6 +1363,7 @@
                 "commit": "39b6ce97283461bfa20616c18c3514067639f218",
                 "path": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "8cae62aeea38d7830028e451eb4c4eb9c7ee58c9953d7c2844b19206c8f25bd7",
                 "committed_hex_hash": "8cae62aeea38d7830028e451eb4c4eb9c7ee58c9953d7c2844b19206c8f25bd7",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue.hex"
             }
@@ -1248,8 +1376,8 @@
         "build": {
             "date": "2026-07-12",
             "commit": "29da232a4f9f0e275be92d5e5bd700569d5f4898",
-            "n": 5,
-            "of": 6,
+            "n": 7,
+            "of": 8,
             "current": false
         },
         "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0affff04ff2effff04ff09ffff04ffff02ff04ffff04ff04ff058080ffff04ffff02ff0affff04ff2effff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff0bffff01018080ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff26ffff04ff02ffff04ffff04ff03ff823fff80ff822fff808080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff04ffff04ffff01ff02ffff03ff0dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff830277f9ff82016580ff8201e580ffff10ffff12ff8195ff820bf980ff81d58080ffff15ff81d5ffff0181ff8080ffff15ff820bf9ff81d58080ffff20ffff15ff80ffff10ff8201e5ff81b580808080ffff01ff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ff25808080ff8080808080ff8080808080ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff8202f9ffff04ffff0bffff0101ffff02ff04ffff04ff04ffff04ffff10ff45ffff010180ffff04ff81a5ffff04ff830277f9ffff10ff8201e5ff81b580808080808080ff8080808080ffff04ff80ffff04ffff04ff81a5ff8080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff81a5ffff04ff8195ffff04ffff04ff81a5ff8080ff808080808080ffff02ff36ffff04ffff04ff04ffff04ff0affff04ff36ff1e808080ffff04ff09ffff04ff25ffff04ff81f5ffff04ff81b5ffff02ff26ffff04ff02ffff04ffff04ff09ff1d80ffff04ffff11ff0bff819580ffff04ffff11ff17ff81b580ffff11ff1fff81d5808080808080808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff22ffff20ff0b80ffff20ff1f8080ffff20ff178080ffff0180ffff01ff088080ff018080ff0180ffff01ff02ffff03ff17ffff01ff02ffff03ffff22ff47ffff09ff8217fdffff02ff3effff04ff3effff04ff823fe7ffff0bffff0101ffff02ff04ffff04ff04ffff04ff8202e7ff81a7808080808080808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff04ffff0133ffff04ffff02ff0affff04ff2effff04ff5dffff04ffff02ff04ffff04ff04ffff04ff2bff81a7808080ffff04ff81bdff808080808080ffff04ffff0101ffff04ffff04ffff02ff04ffff04ff04ffff04ff2bff81bd808080ff8080ff8080808080ff8080808080ffff04ffff30ff820167ffff02ff0affff04ff2effff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ff8202e7ff3980808080ffff04ffff02ff0affff04ff2effff04ff15ffff04ffff0bffff0101ff1580ffff04ff8205e7ffff04ff820be7ffff04ffff02ff0affff04ff2effff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff822fe780ffff04ff8217e7ffff04ffff02ff0affff04ff2effff04ff5dffff04ffff02ff04ffff04ff04ffff04ff2bffff11ff81a7ff4780808080ffff04ff81bdff808080808080ff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8202e780ff808080ffff02ff16ffff04ff02ffff04ff05ffff04ff0bffff04ff37ffff04ffff11ff2fff4780ff3f8080808080808080ffff01ff088080ff0180ffff01ff02ffff03ff2fffff01ff0880ffff013f80ff018080ff018080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff018080808080ff018080",
@@ -1263,6 +1391,7 @@
                 "commit": "29da232a4f9f0e275be92d5e5bd700569d5f4898",
                 "path": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "5eb7a618b1aafe0891c8b30335f43865e479cf3db31fab243f4172466e94ab65",
                 "committed_hex_hash": "5eb7a618b1aafe0891c8b30335f43865e479cf3db31fab243f4172466e94ab65",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue.hex"
             }
@@ -1275,8 +1404,8 @@
         "build": {
             "date": "2026-08-28",
             "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
-            "n": 6,
-            "of": 6,
+            "n": 8,
+            "of": 8,
             "current": true
         },
         "bytecode": "0xff02ffff01ff04ffff04ff8209ffffff04ffff11ff8215ffff824fff80ffff04ffff10ff822dffff82afff80ffff04ffff04ff829dffffff10ff82ddffff82efff8080ff827dff80808080ffff04ffff04ffff0155ffff04ffff10ff82bdffff82017f80ff808080ffff04ffff04ffff013fffff04ffff0bffff02ff0cffff04ff16ffff04ff09ffff04ffff02ff08ffff04ff08ff058080ffff04ffff02ff0cffff04ff16ffff04ff0bffff04ffff0bffff0101ff0b80ffff04ffff0bffff0102ffff0bffff0101ff820bff80ffff02ffff03ff8227ffffff018227ffffff01ff0bffff01018080ff018080ffff04ff8257ffffff04ff8277ffff8080808080808080ff808080808080ffff012480ff808080ffff02ff12ffff04ff02ffff04ffff04ff03ff823fff80ff822fff808080808080ffff04ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff01018080808080ffff04ffff04ffff01ff02ffff03ff0dffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ffff11ff830277f9ff82016580ff8201e580ffff10ffff12ff8195ff820bf980ff81d58080ffff15ff81d5ffff0181ff8080ffff15ff820bf9ff81d58080ffff20ffff15ff80ffff10ff8201e5ff81b580808080ffff01ff04ffff02ff2effff04ffff04ff0cff1680ffff04ff8202f9ffff02ff08ffff04ff08ff258080808080ffff04ffff02ff3affff04ffff04ff0cff1680ffff04ff8202f9ffff04ffff02ff08ffff04ff08ffff04ffff10ff45ffff010180ffff04ff81a5ffff04ff830277f9ffff10ff8201e5ff81b5808080808080ff81a580808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff81a5ffff04ff8195ffff04ffff04ff81a5ff8080ff808080808080ffff02ff2affff04ffff04ff08ffff04ffff04ff0cff2a80ffff04ffff04ff3aff1680ff1e808080ffff04ff09ffff04ff25ffff04ff81f5ffff04ff81b5ffff02ff12ffff04ff02ffff04ffff04ff09ff1d80ffff04ffff11ff0bff819580ffff04ffff11ff17ff81b580ffff11ff1fff81d5808080808080808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ffff22ffff22ffff20ff0b80ffff20ff1f8080ffff20ff178080ffff0180ffff01ff088080ff018080ff0180ffff04ffff01ff02ffff03ff17ffff01ff02ffff03ffff22ffff22ffff22ff47ffff09ff8217fdffff02ff3effff04ff3effff04ff823fe7ffff0bffff0101ffff02ff04ffff04ff04ffff04ff8202e7ff81a7808080808080808080ffff20ffff15ff80ff81a7808080ffff20ffff15ff80ffff11ff81a7ff4780808080ffff01ff04ffff04ffff0142ffff04ffff0117ffff04ffff02ff04ffff04ff04ffff04ffff0101ffff04ffff04ffff0133ffff04ff81bdffff04ffff0101ffff04ffff04ffff02ff04ffff04ff04ffff04ff2bff81bd808080ff8080ff8080808080ff8080808080ffff04ffff30ff820167ffff02ff12ffff04ff36ffff04ff11ffff04ffff02ff04ffff04ff04ffff04ff11ffff04ff8202e7ff3980808080ffff04ffff02ff12ffff04ff36ffff04ff15ffff04ffff0bffff0101ff1580ffff04ff8205e7ffff04ff820be7ffff04ffff02ff12ffff04ff36ffff04ff2dffff04ffff0bffff0101ff2d80ffff04ffff0bffff0101ff822fe780ffff04ff8217e7ffff04ff81bdff8080808080808080ff8080808080808080ff808080808080ffff010180ff8080808080ffff04ffff04ffff013effff04ffff0effff0172ff8202e780ff808080ffff04ffff02ff2effff04ffff04ff12ff3680ffff04ff5dffff02ff04ffff04ff04ffff04ff2bffff04ffff11ff81a7ff4780ff8202e780808080808080ffff04ffff02ff26ffff04ffff04ff12ff3680ffff04ff5dffff04ffff02ff04ffff04ff04ffff04ff2bffff04ff81a7ff8202e780808080ff2b80808080ffff02ff1affff04ff02ffff04ff05ffff04ff0bffff04ff37ffff04ffff11ff2fff4780ff3f80808080808080808080ffff01ff088080ff0180ffff01ff02ffff03ff2fffff01ff0880ffff013f80ff018080ff0180ffff01ff04ffff0133ffff04ffff02ff04ffff04ff06ffff04ff05ffff04ffff0bffff0101ff0b80ff8080808080ffff04ff80ffff04ffff04ff0fff8080ff80808080808080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff04ffff01ff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff04ffff04ff06ffff04ff05ffff04ffff0bffff0101ff0780ff8080808080ff8080808080ffff01ff02ffff03ff0dffff01ff02ff02ffff04ff02ffff04ffff04ffff17ff09ffff0181ff80ff1d80ffff0bffff0102ffff03ffff18ff09ffff010180ff15ff0780ffff03ffff18ff09ffff010180ff07ff158080808080ffff010780ff018080808080ff018080",
@@ -1290,6 +1419,7 @@
                 "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
                 "path": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue",
                 "language": "rue",
+                "compiled_hash": "831dc0668f5b8b573c869cfa08dddb91078ad1792ce3276bd531e6eaf4577dff",
                 "committed_hex_hash": "831dc0668f5b8b573c869cfa08dddb91078ad1792ce3276bd531e6eaf4577dff",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/refresh_nfts_from_dl.rue.hex"
             }
@@ -1300,25 +1430,24 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-stake",
         "puzzle_hash": "e2813a39963d5a7656447e07a45a3400898dc14e3e9a4baec3f0b5ce2d30c93c",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-30",
+            "commit": "2f41c3c6bdf44a4410f1e0f0a6ec4c820aa029bb",
             "n": 1,
             "of": 2,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff04ffff04ffff10ff82013fffff010180ffff04ff8202bfffff04ffff10ff8205bfff1180ffff04ffff04ff8213bfffff10ff821bbfff0d8080ff820fbf80808080ffff04ffff04ffff0133ffff04ffff02ff2bffff04ff3bffff04ff17ffff04ffff0bffff0101ff0280ff8080808080ffff04ff80ffff04ffff04ff8202ffff8080ff8080808080ffff04ffff04ffff013effff04ffff0effff0174ff0280ff808080ffff04ffff04ffff0155ffff04ffff10ff8217bfff2f80ff808080ffff02ffff03ffff15ff8205ffffff0181ff80ffff01ff04ffff04ffff0143ffff04ffff0112ffff04ffff0effff0173ffff0bffff0101ff0d8080ffff04ff8202ffff8080808080ffff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff2bffff04ff3bffff04ff17ffff04ffff0bffff0101ffff02ff13ffff04ff13ff8201ff808080ff8080808080ff8080808080ff198080ffff01ff02ffff03ff8207ffffff01ff0880ffff011980ff018080ff018080808080ffff04ffff02ff09ffff04ff09ffff04ff82017fffff04ff8209dfffff10ff8203ffff088080808080ff018080ffff04ffff04ffff02ff17ffff04ff4fffff04ff81bfff5f808080ffff12ff8201ffffff11ff8204efff82017f808080ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff01808080ff018080",
         "bytecode_disassembled": "(a (q 2 (q 2 (q 4 (c (+ 319 (q . 1)) (c 703 (c (+ 1471 17) (c (c 5055 (+ 7103 13)) 4031)))) (c (c (q . 51) (c (a 43 (c 59 (c 23 (c (sha256 (q . 1) 2) ())))) (c () (c (c 767 ()) ())))) (c (c (q . 62) (c (concat (q . 116) 2) ())) (c (c (q . 85) (c (+ 6079 47) ())) (a (i (> 1535 (q . -1)) (q 4 (c (q . 67) (c (q . 18) (c (concat (q . 115) (sha256 (q . 1) 13)) (c 767 ())))) (c (c (q . 66) (c (q . 18) (c () (c (a 43 (c 59 (c 23 (c (sha256 (q . 1) (a 19 (c 19 511))) ())))) ())))) 25)) (q 2 (i 2047 (q 8) (q . 25)) 1)) 1))))) (c (a 9 (c 9 (c 383 (c 2527 (+ 1023 8))))) 1)) (c (c (a 23 (c 79 (c -65 95))) (* 511 (- 1263 383))) 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1))) 1))",
-        "clvm": "// stake.rue by yakuhito\n// Stakes some assets to receive active shares in return. Locking logic is\n//   enforced by a LOCKING_PUZZLE, which is provided at distributor launch\n//   based on its desired behavior (e.g., NFT distributor)\n\n// Note: New entries may optionally be consolidated into one slot. To do that,\n//   the old slot's cumulative payout will need to 'catch up' to the current\n//   cumulative_payout. It's expected that the custody puzzle will trigger a\n//   payout (by calling the initiate_payout action separately, if possible)\n//   and then only give up rewards with an amount lower than the minimum payout.\n//   To prevent malicious actors from exploiting this behavior,\n//   consolidating an existing slot requires the custody puzzle hash to send\n//   a message to the distributor with the difference it gives up (with\n//   mojos * PRECISION as unit). The freed rewards will be distributed to\n//   all stakers later (they're moved to remaining_rewards).\n\n\nimport super::super::reward_distributor::*;\nimport super::super::slot::*;\n\nexport struct LockPuzzleOutput {\n    newly_locked_shares: Int,\n    ...locking_conditions: List<Condition>,\n}\ntype LockPuzzleSolution = Any;\ntype LockPuzzle = fn(ephemeral_State: Int, entry_custody_puzzle_hash: Bytes32, ...solution: LockPuzzleSolution) -> LockPuzzleOutput;\n\nexport fn main(\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32, // after 1st curry\n    MAX_SECONDS_OFFSET: Int, // at most this amount of seconds can pass since last update\n    // /\\ this prevents someone from 'stealing' earned rewards before MAX_SECONDS_OFFSET by\n    //    staking a bunch of NFTs after long periods of non-sync\n    LOCK_PUZZLE: LockPuzzle, // the puzzle used to enforce asset locking (CAT/NFTs)\n    Truth: RewardDistributorStateTruth,\n    lock_puzzle_solution: LockPuzzleSolution,\n    ...{\n        payout_puzzle_hash: entry_custody_puzzle_hash,\n        initial_cumulative_payout: existing_slot_cumulative_payout,\n        shares: existing_slot_shares,\n        ...existing_slot_value\n    }: EntrySlotValue,\n) -> (RewardDistributorStateTruth, List<Condition>) {\n    let {\n        newly_locked_shares,\n        locking_conditions\n    } = LOCK_PUZZLE(\n        Truth.Ephemeral_State,\n        entry_custody_puzzle_hash,\n        ...lock_puzzle_solution,\n    );\n\n    // if there is no existing slot being used, existing_slot_shares is enforced to be 0\n    let remaining_rewards_delta =\n        existing_slot_shares * (Truth.State.reward_info.cumulative_payout - existing_slot_cumulative_payout);\n\n    let created_slot_value_hash = tree_hash(EntrySlotValue {\n        payout_puzzle_hash: entry_custody_puzzle_hash,\n        initial_cumulative_payout: Truth.State.reward_info.cumulative_payout,\n        shares: existing_slot_shares + newly_locked_shares,\n    });\n\n    let base_conditions = if existing_slot_cumulative_payout > -1 {\n        [\n            // receive message that giving up rewards is ok\n            ReceiveMessage {\n                mode: 18, // puzzle-puzzle\n                message: \"s\" + tree_hash_atom(remaining_rewards_delta as Bytes),\n                sender: [\n                    entry_custody_puzzle_hash,\n                ],\n            },\n            // spend current slot\n            spend_slot(\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                tree_hash(existing_slot_value),\n            ),\n            ...locking_conditions,\n        ]\n    } else {\n        assert existing_slot_shares == 0;\n        locking_conditions\n    };\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State + 1,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves,\n            active_shares: Truth.State.active_shares + newly_locked_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + remaining_rewards_delta,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        create_slot_with_hint(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            created_slot_value_hash,\n            entry_custody_puzzle_hash,\n        ),\n        CreatePuzzleAnnouncement {\n            message: \"t\" + created_slot_value_hash,\n        },\n        // make sure the reward info is up to date\n        AssertBeforeSecondsAbsolute {\n            seconds: Truth.State.round_time_info.last_update + MAX_SECONDS_OFFSET,\n        },\n        ...base_conditions,\n    ])\n}\n",
+        "clvm": "// stake.rue by yakuhito\n// Stakes some assets to receive active shares in return. Locking logic is\n//   enforced by a LOCKING_PUZZLE, which is provided at distributor launch\n//   based on its desired behavior (e.g., NFT distributor)\n\n// Note: New entries may optionally be consolidated into one slot. To do that,\n//   the old slot's cumulative payout will need to 'catch up' to the current\n//   cumulative_payout. It's expected that the custody puzzle will trigger a\n//   payout (by calling the initiate_payout action separately, if possible)\n//   and then only give up rewards with an amount lower than the minimum payout.\n//   To prevent malicious actors from exploiting this behavior,\n//   consolidating an existing slot requires the custody puzzle hash to send\n//   a message to the distributor with the difference it gives up (with\n//   mojos * PRECISION as unit). The freed rewards will be distributed to\n//   all stakers later (they're moved to remaining_rewards).\n\n\nimport super::super::reward_distributor::*;\nimport super::super::slot::*;\n\nstruct LockPuzzleOutput {\n    newly_locked_shares: Int,\n    ...locking_conditions: List<Condition>,\n}\ntype LockPuzzleSolution = Any;\ntype LockPuzzle = fn(ephemeral_State: Int, entry_custody_puzzle_hash: Bytes32, ...solution: LockPuzzleSolution) -> LockPuzzleOutput;\n\nexport fn main(\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32, // after 1st curry\n    MAX_SECONDS_OFFSET: Int, // at most this amount of seconds can pass since last update\n    // /\\ this prevents someone from 'stealing' earned rewards before MAX_SECONDS_OFFSET by\n    //    staking a bunch of NFTs after long periods of non-sync\n    LOCK_PUZZLE: LockPuzzle, // the puzzle used to enforce asset locking (CAT/NFTs)\n    Truth: RewardDistributorStateTruth,\n    lock_puzzle_solution: LockPuzzleSolution,\n    ...{\n        payout_puzzle_hash: entry_custody_puzzle_hash,\n        initial_cumulative_payout: existing_slot_cumulative_payout,\n        shares: existing_slot_shares,\n        ...existing_slot_value\n    }: EntrySlotValue,\n) -> (RewardDistributorStateTruth, List<Condition>) {\n    let {\n        newly_locked_shares,\n        locking_conditions\n    } = LOCK_PUZZLE(\n        Truth.Ephemeral_State,\n        entry_custody_puzzle_hash,\n        ...lock_puzzle_solution,\n    );\n\n    // if there is no existing slot being used, existing_slot_shares is enforced to be 0\n    let remaining_rewards_delta =\n        existing_slot_shares * (Truth.State.reward_info.cumulative_payout - existing_slot_cumulative_payout);\n\n    let created_slot_value_hash = tree_hash(EntrySlotValue {\n        payout_puzzle_hash: entry_custody_puzzle_hash,\n        initial_cumulative_payout: Truth.State.reward_info.cumulative_payout,\n        shares: existing_slot_shares + newly_locked_shares,\n    });\n\n    let base_conditions = if existing_slot_cumulative_payout > -1 {\n        [\n            // receive message that giving up rewards is ok\n            ReceiveMessage {\n                mode: 18, // puzzle-puzzle\n                message: \"s\" + tree_hash_atom(remaining_rewards_delta as Bytes),\n                sender: [\n                    entry_custody_puzzle_hash,\n                ],\n            },\n            // spend current slot\n            spend_slot(\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                tree_hash(existing_slot_value),\n            ),\n            ...locking_conditions,\n        ]\n    } else {\n        assert existing_slot_shares == 0;\n        locking_conditions\n    };\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State + 1,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves,\n            active_shares: Truth.State.active_shares + newly_locked_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + remaining_rewards_delta,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        create_slot_with_hint(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            created_slot_value_hash,\n            entry_custody_puzzle_hash,\n        ),\n        CreatePuzzleAnnouncement {\n            message: \"t\" + created_slot_value_hash,\n        },\n        // make sure the reward info is up to date\n        AssertBeforeSecondsAbsolute {\n            seconds: Truth.State.round_time_info.last_update + MAX_SECONDS_OFFSET,\n        },\n        ...base_conditions,\n    ])\n}\n",
         "sources": [
             {
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-stake",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "2f41c3c6bdf44a4410f1e0f0a6ec4c820aa029bb",
                 "path": "rue-puzzles/actions/reward-distributor/staking/stake.rue",
                 "language": "rue",
-                "committed_hex_hash": "e2813a39963d5a7656447e07a45a3400898dc14e3e9a4baec3f0b5ce2d30c93c",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/stake.rue.hex"
+                "compiled_hash": "e2813a39963d5a7656447e07a45a3400898dc14e3e9a4baec3f0b5ce2d30c93c"
             }
         ]
     },
@@ -1344,6 +1473,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/staking/stake.rue",
                 "language": "rue",
+                "compiled_hash": "7ab8fcfb1a028a6f2ba8973b6fc80eca8e189654eb5ff3d1fc5fccd0757dd38d",
                 "committed_hex_hash": "7ab8fcfb1a028a6f2ba8973b6fc80eca8e189654eb5ff3d1fc5fccd0757dd38d",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/stake.rue.hex"
             }
@@ -1354,8 +1484,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-cat",
         "puzzle_hash": "04a695fd5022813b022b0d530bbb7fe35318ebdd421c568155f35f512fb50fa1",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-30",
+            "commit": "af9c4cbc317e00765e23f5b08b081a1bcc9513c9",
             "n": 1,
             "of": 4,
             "current": false
@@ -1368,11 +1498,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-cat",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "af9c4cbc317e00765e23f5b08b081a1bcc9513c9",
                 "path": "rue-puzzles/actions/reward-distributor/staking/unlocking_puzzles/cat.rue",
                 "language": "rue",
-                "committed_hex_hash": "04a695fd5022813b022b0d530bbb7fe35318ebdd421c568155f35f512fb50fa1",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/unlocking_puzzles/cat.rue.hex"
+                "compiled_hash": "04a695fd5022813b022b0d530bbb7fe35318ebdd421c568155f35f512fb50fa1"
             }
         ]
     },
@@ -1398,6 +1527,7 @@
                 "commit": "f0af6991339afe39274ddb5097f3747acb038376",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/cat.rue",
                 "language": "rue",
+                "compiled_hash": "1ecefdd54a9a19465093100907161bde96d51f92b6ee44d0a9b131b05b0c707d",
                 "committed_hex_hash": "1ecefdd54a9a19465093100907161bde96d51f92b6ee44d0a9b131b05b0c707d",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/cat.rue.hex"
             }
@@ -1425,6 +1555,7 @@
                 "commit": "85d571ef3c4c80eaa8cf44b3087db10cc4a130b5",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/cat.rue",
                 "language": "rue",
+                "compiled_hash": "0ce068fb8fe1a7e745be4d0b512db82fd1f9c144b4521ab06a5c12930e15b6ae",
                 "committed_hex_hash": "0ce068fb8fe1a7e745be4d0b512db82fd1f9c144b4521ab06a5c12930e15b6ae",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/cat.rue.hex"
             }
@@ -1452,6 +1583,7 @@
                 "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/cat.rue",
                 "language": "rue",
+                "compiled_hash": "7146fbf50b1a688eb6263f76d93faee874030d26c8562e3538dab9e806498e5b",
                 "committed_hex_hash": "7146fbf50b1a688eb6263f76d93faee874030d26c8562e3538dab9e806498e5b",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/cat.rue.hex"
             }
@@ -1462,8 +1594,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
         "puzzle_hash": "8115a69228801b923f4fdf8228bbfe874c4c5be186a6e1255a53679e9ff9e257",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-30",
+            "commit": "fff4d5c862e81d4836d93a89f35e1bc24ff71825",
             "n": 1,
             "of": 5,
             "current": false
@@ -1476,11 +1608,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "fff4d5c862e81d4836d93a89f35e1bc24ff71825",
                 "path": "rue-puzzles/actions/reward-distributor/staking/unlocking_puzzles/nfts.rue",
                 "language": "rue",
-                "committed_hex_hash": "8115a69228801b923f4fdf8228bbfe874c4c5be186a6e1255a53679e9ff9e257",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/unlocking_puzzles/nfts.rue.hex"
+                "compiled_hash": "8115a69228801b923f4fdf8228bbfe874c4c5be186a6e1255a53679e9ff9e257"
             }
         ]
     },
@@ -1506,6 +1637,7 @@
                 "commit": "dcdbf90e46499a56bc0fac19165a685d7b88bf01",
                 "path": "rue-puzzles/actions/reward-distributor/staking/unlocking_puzzles/nfts.rue",
                 "language": "rue",
+                "compiled_hash": "da2fdfa627640bfca5f0ecebf0b26c133aaa37983b2d305d5f0880117e873b44",
                 "committed_hex_hash": "da2fdfa627640bfca5f0ecebf0b26c133aaa37983b2d305d5f0880117e873b44",
                 "compiled": "rue-puzzles/actions/reward-distributor/staking/unlocking_puzzles/nfts.rue.hex"
             }
@@ -1533,6 +1665,7 @@
                 "commit": "f0af6991339afe39274ddb5097f3747acb038376",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/nfts.rue",
                 "language": "rue",
+                "compiled_hash": "03adc8471a329f91e34be6318767b3d675a444112e4d06a5e363b6b867ba9723",
                 "committed_hex_hash": "03adc8471a329f91e34be6318767b3d675a444112e4d06a5e363b6b867ba9723",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/nfts.rue.hex"
             }
@@ -1560,6 +1693,7 @@
                 "commit": "85d571ef3c4c80eaa8cf44b3087db10cc4a130b5",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/nfts.rue",
                 "language": "rue",
+                "compiled_hash": "134966b5b5f1930f23c3cf5b3e3e0a62a58dde426b4b76526d5c0743b8aade78",
                 "committed_hex_hash": "134966b5b5f1930f23c3cf5b3e3e0a62a58dde426b4b76526d5c0743b8aade78",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/nfts.rue.hex"
             }
@@ -1587,6 +1721,7 @@
                 "commit": "cb26457ad983324404e5b4b0f8a9f08e1a46d4a2",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/nfts.rue",
                 "language": "rue",
+                "compiled_hash": "3baf9c5ee72391dda01d40243db292668665a93e5ad5a6433c45bfda6646aed2",
                 "committed_hex_hash": "3baf9c5ee72391dda01d40243db292668665a93e5ad5a6433c45bfda6646aed2",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unlocking_puzzles/nfts.rue.hex"
             }
@@ -1597,25 +1732,24 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unstake",
         "puzzle_hash": "7897f0dcf8127953286353f6493060ad2ab757e8b907439fd1e7a1eb092c2e72",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-30",
+            "commit": "3b118e3a0ca14496af6352c51748fc760eb0569a",
             "n": 1,
             "of": 4,
             "current": false
         },
         "bytecode": "0xff02ffff01ff02ffff01ff02ffff03ffff22ffff22ffff22ffff09ffff12ff04ffff11ff8213bfff82057f8080ffff10ffff12ff8204ffff2f80ff8206ff8080ffff15ff8206ffffff0181ff8080ffff15ff2fff8206ff8080ffff21ffff15ff82077fff0480ffff09ff04ff82077f808080ffff01ff04ffff04ff82013fffff04ffff11ff8202bfff8204ff80ffff04ffff11ff8205bfff0480ffff04ffff04ff8213bfffff10ff821bbfff8206ff8080ff820fbf80808080ffff04ffff04ffff0155ffff04ffff10ff8217bfff1780ff808080ffff04ffff04ffff0142ffff04ffff0112ffff04ff80ffff04ffff02ff15ffff04ff1dffff04ff0bffff04ffff0bffff0101ffff02ff09ffff04ff09ff82017f808080ff8080808080ff8080808080ffff04ffff04ffff0181d6ffff04ffff0133ffff04ff82027fffff04ff8204ffffff04ffff04ff82027fff8080ff808080808080ffff02ffff03ffff09ff04ff82077f80ffff0106ffff01ff04ffff04ffff0133ffff04ffff02ff15ffff04ff1dffff04ff0bffff04ffff0bffff0101ffff02ff09ffff04ff09ffff04ff82027fffff04ff82057fffff11ff82077fff04808080808080ff8080808080ffff04ff80ffff04ffff04ff82027fff8080ff8080808080ff068080ff018080808080ffff01ff088080ff0180ffff04ffff02ff2fffff04ff819fffff04ff82013fff8201ff808080ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff01808080ff018080",
         "bytecode_disassembled": "(a (q 2 (q 2 (i (all (all (all (= (* 4 (- 5055 1407)) (+ (* 1279 47) 1791)) (> 1791 (q . -1))) (> 47 1791)) (any (> 1919 4) (= 4 1919))) (q 4 (c 319 (c (- 703 1279) (c (- 1471 4) (c (c 5055 (+ 7103 1791)) 4031)))) (c (c (q . 85) (c (+ 6079 23) ())) (c (c (q . 66) (c (q . 18) (c () (c (a 21 (c 29 (c 11 (c (sha256 (q . 1) (a 9 (c 9 383))) ())))) ())))) (c (c (q . -42) (c (q . 51) (c 639 (c 1279 (c (c 639 ()) ()))))) (a (i (= 4 1919) (q . 6) (q 4 (c (q . 51) (c (a 21 (c 29 (c 11 (c (sha256 (q . 1) (a 9 (c 9 (c 639 (c 1407 (- 1919 4)))))) ())))) (c () (c (c 639 ()) ())))) 6)) 1))))) (q 8)) 1) (c (a 47 (c -97 (c 319 511))) 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1))) 1))",
-        "clvm": "// unstake.rue by yakuhito\n// Removes entries from the distributor, returning the underlying asset to the user.\n\n// Note: Like the stake action, this puzzle has an associated unstaking program that\n//   is set at distributor launch.\n\nimport super::super::reward_distributor::*;\nimport super::super::slot::*;\n\nexport struct UnlockPuzzleOutput {\n    shares_to_remove: Int,\n    ...unlock_conditions: List<Condition | ReserveCreateCoin>,\n}\ntype UnlockPuzzleSolution = Any;\ntype UnlockPuzzle = fn(\n    ephemeral_State: Int,\n    entry_custody_puzzle_hash: Bytes32,\n    ...solution: UnlockPuzzleSolution\n) -> UnlockPuzzleOutput;\n\nexport fn main(\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32, // after 1st curry\n    MAX_SECONDS_OFFSET: Int, // at most this amount of seconds can pass since last update\n    // /\\ this prevents the reward distributor from 'stealing' earned rewards while not\n    //    dropping the remove mirror tx from the mempool after each block\n    PRECISION: Int,\n    UNLOCK_PUZZLE: UnlockPuzzle,\n    Truth: RewardDistributorStateTruth,\n    {\n        payout_puzzle_hash: entry_custody_puzzle_hash,\n        initial_cumulative_payout: entry_initial_cumulative_payout,\n        shares: entry_shares,\n        ...entry_slot_data,\n    }: EntrySlotValue,\n    {\n        entry_payout_amount,\n        payout_rounding_error,\n    }: EntryPayoutInfo,\n    ...unlock_puzzle_solution: UnlockPuzzleSolution,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let {\n        shares_to_remove,\n        unlock_conditions,\n    } = UNLOCK_PUZZLE(\n        Truth.Ephemeral_State,\n        entry_custody_puzzle_hash,\n        ...unlock_puzzle_solution,\n    );\n\n    let expected_diff1 = shares_to_remove * (Truth.State.reward_info.cumulative_payout - entry_initial_cumulative_payout);\n    let expected_diff2 = entry_payout_amount * PRECISION + payout_rounding_error;\n\n    assert (\n        expected_diff1 == expected_diff2\n    ) & (\n        payout_rounding_error > -1\n    ) & (\n        PRECISION > payout_rounding_error\n    ) & (\n        shares_to_remove <= entry_shares\n    );\n\n    let base_conditions = if shares_to_remove == entry_shares {\n        unlock_conditions\n    } else {\n        [\n            // create new entry reward slot\n            create_slot_with_hint(\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                tree_hash(EntrySlotValue {\n                    payout_puzzle_hash: entry_custody_puzzle_hash,\n                    initial_cumulative_payout: entry_initial_cumulative_payout,\n                    shares: entry_shares - shares_to_remove,\n                }),\n                entry_custody_puzzle_hash,\n            ),\n            ...unlock_conditions,\n        ]\n    };\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves - entry_payout_amount,\n            active_shares: Truth.State.active_shares - shares_to_remove,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + payout_rounding_error,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        // make sure the reward info is up to date\n        AssertBeforeSecondsAbsolute {\n            seconds: Truth.State.round_time_info.last_update + MAX_SECONDS_OFFSET,\n        },\n        // spend entry reward slot\n        spend_slot(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            tree_hash(entry_slot_data),\n        ),\n        // condition will be returned by the reserve\n        ReserveCreateCoin {\n            puzzle_hash: entry_custody_puzzle_hash,\n            amount: entry_payout_amount,\n            memos: [entry_custody_puzzle_hash],\n        },\n        ...base_conditions,\n    ])\n}",
+        "clvm": "// unstake.rue by yakuhito\n// Removes entries from the distributor, returning the underlying asset to the user.\n\n// Note: Like the stake action, this puzzle has an associated unstaking program that\n//   is set at distributor launch.\n\nimport super::super::reward_distributor::*;\nimport super::super::slot::*;\n\nstruct UnlockPuzzleOutput {\n    shares_to_remove: Int,\n    ...unlock_conditions: List<Condition | ReserveCreateCoin>,\n}\ntype UnlockPuzzleSolution = Any;\ntype UnlockPuzzle = fn(\n    ephemeral_State: Int,\n    entry_custody_puzzle_hash: Bytes32,\n    ...solution: UnlockPuzzleSolution\n) -> UnlockPuzzleOutput;\n\nexport fn main(\n    ENTRY_SLOT_1ST_CURRY_HASH: Bytes32, // after 1st curry\n    MAX_SECONDS_OFFSET: Int, // at most this amount of seconds can pass since last update\n    // /\\ this prevents the reward distributor from 'stealing' earned rewards while not\n    //    dropping the remove mirror tx from the mempool after each block\n    PRECISION: Int,\n    UNLOCK_PUZZLE: UnlockPuzzle,\n    Truth: RewardDistributorStateTruth,\n    {\n        payout_puzzle_hash: entry_custody_puzzle_hash,\n        initial_cumulative_payout: entry_initial_cumulative_payout,\n        shares: entry_shares,\n        ...entry_slot_data,\n    }: EntrySlotValue,\n    {\n        entry_payout_amount,\n        payout_rounding_error,\n    }: EntryPayoutInfo,\n    ...unlock_puzzle_solution: UnlockPuzzleSolution,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let {\n        shares_to_remove,\n        unlock_conditions,\n    } = UNLOCK_PUZZLE(\n        Truth.Ephemeral_State,\n        entry_custody_puzzle_hash,\n        ...unlock_puzzle_solution,\n    );\n\n    let expected_diff1 = shares_to_remove * (Truth.State.reward_info.cumulative_payout - entry_initial_cumulative_payout);\n    let expected_diff2 = entry_payout_amount * PRECISION + payout_rounding_error;\n\n    assert (\n        expected_diff1 == expected_diff2\n    ) & (\n        payout_rounding_error > -1\n    ) & (\n        PRECISION > payout_rounding_error\n    ) & (\n        shares_to_remove <= entry_shares\n    );\n\n    let base_conditions = if shares_to_remove == entry_shares {\n        unlock_conditions\n    } else {\n        [\n            // create new entry reward slot\n            create_slot_with_hint(\n                ENTRY_SLOT_1ST_CURRY_HASH,\n                tree_hash(EntrySlotValue {\n                    payout_puzzle_hash: entry_custody_puzzle_hash,\n                    initial_cumulative_payout: entry_initial_cumulative_payout,\n                    shares: entry_shares - shares_to_remove,\n                }),\n                entry_custody_puzzle_hash,\n            ),\n            ...unlock_conditions,\n        ]\n    };\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves - entry_payout_amount,\n            active_shares: Truth.State.active_shares - shares_to_remove,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards + payout_rounding_error,\n            },\n            round_time_info: Truth.State.round_time_info,\n        },\n    }, [\n        // make sure the reward info is up to date\n        AssertBeforeSecondsAbsolute {\n            seconds: Truth.State.round_time_info.last_update + MAX_SECONDS_OFFSET,\n        },\n        // spend entry reward slot\n        spend_slot(\n            ENTRY_SLOT_1ST_CURRY_HASH,\n            tree_hash(entry_slot_data),\n        ),\n        // condition will be returned by the reserve\n        ReserveCreateCoin {\n            puzzle_hash: entry_custody_puzzle_hash,\n            amount: entry_payout_amount,\n            memos: [entry_custody_puzzle_hash],\n        },\n        ...base_conditions,\n    ])\n}",
         "sources": [
             {
                 "name": "--reward_distributor_rue-actions-reward_distributor-staking-unstake",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "3b118e3a0ca14496af6352c51748fc760eb0569a",
                 "path": "rue-puzzles/actions/reward-distributor/staking/unstake.rue",
                 "language": "rue",
-                "committed_hex_hash": "7897f0dcf8127953286353f6493060ad2ab757e8b907439fd1e7a1eb092c2e72",
-                "compiled": "rue-puzzles/actions/reward-distributor/staking/unstake.rue.hex"
+                "compiled_hash": "7897f0dcf8127953286353f6493060ad2ab757e8b907439fd1e7a1eb092c2e72"
             }
         ]
     },
@@ -1641,6 +1775,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unstake.rue",
                 "language": "rue",
+                "compiled_hash": "a584a8f4043bd07ff3d974cd0c94f2f67a296d9624bce9a850e8c6c840292de3",
                 "committed_hex_hash": "a584a8f4043bd07ff3d974cd0c94f2f67a296d9624bce9a850e8c6c840292de3",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unstake.rue.hex"
             }
@@ -1668,6 +1803,7 @@
                 "commit": "918f9eef31c44fbe8660b1c0810879876a69ce50",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unstake.rue",
                 "language": "rue",
+                "compiled_hash": "32b509018dab93dd22d6f7737b78b3059fcf5f1adeb561f81e5b65d223fcbf8d",
                 "committed_hex_hash": "32b509018dab93dd22d6f7737b78b3059fcf5f1adeb561f81e5b65d223fcbf8d",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unstake.rue.hex"
             }
@@ -1695,6 +1831,7 @@
                 "commit": "6ead12361cb766c964006b1ea7f6b6d34619154d",
                 "path": "rue-puzzles/actions/reward_distributor/staking/unstake.rue",
                 "language": "rue",
+                "compiled_hash": "cb50d490155740dc96112621315f05c3a5986a0c2d76b84e37a1acccc5af30f0",
                 "committed_hex_hash": "cb50d490155740dc96112621315f05c3a5986a0c2d76b84e37a1acccc5af30f0",
                 "compiled": "rue-puzzles/actions/reward_distributor/staking/unstake.rue.hex"
             }
@@ -1705,25 +1842,24 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-sync",
         "puzzle_hash": "ae887c11d52e1a53d6b670d224d560c9a18a237ea751ee97be13e2b99edb836e",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "b98288738b2e0857f92fce3b8536f6c680e878cd",
             "n": 1,
             "of": 2,
             "current": false
         },
         "bytecode": "0xff02ffff03ffff22ffff21ffff15ff7eff0380ffff09ff03ff7e8080ffff15ff03ff5e8080ffff01ff02ffff01ff04ffff04ff09ffff04ff15ffff04ff2dffff04ffff04ffff10ff819dff0280ffff11ff81ddffff12ff02ff2d808080ffff04ff07ff81fd8080808080ffff04ffff04ffff0151ffff04ff07ff808080ffff04ffff04ffff013effff04ffff0effff0173ffff0bffff0102ffff0bffff0101ff0780ffff0bffff0101ff81fd808080ff808080ff80808080ffff04ffff02ffff03ffff15ff16ff8080ffff01ff13ffff12ff6effff11ff03ff5e8080ffff12ff16ffff11ff7eff5e808080ffff018080ff0180ff018080ffff01ff088080ff0180",
         "bytecode_disassembled": "(a (i (all (any (> 126 3) (= 3 126)) (> 3 94)) (q 2 (q 4 (c 9 (c 21 (c 45 (c (c (+ -99 2) (- -35 (* 2 45))) (c 7 -3))))) (c (c (q . 81) (c 7 ())) (c (c (q . 62) (c (concat (q . 115) (sha256 (q . 2) (sha256 (q . 1) 7) (sha256 (q . 1) -3))) ())) ()))) (c (a (i (> 22 ()) (q 19 (* 110 (- 3 94)) (* 22 (- 126 94))) (q)) 1) 1)) (q 8)) 1)",
-        "clvm": "// sync.rue by yakuhito\n// Syncs reward distribution for the current epoch\n\nimport super::super::reward_distributor::*;\n\nexport fn main(\n    Truth: RewardDistributorStateTruth,\n    ...update_time: Int,\n) -> (RewardDistributorStateTruth, List<Condition>) {\n    let update_in_epoch = update_time <= Truth.State.round_time_info.epoch_end;\n    let update_after_last = update_time > Truth.State.round_time_info.last_update;\n    \n    assert update_in_epoch & update_after_last;\n\n    let cumulative_payout_delta = if Truth.State.active_shares > 0 {\n        inline let remaining_rewards = Truth.State.reward_info.remaining_rewards;\n        inline let last_update = Truth.State.round_time_info.last_update;\n        inline let active_shares = Truth.State.active_shares;\n        inline let epoch_end = Truth.State.round_time_info.epoch_end;\n        \n        (remaining_rewards * (update_time - last_update)) / (active_shares * (epoch_end - last_update))\n    } else {\n        0\n    };\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves,\n            active_shares: Truth.State.active_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout + cumulative_payout_delta,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards - cumulative_payout_delta * Truth.State.active_shares,\n            },\n            round_time_info: RoundTimeInfo {\n                last_update: update_time,\n                epoch_end: Truth.State.round_time_info.epoch_end,\n            },\n        },\n    }, [\n        AssertSecondsAbsolute {\n            seconds: update_time,\n        },\n        CreatePuzzleAnnouncement {\n            message: \"s\" + tree_hash_pair(\n                tree_hash_atom(update_time as Bytes),\n                tree_hash_atom(Truth.State.round_time_info.epoch_end as Bytes),\n            ),\n        }\n    ])\n}",
+        "clvm": "// sync.rue by yakuhito\n// Syncs reward distribution for the current epoch\n\nimport super::super::reward_distributor::*;\n\nexport fn main(\n    Truth: RewardDistributorStateTruth,\n    ...update_time: Int,\n) -> (RewardDistributorStateTruth, List<Condition | ReserveCreateCoin>) {\n    let update_in_epoch = update_time <= Truth.State.round_time_info.epoch_end;\n    let update_after_last = update_time > Truth.State.round_time_info.last_update;\n    \n    assert update_in_epoch & update_after_last;\n\n    let cumulative_payout_delta = if Truth.State.active_shares > 0 {\n        inline let remaining_rewards = Truth.State.reward_info.remaining_rewards;\n        inline let last_update = Truth.State.round_time_info.last_update;\n        inline let active_shares = Truth.State.active_shares;\n        inline let epoch_end = Truth.State.round_time_info.epoch_end;\n        \n        (remaining_rewards * (update_time - last_update)) / (active_shares * (epoch_end - last_update))\n    } else {\n        0\n    };\n\n    (RewardDistributorStateTruth {\n        Ephemeral_State: Truth.Ephemeral_State,\n        State: RewardDistributorState {\n            total_reserves: Truth.State.total_reserves,\n            active_shares: Truth.State.active_shares,\n            reward_info: RewardInfo {\n                cumulative_payout: Truth.State.reward_info.cumulative_payout + cumulative_payout_delta,\n                remaining_rewards: Truth.State.reward_info.remaining_rewards - cumulative_payout_delta * Truth.State.active_shares,\n            },\n            round_time_info: RoundTimeInfo {\n                last_update: update_time,\n                epoch_end: Truth.State.round_time_info.epoch_end,\n            },\n        },\n    }, [\n        AssertSecondsAbsolute {\n            seconds: update_time,\n        },\n        CreatePuzzleAnnouncement {\n            message: \"s\" + tree_hash_pair(\n                tree_hash_atom(update_time as Bytes),\n                tree_hash_atom(Truth.State.round_time_info.epoch_end as Bytes),\n            ),\n        }\n    ])\n}",
         "sources": [
             {
                 "name": "--reward_distributor_rue-actions-reward_distributor-sync",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "b98288738b2e0857f92fce3b8536f6c680e878cd",
                 "path": "rue-puzzles/actions/reward-distributor/sync.rue",
                 "language": "rue",
-                "committed_hex_hash": "ae887c11d52e1a53d6b670d224d560c9a18a237ea751ee97be13e2b99edb836e",
-                "compiled": "rue-puzzles/actions/reward-distributor/sync.rue.hex"
+                "compiled_hash": "ae887c11d52e1a53d6b670d224d560c9a18a237ea751ee97be13e2b99edb836e"
             }
         ]
     },
@@ -1749,6 +1885,7 @@
                 "commit": "6ead12361cb766c964006b1ea7f6b6d34619154d",
                 "path": "rue-puzzles/actions/reward_distributor/sync.rue",
                 "language": "rue",
+                "compiled_hash": "1a4d3e443be05a124980741db509657d5b49a0405d9646179e8a498ae2fe4343",
                 "committed_hex_hash": "1a4d3e443be05a124980741db509657d5b49a0405d9646179e8a498ae2fe4343",
                 "compiled": "rue-puzzles/actions/reward_distributor/sync.rue.hex"
             }
@@ -1759,8 +1896,8 @@
         "name": "--reward_distributor_rue-actions-reward_distributor-withdraw_incentives",
         "puzzle_hash": "9dd870db7822f3b8e3c76ef938a31bb35c722f90597c5972a30707f6b36de0c5",
         "build": {
-            "date": "2026-02-01",
-            "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+            "date": "2026-01-29",
+            "commit": "f0fd81d8e85592af8e1cdb5788b28fd84310d2fa",
             "n": 1,
             "of": 4,
             "current": false
@@ -1773,11 +1910,10 @@
                 "name": "--reward_distributor_rue-actions-reward_distributor-withdraw_incentives",
                 "source": "reward_distributor_rue",
                 "repo": "https://github.com/DIG-Network/reward-distributor-clsp.git",
-                "commit": "dc5e24937dcd5aad30c17e73916eb220af2e8cc6",
+                "commit": "f0fd81d8e85592af8e1cdb5788b28fd84310d2fa",
                 "path": "rue-puzzles/actions/reward-distributor/withdraw_incentives.rue",
                 "language": "rue",
-                "committed_hex_hash": "9dd870db7822f3b8e3c76ef938a31bb35c722f90597c5972a30707f6b36de0c5",
-                "compiled": "rue-puzzles/actions/reward-distributor/withdraw_incentives.rue.hex"
+                "compiled_hash": "9dd870db7822f3b8e3c76ef938a31bb35c722f90597c5972a30707f6b36de0c5"
             }
         ]
     },
@@ -1803,6 +1939,7 @@
                 "commit": "7ee6bb811432c9ea8a28d555acac19c13c98f35f",
                 "path": "rue-puzzles/actions/reward-distributor/withdraw_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "2b452f6101b52670d8e6fc313865e95bfa60788dfa6e6911e6a1e26a7d6c51f9",
                 "committed_hex_hash": "2b452f6101b52670d8e6fc313865e95bfa60788dfa6e6911e6a1e26a7d6c51f9",
                 "compiled": "rue-puzzles/actions/reward-distributor/withdraw_incentives.rue.hex"
             }
@@ -1830,6 +1967,7 @@
                 "commit": "d811141ffac6b3b33aea8ad9f673c0b7e649d7e0",
                 "path": "rue-puzzles/actions/reward_distributor/withdraw_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "4c0b2d8553346910af587b26d3ddcf160191ddd1c0a1773092a3c66ec1f478eb",
                 "committed_hex_hash": "4c0b2d8553346910af587b26d3ddcf160191ddd1c0a1773092a3c66ec1f478eb",
                 "compiled": "rue-puzzles/actions/reward_distributor/withdraw_incentives.rue.hex"
             }
@@ -1857,6 +1995,7 @@
                 "commit": "a94164390f9669a77249c9ef5c38e31edc1b2887",
                 "path": "rue-puzzles/actions/reward_distributor/withdraw_incentives.rue",
                 "language": "rue",
+                "compiled_hash": "3bc68bef318e3d6a1c2a6002e9f6f56cba0fe2a81404adcec99055b467df05a0",
                 "committed_hex_hash": "3bc68bef318e3d6a1c2a6002e9f6f56cba0fe2a81404adcec99055b467df05a0",
                 "compiled": "rue-puzzles/actions/reward_distributor/withdraw_incentives.rue.hex"
             }
@@ -1884,6 +2023,7 @@
                 "commit": "bf90aae1578b3e5b8c39011060f20acb429021ba",
                 "path": "rue-puzzles/p2_next_reward_distributor_epoch.rue",
                 "language": "rue",
+                "compiled_hash": "eb862c04cb91af0dd554a1d64cd2bb7afe99289a8ea627425fe56c7c2180f84a",
                 "committed_hex_hash": "eb862c04cb91af0dd554a1d64cd2bb7afe99289a8ea627425fe56c7c2180f84a",
                 "compiled": "rue-puzzles/p2_next_reward_distributor_epoch.rue.hex"
             }
@@ -1911,6 +2051,7 @@
                 "commit": "1dc69c7a73bc004dda26ef833fd43da257fa66be",
                 "path": "rue-puzzles/p2_next_reward_distributor_epoch.rue",
                 "language": "rue",
+                "compiled_hash": "23522d15e71b71040b05a0ab6be2580ae2b62f72d70c7e83c1cd8aa515437a06",
                 "committed_hex_hash": "23522d15e71b71040b05a0ab6be2580ae2b62f72d70c7e83c1cd8aa515437a06",
                 "compiled": "rue-puzzles/p2_next_reward_distributor_epoch.rue.hex"
             }

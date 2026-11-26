@@ -1755,6 +1755,15 @@
                 "path": "puzzles/cat_minter.clsp",
                 "language": "chialisp",
                 "compiled_hash": "92c9ed568ae8cdf7ba5343095cc3147fc67cebd687d6cf15ee800b9ff4ac1d93"
+            },
+            {
+                "name": "--auction-auction",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "759f5843be7bf65ff9295ed52a95601dac7cac55",
+                "path": "puzzles/auction.clsp",
+                "language": "chialisp",
+                "compiled_hash": "92c9ed568ae8cdf7ba5343095cc3147fc67cebd687d6cf15ee800b9ff4ac1d93"
             }
         ]
     },

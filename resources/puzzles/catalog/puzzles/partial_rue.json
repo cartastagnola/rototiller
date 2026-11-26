@@ -1,0 +1,28 @@
+{
+    "e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868": {
+        "file_name": "partial.rue",
+        "name": "--partial_rue-partial",
+        "puzzle_hash": "e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868",
+        "build": {
+            "date": "2026-10-23",
+            "commit": "a6c868bdb061cf94e762aeb289502b7c3c7da584",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff04ffff04ffff013fffff04ffff0bff17ffff02ff05ffff04ff05ffff04ff8204ffffff04ffff04ff2fffff04ffff02ffff03ffff15ff8205ffff81bf80ffff018205ffffff01ff088080ff0180ffff04ffff04ff2fff8080ff80808080ff808080808080ff808080ffff04ffff04ffff0146ffff04ffff30ff8204ffffff02ff0bffff04ff820affff8217ff8080ff8216ff80ff808080ffff04ffff03ffff15ff04ff8080ffff04ffff0133ffff04ff820affffff04ff04ffff04ffff04ff820affff8080ff8080808080ffff04ffff0101ff808080ffff03ffff02ffff03ff820bffffff01ff02ffff03ffff15ff822bffffff0181ff80ffff01ff0101ffff018080ff0180ffff018080ff0180ffff04ffff04ffff0133ff820bff80ff0680ff0680808080ffff04ffff04ffff11ff820b7fffff13ffff12ff8202ffff82013f80ff8201bf8080ffff02ff2fff820fff8080ff018080ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 4 (c (q . 63) (c (sha256 23 (a 5 (c 5 (c 1279 (c (c 47 (c (a (i (> 1535 -65) (q . 1535) (q 8)) 1) (c (c 47 ()) ()))) ()))))) ())) (c (c (q . 70) (c (48 1279 (a 11 (c 2815 6143)) 5887) ())) (c (i (> 4 ()) (c (q . 51) (c 2815 (c 4 (c (c 2815 ()) ())))) (c (q . 1) ())) (i (a (i 3071 (q 2 (i (> 11263 (q . -1)) (q 1 . 1) (q)) 1) (q)) 1) (c (c (q . 51) 3071) 6) 6)))) (c (c (- 2943 (/ (* 767 319) 447)) (a 47 4095)) 1)) (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) 1))",
+        "clvm": "// partial.rue\n// Used to enable partial offers\n\n// Note that a coin may wrap this in layers such as 1-of-n to enable cancellation\n\nstruct Precisions {\n    price_precision: Int,\n    ...precision: Int,\n}\n\nstruct CoinProof {\n    parent_coin_id: Bytes32,\n    inner_puzzle_hash: Bytes32,\n    amount: Int,\n}\n\nstruct CreateCoinRest {\n    puzzle_hash: Bytes32,\n    amount: Int,\n    ...memos: Memos | nil,\n}\n\ntype CatMaker = fn(inner_puzzle_hash: Bytes32, ...inner_solution: Any) -> Bytes32;\n\nfn main(\n    // Curried arguments\n    cat_maker: CatMaker,\n    other_asset_offer_mod: Bytes32,\n    receiver_puzzle_hash: Bytes32,\n    inner_puzzle: fn(...inner_solution: Any) -> List<Condition>,\n    min_other_asset_amount_minus_one: Int,\n    precisions: Precisions,\n    // Solution\n    proof: CoinProof,\n    other_asset_amount: Int,\n    create_coin_rest: CreateCoinRest | nil,\n    cat_maker_solution: Any,\n    ...inner_puzzle_solution: Any,\n) -> List<Condition> {\n    // assert the other asset was paid\n    let assert_puzzle_announcement = AssertPuzzleAnnouncement {\n        id: sha256(other_asset_offer_mod + tree_hash([\n            proof.parent_coin_id, // offer nonce\n            [\n                receiver_puzzle_hash,\n                if other_asset_amount > min_other_asset_amount_minus_one {\n                    other_asset_amount\n                } else {\n                    raise \"Other asset amount is too small\";\n                },\n                [receiver_puzzle_hash],\n            ]\n        ])),\n    };\n\n    let assert_my_coin_id = AssertMyCoinId {\n        coin_id: coinid(\n            proof.parent_coin_id,\n            cat_maker(proof.inner_puzzle_hash, ...cat_maker_solution),\n            proof.amount,\n        ),\n    };\n\n    let new_amount = proof.amount - other_asset_amount * precisions.price_precision / precisions.precision;\n\n    let recreate = inline if new_amount > 0 {\n        CreateCoin {\n            puzzle_hash: proof.inner_puzzle_hash,\n            amount: new_amount,\n            memos: Memos {\n                value: [proof.inner_puzzle_hash],\n            },\n        }\n    } else {\n        Remark {\n            rest: nil,\n        }\n    };\n\n    let inner_conditions = inner_puzzle(...inner_puzzle_solution);\n\n    let rest = inline if !(create_coin_rest is nil) && create_coin_rest.amount > -1 {\n        // unchecked_cast allows bytecode optimization\n        [unchecked_cast::<CreateCoin>((CREATE_COIN, create_coin_rest)), ...inner_conditions]\n    } else {\n        inner_conditions\n    };\n\n    [\n        assert_puzzle_announcement,\n        assert_my_coin_id,\n        recreate,\n        ...rest,\n    ]\n}",
+        "sources": [
+            {
+                "name": "--partial_rue-partial",
+                "source": "partial_rue",
+                "repo": "https://github.com/Yakuhito/partial.git",
+                "commit": "a6c868bdb061cf94e762aeb289502b7c3c7da584",
+                "path": "puzzles/partial.rue",
+                "language": "rue",
+                "compiled_hash": "e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868"
+            }
+        ]
+    }
+}

@@ -157,32 +157,6 @@
             }
         ]
     },
-    "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5": {
-        "file_name": "static_increase.clsp",
-        "name": "--slot_machine-actions-auctions-bid_programs-static_increase",
-        "puzzle_hash": "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5",
-        "build": {
-            "date": "2025-04-06",
-            "commit": "d948c0263dab322195c6dc31b7aa2798ce2e1930",
-            "n": 1,
-            "of": 2,
-            "current": false
-        },
-        "bytecode": "0xff02ff02ffff04ff02ffff04ff05ffff04ff0bffff04ff17ff808080808080",
-        "bytecode_disassembled": "(a 2 (c 2 (c 5 (c 11 (c 23 ())))))",
-        "clvm": "; static_incease.clsp by yakuhito & Rigidity\n\n(mod (AMOUNT Prev_Index Prev_Bid bid)\n\n)\n",
-        "sources": [
-            {
-                "name": "--slot_machine-actions-auctions-bid_programs-static_increase",
-                "source": "slot_machine",
-                "repo": "https://github.com/Yakuhito/slot-machine.git",
-                "commit": "d948c0263dab322195c6dc31b7aa2798ce2e1930",
-                "path": "puzzles/actions/auctions/bid_programs/static_increase.clsp",
-                "language": "chialisp",
-                "compiled_hash": "d49adaf89ef673b45cd903c770be761f3c93a5837576f5fa52d6ddb06512feb5"
-            }
-        ]
-    },
     "f286058d5ceb57b98fb398112210f7c85ad89a0ff9df564da748d7050ea7521d": {
         "file_name": "static_increase.clsp",
         "name": "--slot_machine-actions-auctions-bid_programs-static_increase",
@@ -206,32 +180,6 @@
                 "path": "puzzles/actions/auctions/bid_programs/static_increase.clsp",
                 "language": "chialisp",
                 "compiled_hash": "f286058d5ceb57b98fb398112210f7c85ad89a0ff9df564da748d7050ea7521d"
-            }
-        ]
-    },
-    "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2": {
-        "file_name": "static_commission.clsp",
-        "name": "--slot_machine-actions-auctions-commission_programs-static_commission",
-        "puzzle_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2",
-        "build": {
-            "date": "2025-04-06",
-            "commit": "c227754f495c78ba8c026b5c535622a4e52879a8",
-            "n": 1,
-            "of": 1,
-            "current": true
-        },
-        "bytecode": "0xff04ff02ff0580",
-        "bytecode_disassembled": "(c 2 5)",
-        "clvm": "(mod (PUZZLE_HASH AMOUNT)\n    (c PUZZLE_HASH AMOUNT)\n)\n",
-        "sources": [
-            {
-                "name": "--slot_machine-actions-auctions-commission_programs-static_commission",
-                "source": "slot_machine",
-                "repo": "https://github.com/Yakuhito/slot-machine.git",
-                "commit": "c227754f495c78ba8c026b5c535622a4e52879a8",
-                "path": "puzzles/actions/auctions/commission_programs/static_commission.clsp",
-                "language": "chialisp",
-                "compiled_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2"
             }
         ]
     },

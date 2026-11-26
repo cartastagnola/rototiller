@@ -612,33 +612,6 @@
             }
         ]
     },
-    "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac": {
-        "file_name": "send_message_banned.clsp",
-        "name": "--chia_blockchain_custody-send_message_banned",
-        "puzzle_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
-        "build": {
-            "date": "2025-12-23",
-            "commit": "7878ebfced4e48f46ed86d80099117dc97a6a1a0",
-            "n": 1,
-            "of": 2,
-            "current": true
-        },
-        "bytecode": "0xff02ffff01ff02ff06ffff04ff02ffff04ff05ffff04ff05ff8080808080ffff04ffff01ff42ff02ffff03ff05ffff01ff02ffff03ffff09ff11ff0480ffff01ff0880ffff01ff02ff06ffff04ff02ffff04ff0dffff04ff0bff808080808080ff0180ffff010b80ff0180ff018080",
-        "bytecode_disassembled": "(a (q 2 6 (c 2 (c 5 (c 5 ())))) (c (q 66 2 (i 5 (q 2 (i (= 17 4) (q 8) (q 2 6 (c 2 (c 13 (c 11 ()))))) 1) (q . 11)) 1) 1))",
-        "clvm": "(mod (Conditions)\n\n  (include condition_codes.clib)\n\n  (defun check_conditions (conditions return)\n    (if conditions\n        (if (= (f (f conditions)) SEND_MESSAGE)\n            (x)\n            (check_conditions (r conditions) return)\n        )\n        return\n    )\n  )\n\n  (check_conditions Conditions Conditions)\n)\n",
-        "sources": [
-            {
-                "name": "--chia_blockchain_custody-send_message_banned",
-                "source": "chia_blockchain_custody",
-                "repo": "https://github.com/Chia-Network/chia-blockchain.git",
-                "commit": "7878ebfced4e48f46ed86d80099117dc97a6a1a0",
-                "path": "chia/wallet/puzzles/custody/send_message_banned.clsp",
-                "language": "chialisp",
-                "committed_hex_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
-                "compiled": "chia/wallet/puzzles/custody/send_message_banned.clsp.hex"
-            }
-        ]
-    },
     "e1f862a7fd43b8f6e6539ec433a2f831c2fff8897310dd4bb282c884afdae496": {
         "file_name": "send_message_banned.clsp",
         "name": "--chia_blockchain_custody-send_message_banned",

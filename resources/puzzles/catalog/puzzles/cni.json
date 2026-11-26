@@ -74,6 +74,16 @@
                 "compiled_hash": "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc",
                 "committed_hex_hash": "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc",
                 "compiled": "chia/wallet/puzzles/cat.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-cat-puzzles-cat-cat1",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "be622348f59c055a0c3fd0107a2e043e983d535a",
+                "path": "lib/src/cat/puzzles/cat/cat.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc",
+                "compiled": "lib/src/cat/puzzles/cat/cat.clvm.hex"
             }
         ]
     },
@@ -113,6 +123,27 @@
                 "compiled_hash": "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
                 "committed_hex_hash": "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
                 "compiled": "chia/wallet/puzzles/cat_v2.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-cat-puzzles-cat-cat_v2",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "060cc115762c965f9543b796948da6728920d910",
+                "path": "lib/src/cat/puzzles/cat/cat_v2.clsp",
+                "language": "chialisp",
+                "compiled_hash": "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+                "committed_hex_hash": "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+                "compiled": "lib/src/cat/puzzles/cat/cat_v2.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-cat",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/cat.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+                "compiled": "puzzles/cat.clvm.hex"
             }
         ]
     },
@@ -163,6 +194,27 @@
                 "compiled_hash": "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399",
                 "committed_hex_hash": "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399",
                 "compiled": "chia/wallet/puzzles/delegated_tail.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-cat-puzzles-tails-delegated_tail-delegated_tail",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "74c49a3ac475f2ce12113f56fb589c7e37ee83b6",
+                "path": "lib/src/cat/puzzles/tails/delegated_tail/delegated_tail.clsp",
+                "language": "chialisp",
+                "compiled_hash": "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399",
+                "committed_hex_hash": "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399",
+                "compiled": "lib/src/cat/puzzles/tails/delegated_tail/delegated_tail.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-tails-delegated",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/tails/delegated.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399",
+                "compiled": "puzzles/tails/delegated.clvm.hex"
             }
         ]
     },
@@ -202,6 +254,27 @@
                 "compiled_hash": "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89",
                 "committed_hex_hash": "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89",
                 "compiled": "chia/wallet/puzzles/everything_with_signature.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-cat-puzzles-tails-everything_with_signature-everything_with_signature",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "74c49a3ac475f2ce12113f56fb589c7e37ee83b6",
+                "path": "lib/src/cat/puzzles/tails/everything_with_signature/everything_with_signature.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89",
+                "committed_hex_hash": "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89",
+                "compiled": "lib/src/cat/puzzles/tails/everything_with_signature/everything_with_signature.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-tails-everything_with_signature",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/tails/everything_with_signature.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89",
+                "compiled": "puzzles/tails/everything_with_signature.clvm.hex"
             }
         ]
     },
@@ -291,6 +364,27 @@
                 "compiled_hash": "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150",
                 "committed_hex_hash": "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150",
                 "compiled": "populis_puzzles/pgt_tail.clsp.hex"
+            },
+            {
+                "name": "--crypto_utils-cat-puzzles-tails-genesis_by_coin_id-genesis_by_coin_id",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "74c49a3ac475f2ce12113f56fb589c7e37ee83b6",
+                "path": "lib/src/cat/puzzles/tails/genesis_by_coin_id/genesis_by_coin_id.clsp",
+                "language": "chialisp",
+                "compiled_hash": "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150",
+                "committed_hex_hash": "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150",
+                "compiled": "lib/src/cat/puzzles/tails/genesis_by_coin_id/genesis_by_coin_id.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-tails-genesis_by_coin_id",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/tails/genesis_by_coin_id.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150",
+                "compiled": "puzzles/tails/genesis_by_coin_id.clvm.hex"
             }
         ]
     },
@@ -876,6 +970,17 @@
                 "compiled_hash": "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e",
                 "committed_hex_hash": "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e",
                 "compiled": "chia/wallet/puzzles/did_innerpuz.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-did-puzzles-did_innerpuz-did_innerpuz",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "4d0f7f81e5ee158a6332814ed2e74d7996b515be",
+                "path": "lib/src/did/puzzles/did_innerpuz/did_innerpuz.clsp",
+                "language": "chialisp",
+                "compiled_hash": "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e",
+                "committed_hex_hash": "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e",
+                "compiled": "lib/src/did/puzzles/did_innerpuz/did_innerpuz.clvm.hex"
             }
         ]
     },
@@ -2694,6 +2799,17 @@
                 "compiled_hash": "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445",
                 "committed_hex_hash": "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445",
                 "compiled": "chia/wallet/puzzles/create_nft_launcher_from_did.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-nft-puzzles-nft_intermediate_launcher-nft_intermediate_launcher",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/nft/puzzles/nft_intermediate_launcher/nft_intermediate_launcher.clsp",
+                "language": "chialisp",
+                "compiled_hash": "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445",
+                "committed_hex_hash": "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445",
+                "compiled": "lib/src/nft/puzzles/nft_intermediate_launcher/nft_intermediate_launcher.clvm.hex"
             }
         ]
     },
@@ -2733,6 +2849,17 @@
                 "compiled_hash": "fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b",
                 "committed_hex_hash": "fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b",
                 "compiled": "chia/wallet/puzzles/nft_metadata_updater_default.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-nft-puzzles-nft_metadata_updater_default-nft_metadata_updater_default",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/nft/puzzles/nft_metadata_updater_default/nft_metadata_updater_default.clsp",
+                "language": "chialisp",
+                "compiled_hash": "fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b",
+                "committed_hex_hash": "fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b",
+                "compiled": "lib/src/nft/puzzles/nft_metadata_updater_default/nft_metadata_updater_default.clvm.hex"
             }
         ]
     },
@@ -2811,6 +2938,26 @@
                 "compiled_hash": "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
                 "committed_hex_hash": "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
                 "compiled": "chia/wallet/puzzles/nft_ownership_layer.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-nft-puzzles-nft_ownership_layer-nft_ownership_layer",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/nft/puzzles/nft_ownership_layer/nft_ownership_layer.clsp",
+                "language": "chialisp",
+                "compiled_hash": "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
+                "committed_hex_hash": "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
+                "compiled": "lib/src/nft/puzzles/nft_ownership_layer/nft_ownership_layer.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-nft-puzzles-nft_ownership_layer-nft_ownership_layer_debugging",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/nft/puzzles/nft_ownership_layer/nft_ownership_layer_debugging.clsp",
+                "language": "chialisp",
+                "compiled_hash": "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726"
             }
         ]
     },
@@ -2850,6 +2997,17 @@
                 "compiled_hash": "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f",
                 "committed_hex_hash": "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f",
                 "compiled": "chia/wallet/puzzles/nft_ownership_transfer_program_one_way_claim_with_royalties.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-nft-puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties-nft_ownership_transfer_program_one_way_claim_with_royalties",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/nft/puzzles/nft_ownership_transfer_program_one_way_claim_with_royalties/nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
+                "language": "chialisp",
+                "compiled_hash": "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f",
+                "committed_hex_hash": "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f",
+                "compiled": "lib/src/nft/puzzles/nft_ownership_transfer_program_one_way_claim_with_royalties/nft_ownership_transfer_program_one_way_claim_with_royalties.clvm.hex"
             }
         ]
     },
@@ -2889,6 +3047,17 @@
                 "compiled_hash": "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
                 "committed_hex_hash": "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
                 "compiled": "chia/wallet/puzzles/nft_state_layer.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-nft-puzzles-nft_state_layer-nft_state_layer",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/nft/puzzles/nft_state_layer/nft_state_layer.clsp",
+                "language": "chialisp",
+                "compiled_hash": "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
+                "committed_hex_hash": "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
+                "compiled": "lib/src/nft/puzzles/nft_state_layer/nft_state_layer.clvm.hex"
             }
         ]
     },
@@ -2928,6 +3097,17 @@
                 "compiled_hash": "b8b9d8ffca6d5cba5422ead7f477ecfc8f6aaaa1c024b8c3aeb1956b24a0ab1e",
                 "committed_hex_hash": "b8b9d8ffca6d5cba5422ead7f477ecfc8f6aaaa1c024b8c3aeb1956b24a0ab1e",
                 "compiled": "chia/wallet/puzzles/notification.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-notification-puzzles-notification-notification",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "060cc115762c965f9543b796948da6728920d910",
+                "path": "lib/src/notification/puzzles/notification/notification.clsp",
+                "language": "chialisp",
+                "compiled_hash": "b8b9d8ffca6d5cba5422ead7f477ecfc8f6aaaa1c024b8c3aeb1956b24a0ab1e",
+                "committed_hex_hash": "b8b9d8ffca6d5cba5422ead7f477ecfc8f6aaaa1c024b8c3aeb1956b24a0ab1e",
+                "compiled": "lib/src/notification/puzzles/notification/notification.clvm.hex"
             }
         ]
     },
@@ -2967,6 +3147,17 @@
                 "compiled_hash": "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780",
                 "committed_hex_hash": "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780",
                 "compiled": "chia/wallet/puzzles/p2_1_of_n.clsp.hex"
+            },
+            {
+                "name": "--clawback_primitive-p2_1_of_n",
+                "source": "clawback_primitive",
+                "repo": "https://github.com/Chia-Network/chia-clawback-primitive.git",
+                "commit": "c6db4c4631436eb71721e06ac155ed5604b71e18",
+                "path": "src/clsp/p2_1_of_n.clsp",
+                "language": "chialisp",
+                "compiled_hash": "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780",
+                "committed_hex_hash": "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780",
+                "compiled": "src/clsp/p2_1_of_n.clsp.hex"
             }
         ]
     },
@@ -3017,6 +3208,46 @@
                 "compiled_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
                 "committed_hex_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
                 "compiled": "chia/wallet/puzzles/p2_conditions.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-core-puzzles-p2_conditions-p2_conditions",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "86dcbd6773205aaf4d184476bb973e83d61e96bd",
+                "path": "lib/src/core/puzzles/p2_conditions/p2_conditions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
+                "committed_hex_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
+                "compiled": "lib/src/core/puzzles/p2_conditions/p2_conditions.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-pay_to_conditions",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/pay_to_conditions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
+                "committed_hex_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
+                "compiled": "puzzles/pay_to_conditions.clvm.hex"
+            },
+            {
+                "name": "--chialisp_puzzles-p2_conditions",
+                "source": "chialisp_puzzles",
+                "repo": "https://github.com/richardkiss/chialisp_puzzles.git",
+                "commit": "088b1db5a2e69af9692cf01df2b9dfca018de0bf",
+                "path": "chialisp_puzzles/puzzles/p2_conditions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36"
+            },
+            {
+                "name": "--chiaswap-p2_conditions",
+                "source": "chiaswap",
+                "repo": "https://github.com/richardkiss/chiaswap.git",
+                "commit": "58b9cdff54b3b5d20641d6280bf292bee0897a74",
+                "path": "chiaswap/p2_conditions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36"
             }
         ]
     },
@@ -3165,6 +3396,44 @@
                 "compiled_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
                 "committed_hex_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
                 "compiled": "chia/wallet/puzzles/p2_delegated_puzzle_or_hidden_puzzle.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-standard-puzzles-p2_delegated_puzzle_or_hidden_puzzle-p2_delegated_puzzle_or_hidden_puzzle",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "8216655851b1b1935bc045aa1603937b4f047d31",
+                "path": "lib/src/standard/puzzles/p2_delegated_puzzle_or_hidden_puzzle.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                "compiled": "lib/src/standard/puzzles/p2_delegated_puzzle_or_hidden_puzzle.clvm.hex"
+            },
+            {
+                "name": "--wallet_lib-pay_to_delegated_or_hidden",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/pay_to_delegated_or_hidden.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                "compiled": "puzzles/pay_to_delegated_or_hidden.clvm.hex"
+            },
+            {
+                "name": "--chialisp_puzzles-p2_delegated_puzzle_or_hidden_puzzle",
+                "source": "chialisp_puzzles",
+                "repo": "https://github.com/richardkiss/chialisp_puzzles.git",
+                "commit": "088b1db5a2e69af9692cf01df2b9dfca018de0bf",
+                "path": "chialisp_puzzles/puzzles/p2_delegated_puzzle_or_hidden_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
+            },
+            {
+                "name": "--chiaswap-p2_delegated_puzzle_or_hidden_puzzle",
+                "source": "chiaswap",
+                "repo": "https://github.com/richardkiss/chiaswap.git",
+                "commit": "58b9cdff54b3b5d20641d6280bf292bee0897a74",
+                "path": "chiaswap/p2_delegated_puzzle_or_hidden_puzzle.clsp",
+                "language": "chialisp",
+                "compiled_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
             }
         ]
     },
@@ -3343,6 +3612,17 @@
                 "compiled_hash": "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363",
                 "committed_hex_hash": "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363",
                 "compiled": "chia/wallet/puzzles/p2_puzzle_hash.clvm.hex"
+            },
+            {
+                "name": "--clawback_primitive-p2_puzzle_hash",
+                "source": "clawback_primitive",
+                "repo": "https://github.com/Chia-Network/chia-clawback-primitive.git",
+                "commit": "c6db4c4631436eb71721e06ac155ed5604b71e18",
+                "path": "src/clsp/p2_puzzle_hash.clsp",
+                "language": "chialisp",
+                "compiled_hash": "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363",
+                "committed_hex_hash": "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363",
+                "compiled": "src/clsp/p2_puzzle_hash.clsp.hex"
             }
         ]
     },
@@ -3460,6 +3740,16 @@
                 "compiled_hash": "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
                 "committed_hex_hash": "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
                 "compiled": "chia/wallet/puzzles/p2_singleton_or_delayed_puzhash.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-p2_singleton_or_delayed_puzhash-p2_singleton_or_delayed_puzhash",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "8e369f7aa722b2fc171008a91a6138b1da36d888",
+                "path": "lib/src/singleton/puzzles/p2_singleton_or_delayed_puzhash/p2_singleton_or_delayed_puzhash.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
+                "compiled": "lib/src/singleton/puzzles/p2_singleton_or_delayed_puzhash/p2_singleton_or_delayed_puzhash.clvm.hex"
             }
         ]
     },
@@ -3540,7 +3830,7 @@
                 "compiled": "puzzles/pool_puzzles/pool_member_innerpuz.clsp.hex"
             },
             {
-                "name": "--chia_blockchain-pool_member_innerpuz",
+                "name": "--chia_blockchain-puzzles-pool_member_innerpuz",
                 "source": "chia_blockchain",
                 "repo": "https://github.com/Chia-Network/chia-blockchain.git",
                 "commit": "89f7a4b3d6329493cd2b4bc5f346a819c99d3e7b",
@@ -3549,6 +3839,16 @@
                 "compiled_hash": "a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494",
                 "committed_hex_hash": "a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494",
                 "compiled": "chia/wallet/puzzles/pool_member_innerpuz.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-plot_nft-puzzles-pool_member_inner_puz-pool_member_innerpuz",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "8e369f7aa722b2fc171008a91a6138b1da36d888",
+                "path": "lib/src/plot_nft/puzzles/pool_member_inner_puz/pool_member_innerpuz.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494",
+                "compiled": "lib/src/plot_nft/puzzles/pool_member_inner_puz/pool_member_innerpuz.clvm.hex"
             }
         ]
     },
@@ -3579,7 +3879,7 @@
                 "compiled": "puzzles/pool_puzzles/pool_waitingroom_innerpuz.clsp.hex"
             },
             {
-                "name": "--chia_blockchain-pool_waitingroom_innerpuz",
+                "name": "--chia_blockchain-puzzles-pool_waitingroom_innerpuz",
                 "source": "chia_blockchain",
                 "repo": "https://github.com/Chia-Network/chia-blockchain.git",
                 "commit": "89f7a4b3d6329493cd2b4bc5f346a819c99d3e7b",
@@ -3588,6 +3888,16 @@
                 "compiled_hash": "a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307",
                 "committed_hex_hash": "a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307",
                 "compiled": "chia/wallet/puzzles/pool_waitingroom_innerpuz.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-plot_nft-puzzles-pool_waitingroom_innerpuz-pool_waitingroom_innerpuz",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "8e369f7aa722b2fc171008a91a6138b1da36d888",
+                "path": "lib/src/plot_nft/puzzles/pool_waitingroom_innerpuz/pool_waitingroom_innerpuz.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307",
+                "compiled": "lib/src/plot_nft/puzzles/pool_waitingroom_innerpuz/pool_waitingroom_innerpuz.clvm.hex"
             }
         ]
     },
@@ -3638,6 +3948,17 @@
                 "compiled_hash": "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
                 "committed_hex_hash": "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
                 "compiled": "chia/wallet/puzzles/settlement_payments.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-offer-puzzles-settlement_payments-settlement_payments",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/offer/puzzles/settlement_payments/settlement_payments.clsp",
+                "language": "chialisp",
+                "compiled_hash": "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                "committed_hex_hash": "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                "compiled": "lib/src/offer/puzzles/settlement_payments/settlement_payments.clvm.hex"
             }
         ]
     },
@@ -3688,6 +4009,17 @@
                 "compiled_hash": "bae24162efbd568f89bc7a340798a6118df0189eb9e3f8697bcea27af99f8f79",
                 "committed_hex_hash": "bae24162efbd568f89bc7a340798a6118df0189eb9e3f8697bcea27af99f8f79",
                 "compiled": "chia/wallet/puzzles/settlement_payments_old.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-offer-puzzles-settlement_payments_old-settlement_payments_old",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "aacf82c980c2650e35bd2408360b80a959cd2a9b",
+                "path": "lib/src/offer/puzzles/settlement_payments_old/settlement_payments_old.clsp",
+                "language": "chialisp",
+                "compiled_hash": "bae24162efbd568f89bc7a340798a6118df0189eb9e3f8697bcea27af99f8f79",
+                "committed_hex_hash": "bae24162efbd568f89bc7a340798a6118df0189eb9e3f8697bcea27af99f8f79",
+                "compiled": "lib/src/offer/puzzles/settlement_payments_old/settlement_payments_old.clvm.hex"
             }
         ]
     },
@@ -3727,6 +4059,16 @@
                 "compiled_hash": "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
                 "committed_hex_hash": "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
                 "compiled": "chia/wallet/puzzles/singleton_launcher.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_launcher-singleton_launcher",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "f862a9f10c44d08b8bfd9e1c5533c4d3ee350293",
+                "path": "lib/src/singleton/puzzles/singleton_launcher/singleton_launcher.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
+                "compiled": "lib/src/singleton/puzzles/singleton_launcher/singleton_launcher.clvm.hex"
             }
         ]
     },
@@ -3777,6 +4119,27 @@
                 "compiled_hash": "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
                 "committed_hex_hash": "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
                 "compiled": "chia/wallet/puzzles/singleton_top_layer.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_top_layer-singleton_top_layer",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "8e369f7aa722b2fc171008a91a6138b1da36d888",
+                "path": "lib/src/singleton/puzzles/singleton_top_layer/singleton_top_layer.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
+                "compiled": "lib/src/singleton/puzzles/singleton_top_layer/singleton_top_layer.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_top_layer-singleton_top_layer_debugging",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "86dcbd6773205aaf4d184476bb973e83d61e96bd",
+                "path": "lib/src/singleton/puzzles/singleton_top_layer/singleton_top_layer_debugging.clsp",
+                "language": "chialisp",
+                "compiled_hash": "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
+                "committed_hex_hash": "4b17d04204cf1c8f56a4add4761b15d5a10c1cda233f934f8543586418194d45",
+                "compiled": "lib/src/singleton/puzzles/singleton_top_layer/singleton_top_layer_debugging.clsp.hex"
             }
         ]
     },
@@ -3827,6 +4190,17 @@
                 "compiled_hash": "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
                 "committed_hex_hash": "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
                 "compiled": "chia/wallet/puzzles/singleton_top_layer_v1_1.clvm.hex"
+            },
+            {
+                "name": "--crypto_utils-singleton-puzzles-singleton_top_layer_v1_1-singleton_top_layer_v1_1",
+                "source": "crypto_utils",
+                "repo": "https://github.com/irulast/chia_crypto_utils.git",
+                "commit": "060cc115762c965f9543b796948da6728920d910",
+                "path": "lib/src/singleton/puzzles/singleton_top_layer_v1_1/singleton_top_layer_v1_1.clsp",
+                "language": "chialisp",
+                "compiled_hash": "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+                "committed_hex_hash": "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+                "compiled": "lib/src/singleton/puzzles/singleton_top_layer_v1_1/singleton_top_layer_v1_1.clvm.hex"
             }
         ]
     },

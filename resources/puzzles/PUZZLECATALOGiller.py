@@ -5,11 +5,20 @@ import subprocess
 import sys
 import re
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 
 from chia.types.blockchain_format.program import Program
 from chia.wallet.puzzles.load_clvm import compile_clvm
-from clvm_tools.binutils import disassemble as bu_disassemble
+from clvm_tools_rs import binutils as _binutils_rs
+
+
+def bu_disassemble(prog) -> str:
+    """The text of a program, with clvm_tools_rs (the same text as clvm_tools' disassemble,
+    checked on the 5,173 programs of the catalog on 2026-11-25; about 5 times faster)"""
+    return _binutils_rs.disassemble_generic(bytes(prog))
 
 
 # The puzzle sources are in puzzle_sources.json, next to this script, under "sources": a list
@@ -255,6 +264,7 @@ def rue_project_root(repo_path, files, subdir, parsed):
 
 
 _rue_compilers = {}  # version -> its rue program, None if it can not be installed
+_rue_lock = threading.Lock()  # one install at a time (sources are built side by side)
 
 
 def rue_compiler(version: str):
@@ -264,6 +274,11 @@ def rue_compiler(version: str):
     fails: a warning is printed, once"""
     import shutil
 
+    with _rue_lock:
+        return _rue_compiler(version, shutil)
+
+
+def _rue_compiler(version: str, shutil):
     if version not in _rue_compilers:
         root = BUILD_DIR / "rue" / version
         program = root / "bin" / "rue"
@@ -468,12 +483,14 @@ def write_catalog(catalog: dict, folder=CATALOG_DIR) -> list:
 #   markdown     the code blocks of "markdown_puzzles" (a CHIP), compiled as chialisp
 # Next to the compiled program, the .hex the repo committed for the file is read (the output of
 # the compiler of that time: what went on chain). Each source item keeps both hashes,
-# compiled_hash and committed_hex_hash; when they differ both programs are builds.
+# compiled_hash and committed_hex_hash; when they differ both programs are builds, except for a
+# file in a modern dialect (chialisp-23, *standard-cl-2x*): its compile is not reproducible, so
+# with a committed .hex only that one is a build (SourceBuilder.builds).
 # A lineage is one file followed through renames (git log -M), its builds in commit order; its
 # newest path gives the name. Names and builds are computed again on every run (assemble_catalog).
 
 # bump it when the result of a source changes for the same commits: the stored results are not reused
-HISTORY_VERSION = 5  # 5 (2026-11-24): generated hash files, include folders for chialisp-23, the repo's own include files first, Rue projects, other hex names
+HISTORY_VERSION = 7  # 7 (2026-11-26): a modern file whose compile equals its committed .hex has its build again (6 gave it none); 6 (2026-11-25): every chialisp compile in its own process, its committed .hex the only build; 5 (2026-11-24): generated hash files, include folders for chialisp-23, the repo's own include files first, Rue projects, other hex names
 LANGUAGE_SUFFIXES = {"chialisp": (".clsp", ".clvm"), "chialisp-23": (".clsp",), "rue": (".rue",)}
 # the files a chialisp file can include (by name: (include condition_codes.clib))
 INCLUDE_SUFFIXES = (".clib", ".clinc", ".clsp", ".clvm")
@@ -487,22 +504,130 @@ EMBED_HASH_RE = re.compile(r'\(\s*embed-file\s+\S+\s+bin\s+"?([^\s()"]+\.hash\.b
 # the search path: clsp and . (the repo's own layout), then the folders of the included files
 # (the repo's own, and other repos' of "include_dirs"), given after the input and output files
 COMPILE_23 = "import sys, chialisp; chialisp.compile_clvm(sys.argv[1], sys.argv[2], ['clsp', '.'] + sys.argv[3:])"
+# a file of the "chialisp" language is compiled with chia's compiler (clvm_tools_rs) in its own
+# process too: so compiles run side by side (--jobs), and a modern dialect (*standard-cl-21* and
+# later) gives the same names in every run: the compiler numbers the names it makes with a
+# counter of the process (compiler/gensym.rs), and a name can stay in the program (a string in
+# an (x ...)). Arguments: the file, the output, the search path; an error: its message on stderr
+MODERN_DIALECT_RE = re.compile(r'\*standard-cl-2\d')
+COMPILE_CHIALISP = """import sys
+from clvm_tools_rs import compile_clvm
+try:
+    compile_clvm(sys.argv[1], sys.argv[2], sys.argv[3:])
+except Exception as exc:
+    print(str(exc).strip() or repr(exc), file=sys.stderr)
+    sys.exit(1)"""
 # a fetch or a clone leaves the blobs bigger than this on the server (puzzles are small)
 BLOB_LIMIT = "1m"
 
 
+# --- the compile jobs ---------------------------------------------------------------------------
+# A compile is a job: the files it needs (read from the clone before), compiled in a temporary
+# folder by a compiler in its own process. The jobs of a run go to one pool of --jobs threads
+# (SourceBuilder.run_pending), so many compilers run at the same time.
+
+def _write_files(root: pathlib.Path, items) -> list:
+    """Write the files [(path under root, bytes)]; their folders, in order"""
+    dirs = []
+    for rel, data in items:
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        dirs.append(target.parent)
+    return list(dict.fromkeys(dirs))
+
+
+def _last_line(text: str, default: str) -> str:
+    return (text.strip().splitlines() or [default])[-1][:300]
+
+
+def run_chialisp(items, target_rel: str, text: str) -> dict:
+    """A chialisp file compiled with COMPILE_CHIALISP: items, the files it includes; the search
+    path its folder, then the folders of items. {"hex"} or {"error"}"""
+    with tempfile.TemporaryDirectory() as tmp_dir, tempfile.TemporaryDirectory() as out_dir:
+        root = pathlib.Path(tmp_dir)
+        dirs = _write_files(root, items)
+        target = root / target_rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+        out = pathlib.Path(out_dir) / f"{target.name}.hex"
+        search = [str(target.parent), *(str(d) for d in dirs)]
+        try:
+            run = subprocess.run([sys.executable, "-c", COMPILE_CHIALISP, str(target), str(out), *search],
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            return {"error": "the compiler ran more than 600 s"}
+        if run.returncode < 0:
+            return {"error": f"the compiler crashed (signal {-run.returncode})"}
+        if run.returncode != 0:
+            return {"error": _last_line(run.stderr, "the compiler failed")}
+        return {"hex": bytes(Program.fromhex(out.read_text().strip())).hex()}
+
+
+def run_chialisp23(items, path: str, generated: dict) -> dict:
+    """A chialisp-23 file compiled with COMPILE_23 (in its own process: the compiler crashes on
+    some old versions): items, the file first, then the files it includes or imports;
+    generated, the <x>.hash.bin files written next to it. {"exports": {part: hex}} or {"error"}"""
+    with tempfile.TemporaryDirectory() as tmp_dir, tempfile.TemporaryDirectory() as out_dir:
+        root = pathlib.Path(tmp_dir)
+        dirs = _write_files(root, items)
+        other = [str(d.relative_to(root)) for d in dirs if d != root]  # the folders of the included files
+        clsp = root / path
+        for name, data in generated.items():  # next to the file: "." of the search path when it is at the root
+            (clsp.parent / name).write_bytes(data)
+        own = lambda: set(clsp.parent.glob(clsp.stem + ".hex")) | set(clsp.parent.glob(clsp.stem + "_*.hex"))
+        for old in own():
+            old.unlink()
+        out = pathlib.Path(out_dir) / "out.hex"
+        try:
+            run = subprocess.run([sys.executable, "-c", COMPILE_23, path, str(out), *other], cwd=root,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            return {"error": "the compiler ran more than 600 s"}
+        if run.returncode < 0:
+            return {"error": f"the compiler crashed (signal {-run.returncode})"}
+        if run.returncode != 0:
+            return {"error": _last_line(run.stderr, "the compiler failed")}
+        try:
+            exports = {}
+            for o in sorted(own()) or [out]:
+                hex_text = o.read_text().strip()
+                prog = Program.fromhex(hex_text)
+                if prog.atom is not None and len(prog.atom) == 32:
+                    continue
+                exports["" if o.name == "out.hex" else o.name[:-4]] = hex_text
+        except Exception as exc:
+            return {"error": _last_line(str(exc), repr(exc))}
+        return {"exports": exports}
+
+
+def run_rue(program, file_name: str, code, project) -> tuple:
+    """A .rue file compiled with compile_rue: ("hex", hex or None for a library) or ("error", message)"""
+    try:
+        prog = compile_rue(program, file_name, code, project)
+    except ValueError as exc:
+        return ("error", str(exc)[:300])
+    return ("hex", None if prog is None else bytes(prog).hex())
+
+
 class GitRepo:
-    """A bare clone, with one git cat-file --batch process to read its blobs (cached)"""
+    """A bare clone, with one git cat-file --batch process to read its blobs (cached). Its blobs
+    can be read from more threads (a lock): another source reads its include folders"""
 
     def __init__(self, path: pathlib.Path):
         self.path = path
         self._batch = None
         self._blobs = {}
+        self._lock = threading.Lock()
 
     def run(self, *args, text=True):
         return git_output(self.path, *args, text=text)
 
     def blob(self, sha: str) -> bytes:
+        with self._lock:
+            return self._blob(sha)
+
+    def _blob(self, sha: str) -> bytes:
         if sha not in self._blobs:
             if self._batch is None:
                 self._batch = subprocess.Popen(["git", "-C", str(self.path), "cat-file", "--batch"],
@@ -534,11 +659,20 @@ class GitRepo:
 
 
 _clones = {}  # repo name -> GitRepo
+_clone_locks = {}  # repo name -> its lock: a clone is fetched once, by the first source that needs it
+_clones_lock = threading.Lock()
 
 
 def clone_of(name: str, url: str) -> GitRepo:
     """The bare clone CACHE_DIR/<name>.git of a repo, every branch and tag: cloned the first
     time, fetched once per run after that (offline, the clone is used as it is)"""
+    with _clones_lock:
+        lock = _clone_locks.setdefault(name, threading.Lock())
+    with lock:
+        return _clone_of(name, url)
+
+
+def _clone_of(name: str, url: str) -> GitRepo:
     if name not in _clones:
         dest = CACHE_DIR / f"{name}.git"
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -657,10 +791,15 @@ class SourceBuilder:
     The compiled programs are cached between runs in build/<source>_builds.json (git-ignored),
     keyed by the file and the files it includes; Rue in build/rue_compiles/<source>.json (key
     "<blob>|rue-cli <version>", and "|project <hash>" for a module of a Rue project), so a
-    version in it is built without the compiler"""
+    version in it is built without the compiler.
+    With a pool (a ThreadPoolExecutor), the compiles are jobs: a first pass over the commits
+    with collect set only gathers the compiles not in the caches (pending), run_pending runs
+    them in the pool, and the second pass finds them all in the caches"""
 
-    def __init__(self, src: dict, repo: GitRepo):
-        self.src, self.repo = src, repo
+    def __init__(self, src: dict, repo: GitRepo, pool=None):
+        self.src, self.repo, self.pool = src, repo, pool
+        self.collect = False
+        self.pending = {}  # key -> (cache kind, job function, its arguments)
         self.language = src.get("language", "chialisp")
         self.cache_file = BUILD_DIR / f"{src['name']}_builds.json"
         self.cache = {"compiler": compiler_versions(self.language), "programs": {}}
@@ -751,30 +890,69 @@ class SourceBuilder:
         return self.hex_hashes[blob]
 
     @staticmethod
-    def builds(compiled, error, committed, hex_path):
+    def builds(compiled, error, committed, hex_path, modern=False):
         """The builds of a file: the compiled program, and the committed .hex when it is
-        another program (or when the file does not compile)"""
+        another program (or when the file does not compile). modern: a file in a modern dialect
+        (chialisp-23, or *standard-cl-2x* in a chialisp source), whose compile is not
+        reproducible (the optimizer of the dialect tries the functions in a random order: two
+        runs can give two programs): with a committed .hex, it is the only build, and
+        compiled_hash only shows the difference"""
         compiled_hash = str(Program.fromhex(compiled).get_tree_hash()) if compiled else None
         committed_hash = committed[0] if committed else None
         fields = {"compiled_hash": compiled_hash, "committed_hex_hash": committed_hash,
                   "hex_path": hex_path if committed else None, "error": error}
         out = []
-        if compiled:
+        if compiled and not (modern and committed):
             out.append({"hash": compiled_hash, "hex": compiled, **fields})
-        if committed and committed_hash != compiled_hash:
+        if committed and (modern or committed_hash != compiled_hash):
             out.append({"hash": committed_hash, "hex": committed[1], **fields})
         return out
 
-    def _write_tree(self, root: pathlib.Path, items):
-        """Write the files [(GitRepo, path, blob)] under root (another repo's under root/_<name>/)"""
-        dirs = []
-        for repo, p, blob in items:
-            base = root if repo is self.repo else root / f"_{repo.path.name}"
-            target = base / p
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(repo.blob(blob))
-            dirs.append(target.parent)
-        return list(dict.fromkeys(dirs))
+    def _items(self, items) -> list:
+        """The files [(GitRepo, path, blob)] of a job, as [(path under its folder, bytes)]
+        (another repo's under _<name>/)"""
+        return [(p if repo is self.repo else f"_{repo.path.name}/{p}", repo.blob(blob)) for repo, p, blob in items]
+
+    def _compile(self, kind: str, key: str, job, *args):
+        """Run a compile job now, or (collect) keep it for run_pending and return None"""
+        if self.collect:
+            self.pending.setdefault(key, (kind, job, args))
+            return None
+        out = job(*args)
+        self._store(kind, key, out)
+        return out
+
+    def _store(self, kind: str, key: str, out):
+        """Keep the result of a job in its cache: "programs" ({"hex"}, {"exports"} or
+        {"error"}) or "rue" (("hex", hex or None) or ("error", message))"""
+        if kind == "rue":
+            if out[0] == "error":
+                self.cache["programs"][key] = {"error": out[1]}
+            else:
+                self.rue_cache["programs"][key] = out[1]
+        else:
+            self.cache["programs"][key] = out
+        failed = out[0] == "error" if kind == "rue" else "error" in out
+        if failed:
+            self.failed += 1
+        else:
+            self.compiled_count += 1
+        self._dirty = True
+
+    def run_pending(self):
+        """Run the jobs gathered by the first pass in the pool, saving the caches as they come"""
+        if not self.pending:
+            return
+        start = time.time()
+        futures = {self.pool.submit(job, *args): (kind, key) for key, (kind, job, args) in self.pending.items()}
+        self.pending = {}
+        for done, future in enumerate(as_completed(futures), 1):
+            kind, key = futures[future]
+            self._store(kind, key, future.result())
+            if done % 200 == 0:
+                self.save()  # an interrupted run keeps what it compiled
+        self.save()
+        print(f"  {len(futures)} compiles in {time.time() - start:.0f} s")
 
     def build_chialisp(self, files, by_name, path, code_text=None, name=None):
         """A chialisp file (or, with code_text, a markdown code block named name): its builds"""
@@ -782,27 +960,19 @@ class SourceBuilder:
         if code_text is None and not MOD_RE.search(text):
             return []  # an include file (only constants and functions), not a puzzle
         ctx = self.context(files, by_name, path, text)
-        key = "|".join(["c", _hash(text), _hash([(str(r.path.name), p, b) for r, p, b in ctx])])
+        modern = bool(MODERN_DIALECT_RE.search(text))
+        # "cm": a modern dialect, its results of before 2026-11-25 (one process for every compile) not reused
+        key = "|".join(["cm" if modern else "c", _hash(text), _hash([(str(r.path.name), p, b) for r, p, b in ctx])])
         result = self.cache["programs"].get(key)
         if result is None:
-            with tempfile.TemporaryDirectory() as tmp_dir:
-                root = pathlib.Path(tmp_dir)
-                dirs = self._write_tree(root, ctx)
-                target = root / (path if code_text is None else f"{name}.clsp")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(text)
-                try:
-                    result = {"hex": bytes(load_clvm_from_file(target, dirs)).hex()}
-                    self.compiled_count += 1
-                except Exception as exc:
-                    result = {"error": str(exc).strip().splitlines()[-1][:300] if str(exc).strip() else repr(exc)}
-                    self.failed += 1
-            self.cache["programs"][key] = result
-            self._dirty = True
+            result = self._compile("programs", key, run_chialisp, self._items(ctx),
+                                   path if code_text is None else f"{name}.clsp", text)
+            if result is None:
+                return []  # gathered for run_pending
         if code_text is not None:
             return self.builds(result.get("hex"), result.get("error"), None, None)
         hex_path = committed_hex_of(self.src, files, path)
-        return self.builds(result.get("hex"), result.get("error"), self.committed(files, hex_path), hex_path)
+        return self.builds(result.get("hex"), result.get("error"), self.committed(files, hex_path), hex_path, modern)
 
     def hash_bins(self, files, by_name, texts, stack=frozenset()) -> dict:
         """{file name: 32 bytes} for each "<x>.hash.bin" embedded by these texts (EMBED_HASH_RE):
@@ -835,46 +1005,18 @@ class SourceBuilder:
         files being compiled for an embedded hash (hash_bins)"""
         text = self.repo.text(files[path])
         ctx = self.context(files, by_name, path, text)
-        generated = self.hash_bins(files, by_name, [text] + [r.text(b) for r, p, b in ctx], stack | {path})
+        texts = [text] + [r.text(b) for r, p, b in ctx]
+        generated = self.hash_bins(files, by_name, texts, stack | {path})
         key = "|".join(["c23", files[path], _hash([(str(r.path.name), p, b) for r, p, b in ctx])]
                        + ([_hash(sorted((n, v.hex()) for n, v in generated.items()))] if generated else []))
         result = self.cache["programs"].get(key)
         if result is None:
-            with tempfile.TemporaryDirectory() as tmp_dir:
-                root = pathlib.Path(tmp_dir)
-                dirs = self._write_tree(root, [(self.repo, path, files[path]), *ctx])
-                other = [str(d.relative_to(root)) for d in dirs if d != root]  # the folders of the included files
-                clsp = root / path
-                for name, data in generated.items():  # next to the file: "." of the search path when it is at the root
-                    (clsp.parent / name).write_bytes(data)
-                own = lambda: set(clsp.parent.glob(clsp.stem + ".hex")) | set(clsp.parent.glob(clsp.stem + "_*.hex"))
-                for old in own():
-                    old.unlink()
-                try:
-                    with tempfile.TemporaryDirectory() as out_dir:
-                        out = pathlib.Path(out_dir) / "out.hex"
-                        # in its own process: the compiler (Rust) crashes on some old versions
-                        run = subprocess.run([sys.executable, "-c", COMPILE_23, path, str(out), *other], cwd=root,
-                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=600)
-                        if run.returncode < 0:
-                            raise ValueError(f"the compiler crashed (signal {-run.returncode})")
-                        if run.returncode != 0:
-                            raise ValueError((run.stderr.strip().splitlines() or ["the compiler failed"])[-1])
-                        outputs = sorted(own()) or [out]
-                        exports = {}
-                        for o in outputs:
-                            hex_text = o.read_text().strip()
-                            prog = Program.fromhex(hex_text)
-                            if prog.atom is not None and len(prog.atom) == 32:
-                                continue
-                            exports["" if o.name == "out.hex" else o.name[:-4]] = hex_text
-                    result = {"exports": exports}
-                    self.compiled_count += 1
-                except Exception as exc:
-                    result = {"error": (str(exc).strip().splitlines() or [repr(exc)])[-1][:300]}
-                    self.failed += 1
-            self.cache["programs"][key] = result
-            self._dirty = True
+            if self.collect and any(EMBED_HASH_RE.search(t) for t in texts):
+                return {}  # its hash files need other compiles: compiled in the second pass
+            result = self._compile("programs", key, run_chialisp23,
+                                   self._items([(self.repo, path, files[path]), *ctx]), path, generated)
+            if result is None:
+                return {}  # gathered for run_pending
         folder = path.rsplit("/", 1)[0] if "/" in path else ""
         stem = path.rsplit("/", 1)[-1][:-len(".clsp")]
         parts = dict(result.get("exports", {}))
@@ -891,7 +1033,7 @@ class SourceBuilder:
             committed = self.committed(files, hex_path)
             if committed and len(bytes.fromhex(committed[1])) == 33 and committed[1].startswith("a0"):
                 committed = None  # an <export>_hash.hex
-            builds = self.builds(compiled, result.get("error"), committed, hex_path)
+            builds = self.builds(compiled, result.get("error"), committed, hex_path, modern=True)
             if builds:
                 out[name] = builds
         return out
@@ -924,23 +1066,20 @@ class SourceBuilder:
                 if program is None:
                     error = f"rue-cli {version} not available"
                 else:
-                    try:
-                        if project is None:
-                            prog = compile_rue(program, path.rsplit("/", 1)[-1], self.repo.blob(files[path]))
-                        else:
-                            prog = compile_rue(program, path[len(root) + 1:] if root else path, None,
-                                               {rel: self.repo.blob(b) for rel, b in project.items()})
-                        compiled = None if prog is None else bytes(prog).hex()
-                        self.rue_cache["programs"][key] = compiled
-                        self.compiled_count += 1
-                        if prog is None and committed is None:
-                            self._dirty = True
-                            return []
-                    except ValueError as exc:
-                        error = str(exc)[:300]
-                        self.cache["programs"][key] = {"error": error}
-                        self.failed += 1
-                    self._dirty = True
+                    if project is None:
+                        args = (program, path.rsplit("/", 1)[-1], self.repo.blob(files[path]), None)
+                    else:
+                        args = (program, path[len(root) + 1:] if root else path, None,
+                                {rel: self.repo.blob(b) for rel, b in project.items()})
+                    out = self._compile("rue", key, run_rue, *args)
+                    if out is None:
+                        return []  # gathered for run_pending
+                    if out[0] == "error":
+                        error = out[1]
+                    else:
+                        compiled = out[1]
+                        if compiled is None and committed is None:
+                            return []  # a library
         else:
             error = "the commit pins no rue-cli version"
         if compiled is None and committed is None:
@@ -948,13 +1087,13 @@ class SourceBuilder:
         return self.builds(compiled, error, committed, hex_path)
 
 
-def source_history(src: dict) -> dict:
+def source_history(src: dict, pool=None) -> dict:
     """Every build of a source in the whole history of its repo:
     {"refs", "key", "lineages": [{"name", "newest_path", "part", "paths", "last_index",
     "builds": [{"hash", "path", "first_index", "commit", "date", "last_index", "compiled_hash",
     "committed_hex_hash", "hex_path"}]}], "programs": {hash: hex}, "texts": {hash: source},
     "stats"}. Stored in build/<source>.json (git-ignored) and reused while the repo's refs, the
-    source and HISTORY_VERSION do not change"""
+    source and HISTORY_VERSION do not change. pool: the compiles run there (SourceBuilder)"""
     repo = clone_of(src.get("repo", src["name"]), src["url"])
     language = src.get("language", "chialisp")
     refs = _hash(repo.run("for-each-ref", "--format=%(objectname) %(refname)"))
@@ -967,7 +1106,7 @@ def source_history(src: dict) -> dict:
             print(f"  nothing changed since the last run: {len(stored['lineages'])} files reused")
             return stored
 
-    builder = SourceBuilder(src, repo)
+    builder = SourceBuilder(src, repo, pool)
     markdown = src.get("markdown_puzzles")
     subdirs = source_subdirs(src)
     if markdown:
@@ -1028,47 +1167,62 @@ def source_history(src: dict) -> dict:
     path_last = {}   # (path, part) -> the last commit index that has a build of it
     texts = {}       # hash -> blob of its source (path, blob, repo) at its first build
     programs = {}
+    def build_state(files):
+        """{(path, part): [build]} of the wanted files of a commit"""
+        by_name = {}
+        for p in files:
+            if p.endswith(INCLUDE_SUFFIXES):
+                by_name.setdefault(p.rsplit("/", 1)[-1], []).append(p)
+        result = {}
+        if markdown:
+            for m in markdown:
+                if m["file"] not in files:
+                    continue
+                try:
+                    code = markdown_code_block(repo.text(files[m["file"]]), m["section"], m["file"])
+                except ValueError:
+                    continue
+                builds = builder.build_chialisp(files, by_name, m["file"], code, m["name"])
+                for b in builds:
+                    b["text"] = code
+                if builds:
+                    result[(m["file"], m["section"])] = builds
+        else:
+            for p in files:
+                if not unit(p):
+                    continue
+                if language == "chialisp":
+                    builds = builder.build_chialisp(files, by_name, p)
+                    if builds:
+                        result[(p, None)] = builds
+                elif language == "rue":
+                    builds = builder.build_rue(files, p)
+                    if builds:
+                        result[(p, None)] = builds
+                else:
+                    for part, builds in builder.build_chialisp23(files, by_name, p).items():
+                        result[(p, part)] = builds
+                for builds in [result.get((p, None))] + [v for (q, _), v in result.items() if q == p]:
+                    for b in builds or []:
+                        b.setdefault("text_blob", files[p])
+        return result
+
+    if pool is not None:  # the first pass: the compiles not in the caches, run in the pool
+        builder.collect = True
+        seen = set()
+        for sha, day in commits:
+            files = {p: b for p, b in repo.files(sha).items() if wanted(p)}
+            state = tuple(sorted(files.items()))
+            if state not in seen:
+                seen.add(state)
+                build_state(files)
+        builder.collect = False
+        builder.run_pending()
     for index, (sha, day) in enumerate(commits):
         files = {p: b for p, b in repo.files(sha).items() if wanted(p)}
         state = tuple(sorted(files.items()))
         if state not in states:
-            by_name = {}
-            for p in files:
-                if p.endswith(INCLUDE_SUFFIXES):
-                    by_name.setdefault(p.rsplit("/", 1)[-1], []).append(p)
-            result = {}
-            if markdown:
-                for m in markdown:
-                    if m["file"] not in files:
-                        continue
-                    try:
-                        code = markdown_code_block(repo.text(files[m["file"]]), m["section"], m["file"])
-                    except ValueError:
-                        continue
-                    builds = builder.build_chialisp(files, by_name, m["file"], code, m["name"])
-                    for b in builds:
-                        b["text"] = code
-                    if builds:
-                        result[(m["file"], m["section"])] = builds
-            else:
-                for p in files:
-                    if not unit(p):
-                        continue
-                    if language == "chialisp":
-                        builds = builder.build_chialisp(files, by_name, p)
-                        if builds:
-                            result[(p, None)] = builds
-                    elif language == "rue":
-                        builds = builder.build_rue(files, p)
-                        if builds:
-                            result[(p, None)] = builds
-                    else:
-                        for part, builds in builder.build_chialisp23(files, by_name, p).items():
-                            result[(p, part)] = builds
-                    for builds in [result.get((p, None))] + [v for (q, _), v in result.items() if q == p]:
-                        for b in builds or []:
-                            b.setdefault("text_blob", files[p])
-            states[state] = result
+            states[state] = build_state(files)
             builder.save()  # an interrupted run keeps what it compiled
         for (path, part), builds in states[state].items():
             path_first.setdefault((path, part), index)
@@ -1212,7 +1366,11 @@ def assemble_catalog(results: list, hardcoded: dict, old: dict, sources: list = 
                            "current": build["last_index"] == lineage["last_index"]}}
         if not src.get("hashes_only"):
             prog = Program.fromhex(res["programs"][puzzle_hash])
-            entry.update({"bytecode": prog.to_json_dict(), "bytecode_disassembled": bu_disassemble(prog),
+            bytecode = prog.to_json_dict()
+            # the text of the last run when the program is the same (disassembling is the slow part)
+            previous = old.get(puzzle_hash, {})
+            text = previous.get("bytecode_disassembled") if previous.get("bytecode") == bytecode else None
+            entry.update({"bytecode": bytecode, "bytecode_disassembled": text if text is not None else bu_disassemble(prog),
                           "clvm": res["texts"].get(puzzle_hash)})
         entry["sources"] = [source_item(p[1], p[3], p[4]) for p in sorted(found, key=lambda p: (p[0], p[4]["date"]))]
         catalog[puzzle_hash] = entry
@@ -1314,17 +1472,141 @@ def hand_fields_report(catalog: dict, lineages: list, hand: dict) -> list:
         (f"hand entries no person has checked yet (of {len(hand)})", not_checked)) if lines]
 
 
-# Main
-if __name__ == "__main__":
+# --- the steps of a run ------------------------------------------------------------------------
+
+class _ThreadOutput:
+    """sys.stdout and sys.stderr while sources are built side by side: what a thread prints
+    goes to its buffer when it has one (shown when its sources are done), else to the terminal"""
+    local = threading.local()
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, text):
+        buffer = getattr(self.local, "buffer", None)
+        return buffer.append(text) if buffer is not None else self.stream.write(text)
+
+    def flush(self):
+        self.stream.flush()
+
+
+def build_sources(sources: list, jobs: int) -> dict:
+    """Fetch and build the sources (source_history): {name: result}. jobs > 1: the sources of
+    different repos are built side by side (a thread per repo: the sources of one repo share its
+    clone and run one after the other) and every compile is a job of one pool of jobs threads;
+    each repo's output is printed when its sources are done"""
+    def build(group, pool):
+        out = {}
+        for src in group:
+            print(f"\n=== {src['name']} ===")
+            start = time.time()
+            out[src["name"]] = source_history(src, pool)
+            print(f"  {time.time() - start:.0f} s")
+        return out
+
+    if jobs <= 1:
+        return build(sources, None)
+    groups = {}
+    for src in sources:
+        groups.setdefault(src.get("repo", src["name"]), []).append(src)
+    results = {}
+    stdout, stderr = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = _ThreadOutput(stdout), _ThreadOutput(stderr)
+
+    def build_group(group, pool):
+        _ThreadOutput.local.buffer = []
+        try:
+            return build(group, pool), _ThreadOutput.local.buffer
+        except Exception:
+            import traceback
+            _ThreadOutput.local.buffer.append(traceback.format_exc())
+            return None, _ThreadOutput.local.buffer
+        finally:
+            _ThreadOutput.local.buffer = None
+
+    failed = []
+    try:
+        with ThreadPoolExecutor(jobs) as pool, ThreadPoolExecutor(min(jobs, len(groups))) as group_pool:
+            futures = {group_pool.submit(build_group, group, pool): name for name, group in groups.items()}
+            for future in as_completed(futures):
+                out, printed = future.result()
+                stdout.write("".join(printed))
+                stdout.flush()
+                if out is None:
+                    failed.append(futures[future])
+                else:
+                    results.update(out)
+    finally:
+        sys.stdout, sys.stderr = stdout, stderr
+    if failed:
+        raise SystemExit(f"the build of {', '.join(failed)} failed (see above)")
+    return results
+
+
+def stored_results(sources: list) -> dict:
+    """{name: result} of the sources from build/<source>.json, without fetching or compiling;
+    exits when one is missing or was built by another version of its source or of the engine"""
+    results, missing = {}, []
+    for src in sources:
+        result_file = BUILD_DIR / f"{src['name']}.json"
+        key = _hash([src, HISTORY_VERSION, compiler_versions(src.get("language", "chialisp"))])
+        stored = None
+        if result_file.exists():
+            with open(result_file) as f:
+                stored = json.load(f)
+        if stored is None or stored.get("key") != key:
+            missing.append(src["name"])
+        else:
+            results[src["name"]] = stored
+    if missing:
+        raise SystemExit(f"no builds of the current version of {', '.join(missing)}: "
+                         f"run python PUZZLECATALOGiller.py build --source {' '.join(missing)}")
+    return results
+
+
+def write_assembled(results: dict):
+    """The catalog from the builds of every source (results, by name): assembled, reported, written"""
+    start = time.time()
     old_catalog = read_catalog()
-    results = []
-    for src in SOURCES:
-        print(f"\n=== {src['name']} ===")
-        results.append(source_history(src))
     print("\n=== hardcoded ===")
     hardcoded = build_hardcoded_puzzles()
-    catalog, report = assemble_catalog(results, hardcoded, old_catalog)
-    print_report(results, catalog, report)
+    ordered = [results[src["name"]] for src in SOURCES]
+    catalog, report = assemble_catalog(ordered, hardcoded, old_catalog)
+    print_report(ordered, catalog, report)
     written = write_catalog(catalog)
     print(f"\ncatalog: {len(old_catalog)} -> {len(catalog)} puzzles"
-          + (f", files written: {', '.join(written)}" if written else ", no file changed"))
+          + (f", files written: {', '.join(written)}" if written else ", no file changed")
+          + f" ({time.time() - start:.0f} s)")
+
+
+# Main
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Build the puzzle catalog (catalog/puzzles/) from the sources "
+                                     "of puzzle_sources.json. Without a step: build, then assemble.")
+    parser.add_argument("step", nargs="?", choices=("build", "assemble"),
+                        help="build: fetch and build the sources into build/ (no catalog); "
+                             "assemble: the catalog from build/, nothing fetched or compiled")
+    parser.add_argument("--source", nargs="+", metavar="NAME",
+                        help="build only these sources (with build, or without a step)")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1,
+                        help="compiles and repos at the same time (default: the number of CPUs; 1: one after the other)")
+    args = parser.parse_args()
+    names = {src["name"] for src in SOURCES}
+    if args.source and args.step == "assemble":
+        parser.error("--source is for build: assemble always uses every source")
+    unknown = [n for n in args.source or [] if n not in names]
+    if unknown:
+        parser.error(f"unknown source: {', '.join(unknown)}")
+    chosen = [src for src in SOURCES if not args.source or src["name"] in args.source]
+    run_start = time.time()
+    if args.step != "assemble":
+        built = build_sources(chosen, args.jobs)
+        print(f"\nbuilt {len(built)} sources in {time.time() - run_start:.0f} s")
+    if args.step != "build":
+        built = built if args.step is None else {}
+        results = stored_results([src for src in SOURCES if src["name"] not in built])
+        results.update(built)
+        write_assembled(results)
+    print(f"\ndone in {time.time() - run_start:.0f} s")

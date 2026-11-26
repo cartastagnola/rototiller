@@ -1,0 +1,83 @@
+{
+    "09bbd6fa7e24da0a65b4ac03376eac93347f1a5055e28ae1c462945a67a66724": {
+        "file_name": "eip712_check.rue",
+        "name": "--greenwood-puzzles-eip712_check",
+        "puzzle_hash": "09bbd6fa7e24da0a65b4ac03376eac93347f1a5055e28ae1c462945a67a66724",
+        "build": {
+            "date": "2026-09-10",
+            "commit": "4bb435948c6aca6a90b02d9d764a866382a6e4e4",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff8413d61f00ff02ffff3effff01821901ff05ffff3eff0bff2fff178080ff5f80",
+        "bytecode_disassembled": "(0x13d61f00 2 (62 (q . 6401) 5 (62 11 47 23)) 95)",
+        "clvm": "// eip712_check.rue -- the body of Greenwood's Ethereum-wallet MIPS member.\n//\n// Chia ships SECP256K1_MEMBER, which verifies an ECDSA signature over\n// sha256(delegated_puzzle_hash, coin_id). No browser wallet will produce that:\n// eth_sign (raw-digest signing) is disabled in MetaMask and everything that\n// followed it. So the digest has to be one a wallet will actually sign, and\n// this program rebuilds EIP-712's inside the puzzle:\n//\n//     digest     = keccak256(0x1901 ++ DOMAIN_SEPARATOR ++ structHash)\n//     structHash = keccak256(TYPE_HASH ++ coinId ++ delegatedPuzzleHash)\n//     TYPE_HASH  = keccak256(\"ChiaSpend(bytes32 coinId,bytes32 delegatedPuzzleHash)\")\n//\n// DOMAIN_SEPARATOR is curried, not computed, because it is constant per\n// deployment. It binds chainId and a verifying address, so a signature made\n// for testnet11 cannot be replayed on mainnet or the other way -- pin it\n// deliberately.\n//\n// This is the *inner* program only, and it is not a puzzle on its own. Under\n// today's consensus keccak256 is an unknown operator outside a `softfork`\n// guard, and unknown operators evaluate to nil rather than failing; so this\n// body runs inside `(softfork COST 1 ...)`, which build.py assembles around it\n// as the actual member (see compiled/eth_member.hex). It returns nil on\n// success and raises otherwise, which is the only contract a softfork guard\n// can enforce. The outer puzzle emits ASSERT_MY_COIN_ID itself.\n//\n// What the signature commits to is the delegated puzzle hash, which is the\n// whole output set of the spend. A relayer may therefore attach the XCH fee\n// coin and push the bundle for a user who holds no XCH, and cannot alter a\n// single condition the user signed.\n\nfn main(\n    PUBKEY: K1PublicKey,\n    DOMAIN_SEPARATOR: Bytes32,\n    TYPE_HASH: Bytes32,\n    delegated_puzzle_hash: Bytes32,\n    coin_id: Bytes32,\n    signature: K1Signature,\n) -> nil {\n    let struct_hash = keccak256(TYPE_HASH + coin_id + delegated_puzzle_hash);\n    let digest = keccak256(0x1901 + DOMAIN_SEPARATOR + struct_hash);\n    secp256k1_verify(PUBKEY, digest, signature)\n}\n",
+        "sources": [
+            {
+                "name": "--greenwood-puzzles-eip712_check",
+                "source": "greenwood",
+                "repo": "https://github.com/awizardxch/greenwood-puzzles.git",
+                "commit": "4bb435948c6aca6a90b02d9d764a866382a6e4e4",
+                "path": "chia/puzzles/eip712_check.rue",
+                "language": "rue",
+                "committed_hex_hash": "09bbd6fa7e24da0a65b4ac03376eac93347f1a5055e28ae1c462945a67a66724",
+                "compiled": "chia/compiled/eip712_check.rue.hex"
+            }
+        ]
+    },
+    "62e88fa4bcb3720ddc42d263e109a328dfc2f86875100bc29ee6d7eabe7aa68e": {
+        "file_name": "hashlock_rotate.rue",
+        "name": "--greenwood-puzzles-hashlock_rotate",
+        "puzzle_hash": "62e88fa4bcb3720ddc42d263e109a328dfc2f86875100bc29ee6d7eabe7aa68e",
+        "build": {
+            "date": "2026-09-10",
+            "commit": "4bb435948c6aca6a90b02d9d764a866382a6e4e4",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ffff09ffff0bff2f80ff0280ffff01ff02ffff03ffff09ff17ff0580ffff01ff04ffff04ffff0154ffff04ff0bff808080ff8080ffff01ff088080ff0180ffff01ff088080ff0180",
+        "bytecode_disassembled": "(a (i (= (sha256 47) 2) (q 2 (i (= 23 5) (q 4 (c (q . 84) (c 11 ())) ()) (q 8)) 1) (q 8)) 1)",
+        "clvm": "// hashlock_rotate.rue -- the hand-over seat of a Lockbox that is for sale.\n//\n// While a sale is pending the Lockbox's custody is a 1-of-2: this seat and the\n// seller's own key, time-locked past this seat's window. This seat needs no\n// signature. It spends when given the buyer's secret, and it can do exactly\n// one thing: run the delegated puzzle whose hash was fixed when the seat was\n// installed -- the rotation of custody to the buyer's key. Nothing else, to\n// nobody else, and only within the window.\n//\n// The same secret settles the sale on the EVM side, where its hash was posted\n// with the bid. Revealing it anywhere makes both halves executable by anyone;\n// that is what makes the hand-over atomic without either chain seeing the\n// other. The EVM deadline sits inside this window, so a settlement always\n// leaves time to finish here.\n\nfn main(\n    // Curried at install.\n    SECRET_HASH: Bytes32,\n    TARGET_DELEGATED_PUZZLE_HASH: Bytes32,\n    WINDOW_SECONDS: Int,\n    // Solution. The MIPS feeder prepends the delegated puzzle hash.\n    delegated_puzzle_hash: Bytes32,\n    secret: Bytes,\n) -> List<Condition> {\n    assert sha256(secret) == SECRET_HASH;\n    assert delegated_puzzle_hash == TARGET_DELEGATED_PUZZLE_HASH;\n    [\n        AssertBeforeSecondsRelative { seconds: WINDOW_SECONDS },\n    ]\n}\n",
+        "sources": [
+            {
+                "name": "--greenwood-puzzles-hashlock_rotate",
+                "source": "greenwood",
+                "repo": "https://github.com/awizardxch/greenwood-puzzles.git",
+                "commit": "4bb435948c6aca6a90b02d9d764a866382a6e4e4",
+                "path": "chia/puzzles/hashlock_rotate.rue",
+                "language": "rue",
+                "committed_hex_hash": "62e88fa4bcb3720ddc42d263e109a328dfc2f86875100bc29ee6d7eabe7aa68e",
+                "compiled": "chia/compiled/hashlock_rotate.rue.hex"
+            }
+        ]
+    },
+    "1715047df39f655a569784806c42db976f1c60bf871b3f3c963f6a5612333e3c": {
+        "file_name": "timed_rotate.rue",
+        "name": "--greenwood-puzzles-timed_rotate",
+        "puzzle_hash": "1715047df39f655a569784806c42db976f1c60bf871b3f3c963f6a5612333e3c",
+        "build": {
+            "date": "2026-09-10",
+            "commit": "4bb435948c6aca6a90b02d9d764a866382a6e4e4",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ffff09ff0bff0580ffff01ff04ffff04ffff0150ffff04ff02ff808080ff8080ffff01ff088080ff0180",
+        "bytecode_disassembled": "(a (i (= 11 5) (q 4 (c (q . 80) (c 2 ())) ()) (q 8)) 1)",
+        "clvm": "// timed_rotate.rue -- the seller's way back out of a sale that never closed.\n//\n// The other seat of a pending Lockbox (see hashlock_rotate.rue). It needs no\n// signature and no secret. After the window has passed it can do exactly one\n// thing: run the delegated puzzle fixed when it was installed -- the rotation\n// of custody back to the seller's own key. Anyone may trigger it; all it can\n// ever do is restore the seller.\n//\n// Because the hash-lock seat is valid only *before* the window ends and this\n// seat only *after*, the pending custody has exactly one live path at any\n// moment, and the box cannot be drained in either.\n\nfn main(\n    WINDOW_SECONDS: Int,\n    TARGET_DELEGATED_PUZZLE_HASH: Bytes32,\n    delegated_puzzle_hash: Bytes32,\n) -> List<Condition> {\n    assert delegated_puzzle_hash == TARGET_DELEGATED_PUZZLE_HASH;\n    [\n        AssertSecondsRelative { seconds: WINDOW_SECONDS },\n    ]\n}\n",
+        "sources": [
+            {
+                "name": "--greenwood-puzzles-timed_rotate",
+                "source": "greenwood",
+                "repo": "https://github.com/awizardxch/greenwood-puzzles.git",
+                "commit": "4bb435948c6aca6a90b02d9d764a866382a6e4e4",
+                "path": "chia/puzzles/timed_rotate.rue",
+                "language": "rue",
+                "committed_hex_hash": "1715047df39f655a569784806c42db976f1c60bf871b3f3c963f6a5612333e3c",
+                "compiled": "chia/compiled/timed_rotate.rue.hex"
+            }
+        ]
+    }
+}

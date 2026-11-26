@@ -1,0 +1,29 @@
+{
+    "2aec37fdad08df383ca80fea1a4e5e814bda7a6ea881161eea9914c38724e5f1": {
+        "file_name": "indexed_with_signature.clsp",
+        "name": "--wallet_lib-tails-indexed_with_signature",
+        "puzzle_hash": "2aec37fdad08df383ca80fea1a4e5e814bda7a6ea881161eea9914c38724e5f1",
+        "build": {
+            "date": "2022-11-10",
+            "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff02ffff04ff05ffff04ff81bfff80808080ff8080ffff04ffff0132ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 2 (c 5 (c -65 ()))) ()) (c (q . 50) 1))",
+        "clvm": "; This is a \"limitations_program\" for use with cat.clvm.\n(mod (\n      PUBKEY\n      INDEX\n      Truths\n      parent_is_cat\n      lineage_proof\n      delta\n      inner_conditions\n      _\n    )\n\n    (include condition_codes.clib)\n\n    (list (list AGG_SIG_ME PUBKEY delta)) ; Careful with a delta of zero, the bytecode is 80 not 00\n)",
+        "sources": [
+            {
+                "name": "--wallet_lib-tails-indexed_with_signature",
+                "source": "wallet_lib",
+                "repo": "https://github.com/Chia-Network/node-chia-wallet-lib.git",
+                "commit": "d1e7e23692b348e9924e32ca8898ed9b7cd93a99",
+                "path": "puzzles/tails/indexed_with_signature.clsp",
+                "language": "chialisp",
+                "committed_hex_hash": "2aec37fdad08df383ca80fea1a4e5e814bda7a6ea881161eea9914c38724e5f1",
+                "compiled": "puzzles/tails/indexed_with_signature.clvm.hex"
+            }
+        ]
+    }
+}

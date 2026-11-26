@@ -4635,6 +4635,34 @@
             }
         ]
     },
+    "7d44a0b6c6168287239ad5b63d20bc1d863e49418af6820e6bde97edd6243548": {
+        "file_name": "test_fixture_eip712_member.clsp",
+        "name": "--solslot-solslot_puzzles-test_fixture_eip712_member",
+        "puzzle_hash": "7d44a0b6c6168287239ad5b63d20bc1d863e49418af6820e6bde97edd6243548",
+        "build": {
+            "date": "2026-05-03",
+            "commit": "5d89f4a7cf70fc72d2c37cbc3dc89bf3e7f04f4b",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff22ffff20ffff8413d61f00ff17ff81bfff82017f8080ffff20ffff24ffff01820ab9ffff0101ffff01ff02ffff03ffff09ffff3eff02ffff3eff05ff0bff178080ff2f80ff80ffff01ff088080ff0180ffff04ff05ffff04ff0bffff04ff5fffff04ff2fffff04ff81bfff808080808080808080ffff01ff04ffff04ff02ffff04ff5fff808080ff8080ffff01ff088080ff0180ffff04ffff0149ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (all (not (0x13d61f00 23 -65 383)) (not (softfork (q . 2745) (q . 1) (q 2 (i (= (62 2 (62 5 11 23)) 47) () (q 8)) 1) (c 5 (c 11 (c 95 (c 47 (c -65 ())))))))) (q 4 (c 2 (c 95 ())) ()) (q 8)) 1) (c (q . 73) 1))",
+        "clvm": "; eip712_member.clsp -- MIPS01 member puzzle for EIP-712-controlled keys.\n;\n; Approves a delegated puzzle when the curried Ethereum-style key has signed\n; the EIP-712 digest of the canonical CHIP-0037 schema:\n;\n;     ChiaCoinSpend(bytes32 coin_id, bytes32 delegated_puzzle_hash)\n;\n; The signed digest is reconstructed inside softfork extension 1 (which\n; activates the keccak256 operator from CHIP-0036). Both the EIP-712\n; reconstruction and the secp256k1_verify call return () on success and raise\n; on failure, so the (all (not ...) (not ...)) gate collapses two successes\n; into a truthy value and any failure aborts the spend before the if runs.\n;\n; CHIP-0037 (EIP-712 wallet support):\n;   https://github.com/Chia-Network/chips/blob/main/CHIPs/chip-0037.md\n; CHIP-0043 (Managed Inner Puzzle Spec / MIPS01):\n;   https://github.com/Chia-Network/chips/blob/main/CHIPs/chip-0043.md\n\n(mod (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH PUBKEY    ; curried by Eip712Member\n      Delegated_Puzzle_Hash                            ; truth from M-of-N parent\n      my_id signed_hash signature)                     ; member-specific solution\n\n  ; ASSERT_MY_COIN_ID is condition opcode 73 (per chialisp/condition_codes.clib).\n  ; Inlined to avoid needing a clib include search path at compile time.\n  (defconstant ASSERT_MY_COIN_ID 73)\n\n  (if (all\n        (not (secp256k1_verify PUBKEY signed_hash signature))\n        (not (softfork\n                (q . 2745)  ; pinned softfork cost (matches CHIP-0037 fixture)\n                (q . 1)     ; softfork extension 1 (CHIP-0036 keccak256)\n                (mod\n                  (PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id\n                   delegated_puzzle_hash signed_hash)\n                  (if (= (keccak256 PREFIX_AND_DOMAIN_SEPARATOR\n                                    (keccak256 TYPE_HASH my_id delegated_puzzle_hash))\n                         signed_hash)\n                      ()\n                      (x)))\n                (list PREFIX_AND_DOMAIN_SEPARATOR TYPE_HASH my_id\n                      Delegated_Puzzle_Hash signed_hash))))\n      (list (list ASSERT_MY_COIN_ID my_id))\n      (x)))\n",
+        "sources": [
+            {
+                "name": "--solslot-solslot_puzzles-test_fixture_eip712_member",
+                "source": "solslot",
+                "repo": "https://github.com/MattHintz/solslot-protocol.git",
+                "commit": "5d89f4a7cf70fc72d2c37cbc3dc89bf3e7f04f4b",
+                "path": "populis_puzzles/test_fixture_eip712_member.clsp",
+                "language": "chialisp",
+                "compiled_hash": "7d44a0b6c6168287239ad5b63d20bc1d863e49418af6820e6bde97edd6243548",
+                "committed_hex_hash": "7d44a0b6c6168287239ad5b63d20bc1d863e49418af6820e6bde97edd6243548",
+                "compiled": "populis_puzzles/test_fixture_eip712_member.clsp.hex"
+            }
+        ]
+    },
     "a4e89eb26ab54e071ece89cc43084d1b5c2725730c4692e436ed5fa5aed39206": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",

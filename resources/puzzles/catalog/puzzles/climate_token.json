@@ -1,0 +1,142 @@
+{
+    "fefba8b35200d4def4e41aebb4640c4780351a3ce07ea40874c9cbb5a882448a": {
+        "file_name": "delegated_tail_with_index.clsp",
+        "name": "--climate_token-delegated_tail_with_index",
+        "puzzle_hash": "fefba8b35200d4def4e41aebb4640c4780351a3ce07ea40874c9cbb5a882448a",
+        "build": {
+            "date": "2022-10-18",
+            "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff04ffff04ff05ffff04ffff02ff06ffff04ff02ffff04ffff04ff0bffff04ff8204ffff808080ff80808080ff80808080ffff02ff8204ffffff04ff17ffff04ff2fffff04ff5fffff04ff81bfffff04ff82017fff820aff80808080808080ffff04ffff01ff31ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 4 (c 5 (c (a 6 (c 2 (c (c 11 (c 1279 ())) ()))) ()))) (a 1279 (c 23 (c 47 (c 95 (c -65 (c 383 2815))))))) (c (q 49 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod\n  (\n    PUBLIC_KEY\n    INDEX\n    cat_truths\n    parent_is_cat\n    lineage_proof\n    delta\n    inner_conditions\n    (\n      delegated_puzzle\n      delegated_solution\n    )\n  )\n\n  (include condition_codes.clib)\n  (include sha256tree.clib)\n  (include utility_macros.clib)\n\n  (c\n    (list AGG_SIG_UNSAFE PUBLIC_KEY (sha256tree (list INDEX delegated_puzzle)))\n    (a\n      delegated_puzzle\n      (cat\n        cat_truths\n        parent_is_cat\n        lineage_proof\n        delta\n        inner_conditions\n        delegated_solution\n      )\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--climate_token-delegated_tail_with_index",
+                "source": "climate_token",
+                "repo": "https://github.com/Chia-Network/climate-token-driver.git",
+                "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+                "path": "app/core/chialisp/delegated_tail_with_index.clsp",
+                "language": "chialisp",
+                "compiled_hash": "fefba8b35200d4def4e41aebb4640c4780351a3ce07ea40874c9cbb5a882448a",
+                "committed_hex_hash": "fefba8b35200d4def4e41aebb4640c4780351a3ce07ea40874c9cbb5a882448a",
+                "compiled": "app/core/chialisp/delegated_tail_with_index.clsp.hex"
+            }
+        ]
+    },
+    "d2afe85dbab7d1504be2d0731e45b02bccd6e1caefc5724d390db4842f502542": {
+        "file_name": "gateway_with_conditions.clsp",
+        "name": "--climate_token-gateway_with_conditions",
+        "puzzle_hash": "d2afe85dbab7d1504be2d0731e45b02bccd6e1caefc5724d390db4842f502542",
+        "build": {
+            "date": "2022-10-18",
+            "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ff04ffff04ffff02ff06ffff04ff02ffff04ff05ff80808080ff808080ff0580ffff04ffff01ff3cff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff06ffff04ff02ffff04ff09ff80808080ffff02ff06ffff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c 4 (c (a 6 (c 2 (c 5 ()))) ())) 5) (c (q 60 2 (i (l 5) (q 11 (q . 2) (a 6 (c 2 (c 9 ()))) (a 6 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": "(mod\n  (conditions)\n\n  (include condition_codes.clib)\n  (include sha256tree.clib)\n\n  (c\n    (list CREATE_COIN_ANNOUNCEMENT (sha256tree conditions))\n    conditions\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--climate_token-gateway_with_conditions",
+                "source": "climate_token",
+                "repo": "https://github.com/Chia-Network/climate-token-driver.git",
+                "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+                "path": "app/core/chialisp/gateway_with_conditions.clsp",
+                "language": "chialisp",
+                "compiled_hash": "d2afe85dbab7d1504be2d0731e45b02bccd6e1caefc5724d390db4842f502542",
+                "committed_hex_hash": "d2afe85dbab7d1504be2d0731e45b02bccd6e1caefc5724d390db4842f502542",
+                "compiled": "app/core/chialisp/gateway_with_conditions.clsp.hex"
+            }
+        ]
+    },
+    "efb380900d27a7e6413a1a1f148a48736d030048de9c63dea8b972f1ae09984a": {
+        "file_name": "melt_all_by_anyone.clsp",
+        "name": "--climate_token-melt_all_by_anyone",
+        "puzzle_hash": "efb380900d27a7e6413a1a1f148a48736d030048de9c63dea8b972f1ae09984a",
+        "build": {
+            "date": "2022-10-18",
+            "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff03ff0bffff01ff02ffff03ffff09ff80ffff10ff2fff81bd8080ffff01ff02ffff03ffff09ff11ff0280ff80ffff01ff088080ff0180ffff01ff088080ff0180ffff01ff088080ff0180",
+        "bytecode_disassembled": "(a (i 11 (q 2 (i (= () (+ 47 -67)) (q 2 (i (= 17 2) () (q 8)) 1) (q 8)) 1) (q 8)) 1)",
+        "clvm": "(mod\n  ;; Permission-less retirement TAIL\n\n  ; At spend time, provide a key_value_list that would be announced in the gateway:\n  ;\n  ; key_value_list:\n  ;   - (\"bp\" . beneficiary_puzzle_hash) for beneficiary key\n  ;   - (\"bn\" . beneficiary_name) for beneficiary name\n\n  (\n    GATEWAY_PUZZLE_HASH\n    cat_truths\n    parent_is_cat\n    lineage_proof\n    delta\n    inner_conditions\n    key_value_list\n  )\n\n  (include cat_truths.clib)\n  (include utility_macros.clib)\n\n  (assert\n    parent_is_cat\n    (= 0 (+ delta (my_amount_cat_truth cat_truths)))\n    (= (my_inner_puzzle_hash_cat_truth cat_truths) GATEWAY_PUZZLE_HASH)\n    ()\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--climate_token-melt_all_by_anyone",
+                "source": "climate_token",
+                "repo": "https://github.com/Chia-Network/climate-token-driver.git",
+                "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+                "path": "app/core/chialisp/melt_all_by_anyone.clsp",
+                "language": "chialisp",
+                "compiled_hash": "efb380900d27a7e6413a1a1f148a48736d030048de9c63dea8b972f1ae09984a",
+                "committed_hex_hash": "efb380900d27a7e6413a1a1f148a48736d030048de9c63dea8b972f1ae09984a",
+                "compiled": "app/core/chialisp/melt_all_by_anyone.clsp.hex"
+            }
+        ]
+    },
+    "b129b4273bdb675875ec5bfd15ed52f649e446ded11549b45a2fd822ddfe6378": {
+        "file_name": "melt_all_with_signature.clsp",
+        "name": "--climate_token-melt_all_with_signature",
+        "puzzle_hash": "b129b4273bdb675875ec5bfd15ed52f649e446ded11549b45a2fd822ddfe6378",
+        "build": {
+            "date": "2022-10-18",
+            "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff09ff80ffff10ff81bfff8202f78080ffff01ff02ffff03ffff09ff47ff0b80ffff01ff04ffff04ff02ffff04ff05ffff01ff2d808080ff8080ffff01ff088080ff0180ffff01ff088080ff0180ffff01ff088080ff0180ffff04ffff0132ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 47 (q 2 (i (= () (+ -65 759)) (q 2 (i (= 71 11) (q 4 (c 2 (c 5 (q 45))) ()) (q 8)) 1) (q 8)) 1) (q 8)) 1) (c (q . 50) 1))",
+        "clvm": "(mod\n  (\n    MELT_PUBLIC_KEY\n    GATEWAY_PUZZLE_HASH\n    cat_truths\n    parent_is_cat\n    lineage_proof\n    delta\n    inner_conditions\n    _\n  )\n\n  (include cat_truths.clib)\n  (include condition_codes.clib)\n  (include utility_macros.clib)\n\n  (assert\n    parent_is_cat\n    (= 0 (+ delta (my_amount_cat_truth cat_truths)))\n    (= (my_inner_puzzle_hash_cat_truth cat_truths) GATEWAY_PUZZLE_HASH)\n    (list\n      (list AGG_SIG_ME MELT_PUBLIC_KEY \"-\")\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--climate_token-melt_all_with_signature",
+                "source": "climate_token",
+                "repo": "https://github.com/Chia-Network/climate-token-driver.git",
+                "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+                "path": "app/core/chialisp/melt_all_with_signature.clsp",
+                "language": "chialisp",
+                "compiled_hash": "b129b4273bdb675875ec5bfd15ed52f649e446ded11549b45a2fd822ddfe6378",
+                "committed_hex_hash": "b129b4273bdb675875ec5bfd15ed52f649e446ded11549b45a2fd822ddfe6378",
+                "compiled": "app/core/chialisp/melt_all_with_signature.clsp.hex"
+            }
+        ]
+    },
+    "8ca79cd3dfdd9ef8a9cbecc331e382638829d9950a788073bd7c9ff1ba1874f6": {
+        "file_name": "mint_with_signature.clsp",
+        "name": "--climate_token-mint_with_signature",
+        "puzzle_hash": "8ca79cd3dfdd9ef8a9cbecc331e382638829d9950a788073bd7c9ff1ba1874f6",
+        "build": {
+            "date": "2022-10-18",
+            "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ffff09ff81bfff8080ffff01ff02ffff03ffff09ff47ff0b80ffff01ff04ffff04ff02ffff04ff05ffff01ff2b808080ff8080ffff01ff088080ff0180ffff01ff088080ff0180ffff04ffff0132ff018080",
+        "bytecode_disassembled": "(a (q 2 (i (= -65 ()) (q 2 (i (= 71 11) (q 4 (c 2 (c 5 (q 43))) ()) (q 8)) 1) (q 8)) 1) (c (q . 50) 1))",
+        "clvm": "(mod\n  (\n    MINT_PUBLIC_KEY\n    GATEWAY_PUZZLE_HASH\n    cat_truths\n    parent_is_cat\n    lineage_proof\n    delta\n    inner_conditions\n    _\n  )\n\n  (include cat_truths.clib)\n  (include condition_codes.clib)\n  (include utility_macros.clib)\n\n  (assert\n    (= delta 0)\n    (= (my_inner_puzzle_hash_cat_truth cat_truths) GATEWAY_PUZZLE_HASH)\n    (list\n      (list AGG_SIG_ME MINT_PUBLIC_KEY \"+\")\n    )\n  )\n)\n",
+        "sources": [
+            {
+                "name": "--climate_token-mint_with_signature",
+                "source": "climate_token",
+                "repo": "https://github.com/Chia-Network/climate-token-driver.git",
+                "commit": "3fd294145c5b667e9326b87e3e91958c7866ca7c",
+                "path": "app/core/chialisp/mint_with_signature.clsp",
+                "language": "chialisp",
+                "compiled_hash": "8ca79cd3dfdd9ef8a9cbecc331e382638829d9950a788073bd7c9ff1ba1874f6",
+                "committed_hex_hash": "8ca79cd3dfdd9ef8a9cbecc331e382638829d9950a788073bd7c9ff1ba1874f6",
+                "compiled": "app/core/chialisp/mint_with_signature.clsp.hex"
+            }
+        ]
+    }
+}

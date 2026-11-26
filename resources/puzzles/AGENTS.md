@@ -81,7 +81,8 @@ every puzzle file in the repo's history.
 - **A puzzle hash already in the catalog:** before building, tell the maintainer which files
   give it. The usual answer is to keep the older source and `exclude` the file from the new one.
   A copy of another repo's puzzle (vendored) is excluded the same way.
-- **Build and check:** run `python PUZZLECATALOGiller.py` from this folder. Do not edit the
+- **Build and check:** run `python PUZZLECATALOGiller.py` from this folder (or `build --source
+  <name>`, then `assemble`: see `README.md`). Do not edit the
   generated files (`catalog/puzzles/`, `build/`). Read the end-of-run list: every file built,
   or a reason (a compile error, an include not found, a compiler version).
 - **Hand fields** (`catalog/puzzle_hand_fields.json`): set `by` to your model id and remove

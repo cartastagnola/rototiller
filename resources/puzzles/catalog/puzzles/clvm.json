@@ -160,6 +160,16 @@
                 "compiled_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
             },
             {
+                "name": "--parallel_voting-ceremony_coin-marker",
+                "source": "parallel_voting",
+                "repo": "https://github.com/DIG-Network/chia-scaled-parallel-voting.git",
+                "commit": "f972f4c352d26053384b4c30bb2eb1b793bbb979",
+                "path": "puzzles/ceremony_coin/marker.rue",
+                "language": "rue",
+                "committed_hex_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+                "compiled": "puzzles/compiled/ceremony_coin/marker.rue.hex"
+            },
+            {
                 "name": "--clvm-nil",
                 "source": "clvm",
                 "hardcoded": true
@@ -198,6 +208,15 @@
                 "repo": "https://github.com/Chia-Network/chia-blockchain.git",
                 "commit": "571e66749db923d405a42dc5b6155e94b5651420",
                 "path": "chia/wallet/puzzles/nft_v1_innerpuz.clvm",
+                "language": "chialisp",
+                "compiled_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065"
+            },
+            {
+                "name": "--auction-actions-after_auction",
+                "source": "auction",
+                "repo": "https://github.com/Yakuhito/auction-clsp.git",
+                "commit": "df3d9738eed66c011fb4d99fe20af96892507f9c",
+                "path": "puzzles/actions/after_auction.clsp",
                 "language": "chialisp",
                 "compiled_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065"
             },

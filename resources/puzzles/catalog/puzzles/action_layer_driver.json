@@ -1,0 +1,464 @@
+{
+    "0dd352f88166cf2779d129cb0cb05d9f2aa5f416617f27238c17334c3240a962": {
+        "file_name": "action.rue",
+        "name": "--action_layer_driver-src-action",
+        "puzzle_hash": "0dd352f88166cf2779d129cb0cb05d9f2aa5f416617f27238c17334c3240a962",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ff02ffff04ffff04ff05ffff04ff0bffff04ffff02ff17ffff04ffff04ffff04ff80ff0b80ff2f80ff808080ffff04ff5fff8080808080ff808080",
+        "bytecode_disassembled": "(a 2 (c (c 5 (c 11 (c (a 23 (c (c (c () 11) 47) ())) (c 95 ())))) ()))",
+        "clvm": "// ACTION LAYER PUZZLE (CHIP-0050 Slot-Machine Pattern)\n// Reference: https://github.com/Yakuhito/slot-machine/blob/master/puzzles/singleton/action.clsp\n//\n// NOTE: The full action layer is in action.clsp (ChiaLisp) because it requires\n// dynamic puzzle execution. This is a simplified Rue version.\n//\n// Action I/O contract:\n//   Input:  ((Ephemeral_State . Persistent_State), Solution)\n//   Output: ((new_ephemeral . new_persistent), conditions)\n\n// State type for slot-machine pattern\ntype State = (Any, Any);\ntype PuzzleFn = fn(input: Any) -> Any;\n\n/// Simplified action layer - executes a single action\nexport fn main(\n    finalizer: Any,\n    merkle_root: Bytes32,\n    state: Any,\n    action_puzzle: Any,\n    action_solution: Any,\n    finalizer_solution: Any,\n) -> Any {\n    // Build initial state pair: (ephemeral=nil, persistent=state)\n    let initial_state: State = (nil, state);\n\n    // Build action input and run action using dynamic apply\n    let action_input = (initial_state, action_solution);\n    let action_result = unchecked_cast::<PuzzleFn>(action_puzzle)(action_input);\n\n    // Build finalizer input and run finalizer\n    let finalizer_input = [merkle_root, state, action_result, finalizer_solution];\n    unchecked_cast::<PuzzleFn>(finalizer)(finalizer_input)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/action.rue",
+                "language": "rue",
+                "compiled_hash": "0dd352f88166cf2779d129cb0cb05d9f2aa5f416617f27238c17334c3240a962"
+            }
+        ]
+    },
+    "4d64c35216decfdc2b388b96dece1f6deb7bf0e8c1400f0d2b09f166e0c53170": {
+        "file_name": "action.rue",
+        "name": "--action_layer_driver-src-action",
+        "puzzle_hash": "4d64c35216decfdc2b388b96dece1f6deb7bf0e8c1400f0d2b09f166e0c53170",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ff02ffff04ffff04ff05ffff04ff0bffff04ffff02ff17ffff04ffff04ffff04ff80ff0b80ffff04ff2fff808080ff808080ffff04ff5fff8080808080ff808080",
+        "bytecode_disassembled": "(a 2 (c (c 5 (c 11 (c (a 23 (c (c (c () 11) (c 47 ())) ())) (c 95 ())))) ()))",
+        "clvm": "// ACTION LAYER PUZZLE (CHIP-0050 Slot-Machine Pattern)\n// Reference: https://github.com/Yakuhito/slot-machine/blob/master/puzzles/singleton/action.clsp\n//\n// NOTE: The full action layer is in action.clsp (ChiaLisp) because it requires\n// dynamic puzzle execution. This is a simplified Rue version for single action.\n//\n// Action I/O contract (per slot-machine spec):\n//   Input:  (list (ephemeral . persistent) solution) - a CLVM list\n//   Output: ((new_ephemeral . new_persistent) . conditions)\n\n// State type for slot-machine pattern\ntype State = (Any, Any);\ntype PuzzleFn = fn(input: Any) -> Any;\n\n/// Simplified action layer - executes a single action\nexport fn main(\n    finalizer: Any,\n    merkle_root: Bytes32,\n    state: Any,\n    action_puzzle: Any,\n    action_solution: Any,\n    finalizer_solution: Any,\n) -> Any {\n    // Build initial state pair: (ephemeral=nil, persistent=state)\n    let initial_state: State = (nil, state);\n\n    // Build action input as a LIST per spec: (list ephemeral_and_state solution)\n    // In Rue, [...] creates a list: (a . (b . ()))\n    let action_input = [initial_state, action_solution];\n    let action_result = unchecked_cast::<PuzzleFn>(action_puzzle)(action_input);\n\n    // Build finalizer input and run finalizer\n    let finalizer_input = [merkle_root, state, action_result, finalizer_solution];\n    unchecked_cast::<PuzzleFn>(finalizer)(finalizer_input)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/action.rue",
+                "language": "rue",
+                "compiled_hash": "4d64c35216decfdc2b388b96dece1f6deb7bf0e8c1400f0d2b09f166e0c53170",
+                "committed_hex_hash": "4d64c35216decfdc2b388b96dece1f6deb7bf0e8c1400f0d2b09f166e0c53170",
+                "compiled": "puzzles/output/action.clvm.hex"
+            }
+        ]
+    },
+    "c0836790a58c01a3b6882546101ab3b41144dcfc2916cef6a485b6bf02f3a098": {
+        "file_name": "child_inner_puzzle.rue",
+        "name": "--action_layer_driver-src-child_inner_puzzle",
+        "puzzle_hash": "c0836790a58c01a3b6882546101ab3b41144dcfc2916cef6a485b6bf02f3a098",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ffff04ffff0133ffff04ff80ffff04ffff01818fff80808080ff8080",
+        "bytecode_disassembled": "(c (c (q . 51) (c () (c (q . -113) ()))) ())",
+        "clvm": "// This is just a placeholder for an actual child inner puzzle\nexport fn main() -> Any {\n    [\n        // Melt the singleton (this is a special singleton condition)\n        [51, 0, -113]\n    ]\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-child_inner_puzzle",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/child_inner_puzzle.rue",
+                "language": "rue",
+                "compiled_hash": "c0836790a58c01a3b6882546101ab3b41144dcfc2916cef6a485b6bf02f3a098"
+            }
+        ]
+    },
+    "e49d19385b7d2eb551e7bf8ef13792387fd2fefb2f3854eaf449cd09a0b63913": {
+        "file_name": "child_inner_puzzle_2.rue",
+        "name": "--action_layer_driver-src-child_inner_puzzle_2",
+        "puzzle_hash": "e49d19385b7d2eb551e7bf8ef13792387fd2fefb2f3854eaf449cd09a0b63913",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "623470c25ee30213d98b8fe3f6cb63aa77f7a3db",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ffff04ffff0101ffff04ffff018c6368696c645f747970655f32ff808080ffff04ffff04ffff0133ffff04ff80ffff04ffff01818fff80808080ff808080",
+        "bytecode_disassembled": "(c (c (q . 1) (c (q . \"child_type_2\") ())) (c (c (q . 51) (c () (c (q . -113) ()))) ()))",
+        "clvm": "// Second child inner puzzle - different from child_inner_puzzle to get unique hash\n// This puzzle type will be used by action 2\nexport fn main() -> Any {\n    [\n        // REMARK condition to differentiate from child_inner_puzzle\n        [1, \"child_type_2\"],\n        // Melt the singleton (this is a special singleton condition)\n        [51, 0, -113]\n    ]\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-child_inner_puzzle_2",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "623470c25ee30213d98b8fe3f6cb63aa77f7a3db",
+                "path": "puzzles/src/child_inner_puzzle_2.rue",
+                "language": "rue",
+                "compiled_hash": "e49d19385b7d2eb551e7bf8ef13792387fd2fefb2f3854eaf449cd09a0b63913",
+                "committed_hex_hash": "e49d19385b7d2eb551e7bf8ef13792387fd2fefb2f3854eaf449cd09a0b63913",
+                "compiled": "puzzles/output/child_inner_puzzle_2.clvm.hex"
+            }
+        ]
+    },
+    "f4620089c0bdbdbcc9cb628ab4172e80875119b1a2516aa1958d3b2e3c061387": {
+        "file_name": "emit_child_action.rue",
+        "name": "--action_layer_driver-src-emit_child_action",
+        "puzzle_hash": "f4620089c0bdbdbcc9cb628ab4172e80875119b1a2516aa1958d3b2e3c061387",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff04ffff04ff11ffff04ffff10ff04ffff010180ff068080ffff04ffff04ffff0133ffff04ff1bffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bffff30ff15ff1bff8080ffff02ff13ffff04ff13ffff04ff1dffff04ffff0101ffff04ff80ff80808080808080ff808080ff80808080ffff04ff0cff018080ffff04ffff04ff05ff0b80ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da980ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 2 (q 4 (c 17 (c (+ 4 (q . 1)) 6)) (c (c (q . 51) (c 27 (c () ()))) (c (c (q . 61) (c (sha256 (48 21 27 ()) (a 19 (c 19 (c 29 (c (q . 1) (c () ())))))) ())) ()))) (c 12 1)) (c (c 5 11) 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9)) 1))",
+        "clvm": "// emit_child_action.rue\n// An action puzzle for the action layer that emits a child singleton\n//\n// Action Layer Interface (CHIP-0050):\n//   Action receives: (state . action_solution) where state = (ephemeral . persistent)\n//   Action returns: ((new_ephemeral . new_persistent) . conditions)\n//\n// This action:\n//   - Creates a 0-amount launcher coin (ephemeral, spent in same bundle)\n//   - Asserts the launcher's announcement (ensures launcher is spent correctly)\n//   - Increments the counter in persistent state\n//\n// The Rust driver must spend the launcher coin in the same bundle.\n//\n// Solution structure: (my_singleton_coin_id . child_singleton_puzzle_hash)\n// Persistent state structure: (counter . marker)\n\nimport constants::SINGLETON_LAUNCHER_HASH;\n\n// Type definitions for structured destructuring\n// Persistent state = (counter . marker) - two u64 fields\ntype Persistent = (Int, Int);\n// State = (ephemeral . persistent)\ntype State = (Any, Persistent);\n// Solution = (my_coin_id . child_puzzle_hash)\ntype Solution = (Bytes32, Bytes32);\n\nexport fn main(state: State, action_solution: Solution) -> Any {\n    // Destructure state: (ephemeral . (counter . marker))\n    let (ephemeral, persistent) = state;\n    let (counter, marker) = persistent;\n\n    // Destructure solution: (my_coin_id . child_puzzle_hash)\n    let (my_singleton_coin_id, child_singleton_puzzle_hash) = action_solution;\n\n    // Compute the child launcher ID (parent=my_coin, puzzle=launcher, amount=0)\n    let child_launcher_id = coinid(my_singleton_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // The launcher announcement message: tree_hash([child_singleton_puzzle_hash, 1, nil])\n    // This is what the launcher announces when creating a singleton\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    // Build conditions\n    let conditions: List<Condition> = [\n        // Create the child launcher coin (0-amount, ephemeral)\n        CreateCoin {\n            puzzle_hash: SINGLETON_LAUNCHER_HASH,\n            amount: 0,\n        },\n        // Assert the launcher announcement - ensures launcher is spent correctly\n        AssertCoinAnnouncement {\n            id: sha256(child_launcher_id + launcher_message),\n        },\n    ];\n\n    // Build new state: increment counter, keep marker\n    let new_counter = counter + 1;\n    let new_persistent: Persistent = (new_counter, marker);\n\n    // Return ((new_ephemeral . new_persistent) . conditions)\n    // Keep ephemeral unchanged\n    ((ephemeral, new_persistent), conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emit_child_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/emit_child_action.rue",
+                "language": "rue",
+                "compiled_hash": "f4620089c0bdbdbcc9cb628ab4172e80875119b1a2516aa1958d3b2e3c061387",
+                "committed_hex_hash": "f4620089c0bdbdbcc9cb628ab4172e80875119b1a2516aa1958d3b2e3c061387",
+                "compiled": "puzzles/output/emit_child_action.clvm.hex"
+            }
+        ]
+    },
+    "71c7806c14879dfa886009e87b141511a8f0b051030d37e50a4d093c55b8e4cd": {
+        "file_name": "emit_child_action.rue",
+        "name": "--action_layer_driver-src-emit_child_action",
+        "puzzle_hash": "71c7806c14879dfa886009e87b141511a8f0b051030d37e50a4d093c55b8e4cd",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "623470c25ee30213d98b8fe3f6cb63aa77f7a3db",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff04ffff04ff09ffff04ffff10ff08ffff010180ff0c8080ffff04ffff04ffff0133ffff04ff2bffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bff06ffff02ff13ffff04ff13ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff5b80ffff0bffff0102ffff02ff7bffff04ff7bffff04ffff02ff13ffff04ff13ffff04ff5bffff04ff06ff2b80808080ffff04ff17ff8080808080ffff0bffff010180808080ffff04ffff0101ffff04ff80ff80808080808080ff808080ff80808080ffff04ffff04ff06ffff30ff4fff15ff808080ff018080ffff04ff0bff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9ffff04ffff01a07faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9fffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180808080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 2 (q 4 (c 9 (c (+ 8 (q . 1)) 12)) (c (c (q . 51) (c 43 (c () ()))) (c (c (q . 61) (c (sha256 6 (a 19 (c 19 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 91) (sha256 (q . 2) (a 123 (c 123 (c (a 19 (c 19 (c 91 (c 6 43)))) (c 23 ())))) (sha256 (q . 1))))) (c (q . 1) (c () ())))))) ())) ()))) (c (c 6 (48 79 21 ())) 1)) (c 11 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9) (c (q . 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)))) 1))",
+        "clvm": "// emit_child_action.rue\n// An action puzzle for the action layer that emits a child singleton\n//\n// Action Layer Interface (CHIP-0050):\n//   Action receives: (state . action_solution) where state = (ephemeral . persistent)\n//   Action returns: ((new_ephemeral . new_persistent) . conditions)\n//\n// This action:\n//   - Creates a 0-amount launcher coin (ephemeral, spent in same bundle)\n//   - Asserts the launcher's announcement (ensures launcher is spent correctly)\n//   - Increments the counter in persistent state\n//\n// Curried: child_inner_puzzle_hash - determines what inner puzzle the child singletons get\n// Solution structure: (my_singleton_coin_id . ()) - just needs the parent coin ID\n// Persistent state structure: (counter . marker)\n\nimport constants::{SINGLETON_LAUNCHER_HASH, curry_singleton_hash};\n\n// Type definitions for structured destructuring\ntype Persistent = (Int, Int);\ntype State = (Any, Persistent);\n// Solution now just contains the coin ID - child puzzle hash comes from currying\ntype Solution = (Bytes32, Any);\n\nexport fn main(\n    // Curried: the inner puzzle hash for child singletons\n    child_inner_puzzle_hash: Bytes32,\n    // From action layer: (ephemeral . persistent)\n    state: State,\n    // Solution: (my_singleton_coin_id . _)\n    action_solution: Solution,\n) -> Any {\n    // Destructure state: (ephemeral . (counter . marker))\n    let (ephemeral, persistent) = state;\n    let (counter, marker) = persistent;\n\n    // Get coin ID from solution\n    let (my_singleton_coin_id, _rest) = action_solution;\n\n    // Compute the child launcher ID (parent=my_coin, puzzle=launcher, amount=0)\n    let child_launcher_id = coinid(my_singleton_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // Compute the child singleton's full puzzle hash using the curried inner puzzle hash\n    let child_singleton_puzzle_hash = curry_singleton_hash(child_launcher_id, child_inner_puzzle_hash);\n\n    // The launcher announcement message: tree_hash([child_singleton_puzzle_hash, 1, nil])\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    // Build conditions\n    let conditions: List<Condition> = [\n        // Create the child launcher coin (0-amount, ephemeral)\n        CreateCoin {\n            puzzle_hash: SINGLETON_LAUNCHER_HASH,\n            amount: 0,\n        },\n        // Assert the launcher announcement - ensures launcher is spent correctly\n        AssertCoinAnnouncement {\n            id: sha256(child_launcher_id + launcher_message),\n        },\n    ];\n\n    // Build new state: increment counter, keep marker\n    let new_counter = counter + 1;\n    let new_persistent: Persistent = (new_counter, marker);\n\n    // Return ((new_ephemeral . new_persistent) . conditions)\n    ((ephemeral, new_persistent), conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emit_child_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "623470c25ee30213d98b8fe3f6cb63aa77f7a3db",
+                "path": "puzzles/src/emit_child_action.rue",
+                "language": "rue",
+                "compiled_hash": "71c7806c14879dfa886009e87b141511a8f0b051030d37e50a4d093c55b8e4cd",
+                "committed_hex_hash": "71c7806c14879dfa886009e87b141511a8f0b051030d37e50a4d093c55b8e4cd",
+                "compiled": "puzzles/output/emit_child_action.clvm.hex"
+            }
+        ]
+    },
+    "3159c88f43ffa59291d3fdec7de1e12a8d914ae25a1359923111763e42349d69": {
+        "file_name": "emitter_action.rue",
+        "name": "--action_layer_driver-src-emitter_action",
+        "puzzle_hash": "3159c88f43ffa59291d3fdec7de1e12a8d914ae25a1359923111763e42349d69",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff04ffff04ff08ff0c80ffff04ffff04ffff0148ffff04ff0dff808080ffff04ffff04ffff0133ffff04ff2bffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bff06ffff02ff13ffff04ff13ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff5b80ffff0bffff0102ffff02ff7bffff04ff7bffff04ffff02ff13ffff04ff13ffff04ff5bffff04ff06ff2b80808080ffff04ff0cff8080808080ffff0bffff010180808080ffff04ffff0101ffff04ff80ff80808080808080ff808080ff8080808080ffff04ffff04ff04ffff30ff06ff15ff808080ff018080ffff04ff05ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9ffff04ffff01a07faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9fffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180808080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 2 (q 4 (c 8 12) (c (c (q . 72) (c 13 ())) (c (c (q . 51) (c 43 (c () ()))) (c (c (q . 61) (c (sha256 6 (a 19 (c 19 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 91) (sha256 (q . 2) (a 123 (c 123 (c (a 19 (c 19 (c 91 (c 6 43)))) (c 12 ())))) (sha256 (q . 1))))) (c (q . 1) (c () ())))))) ())) ())))) (c (c 4 (48 6 21 ())) 1)) (c 5 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9) (c (q . 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)))) 1))",
+        "clvm": "// EMITTER ACTION - Emits a child singleton from the action layer\n//\n// Action I/O Contract (CHIP-0050):\n// Input: ((Ephemeral_State . Persistent_State), Solution)\n// Output: ((new_ephemeral . new_persistent), conditions)\n//\n// Persistent State: child_inner_puzzle_hash (the inner puzzle hash for spawned child singletons)\n// Solution: my_coin_id\n//\n// This action creates a 0-amount launcher coin and asserts the child singleton was launched.\n\nimport constants::{SINGLETON_LAUNCHER_HASH, curry_singleton_hash};\n\n// State = (ephemeral, persistent) where persistent = child_inner_puzzle_hash\ntype State = (Any, Bytes32);\n\nexport fn main(action_input: (State, Bytes32)) -> (State, List<Any>) {\n    // Destructure input: ((ephemeral, persistent), my_coin_id)\n    let (state, my_coin_id) = action_input;\n    let (ephemeral, child_inner_puzzle_hash) = state;\n\n    // Calculate the child launcher ID (hash of launcher coin we're creating)\n    let child_launcher_id = coinid(my_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // Calculate the child singleton's full puzzle hash\n    let child_singleton_puzzle_hash = curry_singleton_hash(child_launcher_id, child_inner_puzzle_hash);\n\n    // The launcher message: (puzzle_hash, amount, key_value_list)\n    // We assume child singleton amount is 1 and no key_value_list\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    // Build conditions to emit the child singleton\n    let conditions: List<Any> = [\n        // Assert this is the correct coin\n        [72, my_coin_id],  // ASSERT_MY_COIN_ID\n\n        // Create the launcher coin (must be 0 amount - only one odd output allowed from singleton)\n        [51, SINGLETON_LAUNCHER_HASH, 0],  // CREATE_COIN\n\n        // Assert the child singleton was actually launched\n        [61, sha256(child_launcher_id + launcher_message)],  // ASSERT_COIN_ANNOUNCEMENT\n    ];\n\n    // Return: ((new_ephemeral, new_persistent), conditions)\n    // State unchanged - the child_inner_puzzle_hash remains the same for future emissions\n    ((ephemeral, child_inner_puzzle_hash), conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emitter_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/emitter_action.rue",
+                "language": "rue",
+                "compiled_hash": "3159c88f43ffa59291d3fdec7de1e12a8d914ae25a1359923111763e42349d69"
+            }
+        ]
+    },
+    "bfaba0c71ac6373b4378f59632107cd8f81fd42948362a745bc9ad96017a8116": {
+        "file_name": "emitter_action.rue",
+        "name": "--action_layer_driver-src-emitter_action",
+        "puzzle_hash": "bfaba0c71ac6373b4378f59632107cd8f81fd42948362a745bc9ad96017a8116",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 2,
+            "of": 4,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff02ffff01ff04ffff04ff09ff0d80ffff04ffff04ffff0148ffff04ff2bff808080ffff04ffff04ffff0133ffff04ff57ffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bff02ffff02ff27ffff04ff27ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff81b780ffff0bffff0102ffff02ff81f7ffff04ff81f7ffff04ffff02ff27ffff04ff27ffff04ff81b7ffff04ff02ffff04ff57ff808080808080ffff04ff0dff8080808080ffff0bffff010180808080ffff04ffff0101ffff04ff80ff80808080808080ff808080ff8080808080ffff04ffff30ff15ff2bff8080ff018080ffff04ff04ff018080ffff04ff05ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9ffff04ffff01a07faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9fffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180808080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 2 (q 2 (q 4 (c 9 13) (c (c (q . 72) (c 43 ())) (c (c (q . 51) (c 87 (c () ()))) (c (c (q . 61) (c (sha256 2 (a 39 (c 39 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) -73) (sha256 (q . 2) (a -9 (c -9 (c (a 39 (c 39 (c -73 (c 2 (c 87 ()))))) (c 13 ())))) (sha256 (q . 1))))) (c (q . 1) (c () ())))))) ())) ())))) (c (48 21 43 ()) 1)) (c 4 1)) (c 5 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9) (c (q . 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)))) 1))",
+        "clvm": "// EMITTER ACTION - Emits a child singleton from the action layer\n//\n// Action I/O Contract (CHIP-0050 slot-machine spec):\n// Input: (list (ephemeral . persistent) solution) = ((eph . pers) . (solution . ()))\n// Output: ((new_ephemeral . new_persistent) . conditions)\n//\n// Persistent State: child_inner_puzzle_hash (the inner puzzle hash for spawned child singletons)\n// Solution: my_coin_id\n//\n// This action creates a 0-amount launcher coin and asserts the child singleton was launched.\n\nimport constants::{SINGLETON_LAUNCHER_HASH, curry_singleton_hash};\n\n// State = (ephemeral, persistent) where persistent = child_inner_puzzle_hash\ntype State = (Any, Bytes32);\n\n// Input is a CLVM list: (state solution) = (state . (solution . nil))\n// The rest of the list after solution is nil, represented as Any\ntype SolutionRest = (Bytes32, Any);\ntype ActionInput = (State, SolutionRest);\n\nexport fn main(action_input: ActionInput) -> (State, List<Any>) {\n    // Destructure the list input: ((ephemeral, persistent), (my_coin_id, nil))\n    let (state, solution_rest) = action_input;\n    let (my_coin_id, _nil) = solution_rest;\n    let (ephemeral, child_inner_puzzle_hash) = state;\n\n    // Calculate the child launcher ID (hash of launcher coin we're creating)\n    let child_launcher_id = coinid(my_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // Calculate the child singleton's full puzzle hash\n    let child_singleton_puzzle_hash = curry_singleton_hash(child_launcher_id, child_inner_puzzle_hash);\n\n    // The launcher message: (puzzle_hash, amount, key_value_list)\n    // We assume child singleton amount is 1 and no key_value_list\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    // Build conditions to emit the child singleton\n    let conditions: List<Any> = [\n        // Assert this is the correct coin\n        [72, my_coin_id],  // ASSERT_MY_COIN_ID\n\n        // Create the launcher coin (must be 0 amount - only one odd output allowed from singleton)\n        [51, SINGLETON_LAUNCHER_HASH, 0],  // CREATE_COIN\n\n        // Assert the child singleton was actually launched\n        [61, sha256(child_launcher_id + launcher_message)],  // ASSERT_COIN_ANNOUNCEMENT\n    ];\n\n    // Return: (new_state_truth . new_conditions) per action layer spec\n    // Since our simplified finalizer uses spread (...conditions), we return flat list directly\n    // State unchanged - the child_inner_puzzle_hash remains the same for future emissions\n    ((ephemeral, child_inner_puzzle_hash), conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emitter_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/emitter_action.rue",
+                "language": "rue",
+                "compiled_hash": "bfaba0c71ac6373b4378f59632107cd8f81fd42948362a745bc9ad96017a8116",
+                "committed_hex_hash": "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635",
+                "compiled": "puzzles/output/emitter_action.clvm.hex"
+            }
+        ]
+    },
+    "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635": {
+        "file_name": "emitter_action.rue",
+        "name": "--action_layer_driver-src-emitter_action",
+        "puzzle_hash": "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 3,
+            "of": 4,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff02ffff01ff04ffff04ff09ff0d80ffff04ffff04ffff04ffff0148ffff04ff2bff808080ffff04ffff04ffff0133ffff04ff57ffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bff02ffff02ff27ffff04ff27ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff81b780ffff0bffff0102ffff02ff81f7ffff04ff81f7ffff04ffff02ff27ffff04ff27ffff04ff81b7ffff04ff02ffff04ff57ff808080808080ffff04ff0dff8080808080ffff0bffff010180808080ffff04ffff0101ffff04ff80ff80808080808080ff808080ff80808080ff808080ffff04ffff30ff15ff2bff8080ff018080ffff04ff04ff018080ffff04ff05ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9ffff04ffff01a07faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9fffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180808080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 2 (q 2 (q 4 (c 9 13) (c (c (c (q . 72) (c 43 ())) (c (c (q . 51) (c 87 (c () ()))) (c (c (q . 61) (c (sha256 2 (a 39 (c 39 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) -73) (sha256 (q . 2) (a -9 (c -9 (c (a 39 (c 39 (c -73 (c 2 (c 87 ()))))) (c 13 ())))) (sha256 (q . 1))))) (c (q . 1) (c () ())))))) ())) ()))) ())) (c (48 21 43 ()) 1)) (c 4 1)) (c 5 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9) (c (q . 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)))) 1))",
+        "clvm": "// EMITTER ACTION - Emits a child singleton from the action layer\n//\n// Action I/O Contract (CHIP-0050 slot-machine spec):\n// Input: (list (ephemeral . persistent) solution) = ((eph . pers) . (solution . ()))\n// Output: ((new_ephemeral . new_persistent) . conditions)\n//\n// Persistent State: child_inner_puzzle_hash (the inner puzzle hash for spawned child singletons)\n// Solution: my_coin_id\n//\n// This action creates a 0-amount launcher coin and asserts the child singleton was launched.\n\nimport constants::{SINGLETON_LAUNCHER_HASH, curry_singleton_hash};\n\n// State = (ephemeral, persistent) where persistent = child_inner_puzzle_hash\ntype State = (Any, Bytes32);\n\n// Input is a CLVM list: (state solution) = (state . (solution . nil))\n// The rest of the list after solution is nil, represented as Any\ntype SolutionRest = (Bytes32, Any);\ntype ActionInput = (State, SolutionRest);\n\nexport fn main(action_input: ActionInput) -> (State, List<Any>) {\n    // Destructure the list input: ((ephemeral, persistent), (my_coin_id, nil))\n    let (state, solution_rest) = action_input;\n    let (my_coin_id, _nil) = solution_rest;\n    let (ephemeral, child_inner_puzzle_hash) = state;\n\n    // Calculate the child launcher ID (hash of launcher coin we're creating)\n    let child_launcher_id = coinid(my_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // Calculate the child singleton's full puzzle hash\n    let child_singleton_puzzle_hash = curry_singleton_hash(child_launcher_id, child_inner_puzzle_hash);\n\n    // The launcher message: (puzzle_hash, amount, key_value_list)\n    // We assume child singleton amount is 1 and no key_value_list\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    // Build conditions to emit the child singleton\n    let conditions: List<Any> = [\n        // Assert this is the correct coin\n        [72, my_coin_id],  // ASSERT_MY_COIN_ID\n\n        // Create the launcher coin (must be 0 amount - only one odd output allowed from singleton)\n        [51, SINGLETON_LAUNCHER_HASH, 0],  // CREATE_COIN\n\n        // Assert the child singleton was actually launched\n        [61, sha256(child_launcher_id + launcher_message)],  // ASSERT_COIN_ANNOUNCEMENT\n    ];\n\n    // Return: (new_state_truth . new_conditions) per action layer spec\n    // Since our simplified finalizer uses spread (...conditions), we return flat list directly\n    // State unchanged - the child_inner_puzzle_hash remains the same for future emissions\n    ((ephemeral, child_inner_puzzle_hash), conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emitter_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/emitter_action.rue",
+                "language": "rue",
+                "compiled_hash": "bfaba0c71ac6373b4378f59632107cd8f81fd42948362a745bc9ad96017a8116",
+                "committed_hex_hash": "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635",
+                "compiled": "puzzles/output/emitter_action.clvm.hex"
+            }
+        ]
+    },
+    "e005d4abce90b39f5959ee278b707be5827a9fd2ec90f59b962a70cc43a9bbeb": {
+        "file_name": "emitter_action.rue",
+        "name": "--action_layer_driver-src-emitter_action",
+        "puzzle_hash": "e005d4abce90b39f5959ee278b707be5827a9fd2ec90f59b962a70cc43a9bbeb",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "623470c25ee30213d98b8fe3f6cb63aa77f7a3db",
+            "n": 4,
+            "of": 4,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff02ffff01ff02ffff01ff04ffff04ff09ff0d80ffff04ffff04ffff0148ffff04ff2bff808080ffff04ffff04ffff0133ffff04ff57ffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bff02ffff02ff27ffff04ff27ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff81b780ffff0bffff0102ffff02ff81f7ffff04ff81f7ffff04ffff02ff27ffff04ff27ffff04ff81b7ffff04ff02ff5780808080ffff04ff0dff8080808080ffff0bffff010180808080ffff04ffff0101ffff04ff80ff80808080808080ff808080ff8080808080ffff04ffff30ff15ff2bff8080ff018080ffff04ff04ff018080ffff04ff05ff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9ffff04ffff01a07faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9fffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180808080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 2 (q 2 (q 4 (c 9 13) (c (c (q . 72) (c 43 ())) (c (c (q . 51) (c 87 (c () ()))) (c (c (q . 61) (c (sha256 2 (a 39 (c 39 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) -73) (sha256 (q . 2) (a -9 (c -9 (c (a 39 (c 39 (c -73 (c 2 87)))) (c 13 ())))) (sha256 (q . 1))))) (c (q . 1) (c () ())))))) ())) ())))) (c (48 21 43 ()) 1)) (c 4 1)) (c 5 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9) (c (q . 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)))) 1))",
+        "clvm": "// EMITTER ACTION - Emits a child singleton from the action layer\n//\n// Action I/O Contract (CHIP-0050 slot-machine spec):\n// Input: (list (ephemeral . persistent) solution) = ((eph . pers) . (solution . ()))\n// Output: ((new_ephemeral . new_persistent) . conditions)\n//\n// Persistent State: child_inner_puzzle_hash (the inner puzzle hash for spawned child singletons)\n// Solution: my_coin_id\n//\n// This action creates a 0-amount launcher coin and asserts the child singleton was launched.\n\nimport constants::{SINGLETON_LAUNCHER_HASH, curry_singleton_hash};\n\n// State = (ephemeral, persistent) where persistent = child_inner_puzzle_hash\ntype State = (Any, Bytes32);\n\n// Input is a CLVM list: (state solution) = (state . (solution . nil))\n// The rest of the list after solution is nil, represented as Any\ntype SolutionRest = (Bytes32, Any);\ntype ActionInput = (State, SolutionRest);\n\nexport fn main(action_input: ActionInput) -> (State, List<Any>) {\n    // Destructure the list input: ((ephemeral, persistent), (my_coin_id, nil))\n    let (state, solution_rest) = action_input;\n    let (my_coin_id, _nil) = solution_rest;\n    let (ephemeral, child_inner_puzzle_hash) = state;\n\n    // Calculate the child launcher ID (hash of launcher coin we're creating)\n    let child_launcher_id = coinid(my_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // Calculate the child singleton's full puzzle hash\n    let child_singleton_puzzle_hash = curry_singleton_hash(child_launcher_id, child_inner_puzzle_hash);\n\n    // The launcher message: (puzzle_hash, amount, key_value_list)\n    // We assume child singleton amount is 1 and no key_value_list\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    // Build conditions to emit the child singleton\n    let conditions: List<Any> = [\n        // Assert this is the correct coin\n        [72, my_coin_id],  // ASSERT_MY_COIN_ID\n\n        // Create the launcher coin (must be 0 amount - only one odd output allowed from singleton)\n        [51, SINGLETON_LAUNCHER_HASH, 0],  // CREATE_COIN\n\n        // Assert the child singleton was actually launched\n        [61, sha256(child_launcher_id + launcher_message)],  // ASSERT_COIN_ANNOUNCEMENT\n    ];\n\n    // Return: (new_state_truth . new_conditions) per action layer spec\n    // Since our simplified finalizer uses spread (...conditions), we return flat list directly\n    // State unchanged - the child_inner_puzzle_hash remains the same for future emissions\n    ((ephemeral, child_inner_puzzle_hash), conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emitter_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "623470c25ee30213d98b8fe3f6cb63aa77f7a3db",
+                "path": "puzzles/src/emitter_action.rue",
+                "language": "rue",
+                "compiled_hash": "e005d4abce90b39f5959ee278b707be5827a9fd2ec90f59b962a70cc43a9bbeb",
+                "committed_hex_hash": "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635",
+                "compiled": "puzzles/output/emitter_action.clvm.hex"
+            }
+        ]
+    },
+    "882b6b5cf509cde7fde836a89e4be228cde2014e29bd91f8d1a46f00e455c593": {
+        "file_name": "emitter_inner_puzzle.rue",
+        "name": "--action_layer_driver-src-emitter_inner_puzzle",
+        "puzzle_hash": "882b6b5cf509cde7fde836a89e4be228cde2014e29bd91f8d1a46f00e455c593",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 2,
+            "current": false
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff04ffff04ffff0146ffff04ff2fff808080ffff04ffff04ffff0133ffff04ffff02ff3dffff04ff2dffff04ff0bff17808080ffff04ffff0101ff80808080ffff04ffff04ffff0133ffff04ff19ffff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bff02ffff02ff11ffff04ff11ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff1580ffff0bffff0102ffff02ff2dffff04ff2dffff04ffff02ff11ffff04ff11ffff04ff15ffff04ff02ff1980808080ffff04ff17ff8080808080ffff0bffff010180808080ffff04ffff0101ffff04ff80ff80808080808080ff808080ff8080808080ffff04ffff30ff17ff0cff8080ff018080ffff04ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da980ffff04ffff01a07faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9fffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ffff04ffff0bffff0101ff0580ffff04ffff0bffff0101ff0780ff8080808080ffff0bffff010180808080808080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 4 (c (q . 70) (c 47 ())) (c (c (q . 51) (c (a 61 (c 45 (c 11 23))) (c (q . 1) ()))) (c (c (q . 51) (c 25 (c () ()))) (c (c (q . 61) (c (sha256 2 (a 17 (c 17 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 21) (sha256 (q . 2) (a 45 (c 45 (c (a 17 (c 17 (c 21 (c 2 25)))) (c 23 ())))) (sha256 (q . 1))))) (c (q . 1) (c () ())))))) ())) ())))) (c (48 23 12 ()) 1)) (c (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9)) (c (q . 0x7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f) (c (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1) (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 (c (sha256 (q . 1) 5) (c (sha256 (q . 1) 7) ())))) (sha256 (q . 1)))))))) 1))",
+        "clvm": "import constants::{SINGLETON_LAUNCHER_HASH, curry_singleton_hash};\n\nexport fn main(\n    mod_hash: Bytes32,\n    child_inner_puzzle_hash: Bytes32,\n    my_coin_id: Bytes32,\n) -> List<Condition> {\n    // This is the hash of the launcher coin we're creating (i.e., the new singleton's launcher id)\n    let child_launcher_id = coinid(my_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // We can now calculate its puzzle hash\n    let child_singleton_puzzle_hash = curry_singleton_hash(child_launcher_id, child_inner_puzzle_hash);\n\n    // The message that we'll assert from the launcher coin. We assume that the child singleton amount is 1\n    // and that it didn't have any key value list other than nil.\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    [\n        // We need to verify that this is true\n        AssertMyCoinId {\n            coin_id: my_coin_id,\n        },\n\n        // Recreate this emitter singleton\n        CreateCoin {\n            puzzle_hash: curry_emitter_hash(mod_hash, child_inner_puzzle_hash),\n            amount: 1,\n        },\n\n        // Create a new child singleton launcher\n        // NOTE: This has to be a 0 amount coin, because only one odd child can be output from a singleton\n        // The odd output of a singleton puzzle is always the next instance of the same singleton\n        CreateCoin {\n            puzzle_hash: SINGLETON_LAUNCHER_HASH,\n            amount: 0,\n        },\n\n        // Assert that the child singleton was actually launched\n        AssertCoinAnnouncement {\n            id: sha256(child_launcher_id + launcher_message),\n        },\n    ]\n}\n\nfn curry_emitter_hash(mod_hash: Bytes32, child_inner_puzzle_hash: Bytes32) -> Bytes32 {\n    curry_tree_hash(mod_hash, [\n        tree_hash_atom(mod_hash),\n        tree_hash_atom(child_inner_puzzle_hash)\n    ])\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emitter_inner_puzzle",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/emitter_inner_puzzle.rue",
+                "language": "rue",
+                "compiled_hash": "882b6b5cf509cde7fde836a89e4be228cde2014e29bd91f8d1a46f00e455c593"
+            }
+        ]
+    },
+    "95d39447d950c7410ba770b49d6e3687629f792cbd8d27a2634e8097e33eb782": {
+        "file_name": "emitter_inner_puzzle.rue",
+        "name": "--action_layer_driver-src-emitter_inner_puzzle",
+        "puzzle_hash": "95d39447d950c7410ba770b49d6e3687629f792cbd8d27a2634e8097e33eb782",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 2,
+            "of": 2,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff0146ffff04ff17ff808080ffff04ffff04ffff0133ffff04ffff02ff1effff04ff16ffff04ff05ff0b808080ffff04ffff0101ff80808080ffff04ffff04ffff0133ffff04ff0affff04ff80ff80808080ffff04ffff04ffff013dffff04ffff0bffff30ff17ff0aff8080ffff02ff04ffff04ff04ffff04ff2fffff04ffff0101ffff04ff80ff80808080808080ff808080ff8080808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff04ffff01a0eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ffff01ff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ffff04ffff0bffff0101ff0580ffff04ffff0bffff0101ff0780ff8080808080ffff0bffff010180808080808080ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . 70) (c 23 ())) (c (c (q . 51) (c (a 30 (c 22 (c 5 11))) (c (q . 1) ()))) (c (c (q . 51) (c 10 (c () ()))) (c (c (q . 61) (c (sha256 (48 23 10 ()) (a 4 (c 4 (c 47 (c (q . 1) (c () ())))))) ())) ())))) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (c (q . 0xeff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9) (c (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1) (q 11 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 (c (sha256 (q . 1) 5) (c (sha256 (q . 1) 7) ())))) (sha256 (q . 1)))))))) 1))",
+        "clvm": "import constants::SINGLETON_LAUNCHER_HASH;\n\nexport fn main(\n    mod_hash: Bytes32,\n    child_inner_puzzle_hash: Bytes32,\n    // Solution: (my_coin_id, child_singleton_puzzle_hash)\n    // We receive the child_singleton_puzzle_hash from the driver to ensure it matches\n    // what the SDK computes (avoiding hash computation differences between Rue and SDK)\n    my_coin_id: Bytes32,\n    child_singleton_puzzle_hash: Bytes32,\n) -> List<Condition> {\n    // This is the hash of the launcher coin we're creating (i.e., the new singleton's launcher id)\n    let child_launcher_id = coinid(my_coin_id, SINGLETON_LAUNCHER_HASH, 0);\n\n    // The message that we'll assert from the launcher coin. We assume that the child singleton amount is 1\n    // and that it didn't have any key value list other than nil.\n    let launcher_message = tree_hash([child_singleton_puzzle_hash, 1, nil]);\n\n    [\n        // We need to verify that this is true\n        AssertMyCoinId {\n            coin_id: my_coin_id,\n        },\n\n        // Recreate this emitter singleton\n        CreateCoin {\n            puzzle_hash: curry_emitter_hash(mod_hash, child_inner_puzzle_hash),\n            amount: 1,\n        },\n\n        // Create a new child singleton launcher\n        // NOTE: This has to be a 0 amount coin, because only one odd child can be output from a singleton\n        // The odd output of a singleton puzzle is always the next instance of the same singleton\n        CreateCoin {\n            puzzle_hash: SINGLETON_LAUNCHER_HASH,\n            amount: 0,\n        },\n\n        // Assert that the child singleton was actually launched\n        AssertCoinAnnouncement {\n            id: sha256(child_launcher_id + launcher_message),\n        },\n    ]\n}\n\nfn curry_emitter_hash(mod_hash: Bytes32, child_inner_puzzle_hash: Bytes32) -> Bytes32 {\n    curry_tree_hash(mod_hash, [\n        tree_hash_atom(mod_hash),\n        tree_hash_atom(child_inner_puzzle_hash)\n    ])\n}\n\ninline fn tree_hash_atom(value: Bytes32) -> Bytes32 {\n    sha256(0x01 as Bytes + value as Bytes)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-emitter_inner_puzzle",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/emitter_inner_puzzle.rue",
+                "language": "rue",
+                "compiled_hash": "95d39447d950c7410ba770b49d6e3687629f792cbd8d27a2634e8097e33eb782",
+                "committed_hex_hash": "95d39447d950c7410ba770b49d6e3687629f792cbd8d27a2634e8097e33eb782",
+                "compiled": "puzzles/output/emitter_inner_puzzle.clvm.hex"
+            }
+        ]
+    },
+    "00fd7df18f709fddb35219ed66b42e5a69f47b33f7c6e552f43d1995ec95609c": {
+        "file_name": "finalizer.rue",
+        "name": "--action_layer_driver-src-finalizer",
+        "puzzle_hash": "00fd7df18f709fddb35219ed66b42e5a69f47b33f7c6e552f43d1995ec95609c",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff01ff04ffff04ffff0133ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0b80ffff0bffff0102ffff02ff0dffff04ff0dffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff2f80ffff0bffff0102ffff02ff0dffff04ff0dffff04ffff0bffff0101ff2f80ff80808080ffff0bffff010180808080ffff04ffff0bffff0101ff5f80ffff04ffff02ff09ffff04ff09ff0c8080ff808080808080ffff0bffff010180808080ffff04ffff0101ffff04ffff04ff17ff8080ff8080808080ff0680ffff04ff81bfff018080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff018080ff018080",
+        "bytecode_disassembled": "(a (q 2 (q 4 (c (q . 51) (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 11) (sha256 (q . 2) (a 13 (c 13 (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 47) (sha256 (q . 2) (a 13 (c 13 (c (sha256 (q . 1) 47) ()))) (sha256 (q . 1))))) (c (sha256 (q . 1) 95) (c (a 9 (c 9 12)) ()))))) (sha256 (q . 1))))) (c (q . 1) (c (c 23 ()) ())))) 6) (c -65 1)) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)) 1))",
+        "clvm": "// FINALIZER PUZZLE (CHIP-0050 Slot-Machine Pattern)\n// Reference: https://github.com/Yakuhito/slot-machine/blob/master/puzzles/singleton/finalizer.clsp\n//\n// Finalizes a set of actions by recreating the singleton with updated state.\n// Sets the next singleton's amount to 1.\n//\n// TWO-STAGE CURRY:\n//   1st curry: ACTION_LAYER_MOD_HASH, HINT\n//   2nd curry: FINALIZER_SELF_HASH\n\nconst CREATE_COIN: Int = 51;\n\nexport fn main(\n    // 1st curry\n    action_layer_mod_hash: Bytes32,\n    hint: Bytes32,\n    // 2nd curry\n    finalizer_self_hash: Bytes32,\n    // From action layer\n    merkle_root: Bytes32,\n    initial_state: Any,\n    action_output: (State, List<Any>),\n    my_solution: Any,\n) -> List<Any> {\n    // Extract state and conditions\n    let (final_state, conditions) = action_output;\n    let (ephemeral, new_state) = final_state;\n\n    // Compute finalizer puzzle hash\n    let finalizer_puzzle_hash = curry_tree_hash(\n        finalizer_self_hash,\n        [tree_hash_atom(finalizer_self_hash)]\n    );\n\n    // Compute new inner puzzle hash\n    let new_inner_puzzle_hash = curry_tree_hash(\n        action_layer_mod_hash,\n        [\n            finalizer_puzzle_hash,\n            tree_hash_atom(merkle_root),\n            tree_hash(new_state),\n        ]\n    );\n\n    // Return singleton recreation + flattened conditions\n    [\n        [CREATE_COIN, new_inner_puzzle_hash, 1, [hint]],\n        ...conditions,\n    ]\n}\n\n/// State type\ntype State = (Any, Any);\n\n/// Compute tree_hash of an atom\ninline fn tree_hash_atom(value: Bytes32) -> Bytes32 {\n    sha256(0x01 as Bytes + value as Bytes)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-finalizer",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/finalizer.rue",
+                "language": "rue",
+                "compiled_hash": "00fd7df18f709fddb35219ed66b42e5a69f47b33f7c6e552f43d1995ec95609c"
+            }
+        ]
+    },
+    "03ae294476ac3657ff9e357f4f82b0955370da9f29bf0fef36b1b3de45a9c3dd": {
+        "file_name": "p2_delegated_by_singleton.rue",
+        "name": "--action_layer_driver-src-p2_delegated_by_singleton",
+        "puzzle_hash": "03ae294476ac3657ff9e357f4f82b0955370da9f29bf0fef36b1b3de45a9c3dd",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff0143ffff04ffff0117ffff04ffff02ff04ffff04ff04ff5f8080ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff06ffff04ff06ffff04ff0bffff04ff2fff8080808080ffff0bffff010180808080ff8080808080ffff02ff5fffff04ff81bfff80808080ffff04ffff04ffff01ff02ffff03ffff07ff0380ffff01ff0bffff0102ffff02ff02ffff04ff02ff058080ffff02ff02ffff04ff02ff07808080ffff01ff0bffff0101ff038080ff0180ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff018080ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . 67) (c (q . 23) (c (a 4 (c 4 95)) (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 6 (c 6 (c 11 (c 47 ())))) (sha256 (q . 1))))) ())))) (a 95 (c -65 ()))) (c (c (q 2 (i (l 3) (q 11 (q . 2) (a 2 (c 2 5)) (a 2 (c 2 7))) (q 11 (q . 1) 3)) 1) (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1)) 1))",
+        "clvm": "// P2_DELEGATED_BY_SINGLETON PUZZLE\n// Reference: https://github.com/Yakuhito/slot-machine/blob/master/puzzles/singleton/p2_delegated_by_singleton.clsp\n//\n// This puzzle delegates a spend to a singleton.\n// The singleton authorizes the spend by sending a SEND_MESSAGE condition.\n//\n// CURRY: SINGLETON_MOD_HASH, SINGLETON_STRUCT_HASH, NONCE\n\nconst RECEIVE_MESSAGE: Int = 67;\n// Message mode 23 = puzzle hash to coin ID\nconst MESSAGE_MODE_PH_TO_COIN: Int = 23;\n\ntype PuzzleFn = fn(input: Any) -> List<Any>;\n\nexport fn main(\n    // Curried args\n    singleton_mod_hash: Bytes32,\n    singleton_struct_hash: Bytes32,\n    nonce: Int,\n    // Solution\n    singleton_inner_puzzle_hash: Bytes32,\n    delegated_puzzle: Any,\n    delegated_solution: Any,\n) -> List<Any> {\n    // Compute full singleton puzzle hash\n    let singleton_puzzle_hash = curry_tree_hash(\n        singleton_mod_hash,\n        [singleton_struct_hash, singleton_inner_puzzle_hash]\n    );\n\n    // Compute delegated puzzle hash\n    let delegated_puzzle_hash = tree_hash(delegated_puzzle);\n\n    // Run the delegated puzzle using unchecked_cast for dynamic apply\n    let delegated_conditions = unchecked_cast::<PuzzleFn>(delegated_puzzle)(delegated_solution);\n\n    // Return: message assertion + delegated conditions\n    [\n        [RECEIVE_MESSAGE, MESSAGE_MODE_PH_TO_COIN, delegated_puzzle_hash, singleton_puzzle_hash],\n        ...delegated_conditions,\n    ]\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-p2_delegated_by_singleton",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/p2_delegated_by_singleton.rue",
+                "language": "rue",
+                "compiled_hash": "03ae294476ac3657ff9e357f4f82b0955370da9f29bf0fef36b1b3de45a9c3dd"
+            }
+        ]
+    },
+    "1ab7d132af4ff8f8e585fbdc63f158382e32bc5322bb0e98a6a4b02088a228a6": {
+        "file_name": "simple_action.rue",
+        "name": "--action_layer_driver-src-simple_action",
+        "puzzle_hash": "1ab7d132af4ff8f8e585fbdc63f158382e32bc5322bb0e98a6a4b02088a228a6",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ff04ffff04ffff04ffff0148ffff04ff0aff808080ff808080ffff04ff02ff018080",
+        "bytecode_disassembled": "(a (q 4 4 (c (c (q . 72) (c 10 ())) ())) (c 2 1))",
+        "clvm": "// SIMPLE ACTION - Just recreates the singleton with assert condition\n// Used for testing the action layer structure\n//\n// Action I/O Contract (CHIP-0050 slot-machine spec):\n// Input: (list (ephemeral . persistent) solution) = ((eph . pers) . (solution . ()))\n// Output: ((new_ephemeral . new_persistent) . conditions)\n//\n// This action just asserts coin id to prove it ran\n\ntype State = (Any, Bytes32);\ntype SolutionRest = (Bytes32, Any);\ntype ActionInput = (State, SolutionRest);\n\nexport fn main(action_input: ActionInput) -> (State, List<Any>) {\n    // Destructure input\n    let (state, solution_rest) = action_input;\n    let (my_coin_id, _nil) = solution_rest;\n\n    // Return same state with ASSERT_MY_COIN_ID condition\n    let conditions: List<Any> = [\n        [72, my_coin_id],  // ASSERT_MY_COIN_ID\n    ];\n\n    (state, conditions)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-simple_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/simple_action.rue",
+                "language": "rue",
+                "compiled_hash": "1ab7d132af4ff8f8e585fbdc63f158382e32bc5322bb0e98a6a4b02088a228a6",
+                "committed_hex_hash": "1ab7d132af4ff8f8e585fbdc63f158382e32bc5322bb0e98a6a4b02088a228a6",
+                "compiled": "puzzles/output/simple_action.clvm.hex"
+            }
+        ]
+    },
+    "5c93adb8d5ddaf393d7836bb35aeaf06563a77ba1d8df0ef931736ffb09fbb63": {
+        "file_name": "slot.rue",
+        "name": "--action_layer_driver-src-slot",
+        "puzzle_hash": "5c93adb8d5ddaf393d7836bb35aeaf06563a77ba1d8df0ef931736ffb09fbb63",
+        "build": {
+            "date": "2026-01-12",
+            "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff04ffff04ffff0147ffff04ffff30ff5fffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ffff04ff0bffff04ff81bfff8080808080ffff0bffff010180808080ff82017f80ff808080ffff04ffff04ffff0143ffff04ffff0112ffff04ff80ffff04ffff0bffff0102ffff0bffff0182010280ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ffff04ff0bffff04ff8202ffff8080808080ffff0bffff010180808080ff8080808080ff808080ffff04ffff01ff02ffff03ff03ffff01ff0bffff0102ffff0bffff0182010480ffff0bffff0102ffff0bffff0102ffff0bffff0182010180ff0580ffff0bffff0102ffff02ff02ffff04ff02ff078080ffff0bffff010180808080ffff01ff0bffff018201018080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 4 (c (q . 71) (c (48 95 (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 (c 11 (c -65 ())))) (sha256 (q . 1))))) 383) ())) (c (c (q . 67) (c (q . 18) (c () (c (sha256 (q . 2) (sha256 (q . 258)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 (c 11 (c 767 ())))) (sha256 (q . 1))))) ())))) ())) (c (q 2 (i 3 (q 11 (q . 2) (sha256 (q . 260)) (sha256 (q . 2) (sha256 (q . 2) (sha256 (q . 257)) 5) (sha256 (q . 2) (a 2 (c 2 7)) (sha256 (q . 1))))) (q 11 (q . 257))) 1) 1))",
+        "clvm": "// SLOT PUZZLE (CHIP-0050 Slot-Machine Pattern)\n// Reference: https://github.com/Yakuhito/slot-machine/blob/master/puzzles/singleton/slot.clsp\n//\n// A singleton slot coin stores values that may be read at a later spend.\n// To read values, the singleton spends the slot - values are only readable once.\n//\n// TWO-STAGE CURRY:\n//   1st curry: (SINGLETON_MOD_HASH, SINGLETON_STRUCT_HASH), NONCE\n//   2nd curry: VALUE_HASH\n\nconst ASSERT_MY_PARENT_ID: Int = 71;\nconst RECEIVE_MESSAGE: Int = 67;\nconst MESSAGE_MODE_PUZZLE_TO_PUZZLE: Int = 18;\n\nexport fn main(\n    // 1st curry - controller singleton info\n    singleton_mod_hash: Bytes32,\n    singleton_struct_hash: Bytes32,\n    nonce: Int,\n    // 2nd curry\n    value_hash: Bytes32,\n    // Solution - lineage proof\n    parent_parent_info: Bytes32,\n    parent_inner_puzzle_hash: Bytes32,\n    parent_amount: Int,\n    // Spender info\n    spender_inner_puzzle_hash: Bytes32,\n) -> List<Any> {\n    // Compute parent singleton puzzle hash\n    let parent_singleton_ph = curry_tree_hash(\n        singleton_mod_hash,\n        [singleton_struct_hash, parent_inner_puzzle_hash]\n    );\n\n    // Compute expected parent coin ID\n    let expected_parent_id = coinid(parent_parent_info, parent_singleton_ph, parent_amount);\n\n    // Compute spender singleton puzzle hash\n    let spender_singleton_ph = curry_tree_hash(\n        singleton_mod_hash,\n        [singleton_struct_hash, spender_inner_puzzle_hash]\n    );\n\n    [\n        // Assert this slot came from the controller singleton\n        [ASSERT_MY_PARENT_ID, expected_parent_id],\n\n        // Receive message from spender singleton (puzzle-to-puzzle)\n        [RECEIVE_MESSAGE, MESSAGE_MODE_PUZZLE_TO_PUZZLE, nil, spender_singleton_ph],\n    ]\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-slot",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "055f44ec4a26733f9673bf430df3b20875bf1fd5",
+                "path": "puzzles/src/slot.rue",
+                "language": "rue",
+                "compiled_hash": "5c93adb8d5ddaf393d7836bb35aeaf06563a77ba1d8df0ef931736ffb09fbb63"
+            }
+        ]
+    },
+    "16da6c0c11738a4c20b1549704815ec1888e662e8259316adfdca56ffcf143ab": {
+        "file_name": "test_action.rue",
+        "name": "--action_layer_driver-src-test_action",
+        "puzzle_hash": "16da6c0c11738a4c20b1549704815ec1888e662e8259316adfdca56ffcf143ab",
+        "build": {
+            "date": "2026-01-13",
+            "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff04ff02ff8080",
+        "bytecode_disassembled": "(c 2 ())",
+        "clvm": "// test_action.rue\n// A truly minimal action puzzle for testing\n//\n// SDK calls actions with: (a action_puzzle (c state action_solution))\n// So env = (state . action_solution)\n//\n// We just pass state through unchanged with empty conditions\n\nexport fn main(\n    // From action layer - the current state\n    // We don't know or care about its structure\n    state: Any,\n    // Action solution - not used\n    _action_solution: Any,\n) -> Any {\n    // Return (state . conditions) where conditions = []\n    // Action layer expects: ((new_state . ephemeral) . conditions)\n    // But for simplest test, just return (state . ())\n    (state, nil)\n}\n",
+        "sources": [
+            {
+                "name": "--action_layer_driver-src-test_action",
+                "source": "action_layer_driver",
+                "repo": "https://github.com/DIG-Network/SingletonActionLayerDriver.git",
+                "commit": "97a67c0c839e93ea3a4deb20a8fca1afaba37e3d",
+                "path": "puzzles/src/test_action.rue",
+                "language": "rue",
+                "compiled_hash": "16da6c0c11738a4c20b1549704815ec1888e662e8259316adfdca56ffcf143ab",
+                "committed_hex_hash": "16da6c0c11738a4c20b1549704815ec1888e662e8259316adfdca56ffcf143ab",
+                "compiled": "puzzles/output/test_action.clvm.hex"
+            }
+        ]
+    }
+}
