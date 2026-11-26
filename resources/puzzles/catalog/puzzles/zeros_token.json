@@ -1,0 +1,56 @@
+{
+    "0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c": {
+        "file_name": "ZeroTokenT11.clsp",
+        "name": "--zeros_token-Testnet-ZeroTokenT11",
+        "puzzle_hash": "0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c",
+        "build": {
+            "date": "2024-03-02",
+            "commit": "aaac49ee9b425b84189fddfbafbe5faba6162c3c",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff22ff0bffff09ffff11ff80ff2f80ff81bd8080ffff01ff04ffff04ff0cffff04ff0aff808080ff8080ffff01ff08ffff018c4472616b6f50656e73756c6f8080ff0180ffff01ff04ffff04ff08ffff04ff0eff808080ff808080ff0180ffff04ffff01ffff5753ff8304ef818407bfab2dff018080",
+        "bytecode_disassembled": "(a (q 2 (i 47 (q 2 (i (all 11 (= (- () 47) -67)) (q 4 (c 12 (c 10 ())) ()) (q 8 (q . \"DrakoPensulo\"))) 1) (q 4 (c 8 (c 14 ())) ())) 1) (c (q (87 . 83) 0x04ef81 . 0x07bfab2d) 1))",
+        "clvm": "; THIS TAIL IS PROVIDED AS IS WITH NO WARRANTY. IT HAS NOT BEEN AUDITED OR TESTED. FOR EDUCATIONAL PURPOSES ONLY. \r\n; USE IT ON YOUR OWN RISK. YOU MAY LOSS SOME OF ALL OF YOUR ASSETS. \r\n; \r\n; Name: Testnet 0000... Zeros\r\n; Code: T0000  \r\n; Image: https://bafybeihiv4w7l5l4jmc7gd4ct4yuqsicex6lswmhsbgcj56f6sos6cs4ii.ipfs.nftstorage.link/ZerosTokenT450T11.png \r\n;\r\n; Intended behavior\r\n;      Everyone can mint any number of tokens ONLY BEFORE the block 130001709 (approximately 2101). NO MINTING POSSIBLE AFTER THAT BLOCK. \r\n;      Melting possible FOREVER AFTER the block 323457 (Feb 09, 2024)\r\n\r\n; Compiled code\r\n; ff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff22ff0bffff09ffff11ff80ff2f80ff81bd8080ffff01ff04ffff04ff0cffff04ff0aff808080ff8080ffff01ff08ffff018c4472616b6f50656e73756c6f8080ff0180ffff01ff04ffff04ff08ffff04ff0eff808080ff808080ff0180ffff04ffff01ffff5753ff8304ef818407bfab2dff018080\r\n; Decompiled code (serialized form)\r\n; (a (q 2 (i 47 (q 2 (i (all 11 (= (- () 47) -67)) (q 4 (c 12 (c 10 ())) ()) (q 8 (q . \"DrakoPensulo\"))) 1) (q 4 (c 8 (c 14 ())) ())) 1) (c (q (87 . 83) 0x04ef81 . 0x07bfab2d) 1))\r\n; Asset ID 0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c\r\n;\r\n; To mint tokens use the CAT-admin-tool's command: \r\n; cats --amount 1000000000 --fee 1000000000 --send-to txch1___YOUR___ADDRESS___HERE_ --tail 'ff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff22ff0bffff09ffff11ff80ff2f80ff81bd8080ffff01ff04ffff04ff0cffff04ff0aff808080ff8080ffff01ff08ffff018c4472616b6f50656e73756c6f8080ff0180ffff01ff04ffff04ff08ffff04ff0eff808080ff808080ff0180ffff04ffff01ffff5753ff8304ef818407bfab2dff018080' --solution '()'  \r\n; You can adjust --amount and --fee parameters above. \r\n; Any amount of the token can be minted BEFORE the block 130001709.  \r\n; Melting has not been fully tested. No melting instructions provided (may require a custom spendbundle) \r\n; \r\n; DrakoPensulo Mar 01, 2024\r\n;\r\n(mod (\r\n      Truths\r\n      parent_is_cat\r\n      lineage_proof\r\n      delta\r\n      inner_conditions\r\n      _\r\n    )\r\n\r\n    (include cat_truths.clib)\r\n    (include condition_codes.clib)\r\n\r\n    (defconstant MINT_LAST_BLOCK 130001709)\r\n    (defconstant MELT_FIRST_BLOCK 323457)\r\n\r\n    (if delta  \r\n        (if\r\n\t\t(all parent_is_cat (= (- 0 delta) (my_amount_cat_truth Truths)))\r\n        \t(list (list ASSERT_HEIGHT_ABSOLUTE MELT_FIRST_BLOCK))\r\n\t\t    (x (q . \"DrakoPensulo\"))    \r\n\t    )        \r\n        (list (list ASSERT_BEFORE_HEIGHT_ABSOLUTE MINT_LAST_BLOCK))    \r\n     )\r\n)",
+        "sources": [
+            {
+                "name": "--zeros_token-Testnet-ZeroTokenT11",
+                "source": "zeros_token",
+                "repo": "https://github.com/DrakoPensulo/ZerosToken.git",
+                "commit": "aaac49ee9b425b84189fddfbafbe5faba6162c3c",
+                "path": "Testnet/ZeroTokenT11.clsp",
+                "language": "chialisp",
+                "compiled_hash": "0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c",
+                "committed_hex_hash": "0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c",
+                "compiled": "Testnet/ZeroTokenT11.clsp.hex"
+            }
+        ]
+    },
+    "00000000024e1fb9fc47c7ec72854c6a987c4cc99f6535a4caca6154220eeda5": {
+        "file_name": "ZeroToken.clsp",
+        "name": "--zeros_token-src-ZeroToken",
+        "puzzle_hash": "00000000024e1fb9fc47c7ec72854c6a987c4cc99f6535a4caca6154220eeda5",
+        "build": {
+            "date": "2024-02-18",
+            "commit": "a924144f8449718bdd11c5853d961af7dcd7d620",
+            "n": 1,
+            "of": 1,
+            "current": true
+        },
+        "bytecode": "0xff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff22ff0bffff09ffff11ff80ff2f80ff81bd8080ffff01ff04ffff04ff0cffff04ff0aff808080ff8080ffff01ff08ffff018c4472616b6f50656e73756c6f8080ff0180ffff01ff04ffff04ff08ffff04ff0eff808080ff808080ff0180ffff04ffff01ffff5753ff83769399835d1539ff018080",
+        "bytecode_disassembled": "(a (q 2 (i 47 (q 2 (i (all 11 (= (- () 47) -67)) (q 4 (c 12 (c 10 ())) ()) (q 8 (q . \"DrakoPensulo\"))) 1) (q 4 (c 8 (c 14 ())) ())) 1) (c (q (87 . 83) 0x769399 . 0x5d1539) 1))",
+        "clvm": "; THIS TAIL IS PROVIDED AS IS WITH NO WARRANTY. IT HAS NOT BEEN AUDITED OR TESTED. FOR EDUCATIONAL PURPOSES ONLY. \n; USE IT ON YOUR OWN RISK. YOU MAY LOSS SOME OF ALL OF YOUR ASSETS. \n; \n; Name: 0000... Zeros \n; Code: 0000  \n; Image: https://bafybeihovkl7hicr6rvebzmu7vjgawa6gc3kizghkml2jv4mina4dhxwk4.ipfs.nftstorage.link/zerotokenT.png \n;\n; Intended behavior\n;      Everyone can mint any number of tokens ONLY BEFORE the block 6100281 (approximately Nov 03, 2024). NO MINTIG POSSIBLE AFTER THAT BLOCK. \n;      Melting possible FOREVER AFTER the block 7771033 (approximately Oct 18, 2025)\n\n; Compiled code\n; ff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff22ff0bffff09ffff11ff80ff2f80ff81bd8080ffff01ff04ffff04ff0cffff04ff0aff808080ff8080ffff01ff08ffff018c4472616b6f50656e73756c6f8080ff0180ffff01ff04ffff04ff08ffff04ff0eff808080ff808080ff0180ffff04ffff01ffff5753ff83769399835d1539ff018080\n; Decompiled code\n; (a (q 2 (i 47 (q 2 (i (all 11 (= (- () 47) -67)) (q 4 (c 12 (c 10 ())) ()) (q 8 (q . \"DrakoPensulo\"))) 1) (q 4 (c 8 (c 14 ())) ())) 1) (c (q (87 . 83) 0x769399 . 0x5d1539) 1))\n; Asset ID 00000000024e1fb9fc47c7ec72854c6a987c4cc99f6535a4caca6154220eeda5\n;\n; To mint tokens use the CAT-admin-tool's command: \n; cats --amount 1000000000 --fee 1000000000 --send-to xch1___YOUR___ADDRESS___HERE_ --tail 'ff02ffff01ff02ffff03ff2fffff01ff02ffff03ffff22ff0bffff09ffff11ff80ff2f80ff81bd8080ffff01ff04ffff04ff0cffff04ff0aff808080ff8080ffff01ff08ffff018c4472616b6f50656e73756c6f8080ff0180ffff01ff04ffff04ff08ffff04ff0eff808080ff808080ff0180ffff04ffff01ffff5753ff83769399835d1539ff018080' --solution '()'  \n; You can adjust --amount and --fee parameters above. \n; Any amount of the token can be minted BEFORE the block 6100281.  \n; Melting has not been fully tested. No melting instructions provided (may require a custom spendbundle) \n; \n; DrakoPensulo Feb 18, 2024\n;\n(mod (\n      Truths\n      parent_is_cat\n      lineage_proof\n      delta\n      inner_conditions\n      _\n    )\n\n    (include cat_truths.clib)\n    (include condition_codes.clib)\n\n    (defconstant MINT_LAST_BLOCK 6100281) \n    (defconstant MELT_FIRST_BLOCK 7771033)\n\n    (if delta  \n        (if\n\t\t(all parent_is_cat (= (- 0 delta) (my_amount_cat_truth Truths)))\n        \t(list (list ASSERT_HEIGHT_ABSOLUTE MELT_FIRST_BLOCK))\n\t\t    (x (q . \"DrakoPensulo\"))    \n\t    )        \n        (list (list ASSERT_BEFORE_HEIGHT_ABSOLUTE MINT_LAST_BLOCK))    \n     )\n)\n",
+        "sources": [
+            {
+                "name": "--zeros_token-src-ZeroToken",
+                "source": "zeros_token",
+                "repo": "https://github.com/DrakoPensulo/ZerosToken.git",
+                "commit": "a924144f8449718bdd11c5853d961af7dcd7d620",
+                "path": "src/ZeroToken.clsp",
+                "language": "chialisp",
+                "compiled_hash": "00000000024e1fb9fc47c7ec72854c6a987c4cc99f6535a4caca6154220eeda5"
+            }
+        ]
+    }
+}
