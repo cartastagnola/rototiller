@@ -1,7 +1,8 @@
 # Usage
 
 Rototiller opens on an intro splash. Press `Enter` to reach the main menu. Every screen
-shows its own key hints in the footer.
+shows its own key hints in the footer, on one line: the screen's keys first, then the keys
+of every screen; `▶` at the end means more keys than fit. `?` opens the list of all of them.
 
 ## Screen map
 
@@ -10,17 +11,19 @@ intro
 └── main menu
     ├── full node
     │   ├── blocks                          block explorer: node status, block band, block detail
-    │   ├── blocks and vdf chains           the blocks with their VDF chains
     │   ├── mempool                         the spend bundles waiting in the mempool
     │   ├── search puzzles and addresses    search by address, puzzle hash or coin id
     │   │   ├── address viewer              coins of one address/puzzle hash
     │   │   │   └── coin record             one coin, its puzzle and its type
     │   │   └── coin record                 when the search value is a coin id
-    │   ├── address_watchlist               saved addresses
+    │   ├── watchlist                       saved addresses
     │   │   └── address viewer
     │   ├── reorgs                          the forks seen by the node
-    │   └── log heat map                    the chia log as a time heat map
+    │   ├── blocks and vdf chains           the blocks with their VDF chains
+    │   ├── log heat map                    the chia log as a time heat map
+    │   └── live log                        the chia log as it is written, like tail -F
     ├── cacheDB                             addresses saved in the cache DB, their size
+    ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
     └── puzzles
         ├── chain scanners                  the scans of the chain: full, live, mempool, prices, TAILs
         ├── all puzzles                     every layered puzzle seen, with its classification
@@ -32,12 +35,43 @@ intro
         └── known CATs                      the CATs with a name, their prices
 ```
 
-The main menu also has three test screens (menu test, candle test, block colors test), to be
-removed.
+The main menu also has three test screens: menu test and candle test, to be removed, and
+**colors**, every color in use with its role, the elements drawn with them and the data colors
+(see [UI rules](ui-rules.md), rule 15).
 
 With `DEBUGGING = True` in `src/CONFtiller.py` the main menu also lists **wallet**,
 **harvester analytics**, **dex** and **tabs**, and **full node** shows **blocks**,
 **mempool** and **spend bundles** instead. These screens are unfinished.
+
+## Trading
+
+The trading screen has a search prompt and, under it, the table of the pairs found in the price
+database, the most traded first: the pair (tickers, or the short id of a CAT without a name),
+the names, the trades, the last trade and the short ids (the copy, `y`, also has the whole asset
+ids). Press `/` to focus the `filter:` prompt, then type a ticker, CAT name or asset id: the
+table follows the text (see [Filters](#filters)). `Enter` in the prompt goes to the first row of the table; `↑` and `↓` move through
+the results, and `Enter` opens the selected pair's candle graph. `Esc` returns to the pair list.
+
+## Known CATs
+
+The CATs with a name from Dexie and Spacescan, with their last price. The names are
+downloaded at startup when there are none, and asked again when they are over an hour old: at
+startup and each time known CATs or trading opens (the title row says `asking dexie...`). The `filter:` prompt
+works as in trading ([Filters](#filters)): the table follows the text, `Enter` in the prompt goes to the table, `Enter` on a row
+opens the CAT's price graph.
+
+## Filters
+
+Every `filter:` prompt (trading, known CATs, live log) reads the text the same way,
+case-insensitive; the footer reminds it while you type:
+
+| You type | It keeps |
+| --- | --- |
+| `warn signage` | warn **and** signage |
+| `warn \| error` | warn **or** error |
+| `full_node warn \| error` | full_node and warn, **or** error |
+| `error -timeout` | error, **not** timeout (`-` counts in its group only) |
+| `"signage point 5"` | the exact text, spaces included |
 
 ## Global keys
 
@@ -49,13 +83,20 @@ text prompts switch to *insert* mode when selected.
 | `↑ ↓ ← →` or `k j h l` | Move the selection | `← →` move the text cursor |
 | `Enter` | Open or confirm | Submit the prompt |
 | `Esc` | Go back one level | Leave the prompt |
-| `q` | Quit | Types `q` |
+| `q` | Quit (asks first) | Types `q` |
+| `ctrl-q` | Quit (asks first) | Quit (asks first) |
 | `y` | Copy the selected value (needs `wl-clipboard`, `xclip` or `xsel` on Linux) | — |
 | `p` or `ctrl-v` | Paste | `ctrl-v` pastes |
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
-| `/` or `ctrl-f` | Go to the search prompt (screens with one, like known CATs) | `/` types `/` |
+| `/` or `ctrl-f` | Go to the filter prompt (screens with one, like known CATs or trading) | `/` types `/` |
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
+| `?` | The list of all the keys (any key closes it) | Types `?` |
+
+Quitting asks first: a banner with `quit` and `cancel` (selected). `y` quits, `n` or `Esc`
+cancels. If a screen still has a job running (a load, a refresh), the banner names it. When the
+terminal is too small, or there is no node, roto quits without asking. Rototiller turns off the
+terminal's flow control (`ctrl-q` and `ctrl-s`) while it runs, so `ctrl-q` reaches it.
 
 `Esc` is set to a 25 ms delay so it feels instant. Under tmux, rototiller tries to set
 `escape-time` to 25 as well.
@@ -68,7 +109,10 @@ The top bar shows the peak height, chain time and local time. Below it:
   or without `0x`.
 - **Block band**: recent blocks next to projected mempool blocks, ordered by fee per
   cost. `←`/`→` move along the chain; `0` or `Home` returns to the peak. The band
-  follows new blocks only while it sits on the peak.
+  follows new blocks only while it sits on the peak. A transaction block is colored by how
+  full it is, from light mint (empty) to chia green (full); a block without transactions is
+  light mint. A mempool block is colored the same way, from light azure (empty) to dark azure
+  (full).
 - **Node status**: sync state, peak height and hash, previous hashes, estimated
   network space and difficulty.
 - **Block detail**: the selected block. `Enter` on the band moves focus into it and
@@ -109,7 +153,7 @@ and the coins hinted to the address: **CAT**, **NFT** and **other**.
 
 The viewer reloads automatically when the node reports a new block.
 
-## Address watchlist
+## Watchlist
 
 The watchlist is the CSV file `db/address_watchlist.csv`. Each line holds an address, a
 name and notes; lines starting with `#` are ignored. Notes with commas need single quotes.
@@ -124,6 +168,20 @@ on a row opens the address viewer.
 
 The watchlist addresses are followed: on every new block the cache brings them up to date in
 the background (balance, coin counts, memos). See [Data and storage](data.md).
+
+## Live log
+
+The current chia log (`debug.log`) as it is written, like `tail -F`: time, service, level and
+message, errors in red and warnings in yellow. It opens on the last lines of the file and keeps
+the last 2,000. When chia rotates the file, it goes on in the new one.
+
+The table follows the new lines. `Enter` stops it, to scroll and copy (`y`); the status line
+counts the lines written since. `Esc` follows again.
+
+At the top, a filter: the `filter:` prompt (`/` from anywhere in the screen, see
+[Filters](#filters)), then the **column** drop-down, where it looks (`all`, `time`, `service`,
+`level`, `message`). The table follows the text and counts the lines found; `Enter` in the
+prompt goes into the table (which stops it), as in trading.
 
 ## Coin record
 

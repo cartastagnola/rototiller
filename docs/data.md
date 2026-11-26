@@ -36,6 +36,7 @@ To use a new RPC method, add it to the right dict first.
 | File | Purpose |
 | --- | --- |
 | `db/address_watchlist.csv` | Saved addresses: address, name, notes |
+| `db/settings.json` | The choices made in the screens (see Configuration constants) |
 | `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
 | `db/DBiller_spend_bundles.db` | Spend bundles grouped into lists such as "watch later" |
 | `db/DBiller_puzzles.db` | The puzzles seen on chain: one row per layered puzzle fingerprint, its spends and an example (`CONF.DB_PUZZLES`, `SCANtiller`) |
@@ -110,7 +111,12 @@ are never trimmed.
 
 ## Configuration constants
 
-Set in `src/CONFtiller.py`. There is no config file of rototiller's own.
+Set in `src/CONFtiller.py`. There is no config file of rototiller's own; the choices made in
+the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_setting`):
+
+| Setting | Meaning |
+| --- | --- |
+| `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
 
 | Constant | Default | Meaning |
 | --- | --- | --- |

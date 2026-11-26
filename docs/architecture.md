@@ -46,8 +46,9 @@ flowchart LR
    if they are missing, and starts the background jobs: the cache updater (brings the
    followed addresses to the peak, builds the watchlist ones), the chia log archive
    (`CHIALOG.start_archive_thread`), the puzzle scanners (`SCAN.start_scanners`: the live
-   chain scanner, the mempool scanner, the catalog file watcher) and the live CAT trade
-   scanner (`PRICE.LIVE_SCANNER`).
+   chain scanner, the mempool scanner, the catalog file watcher), the live CAT trade
+   scanner (`PRICE.LIVE_SCANNER`) and the CAT names update (`CATNAME.UPDATER`: it downloads the
+   names when the DB has none and asks the sources again when they are over an hour old).
 6. It builds `FullNodeState` (reads chain info, chain state, mempool and the first
    chunk of blocks) and starts its update thread.
 7. It initializes colors and creates the `intro` and `main_menu` scopes.
@@ -56,13 +57,22 @@ flowchart LR
 
 Each frame of `interFace()`:
 
-1. `KEYBOARD.processing()` drains `getch()` into a fresh `KeyboardState`. `q` in visual
-   mode ends the loop.
-2. Size check: below 80x24 a "dinky terminal" message is shown; below 32x4 the app exits.
+1. `KEYBOARD.processing()` drains `getch()` into a fresh `KeyboardState`. `ctrl-q` (in any
+   mode) and `q` (in visual mode) set `quit`, which opens the quit banner: its scope
+   (`ELEMENTS.confirm_banner_scope` of the scope that was active, kept in
+   `screenState.quit_from`) takes the keys. While it is open, the screen of `quit_from` is
+   drawn without keys, and the banner over it. `y` or its quit button ends the loop; `n`, esc or
+   cancel give the keys back to `quit_from`. `?` (visual mode) sets `help`, which opens the keys
+   banner (`UI.help_banner`, `screenState.help_open`): any key closes it, and that key does
+   nothing else. The terminal's flow control (IXON) is turned off at
+   startup (`UI.flow_control_off`), so `ctrl-q` reaches roto.
+2. Size check: below 80x24 a "dinky terminal" message is shown; below 32x4 the app exits. With
+   no screen to keep (too small, no node), a quit request ends the loop at once.
 3. If the node is down, a blinking "no active full node" screen is shown and `healthz`
    is retried.
-4. Otherwise it draws the header (title, active key, fps) and the footer (key hints
-   plus any `footer_message`, shown for 10 s).
+4. Otherwise it draws the header (title, active key, fps) and the footer: one line
+   (`UI.footer_line`), the keys of the screen (the `footer_text` of the last frame) then the
+   general ones, cut with `▶` at the edge; plus any `footer_message`, shown for 10 s.
 5. It calls `activeScope.screen(...)` to draw the active screen, then runs the functions in
    `screenState.pending_action` (the copy banner of a table, drawn over the screen).
 6. It runs `activeScope.keyboard_exec(...)` and every function in
@@ -124,8 +134,10 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Loader threads | Search, address viewer, coin record | Query the node DB and RPC, fill `AddressLoaders` and the cache |
 | Cache updater | `interFace()` | `WDB.CacheUpdater`: the followed addresses, one pass per new block |
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
+| Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
+| CAT names | `interFace()`; known CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, `tail_scan`, ...: go on after roto is closed |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
@@ -160,7 +172,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `PUZZLEtiller.py` | Puzzle decoding, layer unrolling, coin type detection, CLVM formatting |
 | `RECOGNIZEtiller.py` | The inferred custody of a puzzle not in the catalog, read from its code (being explored) |
 | `CONFtiller.py` | Config, paths, constants, catalogs, fonts, logger |
-| `COLORStiller.py`, `UIgraph.py` | Color pairs, `Point`, line and chart drawing |
+| `COLORStiller.py`, `UIgraph.py` | Every color, by use: the palette (`COLORS.RGB`, each with its role), graphs, block band, heat maps; the color pairs. `Point`, line and chart drawing |
 | `HEATMAPtiller.py` | Time heat map logic: column scales and buckets, color ramps from seed colors, cursor and zoom (`HeatmapView`), events from log files (`LogFileSource`) |
 | `TEXTtiller.py` | Figlet font loader and renderer |
 | `UTILStiller.py` | Conversions, amount formatting, binary search, `Timer` |
@@ -171,7 +183,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |
-| `CHIALOGtiller.py` | Archive of the chia log: rotated files copied and gzip compressed |
+| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied and gzip compressed), the live log (`LogTail`) |
 | `DEXtiller.py` | Dexie/Spacescan price and order book helpers (debug screens only) |
 | `HARVtiller.py` | Standalone plot-moving harvester tool, not wired into the UI |
 | `DBtiller.py`, `DEBUGtiller.py` | Debug helpers |

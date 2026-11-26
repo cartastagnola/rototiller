@@ -45,6 +45,34 @@ FULL_NODE_KEY = Path(DEFAULT_ROOT_PATH) / config['full_node']['ssl']['private_ke
 
 ## database
 DB_FOLDER = Path('db')
+# the choices made in the screens (e.g. the palette of the block band), kept between two runs
+SETTINGS_FILE = DB_FOLDER / 'settings.json'
+
+
+def load_setting(name: str, default=None):
+    """A value of SETTINGS_FILE, default when it is missing or the file can not be read"""
+    try:
+        with open(SETTINGS_FILE) as f:
+            return json.load(f).get(name, default)
+    except (OSError, ValueError, AttributeError):
+        return default
+
+
+def save_setting(name: str, value):
+    """Write a value in SETTINGS_FILE (through a temporary file, so a crash does not cut it)"""
+    try:
+        with open(SETTINGS_FILE) as f:
+            settings = json.load(f)
+        if not isinstance(settings, dict):
+            settings = {}
+    except (OSError, ValueError):
+        settings = {}
+    settings[name] = value
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = SETTINGS_FILE.with_suffix('.json.tmp')
+    with open(tmp, 'w') as f:
+        json.dump(settings, f, indent=2)
+    os.replace(tmp, SETTINGS_FILE)
 # user DB path
 USER_ADDX_WATCHLIST = Path('db/address_watchlist.csv')
 # DB_WDB = 'walletiller.db'

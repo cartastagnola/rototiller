@@ -1,91 +1,95 @@
+"""Every color of rototiller (docs/ui-rules.md rule 15), by what it is for:
+- the interface palette (RGB): the colors of the screens, each with its role;
+- graphs: the candles, the price graphs, the drawing defaults of UIgraph;
+- block band: the palettes of the blocks by fullness;
+- heat maps: the ramps and the special cells;
+- the old UIgraph demo (UIgraph.menu, run on its own).
+No other module writes a color value: it asks for one of these by name.
+This module imports nothing of src, so every module can import it."""
 import curses
-import src.UIgraph as UIgraph
 
+
+# --- the interface palette ----------------------------------------------------------------------
+# the palette (docs/ui-rules.md rule 15): every color of the screens is here, by name, with
+# its role. A screen asks for a color by name (screen_state.colors), never by value
+RGB = {
+    'chia_green': (47, 165, 67),  # text, selected row, screen title, confirm button that loses nothing
+    'dark_green': (17, 48, 53),  # text field, panel
+    'dark_green_button': (21, 58, 63),  # (not in use)
+    'light_green': (80, 160, 80),  # (not in use)
+    'mini_block': (100, 200, 100),  # block band: block without transactions (data)
+    'yellow_bee': (255, 190, 0),  # warning; cancel of a banner that loses nothing
+    'red': (255, 0, 0),  # error, confirm button that deletes
+    'orange_red': (244, 43, 3),  # no node screen
+    'orange_ee': (254, 133, 13),  # second warning, beside yellow: syncing, off the candle's scale, quit
+    'background': (0, 10, 45),  # screen background
+    'background_header': (20, 30, 65),  # header and footer; heat map cell with no count (data)
+    'azure_up': (80, 150, 210),  # graph bars: up (data)
+    'light_azure': (150, 215, 250),  # VDF chains: icc (data)
+    'white_down': (250, 245, 245),  # graph bars: down (data)
+    'tab_dark': (0, 10, 45),  # table rows, dark
+    'tab_soft': (28, 36, 68),  # table rows, light; tab titles; cancel button
+    'tab_softer': (38, 46, 78),  # banners
+    'tab_even_softer': (58, 66, 98),  # text field in a banner
+    'tab_selected': (244, 43, 3),  # table: rows marked in a multiple selection
+    'bar_dark': (20, 25, 50),  # (not in use)
+    'bar_soft': (35, 40, 80),  # (not in use)
+    'orange_btc': (247, 148, 19),  # BTC; VDF chains: long sub slot (data)
+    'white': (244, 245, 250),  # title text, banner text, button text
+    'gray': (204, 205, 200),  # selection frame (reads as white), not available text
+    'dark_gray': (104, 105, 100),  # VDF chains: dim (data)
+    'blue_dollar': (46, 121, 204),  # (not in use)
+    'green_dollar': (107, 128, 104),  # (not in use)
+    'mid_gray': (140, 141, 137),  # menu title, volume bars (between gray and dark_gray)
+}
+
+
+# --- graphs -------------------------------------------------------------------------------------
+CANDLE_UP = RGB['azure_up']  # a candle that closes up
+CANDLE_DOWN = (255, 255, 255)  # a candle that closes down
+CANDLE_VOLUME = RGB['mid_gray']  # the volume bars
+GRAPH_POINT = (255, 255, 255)  # UIgraph: a sub pixel without a color of its own
+GRAPH_LINE_TEST = ((255, 0, 255), (1, 1, 1))  # UIgraph.drawPriceGraph: its test line
+
+# --- block band ---------------------------------------------------------------------------------
+# the color of a block by its fullness, from the empty block (also the blocks without
+# transactions) to the full one; the block colors screen chooses one (ELEMENTS.block_band_palette)
+BLOCK_FULLNESS_PALETTES = [
+    ('now', [RGB['mini_block'], RGB['chia_green']]),  # the two colors before
+    ('light mint', [(175, 235, 180), RGB['chia_green']]),
+    ('pale to deep', [(200, 240, 205), (24, 128, 54)]),
+    ('sea to chia', [(150, 220, 215), RGB['chia_green']]),
+    ('lime to forest', [(215, 240, 140), (90, 200, 80), (30, 120, 60)]),
+    ('mint to gold', [(175, 235, 180), RGB['chia_green'], RGB['yellow_bee']]),  # full blocks stand out
+]
+# a projected mempool block by its fullness: light azure (empty) to dark azure (full)
+MEMPOOL_FULLNESS = [RGB['light_azure'], (35, 105, 185)]
+
+# --- heat maps ----------------------------------------------------------------------------------
+HEAT_ZERO = RGB['background_header']  # a cell with no count
+HEAT_OVER = (245, 245, 238)  # over the scale
+HEAT_NO_DATA = RGB['tab_soft']  # before the source starts
+HEAT_FUTURE = RGB['background']  # after now
+HEAT_CURSOR = (250, 250, 250)  # the selected cell
+HEAT_TINT = (255, 255, 255)  # the light end of a ramp made from one color (HEAT.ramp_from_seed)
+HEAT_FORK_SEED = (230, 120, 50)  # reorgs: forks per cell
+HEAT_DEPTH_STOPS = [(70, 130, 200), (240, 170, 40), (235, 75, 45)]  # reorgs: deepest fork
+HEAT_HARVEST_STOPS = [(224, 50, 44), (240, 140, 26), (242, 211, 60)]  # chiaharvestgraph: none, few, as expected
+HEAT_COUNT_SEED = RGB['azure_up']  # log lines per cell
+
+# --- the old UIgraph demo (UIgraph.menu, run on its own) ----------------------------------------
+UIGRAPH_DEMO = {
+    'white_c': (50, 120, 175), 'white_w': (255, 255, 255), 'blue_c': RGB['azure_up'], 'black_c': (0, 0, 0),
+    'darkBlue_c': (60, 70, 120), 'red': (255, 0, 0), 'green': (0, 255, 0), 'yellow': (255, 255, 5),
+}
+
+
+# --- the curses colors and pairs of the palette --------------------------------------------------
 def init_colors(screen_state):  # UItiller.ScreenState
+    import src.UIgraph as UIgraph  # here, not at the top: UIgraph imports this module
     screen_state.cursesColors = UIgraph.CustomColors(10)
-    screen_state.colors["chia_green"] = UIgraph.addCustomColor(
-        (47, 165, 67),
-        screen_state.cursesColors)
-    screen_state.colors["dark_green"] = UIgraph.addCustomColor(
-        #(37, 92, 63),
-        (17, 48, 53),  # backgorund prompt
-        screen_state.cursesColors)
-    screen_state.colors["dark_green_button"] = UIgraph.addCustomColor(
-        #(37, 92, 63),
-        (21, 58, 63),  # backgorund prompt
-        screen_state.cursesColors)
-    screen_state.colors["light_green"] = UIgraph.addCustomColor(
-        (80, 160, 80),
-        screen_state.cursesColors)
-    screen_state.colors["mini_block"] = UIgraph.addCustomColor(
-        (100, 200, 100),
-        screen_state.cursesColors)
-    screen_state.colors["yellow_bee"] = UIgraph.addCustomColor(
-        (255, 190, 0),
-        screen_state.cursesColors)
-    screen_state.colors["red"] = UIgraph.addCustomColor(
-        (255, 0, 0),
-        screen_state.cursesColors)
-    screen_state.colors["orange_red"] = UIgraph.addCustomColor(
-        (244, 43, 3),
-        screen_state.cursesColors)
-    screen_state.colors["orange_ee"] = UIgraph.addCustomColor(
-        (254, 133, 13),
-        screen_state.cursesColors)
-    screen_state.colors["background"] = UIgraph.addCustomColor(
-        (0, 10, 45),
-        screen_state.cursesColors)
-    screen_state.colors["background_header"] = UIgraph.addCustomColor(
-        (20, 30, 65),
-        screen_state.cursesColors)
-    screen_state.colors["azure_up"] = UIgraph.addCustomColor(
-        (80, 150, 210),
-        screen_state.cursesColors)
-    screen_state.colors["light_azure"] = UIgraph.addCustomColor(
-        (150, 215, 250),
-        screen_state.cursesColors)
-    screen_state.colors["white_down"] = UIgraph.addCustomColor(
-        (250, 245, 245),
-        screen_state.cursesColors)
-    screen_state.colors["tab_dark"] = UIgraph.addCustomColor(
-        (0, 10, 45),
-        screen_state.cursesColors)
-    screen_state.colors["tab_soft"] = UIgraph.addCustomColor(
-        (28, 36, 68),
-        screen_state.cursesColors)
-    screen_state.colors["tab_softer"] = UIgraph.addCustomColor(
-        (38, 46, 78),
-        screen_state.cursesColors)
-    screen_state.colors["tab_even_softer"] = UIgraph.addCustomColor(
-        (58, 66, 98),
-        screen_state.cursesColors)
-    screen_state.colors["tab_selected"] = UIgraph.addCustomColor(
-        (244, 43, 3),
-        screen_state.cursesColors)
-    screen_state.colors["bar_dark"] = UIgraph.addCustomColor(
-        (20, 25, 50),
-        screen_state.cursesColors)
-    screen_state.colors["bar_soft"] = UIgraph.addCustomColor(
-        (35, 40, 80),
-        screen_state.cursesColors)
-    screen_state.colors["orange_btc"] = UIgraph.addCustomColor(
-        (247, 148, 19),
-        screen_state.cursesColors)
-    screen_state.colors["white"] = UIgraph.addCustomColor(
-        (244, 245, 250),
-        screen_state.cursesColors)
-    screen_state.colors["gray"] = UIgraph.addCustomColor(
-        (204, 205, 200),
-        screen_state.cursesColors)
-    screen_state.colors["dark_gray"] = UIgraph.addCustomColor(
-        (104, 105, 100),
-        screen_state.cursesColors)
-    screen_state.colors["blue_dollar"] = UIgraph.addCustomColor(
-        (46, 121, 204),
-        screen_state.cursesColors)
-    screen_state.colors["green_dollar"] = UIgraph.addCustomColor(
-        (107, 128, 104),
-        screen_state.cursesColors)
+    for name, rgb in RGB.items():
+        screen_state.colors[name] = UIgraph.addCustomColor(rgb, screen_state.cursesColors)
 
     screen_state.colorPairs["intro"] = UIgraph.addCustomColorTuple(
         (curses.COLOR_WHITE, screen_state.colors["chia_green"]),
@@ -182,16 +186,10 @@ def init_colors(screen_state):  # UItiller.ScreenState
 
     # win select
     screen_state.colorPairs["win_selected"] = UIgraph.addCustomColorTuple(
-        (screen_state.colors["yellow_bee"], screen_state.colors["background"]),
-        screen_state.cursesColors)
-    screen_state.colorPairs["win_selected"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["gray"], screen_state.colors["background"]),
         screen_state.cursesColors)
 
     # use for selected block
-    screen_state.colorPairs["win_selected_inactive"] = UIgraph.addCustomColorTuple(
-        (screen_state.colors["tab_softer"], screen_state.colors["gray"]),
-        screen_state.cursesColors)
     screen_state.colorPairs["win_selected_inactive"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["tab_softer"], screen_state.colors["white_down"]),
         screen_state.cursesColors)
@@ -261,4 +259,7 @@ def init_colors(screen_state):  # UItiller.ScreenState
     screen_state.colorPairs["title"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["white"], screen_state.colors["tab_soft"]),
         screen_state.cursesColors)
-
+    # the title of a sub menu (where we are)
+    screen_state.colorPairs["menu_title"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["mid_gray"], screen_state.colors["background"]),
+        screen_state.cursesColors)

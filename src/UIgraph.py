@@ -16,6 +16,7 @@ from typing import List, Tuple, Dict, Union
 #from PIL import Image
 
 import src.DEXtiller as dex
+import src.COLORStiller as COLORS
 
 
 def dumpJson(dic):
@@ -188,7 +189,7 @@ def plot(stdscr, screenState, x, y, color):
 def colorFromBrightness(brightness, colors):
     scale = len(colors) - 1
     idx_brightness = int(brightness * scale)
-    return (colors[idx_brightness], (0, 10, 45))
+    return (colors[idx_brightness], COLORS.RGB['background'])
 
 
 def drawPoint(stdscr, screenState, point0, color_pair):
@@ -223,7 +224,7 @@ def drawPoints_sub(stdscr, screenState, points, color):
         image_buffer[p.x + p.y * buffer_size[0]] = color
 
     addSubPixel_fromDic(stdscr, screenState, image_buffer, buffer_size,
-                        (255,255,255))
+                        COLORS.GRAPH_POINT)
 
 def addSubPixel_fromDic(stdscr, screenState, image_buffer: List[Tuple[int,int,int]],
                         buffer_size: Tuple[int,int], default_color: Tuple[int,int,int]):
@@ -960,7 +961,7 @@ def drawPriceGraph(stdscr, screenState, data_prices, data_timestamps, days, P_co
                 print(p)
             coint03 = time.perf_counter()
 
-            color_pair = ((255, 0, 255), (1, 1, 1))
+            color_pair = COLORS.GRAPH_LINE_TEST
             color_pair_idx = addCustomColorTuple_FAST(color_pair, screenState.cursesColors)
             if P_color is not None:
                 color_pair_idx = P_color
@@ -1175,15 +1176,9 @@ def menu(stdscr):
     ############# colors ##################
 
     customColors = CustomColors(10)
-    white_c = [255, 255, 255]
-    white_w = [255, 255, 255]
-    white_c = [50, 120, 175]
-    blue_c = [80, 150, 210]
-    black_c = [0, 0, 0]
-    darkBlue_c = [60, 70, 120]
-    red = [255, 0, 0]
-    green = [0, 255, 0]
-    yellow = [255, 255, 5]
+    demo = COLORS.UIGRAPH_DEMO
+    white_c, white_w, blue_c, black_c = demo['white_c'], demo['white_w'], demo['blue_c'], demo['black_c']
+    darkBlue_c, red, green, yellow = demo['darkBlue_c'], demo['red'], demo['green'], demo['yellow']
 
     addCustomColor(white_c, customColors)
     addCustomColor(blue_c, customColors)

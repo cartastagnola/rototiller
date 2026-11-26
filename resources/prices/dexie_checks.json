@@ -427,5 +427,391 @@
    },
    "misses": []
   }
+ },
+ {
+  "run_at": "2026-11-24 17:52",
+  "days": 2.0,
+  "heights": [
+   9610880,
+   9620096
+  ],
+  "dates": [
+   "2026-11-22 17:13",
+   "2026-11-24 17:20"
+  ],
+  "offers": {
+   "checked": 143,
+   "found": 143,
+   "counts": {
+    "found": 143,
+    "nft or other": 156
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 158,
+   "found": 158,
+   "counts": {
+    "found offer": 156,
+    "found forge": 2
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-11-25 03:59",
+  "days": 2.0,
+  "heights": [
+   9612936,
+   9622152
+  ],
+  "dates": [
+   "2026-11-23 03:45",
+   "2026-11-25 03:28"
+  ],
+  "offers": {
+   "checked": 202,
+   "found": 202,
+   "counts": {
+    "nft or other": 178,
+    "found": 202
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 141,
+   "found": 140,
+   "counts": {
+    "found offer": 138,
+    "not found": 1,
+    "found forge": 2
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-25 04:19",
+  "days": 2.0,
+  "heights": [
+   9613000,
+   9622216
+  ],
+  "dates": [
+   "2026-11-23 04:07",
+   "2026-11-25 03:46"
+  ],
+  "offers": {
+   "checked": 200,
+   "found": 200,
+   "counts": {
+    "nft or other": 179,
+    "found": 200
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 140,
+   "found": 139,
+   "counts": {
+    "found offer": 137,
+    "not found": 1,
+    "found forge": 2
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-25 04:35",
+  "days": 2.0,
+  "heights": [
+   9613048,
+   9622264
+  ],
+  "dates": [
+   "2026-11-23 04:22",
+   "2026-11-25 04:01"
+  ],
+  "offers": {
+   "checked": 201,
+   "found": 201,
+   "counts": {
+    "found": 201,
+    "nft or other": 179
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 141,
+   "found": 140,
+   "counts": {
+    "found offer": 138,
+    "not found": 1,
+    "found forge": 2
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-25 04:47",
+  "days": 2.0,
+  "heights": [
+   9613083,
+   9622299
+  ],
+  "dates": [
+   "2026-11-23 04:32",
+   "2026-11-25 04:14"
+  ],
+  "offers": {
+   "checked": 203,
+   "found": 203,
+   "counts": {
+    "found": 203,
+    "nft or other": 179
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 142,
+   "found": 141,
+   "counts": {
+    "found offer": 139,
+    "not found": 1,
+    "found forge": 2
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 04:08",
+  "days": 2.0,
+  "heights": [
+   9617584,
+   9626800
+  ],
+  "dates": [
+   "2026-11-24 04:12",
+   "2026-11-26 03:38"
+  ],
+  "offers": {
+   "checked": 248,
+   "found": 248,
+   "counts": {
+    "nft or other": 113,
+    "found": 248
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 136,
+   "found": 135,
+   "counts": {
+    "found offer": 135,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 04:34",
+  "days": 2.0,
+  "heights": [
+   9617660,
+   9626876
+  ],
+  "dates": [
+   "2026-11-24 04:33",
+   "2026-11-26 04:01"
+  ],
+  "offers": {
+   "checked": 248,
+   "found": 248,
+   "counts": {
+    "nft or other": 113,
+    "found": 248
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 136,
+   "found": 135,
+   "counts": {
+    "found offer": 135,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 04:39",
+  "days": 2.0,
+  "heights": [
+   9617671,
+   9626887
+  ],
+  "dates": [
+   "2026-11-24 04:36",
+   "2026-11-26 04:03"
+  ],
+  "offers": {
+   "checked": 248,
+   "found": 248,
+   "counts": {
+    "nft or other": 113,
+    "found": 248
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 136,
+   "found": 135,
+   "counts": {
+    "found offer": 135,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 04:52",
+  "days": 2.0,
+  "heights": [
+   9617700,
+   9626916
+  ],
+  "dates": [
+   "2026-11-24 04:43",
+   "2026-11-26 04:11"
+  ],
+  "offers": {
+   "checked": 248,
+   "found": 248,
+   "counts": {
+    "nft or other": 113,
+    "found": 248
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 136,
+   "found": 135,
+   "counts": {
+    "found offer": 135,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 05:03",
+  "days": 2.0,
+  "heights": [
+   9617746,
+   9626962
+  ],
+  "dates": [
+   "2026-11-24 05:00",
+   "2026-11-26 04:28"
+  ],
+  "offers": {
+   "checked": 253,
+   "found": 253,
+   "counts": {
+    "found": 253,
+    "nft or other": 113
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 141,
+   "found": 140,
+   "counts": {
+    "found offer": 140,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 05:04",
+  "days": 2.0,
+  "heights": [
+   9617747,
+   9626963
+  ],
+  "dates": [
+   "2026-11-24 05:00",
+   "2026-11-26 04:29"
+  ],
+  "offers": {
+   "checked": 253,
+   "found": 253,
+   "counts": {
+    "found": 253,
+    "nft or other": 113
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 141,
+   "found": 140,
+   "counts": {
+    "found offer": 140,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
+ },
+ {
+  "run_at": "2026-11-26 05:10",
+  "days": 2.0,
+  "heights": [
+   9617766,
+   9626982
+  ],
+  "dates": [
+   "2026-11-24 05:05",
+   "2026-11-26 04:37"
+  ],
+  "offers": {
+   "checked": 253,
+   "found": 253,
+   "counts": {
+    "found": 253,
+    "nft or other": 113
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 141,
+   "found": 140,
+   "counts": {
+    "found offer": 140,
+    "not found": 1
+   },
+   "misses": [
+    "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
+   ]
+  }
  }
 ]
