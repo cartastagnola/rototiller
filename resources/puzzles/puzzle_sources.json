@@ -478,6 +478,18 @@
             "note": "Richard Kiss's chiaswap: p2_delayed_or_preimage, the puzzle of trustless XCH / bitcoin lightning atomic swaps. MIT.",
             "url": "https://github.com/richardkiss/chiaswap.git",
             "subdir": "chiaswap"
+        },
+        {
+            "name": "zeros_token",
+            "note": "DrakoPensulo's ZerosToken: the TAIL of one CAT, \"0000... Zeros\" (asset id 00000000024e1fb9..., a vanity id): anyone could mint before height 6,100,281, melting is allowed from height 7,771,033. On chain as the unknown TAIL mod d94cad9a before 2026-11-25. src/ is the mainnet TAIL, Testnet/ the testnet one (the same code, other heights). Its include files (cat_truths.clib, condition_codes.clib) are chia's and not in the repo: include_dirs cni puzzles. No license found.",
+            "url": "https://github.com/DrakoPensulo/ZerosToken.git",
+            "subdir": "",
+            "include_dirs": [
+                {
+                    "repo": "cni",
+                    "path": "puzzles"
+                }
+            ]
         }
     ]
 }

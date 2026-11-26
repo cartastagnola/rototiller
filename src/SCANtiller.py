@@ -5,6 +5,8 @@ Background jobs feed a catalog of the puzzles seen:
 - the full scan (the full_scan job of LAUNCHtiller, a separate process started from the chain scanners view)
   scans the whole chain once, in chunks of heights, with several workers
 - the mempool scanner looks at the coin spends of the transactions in the mempool
+- the TAIL scan (being explored) finds every TAIL that ran on chain, in its own DB: a full scan
+  job (tail_scan) and a live scanner, as the price scanner does
 
 A puzzle is identified by its layers: the mod hashes found uncurrying the puzzle reveal,
 joined with '|'. It is the layered puzzle fingerprint, the same one used in
@@ -2126,6 +2128,459 @@ class CatalogFileWatcher:
             time.sleep(self.delay)
 
 
+# --- the TAIL scan: every TAIL revealed on chain, in its own DB (CONF.DB_TAILS) ------------------
+# EXPLORING: TAILs (internal/tails.md)
+# A CAT runs its TAIL when its inner puzzle outputs (51 () -113 tail_reveal tail_solution). Every
+# asset's eve coin must run it (it has no CAT parent, so its lineage proof is ()), and a mint or
+# a melt does too (extra_delta not 0): only those spends are run, so every TAIL that ever ran is
+# found, and its later mints and melts. A revocable CAT wraps its inner puzzle in the revocation
+# layer, which rewrites the puzzle hash of a CREATE_COIN but not the -113: the same run finds it.
+# Full scan: the tail_scan job of LAUNCHtiller (TailFullScanJob); the new blocks: TailLiveScanner.
+# Same pattern as the price scanner (PRICEtiller): rows by height, replaced when read again.
+
+CAT1_MOD_HASH = '72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc'
+CAT2_MOD_HASH = '37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a'
+REVOCATION_LAYER_HASH = '00848115554ea674131f89f311707a959ad3f4647482648f3fe91ba289131f51'
+TAIL_FIRST_HEIGHT = 1_146_819  # the first CAT1 spend (DB_PUZZLES): the full scan starts here
+TAIL_MAGIC_AMOUNT = -113
+TAIL_INNER_MAX_COST = 11_000_000_000  # a block's cost limit: the most an inner puzzle can cost
+TAIL_FULL_CHUNK = 10_000  # heights a chunk of the full scan: saved together
+TAIL_FULL_LOG = CONF.DB_FOLDER / 'tail_scan.log'
+TAIL_FULL_JOB, TAIL_LIVE_JOB = 'full', 'live'
+TAIL_LIVE_BATCH = 500  # heights scanned and saved together while catching up
+TAIL_REORG_HEIGHTS = 32  # read again at each new tip: a reorg replaces them
+TAIL_LIVE_CATCH_UP = 50_000  # the first start goes on from the full scan's end when it is this near the tip
+TAIL_ROW_TABLES = ('tail_runs',)  # rows by height: replaced when a range is scanned again
+
+
+def _curried_prefix(mod_hash: str) -> bytes:
+    """The first bytes of a puzzle curried from the mod: (a (q . MOD) ...), b'' when the
+    catalog does not have the mod's code"""
+    code = (CONF.KNOWN_PUZZLES.get(mod_hash) or {}).get('bytecode') or ''
+    return b'\xff\x02\xff\xff\x01' + bytes.fromhex(strip_0x(code)) if code else b''
+
+
+CAT_PREFIXES = {version: _curried_prefix(h) for version, h in ((1, CAT1_MOD_HASH), (2, CAT2_MOD_HASH))}
+
+
+def tail_run(spend) -> dict:
+    """What a CAT spend tells of its TAIL, None when it is no CAT spend or does not run its TAIL:
+    cat_version, asset_id, tail (the reveal, bytes, only when it ran), coin_id, amount,
+    extra_delta, eve (the lineage proof is ()), hidden_puzzle_hash (a revocable CAT)"""
+    reveal = bytes(spend.puzzle_reveal)
+    version = next((v for v, prefix in CAT_PREFIXES.items() if prefix and reveal.startswith(prefix)), None)
+    if version is None:
+        return None
+    _, args = PyProgram.from_bytes(reveal).uncurry()
+    _, tail_hash, inner = list(args.as_iter())[:3]
+    solution = list(PyProgram.from_bytes(bytes(spend.solution)).as_iter())
+    inner_solution, lineage_proof, extra_delta = solution[0], solution[1], solution[6].as_int()
+    eve = lineage_proof.atom == b''
+    if not eve and extra_delta == 0:
+        return None
+    _, conditions = inner.run_with_cost(TAIL_INNER_MAX_COST, inner_solution)
+    tail = None
+    for condition in conditions.as_iter():
+        parts = list(condition.as_iter())
+        if len(parts) >= 4 and parts[0].atom == b'\x33' and parts[2].atom is not None \
+                and parts[2].as_int() == TAIL_MAGIC_AMOUNT:
+            tail = parts[3]
+            break
+    if tail is None:
+        return None
+    asset_id = tail_hash.as_atom().hex()
+    if tail.get_tree_hash().hex() != asset_id:
+        return None  # the CAT layer would refuse it: the spend failed, it is not on chain
+    inner_mod, inner_args = inner.uncurry()
+    hidden = None
+    if inner_mod.get_tree_hash().hex() == REVOCATION_LAYER_HASH:
+        hidden = list(inner_args.as_iter())[1].as_atom().hex()
+    return dict(cat_version=version, asset_id=asset_id, tail=bytes(tail), coin_id=spend.coin.name().hex(),
+                amount=spend.coin.amount, extra_delta=extra_delta, eve=eve, hidden_puzzle_hash=hidden)
+
+
+def tail_scan_heights(args) -> dict:
+    """The TAIL runs of the heights [start, end): {start, end, runs [(height, run)], tails
+    {(version, asset id): (fingerprint, reveal)}, stats}. In a worker process too"""
+    start, end = args
+    out = dict(start=start, end=end, runs=[], tails={}, stats={'blocks': 0, 'errors': 0, 'spends': 0})
+    stats = out['stats']
+    node_conn, ref_cache = node_connection(), {}
+    try:
+        rows = node_conn.execute("SELECT height, block FROM full_blocks WHERE in_main_chain = 1 "
+                                 "AND height >= ? AND height < ? ORDER BY height", (start, end))
+        for height, blob in rows:
+            try:
+                timestamp, spends = block_spends(node_conn, blob, ref_cache)
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except BaseException as e:  # also a Rust panic
+                stats['errors'] += 1
+                logging(debug_logger, "DEBUG", f"TAIL SCAN block {height} not read: {e}")
+                continue
+            if timestamp is None:
+                continue
+            stats['blocks'] += 1
+            for spend in spends:
+                try:
+                    run = tail_run(spend)
+                except (KeyboardInterrupt, SystemExit):
+                    raise
+                except BaseException as e:  # a spend that does not parse or run: not a TAIL run
+                    logging(debug_logger, "DEBUG", f"TAIL SCAN spend {spend.coin.name().hex()} at {height}: {e}")
+                    continue
+                if run is None:
+                    continue
+                stats['spends'] += 1
+                key = (run['cat_version'], run['asset_id'])
+                if key not in out['tails']:
+                    out['tails'][key] = (classify_puzzle(PyProgram.from_bytes(run['tail']))[0], run['tail'])
+                out['runs'].append((height, run))
+    finally:
+        node_conn.close()
+    return out
+
+
+def tail_connect(db_path=None):
+    conn = sqlite3.connect(db_path or CONF.DB_TAILS, timeout=CONF.SQL_TIMEOUT)
+    conn.execute("PRAGMA busy_timeout = 60000")  # the full scan process and the live scanner both write
+    conn.execute("PRAGMA journal_mode = WAL")
+    # tails: one row a TAIL that ran (its reveal never changes: its hash is the asset id),
+    # tail_fingerprint as classify_puzzle gave it with the catalog of the scan. tail_runs: the
+    # spends that ran it (eve: the first spend of a lineage; hidden_puzzle_hash: a revocable CAT).
+    # scanned: the ranges of the full scan; scan_state: the full scan job and the live scanner
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS tails (cat_version INTEGER, asset_id TEXT, tail_fingerprint TEXT,
+            tail_reveal BLOB, PRIMARY KEY (cat_version, asset_id));
+        CREATE INDEX IF NOT EXISTS tails_fingerprint ON tails (tail_fingerprint);
+        CREATE TABLE IF NOT EXISTS tail_runs (height INTEGER, cat_version INTEGER, asset_id TEXT,
+            coin_id TEXT, amount INTEGER, extra_delta INTEGER, eve INTEGER, hidden_puzzle_hash TEXT);
+        CREATE INDEX IF NOT EXISTS tail_runs_height ON tail_runs (height);
+        CREATE INDEX IF NOT EXISTS tail_runs_asset ON tail_runs (cat_version, asset_id, height);
+        CREATE TABLE IF NOT EXISTS scanned (start INTEGER, end INTEGER, scanned_at INTEGER,
+            blocks INTEGER, errors INTEGER);
+        CREATE TABLE IF NOT EXISTS scan_state (job TEXT PRIMARY KEY, start INTEGER, end INTEGER,
+            updated_at REAL, info TEXT);
+    """)
+    return conn
+
+
+def tail_save(conn, result: dict, scanned: bool = True) -> int:
+    """The rows of a tail_scan_heights result, in place of what the DB had for its heights
+    [start, end). scanned: write the range in scanned (the full scan; the live scanner keeps
+    its range in scan_state). Returns the runs saved"""
+    start, end = result['start'], result['end']
+    runs = [(h, r['cat_version'], r['asset_id'], r['coin_id'], r['amount'], r['extra_delta'], int(r['eve']),
+             r['hidden_puzzle_hash']) for h, r in result['runs']]
+    with conn:
+        for table in TAIL_ROW_TABLES:
+            conn.execute(f"DELETE FROM {table} WHERE height >= ? AND height < ?", (start, end))
+        conn.executemany("INSERT OR IGNORE INTO tails VALUES (?, ?, ?, ?)",
+                         [(v, a, fp, reveal) for (v, a), (fp, reveal) in result['tails'].items()])
+        conn.executemany("INSERT INTO tail_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)", runs)
+        if scanned:
+            # a range scanned before that overlaps this one keeps only its parts outside it
+            old = conn.execute("SELECT rowid, start, end, scanned_at, errors FROM scanned WHERE start < ? AND end > ?",
+                               (end, start)).fetchall()
+            for rowid, s, e, at, errors in old:
+                conn.execute("DELETE FROM scanned WHERE rowid = ?", (rowid,))
+                for part in ((s, start), (end, e)):
+                    if part[1] > part[0]:
+                        conn.execute("INSERT INTO scanned VALUES (?, ?, ?, NULL, ?)", (*part, at, errors))
+            conn.execute("INSERT INTO scanned VALUES (?, ?, ?, ?, ?)",
+                         (start, end, int(time.time()), result['stats']['blocks'], result['stats']['errors']))
+    return len(runs)
+
+
+def tail_scan_state(conn) -> dict:
+    """job -> {start, end, updated_at, info} of scan_state"""
+    return {job: dict(start=s, end=e, updated_at=at, info=json.loads(info or '{}'))
+            for job, s, e, at, info in conn.execute("SELECT job, start, end, updated_at, info FROM scan_state")}
+
+
+def tail_set_scan_state(conn, job: str, start: int, end: int, info: dict = None):
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO scan_state VALUES (?, ?, ?, ?, ?)",
+                     (job, start, end, time.time(), json.dumps(info or {})))
+
+
+def tail_coverage(conn, tip: int) -> dict:
+    """The heights [TAIL_FIRST_HEIGHT, tip] read: by the full scan (scanned) and the live
+    scanner (scan_state 'live': [start, end)). covered heights, the gaps, the blocks read with
+    an error"""
+    ranges = conn.execute("SELECT start, end FROM scanned").fetchall()
+    errors = conn.execute("SELECT COALESCE(SUM(errors), 0) FROM scanned").fetchone()[0]
+    live = tail_scan_state(conn).get(TAIL_LIVE_JOB)
+    if live and live['end'] > live['start']:
+        ranges.append((live['start'], live['end']))
+    merged = []
+    for s, e in sorted(ranges):
+        if merged and s <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    covered, gaps, at = 0, [], TAIL_FIRST_HEIGHT
+    for s, e in merged:
+        s, e = max(s, at), min(e, tip + 1)
+        if s > at:
+            gaps.append((at, s))
+        if e > s:
+            covered += e - s
+            at = e
+    if at <= tip:
+        gaps.append((at, tip + 1))
+    return dict(tip=tip, first=TAIL_FIRST_HEIGHT, heights=tip + 1 - TAIL_FIRST_HEIGHT, covered=covered, gaps=gaps,
+                errors=errors, live=live)
+
+
+def tail_counts(conn) -> dict:
+    """The TAILs that ran (in a run still on the main chain), by CAT version, the revocable ones,
+    the runs, the last one"""
+    by_version = dict(conn.execute("SELECT cat_version, COUNT(DISTINCT asset_id) FROM tail_runs GROUP BY cat_version"))
+    runs, last = conn.execute("SELECT COUNT(*), MAX(height) FROM tail_runs").fetchone()
+    revocable = conn.execute("SELECT COUNT(DISTINCT asset_id) FROM tail_runs "
+                             "WHERE hidden_puzzle_hash IS NOT NULL").fetchone()[0]
+    return dict(cat1=by_version.get(1, 0), cat2=by_version.get(2, 0), revocable=revocable, runs=runs, last=last)
+
+
+def tail_mod(tail_fingerprint: str) -> tuple:
+    """(mod hash, curried again) of a TAIL fingerprint: its first layer, after the marks of a
+    mod curried again (PUZ.CURRIED_AGAIN, the circuit TAILs)"""
+    hashes = tail_fingerprint.split('|')
+    again = 0
+    while len(hashes) > 1 and hashes[0] == PUZ.CURRIED_AGAIN:
+        hashes, again = hashes[1:], again + 1
+    return hashes[0], again
+
+
+def tail_issuance(tail_fingerprint: str) -> str:
+    """The issuance id of a TAIL (the hand field of its mod, puzzle_hand_fields.json), UNKNOWN
+    when its mod is not in the catalog or has none"""
+    return (CONF.KNOWN_PUZZLES.get(tail_mod(tail_fingerprint)[0]) or {}).get('issuance') or 'UNKNOWN'
+
+
+def tail_label(tail_fingerprint: str, lineage: bool = False) -> str:
+    """The name of a TAIL kind: the short name of its mod in the catalog, with its project in
+    front when it is an app's (tibet/liquidity_tail) and '+' when it is curried again; 'unknown'
+    and the start of the hash for a TAIL mod that is not in the catalog. lineage: also the part
+    of the catalog name that tells apart lineages of the same short name (forge/forge_lp_cat_tail v16)"""
+    mod_hash, again = tail_mod(tail_fingerprint)
+    if mod_hash not in CONF.KNOWN_PUZZLES:
+        return f"unknown {mod_hash.removeprefix(SHAPE_FINGERPRINT_PREFIX)[:8]}"
+    projects = sorted(PUZ.source_projects(mod_hash) - {PUZ.CHIA_PROJECT, None})
+    name = PUZ.catalog_short_name(mod_hash)
+    if lineage:
+        middle = CONF.KNOWN_PUZZLES[mod_hash]['name'].lstrip('-').split('-')[1:-1]
+        name += f" {middle[0]}" if middle else f" {mod_hash[:8]}"
+    label = f"{PUZ.project_label(' + '.join(projects))}{PUZ.PROJECT_SEPARATOR}{name}" if projects else name
+    return '+' * again + label
+
+
+def tail_kinds(conn) -> list:
+    """The TAILs grouped by their fingerprint (the TAIL mod for a curried TAIL): [dict(
+    fingerprint, label, issuance, cat1, cat2, revocable, runs, first, last)], the most CATs first"""
+    rows = conn.execute("""
+        SELECT t.tail_fingerprint,
+               COUNT(DISTINCT CASE WHEN r.cat_version = 1 THEN r.asset_id END),
+               COUNT(DISTINCT CASE WHEN r.cat_version = 2 THEN r.asset_id END),
+               COUNT(DISTINCT CASE WHEN r.hidden_puzzle_hash IS NOT NULL THEN r.asset_id END),
+               COUNT(*), MIN(r.height), MAX(r.height)
+        FROM tail_runs r JOIN tails t USING (cat_version, asset_id)
+        GROUP BY t.tail_fingerprint""").fetchall()
+    out = []
+    for fp, cat1, cat2, revocable, runs, first, last in rows:
+        out.append(dict(fingerprint=fp, label=tail_label(fp), issuance=tail_issuance(fp),
+                        cat1=cat1, cat2=cat2, revocable=revocable, runs=runs, first=first, last=last))
+    # two kinds with the same label: lineages of one short name, told apart by their catalog name
+    labels = [k['label'] for k in out]
+    for k in out:
+        if labels.count(k['label']) > 1:
+            k['label'] = tail_label(k['fingerprint'], lineage=True)
+    return sorted(out, key=lambda k: (-(k['cat1'] + k['cat2']), k['label']))
+
+
+def cat_tail_data(asset_id: str, db_path=None) -> list:
+    """(key, value) pairs of the TAIL of a CAT for the coin screen: its name (tail_label), issuance,
+    curried arguments (PUZ.tail_data), when it was minted. [] before the TAIL scan has it"""
+    if not os.path.exists(db_path or CONF.DB_TAILS):
+        return []
+    conn = tail_connect(db_path)
+    try:
+        row = conn.execute("SELECT tail_fingerprint, tail_reveal FROM tails WHERE asset_id = ? "
+                           "ORDER BY cat_version DESC LIMIT 1", (asset_id,)).fetchone()
+        if row is None:
+            return [('TAIL', 'not found by the TAIL scan')]
+        first, runs, revocable = conn.execute(
+            "SELECT MIN(height), COUNT(*), MAX(hidden_puzzle_hash IS NOT NULL) FROM tail_runs WHERE asset_id = ?",
+            (asset_id,)).fetchone()
+    finally:
+        conn.close()
+    fp, reveal = row
+    out = [('TAIL', tail_label(fp)),
+           ('issuance', PUZ.value_label('issuance', tail_issuance(fp)))]
+    out += PUZ.tail_data(PyProgram.from_bytes(bytes(reveal)))
+    if first is not None:
+        out.append(('TAIL runs', f"{runs:,}, the first at height {first:,}" + (", revocable" if revocable else '')))
+    return out
+
+
+def tail_full_scan(end: int, workers: int, chunk: int = TAIL_FULL_CHUNK, db_path=None, log=print):
+    """The full scan job: the gaps of [TAIL_FIRST_HEIGHT, end) in chunks, each saved as it is read
+    (resumable: what is in scanned is not read again)"""
+    conn = tail_connect(db_path)
+    try:
+        todo = [(s, min(s + chunk, e)) for s, e in tail_coverage(conn, end - 1)['gaps'] for s in range(s, e, chunk)]
+        log(f"{len(todo)} chunks to scan, heights {TAIL_FIRST_HEIGHT:,}..{end:,}, {workers} workers")
+        t0, total = time.time(), {'blocks': 0, 'errors': 0, 'spends': 0}
+        with mp.Pool(workers) as pool:
+            for k, part in enumerate(pool.imap_unordered(tail_scan_heights, todo)):
+                tail_save(conn, part)
+                for key in total:
+                    total[key] += part['stats'][key]
+                elapsed = time.time() - t0
+                log(f"[{k + 1}/{len(todo)}] {part['start']:,}-{part['end']:,}: {part['stats']['blocks']} tx blocks, "
+                    f"{len(part['runs'])} TAIL runs, {part['stats']['errors']} errors | elapsed {elapsed / 60:.0f} min, "
+                    f"eta {elapsed / (k + 1) * (len(todo) - k - 1) / 60:.0f} min")
+    finally:
+        conn.close()
+    log(f"done: {total}")
+
+
+class TailFullScanJob:
+    """Start, stop and follow the full TAIL scan process (as PRICE.FullScanJob): it survives a
+    restart of roto and is resumed from what scanned has"""
+
+    def __init__(self, db_path=None):
+        self.db_path = db_path
+        self.message = None
+
+    def state(self) -> dict:
+        """end, pid, running, info, eta (s) of the full scan"""
+        conn = tail_connect(self.db_path)
+        try:
+            full = tail_scan_state(conn).get(TAIL_FULL_JOB)
+            out = dict(end=None, pid=None, running=False, info={}, eta=None)
+            if full is None:
+                return out
+            info = full['info']
+            out.update(end=full['end'], pid=info.get('pid'), info=info, running=process_alive(info.get('pid')))
+            if out['running']:
+                cov = tail_coverage(conn, full['end'] - 1)
+                done = cov['covered'] - (info.get('covered_at_start') or 0)
+                if done > 0:
+                    out['eta'] = (time.time() - (info.get('started_at') or 0)) / done * (cov['heights'] - cov['covered'])
+            return out
+        finally:
+            conn.close()
+
+    def start(self, fresh: bool, workers: int):
+        """Start the full scan process, up to the tip; fresh: delete what the DB has and scan
+        everything again (after a change of how the spends are read)"""
+        node_conn = node_connection()
+        try:
+            tip = chain_tip(node_conn)
+        finally:
+            node_conn.close()
+        conn = tail_connect(self.db_path)
+        try:
+            if fresh:
+                with TAIL_LIVE_SCANNER.lock:  # the live scanner must not write its old range back
+                    TAIL_LIVE_SCANNER.generation += 1
+                    with conn:
+                        for table in TAIL_ROW_TABLES + ('tails', 'scanned', 'scan_state'):
+                            conn.execute(f"DELETE FROM {table}")
+            covered = tail_coverage(conn, tip)['covered']
+            process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'tail_scan',
+                                        str(self.db_path or CONF.DB_TAILS), '--to', str(tip + 1),
+                                        '--workers', str(workers), '--chunk', str(TAIL_FULL_CHUNK)],
+                                       stdout=open(TAIL_FULL_LOG, 'a'), stderr=subprocess.STDOUT,
+                                       start_new_session=True, cwd=os.getcwd())
+            tail_set_scan_state(conn, TAIL_FULL_JOB, TAIL_FIRST_HEIGHT, tip + 1,
+                                dict(pid=process.pid, workers=workers, chunk=TAIL_FULL_CHUNK, started_at=time.time(),
+                                     covered_at_start=covered))
+        finally:
+            conn.close()
+        self.message = f"TAIL scan started: heights {TAIL_FIRST_HEIGHT:,}-{tip:,}, {workers} workers"
+
+    def stop(self):
+        pid = self.state()['pid']
+        if process_alive(pid):
+            os.killpg(pid, signal.SIGTERM)  # the workers are in its process group
+            self.message = "TAIL scan stopped: resume it to scan what is left"
+
+
+class TailLiveScanner:
+    """Follow the tip (as PRICE.LiveScanner): every delay, scan from the last height read to the
+    tip, the last TAIL_REORG_HEIGHTS heights again when the tip moved (tail_save replaces what
+    they had). The first time it starts at the tip (the full scan takes what is before); after a
+    stop it goes on from where it was, so a gap is filled"""
+
+    def __init__(self, delay: float, db_path=None):
+        self.delay = delay
+        self.db_path = db_path
+        self.status = 'waiting'
+        self.tip = None
+        self.thread = None
+        self.wake = threading.Event()
+        self.lock = threading.Lock()  # a fresh full scan deletes everything: not while a batch is saved
+        self.generation = 0  # changed by a fresh full scan: a scan going on stops
+
+    def start(self):
+        if self.thread is None:
+            self.thread = threading.Thread(target=self.run, daemon=True, name='TAIL live scanner')
+            self.thread.start()
+
+    def run(self):
+        while True:
+            try:
+                self.scan()
+            except Exception as e:
+                self.status = f'error: {e}'
+                logging(debug_logger, "DEBUG", f"TAIL LIVE SCAN error: {e}")
+            self.wake.wait(self.delay)
+            self.wake.clear()
+
+    def scan(self):
+        node_conn = node_connection()
+        try:
+            tip = chain_tip(node_conn)
+        finally:
+            node_conn.close()
+        generation = self.generation
+        conn = tail_connect(self.db_path)
+        try:
+            live = tail_scan_state(conn).get(TAIL_LIVE_JOB)
+            if live is None:
+                # the first time: from the tip, or from where the full scan ended when it is near
+                start = max(tip - TAIL_REORG_HEIGHTS, TAIL_FIRST_HEIGHT)
+                last_scanned = conn.execute("SELECT MAX(end) FROM scanned").fetchone()[0]
+                if last_scanned and tip - TAIL_LIVE_CATCH_UP < last_scanned < start:
+                    start = last_scanned
+                live = dict(start=start, end=start)
+            if tip == self.tip and live['end'] > tip:
+                self.status = f'up to date at {tip:,}'
+                return
+            height = max(live['start'], min(live['end'], tip + 1) - TAIL_REORG_HEIGHTS)
+            while height <= tip:
+                end = min(height + TAIL_LIVE_BATCH, tip + 1)
+                self.status = f'scanning blocks {height:,}-{end - 1:,} of {tip:,}'
+                part = tail_scan_heights((height, end))
+                with self.lock:
+                    if self.generation != generation:
+                        return  # a fresh full scan deleted everything: start again from the tip
+                    tail_save(conn, part, scanned=False)
+                    tail_set_scan_state(conn, TAIL_LIVE_JOB, live['start'], max(end, live['end']))
+                height = end
+            self.tip = tip
+            self.status = f'up to date at {tip:,}'
+        finally:
+            conn.close()
+
+
+TAIL_FULL_SCAN = TailFullScanJob()
+TAIL_LIVE_SCANNER = TailLiveScanner(CONF.PUZZLE_SCAN_CHAIN_DELAY)
+
+
 CATALOG = PuzzleCatalog(CONF.DB_PUZZLES)
 FULL_SCAN = FullScanJob()
 WINDOW_COUNTS = WindowCounts(CATALOG)
@@ -2136,7 +2591,8 @@ CATALOG_WATCHER = CatalogFileWatcher(CATALOG, CONF.PUZZLE_CATALOG_WATCH_DELAY)
 
 
 def start_scanners():
-    """Load the catalog and start the two jobs and the catalog file watcher, only once"""
+    """Load the catalog and start the chain and mempool scanners, the catalog file watcher and the
+    TAIL live scanner, only once"""
     if CHAIN_SCANNER.thread is not None:
         return
     CONF.DB_FOLDER.mkdir(exist_ok=True)
@@ -2145,3 +2601,4 @@ def start_scanners():
     CHAIN_SCANNER.start()
     MEMPOOL_SCANNER.start()
     CATALOG_WATCHER.start()
+    TAIL_LIVE_SCANNER.start()

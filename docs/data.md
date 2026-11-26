@@ -44,6 +44,7 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_full_node.db` | What roto works out from the node DB and keeps between runs, e.g. the forks (`CONF.DB_FULL_NODE`) |
 | `db/DBiller_cat_names.db` | The names of the CATs from the name sources (`CONF.DB_CAT_NAMES`, `CATNAMEStiller`) |
 | `db/DBiller_prices.db` | The CAT trades read from the spends (`CONF.DB_PRICES`, `PRICEtiller`) |
+| `db/DBiller_tails.db` | The TAILs that ran on chain and the spends that ran them (`CONF.DB_TAILS`, `SCANtiller`; being explored) |
 | `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
 
 All local SQLite connections from `WDB.get_connection()` use WAL mode, so the UI can

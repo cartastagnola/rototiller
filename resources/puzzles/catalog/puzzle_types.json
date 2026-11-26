@@ -19,6 +19,7 @@
         "ROUTER": {"label": "router", "description": "a TibetSwap router"},
         "DATALAYER": {"label": "DataLayer store", "description": "a DataLayer store"},
         "LAUNCHER": {"label": "launcher", "description": "a coin that launches a singleton or a CAT"},
+        "TAIL": {"label": "TAIL", "description": "the program a CAT runs to mint or melt: its hash is the asset id (not a coin's puzzle)"},
         "SINGLETON": {"label": "singleton", "description": "a singleton with no purpose layer"}
     },
     "custodies": {
@@ -30,6 +31,14 @@
         "CONTRACT": {"label": "contract", "description": "the puzzle's own rules"},
         "HIDDEN": {"label": "hidden", "description": "only the inner puzzle's hash is curried: it shows in the solution"},
         "UNKNOWN": {"label": "unknown", "description": "the walk met an unknown layer"}
+    },
+    "issuances": {
+        "SINGLE": {"label": "single mint", "description": "minted once, from one genesis coin or puzzle hash: the supply is fixed"},
+        "KEY": {"label": "key", "description": "a key signs each mint and melt: the supply can change"},
+        "SINGLETON": {"label": "singleton", "description": "a singleton (a DID, a DAO...) approves each mint and melt"},
+        "GENESIS_OR_SINGLETON": {"label": "genesis or singleton", "description": "minted from one genesis coin, then a singleton can mint more"},
+        "CONTRACT": {"label": "contract", "description": "the TAIL's own rules: an app decides (a liquidity pool, a bridge)"},
+        "UNKNOWN": {"label": "unknown", "description": "the TAIL is not in the catalog, or nobody set its issuance yet"}
     },
     "projects": {
         "chia": {"label": "chia", "role": "base", "sources": ["cni", "chia_internal_custody", "chia_blockchain", "chia_blockchain_custody", "clvm", "sdk"]},

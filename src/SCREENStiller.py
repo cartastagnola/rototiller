@@ -3567,6 +3567,9 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                     raw_hint = row[14]
                     hint = bytes32(raw_hint) if UTILS.is_bytes32(raw_hint) else None
                     puzzle_info = PUZ.coin_puzzle_data(TYPES.CoinRecordRoto(row[:10]), hint)
+                    asset_id = dict(puzzle_info[1]).get('asset_id')
+                    if asset_id:  # a CAT: its TAIL, from the TAIL scan (EXPLORING: TAILs)
+                        puzzle_info = (puzzle_info[0], puzzle_info[1] + SCAN.cat_tail_data(asset_id), puzzle_info[2])
                 except Exception as e:
                     logging(debug_logger, "DEBUG", f"coin puzzle data failed: {e}")
                     UTILS.logging_traceback("coin puzzle data")
@@ -6505,7 +6508,7 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
 
 def chain_scanners_tabs() -> list:
     """The tabs of the chain scanners view: (title, section). A new scanner is a new tab"""
-    return [('PUZZLES', puzzle_scanner_section), ('PRICES', price_scanner_section)]
+    return [('PUZZLES', puzzle_scanner_section), ('PRICES', price_scanner_section), ('TAILS', tail_scanner_section)]
 
 
 def screen_chain_scanners(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -6641,7 +6644,7 @@ def price_scanner_section(win,screenState: ScreenState, keyboardState, main_scop
                                              custom_scope_function=ScopeActions.press_enter, button_type='execution')
         if stop_button.data.get('pressed_enter'):
             stop_button.data['pressed_enter'] = False
-            start_price_scan_job(screenState, data, 'stopping the price scan', PRICE.FULL_SCAN.stop)
+            start_scan_job(screenState, data, 'stopping the price scan', PRICE.FULL_SCAN.stop)
     else:
         scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
                                              custom_scope_function=ScopeActions.press_enter, button_type='execution')
@@ -6657,7 +6660,7 @@ def price_scanner_section(win,screenState: ScreenState, keyboardState, main_scop
                                                    button_type='execution')
             if resume_button.data.get('pressed_enter'):
                 resume_button.data['pressed_enter'] = False
-                start_price_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
+                start_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
                                      False, CONF.PUZZLE_SCAN_WORKERS)
     message = data.get('scan_job_message') or PRICE.FULL_SCAN.message
     if message:
@@ -6687,8 +6690,171 @@ def price_scanner_section(win,screenState: ScreenState, keyboardState, main_scop
              f"{cov['tip']:,}, with {CONF.PUZZLE_SCAN_WORKERS} worker processes: it takes one or two hours.",
              "Use it after a change of how the blocks are read; resume reads only the heights not read yet."]
     if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'price_scan_banner', lines, 'scan everything'):
-        start_price_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
+        start_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
                              True, CONF.PUZZLE_SCAN_WORKERS)
+
+
+# EXPLORING: TAILs (internal/tails.md)
+# the meaning of the TAILS tab, at its top
+TAIL_TAB_MEANING = [
+    "Every TAIL that ran on chain: the program a CAT runs to mint or melt, its hash is the asset id. "
+    "A TAIL is found at the first spend of its CAT (the eve spend): a CAT whose first coin was never "
+    "spent is not found.",
+    "The table: the TAILs by kind (their mod in the catalog) and issuance, who can mint and melt. "
+    "An unknown kind is a TAIL mod that is not in the catalog yet.",
+]
+TAIL_TAB_ROWS = 13  # the rows of the tab under its meaning: coverage, scans, buttons, one table row
+TAIL_KINDS_LEGEND = ['TAIL kind', 'issuance', 'CAT2', 'CAT1', 'revocable', 'runs', 'first run', 'last run']
+TAIL_KINDS_WIDTHS = [26, 20, None, None, None, None, None, None]  # the numbers: as wide as they are
+
+
+def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+                         pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The TAILS tab of the chain scanners: the scan of the TAILs (SCAN.TailFullScanJob,
+    SCAN.TAIL_LIVE_SCANNER): how much of the chain is read, the full scan (start, stop,
+    resume), the live scanner, the TAILs by kind"""
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    width = main_win_size.x - 3
+
+    # what the tab is, at its top: the lines that fit above the rest of the tab (rule 7)
+    lines = [line for paragraph in TAIL_TAB_MEANING for line in textwrap.wrap(paragraph, width)]
+    room = main_win_size.y - pos.y - 2 - TAIL_TAB_ROWS - 1
+    if room > 0:
+        for line in lines[:room]:
+            put_text(win, pos, line, P_text)
+            pos += UIgraph.Point(0, 1)
+        pos += UIgraph.Point(0, 1)
+
+    # coverage, counts, kinds, full scan state: DB queries, in a thread every few seconds
+    if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
+        data['coverage_loading'] = True
+
+        def load_coverage():
+            try:
+                node_conn = SCAN.node_connection()
+                try:
+                    tip = SCAN.chain_tip(node_conn)
+                finally:
+                    node_conn.close()
+                conn = SCAN.tail_connect()
+                try:
+                    cov = SCAN.tail_coverage(conn, tip)
+                    cov['counts'] = SCAN.tail_counts(conn)
+                    cov['kinds'] = SCAN.tail_kinds(conn)
+                finally:
+                    conn.close()
+                cov['full'] = SCAN.TAIL_FULL_SCAN.state()
+                data['coverage'] = cov
+                data['coverage_error'] = None
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"TAIL SCANNER coverage error: {e}")
+                UTILS.logging_traceback('TAIL SCANNER')
+                data['coverage_error'] = f"coverage not read: {e}"
+            finally:
+                data['coverage_time'] = time.time()
+                data['coverage_loading'] = False
+
+        coverage_thread = threading.Thread(target=load_coverage, daemon=True, name='TAIL coverage')
+        coverage_thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(coverage_thread)
+
+    cov = data.get('coverage')
+    if data.get('coverage_error'):
+        put_text(win, pos, data['coverage_error'], P_error, bold=True)
+        pos += UIgraph.Point(0, 2)
+    if cov is None:
+        put_text(win, pos, "loading the coverage...", P_text, bold=True)
+        return
+
+    counts, full = cov['counts'], cov['full']
+    heights = max(cov['heights'], 1)
+    put_text(win, pos, fit_parts([f"coverage: {cov['covered']:,} of {heights:,} heights ({cov['covered'] / heights:.2%})",
+                                  f"from {cov['first']:,}"], width), P_text, bold=True)
+    pos += UIgraph.Point(0, 1)
+    put_text(win, pos, fit_parts([f"CATs: {counts['cat2']:,} CAT2, {counts['cat1']:,} CAT1",
+                                  f"revocable: {counts['revocable']:,}", f"TAIL runs: {counts['runs']:,}"]
+                                 + ([f"last run at {counts['last']:,}"] if counts['last'] else []), width), P_text)
+    pos += UIgraph.Point(0, 1)
+    gaps = cov['gaps']
+    gap_text = ', '.join(f"{s:,}-{e - 1:,}" for s, e in gaps[:3]) + (f" and {len(gaps) - 3} more" if len(gaps) > 3 else '')
+    put_text(win, pos, fit_parts([f"not scanned: {gap_text or 'none'}"]
+                                 + ([f"blocks not read: {cov['errors']:,}"] if cov['errors'] else []), width), P_text)
+    pos += UIgraph.Point(0, 2)
+
+    if full['end'] is None:
+        parts = ["full scan: never run"]
+    else:
+        info = full['info']
+        state = 'running' if full['running'] else ('done' if not gaps or gaps[0][0] >= full['end'] else 'stopped')
+        parts = [f"full scan: {state}", f"heights {cov['first']:,}-{full['end'] - 1:,}"]
+        if full['eta'] is not None:
+            parts.append(f"time left ~{format_duration(full['eta'])}")
+        parts += [f"{info.get('workers', '?')} workers", f"started {UTILS.timestamp_to_date(info.get('started_at', 0))}"]
+    put_text(win, pos, fit_parts(parts, width), P_text)
+    pos += UIgraph.Point(0, 1)
+    live = cov['live'] or {}
+    put_text(win, pos, fit_parts([f"live scan: {SCAN.TAIL_LIVE_SCANNER.status}"]
+                                 + ([f"from height {live['start']:,}"] if live.get('start') is not None else []), width),
+             P_text)
+    pos += UIgraph.Point(0, 2)
+
+    # the buttons: not drawn while their job runs (it can not start twice)
+    if data.get('scan_job'):
+        put_text(win, pos + UIgraph.Point(0, 1), f"{data['scan_job']}...", P_text, bold=True)
+    elif full['running']:
+        stop_button = ELEMENTS.create_button(win, screenState, main_scope, 'stop TAIL scan', pos,
+                                             custom_scope_function=ScopeActions.press_enter, button_type='execution')
+        if stop_button.data.get('pressed_enter'):
+            stop_button.data['pressed_enter'] = False
+            start_scan_job(screenState, data, 'stopping the TAIL scan', SCAN.TAIL_FULL_SCAN.stop)
+    else:
+        scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
+                                             custom_scope_function=ScopeActions.press_enter, button_type='execution')
+        if scan_button.data.get('pressed_enter'):
+            scan_button.data['pressed_enter'] = False
+            banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'tail_scan_banner')
+            banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+            screenState.activeScope = banner_scope
+        if gaps:
+            resume_button = ELEMENTS.create_button(win, screenState, main_scope, 'resume TAIL scan',
+                                                   pos + UIgraph.Point(len('scan everything') + 12, 0),
+                                                   custom_scope_function=ScopeActions.press_enter,
+                                                   button_type='execution')
+            if resume_button.data.get('pressed_enter'):
+                resume_button.data['pressed_enter'] = False
+                start_scan_job(screenState, data, 'starting the TAIL scan', SCAN.TAIL_FULL_SCAN.start,
+                               False, CONF.PUZZLE_SCAN_WORKERS)
+    message = data.get('scan_job_message') or SCAN.TAIL_FULL_SCAN.message
+    if message:
+        put_text(win, pos + UIgraph.Point(0, 3), message, P_text)
+    pos += UIgraph.Point(0, 5)
+
+    # the TAILs by kind, the most CATs first
+    kinds = cov['kinds']
+    table_h = main_win_size.y - pos.y - 2
+    if kinds and table_h >= 4:
+        rows = [[k['label'], PUZ.value_label('issuance', k['issuance']), f"{k['cat2']:,}", f"{k['cat1']:,}",
+                 f"{k['revocable']:,}", f"{k['runs']:,}", f"{k['first']:,}", f"{k['last']:,}"] for k in kinds]
+        keys = [k['fingerprint'] for k in kinds]
+        ELEMENTS.create_tab(win, screenState, main_scope, 'tail_kinds', rows, keys, fresh_table_colors(rows),
+                            False, pos, UIgraph.Point(main_win_size.x - 2, table_h), keyboardState,
+                            scopeAction_nothing, False, False, list(TAIL_KINDS_LEGEND),
+                            column_widths=list(TAIL_KINDS_WIDTHS), no_cache=True)
+    elif not kinds:
+        put_text(win, pos, "TAIL kinds: none yet", P_text)
+    elif table_h >= 1:  # a small terminal: the count only (rule 7)
+        put_text(win, pos, f"TAIL kinds: {len(kinds):,}", P_text)
+
+    total = counts['cat1'] + counts['cat2']
+    lines = ["Read all the TAILs again?",
+             f"The {total:,} TAILs and {counts['runs']:,} TAIL runs of the TAIL DB are deleted and read again from "
+             f"height {cov['first']:,} to {cov['tip']:,}, with {CONF.PUZZLE_SCAN_WORKERS} worker processes.",
+             "Use it after a change of how the spends are read; resume reads only the heights not read yet."]
+    if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'tail_scan_banner', lines, 'scan everything'):
+        start_scan_job(screenState, data, 'starting the TAIL scan', SCAN.TAIL_FULL_SCAN.start,
+                       True, CONF.PUZZLE_SCAN_WORKERS)
 
 
 def fit_parts(parts: list, width: int) -> str:
@@ -6701,8 +6867,9 @@ def fit_parts(parts: list, width: int) -> str:
     return out[:width]
 
 
-def start_price_scan_job(screenState: ScreenState, data: dict, job: str, fn, *args):
-    """Run fn (start or stop the price scan) in a thread; the chain scanners view shows the job while it runs"""
+def start_scan_job(screenState: ScreenState, data: dict, job: str, fn, *args):
+    """Run fn (start or stop a full scan of a tab: prices, TAILs) in a thread; the chain scanners
+    view shows the job while it runs"""
     data['scan_job'] = job
     data['scan_job_message'] = None
 
@@ -6710,8 +6877,8 @@ def start_price_scan_job(screenState: ScreenState, data: dict, job: str, fn, *ar
         try:
             fn(*args)
         except Exception as e:
-            logging(debug_logger, "DEBUG", f"PRICE SCAN job ERROR {job}: {e}")
-            UTILS.logging_traceback("PRICE SCAN JOB")
+            logging(debug_logger, "DEBUG", f"SCAN job ERROR {job}: {e}")
+            UTILS.logging_traceback("SCAN JOB")
             data['scan_job_message'] = f"{job} error: {e}"
         finally:
             data['coverage_time'] = 0  # read the coverage again
@@ -7732,7 +7899,8 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
 
 
 # the lists of puzzle_types.json: menu name -> field
-PUZZLE_LISTS = {'families': 'family', 'puzzle types': 'puzzle_type', 'custodies': 'custody', 'projects': 'project'}
+PUZZLE_LISTS = {'families': 'family', 'puzzle types': 'puzzle_type', 'custodies': 'custody',
+                'issuances': 'issuance', 'projects': 'project'}
 NEW_LIST_VALUE = '(new)'
 
 

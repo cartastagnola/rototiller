@@ -48,7 +48,7 @@ name, the entry says so.
     puzzle (`clvm`, `sdk`). A source is its own project unless a project of
     `catalog/puzzle_types.json` groups it with others (`cni` and `chia_blockchain` are `chia`).
   - **hand fields**: the fields a person sets on a catalog puzzle (`family`, `puzzle_type`,
-    `custody`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`; and the names and
+    `custody`, `issuance`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`; and the names and
     overrides of layered puzzles, in `catalog/layered_puzzle_hand_fields.json`. The builder
     never writes them. Each entry says who wrote it (`by`: a person, an AI's model id, or
     `unknown`) and, once a person confirmed it, when (`checked`).
@@ -70,6 +70,27 @@ name, the entry says so.
 - **override**: a value set by hand in `catalog/layered_puzzle_hand_fields.json`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
   once (written `*`).
+
+## CATs and their TAILs
+
+Being explored (the TAIL scan): these words can still change.
+
+- **TAIL**: the program a CAT runs to mint or melt (Token and Asset Issuance Limitations). Its
+  tree hash is the **asset id**, curried in the CAT layer; the TAIL itself shows on chain only
+  when a spend runs it. Written in capitals.
+  - **TAIL run**: a CAT spend whose inner puzzle outputs `(51 () -113 tail_reveal solution)`:
+    the CAT layer runs the TAIL. Table `tail_runs` of the TAIL DB.
+  - **eve spend**: the first spend of a CAT's lineage, whose parent is no CAT (its lineage
+    proof is `()`): it must run the TAIL. A mint is an eve spend; a melt is a TAIL run with
+    `extra_delta` not 0.
+  - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `tibet/liquidity_tail`),
+    a row of the TAILS tab. Not "TAIL family": family is the coin type.
+  - **issuance**: who can mint and melt the CATs of a TAIL kind: single mint, key, singleton,
+    genesis or singleton, contract, unknown. A hand field of the TAIL mod (`issuance`, list
+    `issuances` of `puzzle_types.json`).
+- **revocable CAT**: a CAT whose inner puzzle is wrapped in the revocation layer, curried with
+  a hidden puzzle hash: the issuer can spend it with the hidden puzzle (revoke it). The TAIL
+  knows nothing of it: the same asset id can have plain and revocable coins.
 
 ## Spends
 

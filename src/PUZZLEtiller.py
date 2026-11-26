@@ -339,10 +339,12 @@ def known_projects() -> list:
     return sorted(projects)
 
 
-# every list of puzzle_types.json (families, types, custodies, projects) maps an id to a label:
-# the code and the json files keep the id, the screens show the label, so a value is renamed by
-# changing its label only. Only a power user reading the json sees the ids.
-FIELD_LISTS = {'family': 'families', 'puzzle_type': 'types', 'custody': 'custodies', 'project': 'projects'}
+# every list of puzzle_types.json (families, types, custodies, issuances, projects) maps an id to
+# a label: the code and the json files keep the id, the screens show the label, so a value is
+# renamed by changing its label only. Only a power user reading the json sees the ids.
+# issuance: set by hand on the TAIL mods (who can mint and melt the CATs of a TAIL)
+FIELD_LISTS = {'family': 'families', 'puzzle_type': 'types', 'custody': 'custodies', 'issuance': 'issuances',
+               'project': 'projects'}
 
 
 def field_entries(field: str) -> dict:
@@ -385,6 +387,7 @@ def project_id(label: str) -> str:
 CODE_VALUES = {'family': {'XCH', 'CAT', 'SINGLETON', 'UNKNOWN'},
                'puzzle_type': set(FAMILY_ASSET.values()),
                'custody': set(HELD_CUSTODIES) | {'CONTRACT', 'HIDDEN', 'UNKNOWN'},
+               'issuance': {'UNKNOWN'},
                'project': {CHIA_PROJECT, 'unknown'}}
 PROJECT_ROLES = ('app', 'framework', 'base')
 
@@ -1937,6 +1940,39 @@ def puzzle_data(puzzle: PyProgram) -> list:
         return [('owner', puzzle_hash_to_address(puzzle.get_tree_hash()))]
 
     return []
+
+
+# EXPLORING: TAILs (internal/tails.md)
+# The curried arguments of the standard TAILs (chia_puzzles, CAT2), by mod hash: (position, key,
+# how to show it). A TAIL of another mod shows no data until it gets a line here.
+TAIL_ARGS = {
+    '493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150': [(0, 'genesis_coin', 'hex')],  # genesis_by_coin_id
+    'de5a6e06d41518be97ff6365694f4f89475dda773dede267caa33da63b434e36': [(0, 'genesis_puzzle', 'address')],  # genesis_by_puzzle_hash
+    '1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89': [(0, 'pubkey', 'hex')],  # everything_with_signature
+    '999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399': [(0, 'pubkey', 'hex')],  # delegated_tail
+    # everything_with_singleton: (singleton mod hash, singleton struct hash, nonce)
+    '0876da2005fe6262d4504c27a1b6379227aba8adbbad3758cb0e329a4e74c6cc': [(1, 'singleton_struct_hash', 'hex')],
+    # genesis_by_coin_id_or_singleton: (genesis id, the puzzle hash of the launcher that mints)
+    '40170305e3a71c3e7523f37fbcfc3188f9f949da0818a6331f28251e76e8c56f': [(0, 'genesis_coin', 'hex'),
+                                                                         (1, 'mint_launcher_puzzle', 'hex')],
+}
+
+
+def tail_data(tail: PyProgram) -> list:
+    """(key, value) pairs read from a TAIL's curried arguments (TAIL_ARGS), [] for another mod"""
+    mod, curried_args = tail.uncurry()
+    wanted = TAIL_ARGS.get(mod.get_tree_hash().hex())
+    if not wanted:
+        return []
+    args = list(curried_args.as_iter())
+    out = []
+    for position, key, shown in wanted:
+        if position >= len(args) or args[position].atom is None:
+            continue
+        atom = args[position].as_atom()
+        out.append((key, puzzle_hash_to_address(bytes32(atom)) if shown == 'address' and len(atom) == 32
+                    else atom.hex()))
+    return out
 
 
 def hint_owner(hint: bytes32, coin_puzzle_hash: bytes32, nodes: list = None) -> str:
