@@ -85,7 +85,8 @@ Each frame of `interFace()`:
 6. It runs `activeScope.keyboard_exec(...)` and every function in
    `activeScope.custom_keyboard_exec`.
 7. It shows `loading...` for any live thread in `screenState.running_threads`.
-8. While `screenState.glitch_start` is set, it bends the frame already drawn (the déjà vu
+8. While `screenState.glitch_start` is set (a reorg, `UI.glitch_on_reorg`, or `r` in the glitch
+   test screen), it bends the frame already drawn (the déjà vu
    effect, `UIgraph.scan_glitch`: random waves, `UIgraph.glitch_waves` seeded with the start, go
    down the screen at their own speeds, each a row reversed in a random pair with the rows near
    it moved left and right; it moves the cells ncurses holds, the screens draw nothing for it).
@@ -145,6 +146,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Loader threads | Search, address viewer, coin record | Query the node DB and RPC, fill `AddressLoaders` and the cache |
 | Cache updater | `interFace()` | `WDB.CacheUpdater`: the followed addresses, one pass per new block |
 | Splash offer receiver | the service (`SERVICES.SplashJob`) | A managed Splash process posts incoming offers to a localhost-only HTTP hook in the service; the receiver deduplicates them in `DBiller_splash_offers.db`, also while roto is closed |
+| Reorg glitch | `interFace()` | `UI.glitch_on_reorg`: every 2 s reads the new events (`WDB.events_after`); a `reorg` starts the déjà vu effect (`screenState.glitch_start`) |
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
 | Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |

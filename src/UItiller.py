@@ -157,6 +157,35 @@ def quit_banner_lines(screenState: ScreenState, service_here: bool = False) -> l
     return lines
 
 
+REORG_GLITCH_POLL = 2  # seconds between two reads of the events DB, for the reorgs
+
+
+def glitch_on_reorg(screenState: ScreenState):
+    """Start the déjà vu effect (screenState.glitch_start) when a reorg event arrives: the events
+    of the chain puzzle scanner (WDB.events_after), written by the process that owns it, the
+    service or this roto. Only the reorgs after roto opened; one effect at a time. In its own
+    daemon thread, forever"""
+    last_id = None
+    while True:
+        time.sleep(REORG_GLITCH_POLL)
+        try:
+            if last_id is None:
+                last_id = WDB.last_event_id()  # where to start: the reorgs before roto opened do not count
+                continue
+            events = WDB.events_after(last_id)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"REORG GLITCH events not read: {e}")
+            continue
+        if not events:
+            continue
+        last_id = events[-1]['id']
+        reorgs = [e for e in events if e['type'] == 'reorg']
+        if reorgs:
+            logging(debug_logger, "DEBUG", f"REORG GLITCH {reorgs[-1]['data']}")
+            if screenState.glitch_start is None:
+                screenState.glitch_start = time.monotonic()
+
+
 def interFace(stdscr):
 
     quit_everything = False  # the quit banner's turn everything off: the service this roto started stops too
@@ -281,8 +310,7 @@ def interFace(stdscr):
             prev_tx_height = peak['prev_transaction_block_height']
             logging(debug_logger, "DEBUG", f"heihgt {peak_height}, header hash {peak_hash}, previous hash {prev_hash}")
 
-            # TODO: detect REORG
-            ## ...
+            # the reorgs: glitch_on_reorg, from the events of the chain puzzle scanner
 
         daemon_dispatcher.subscribe(TYPES.DaemonEvent.GET_BLOCKCHAIN_STATE, chain_state)
 
@@ -340,6 +368,7 @@ def interFace(stdscr):
 
         screenState = ScreenState()
         screenState.daemon_socket_dispatcher = daemon_dispatcher
+        threading.Thread(target=glitch_on_reorg, args=(screenState,), daemon=True, name='reorg glitch').start()
         screenState.cache_updater = cache_updater
         screenState.active_pk = [finger_active[0], screenState.active_pk[1]]
 
