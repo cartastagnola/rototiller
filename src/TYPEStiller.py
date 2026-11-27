@@ -593,6 +593,7 @@ class ScreenState:
         self.pending_action = []
         self.quit_from = None  # the scope active when the quit banner opened, None when it is closed
         self.help_open = False  # the keys banner (?) is open
+        self.glitch_start = None  # time.monotonic() when the déjà vu effect started (UIgraph.scan_glitch)
         self.footer_keys = []  # the keys of the screen in the last footer, for the keys banner
         self.daemon_socket_dispatcher = None
         self.cache_updater = None  # WDB.CacheUpdater
