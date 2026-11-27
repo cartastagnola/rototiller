@@ -1,7 +1,9 @@
 import json
+import os
 import time
 import traceback
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from chia.util.bech32m import decode_puzzle_hash, encode_puzzle_hash
 from chia_rs.sized_bytes import bytes32
@@ -23,6 +25,129 @@ def parseFloatJsonValue(dic, key):
         return float(dic[key])
     except:
         return None
+
+
+# EXPLORING: services (internal/services.md)
+PROCESS_ROLE = 'roto'  # written in the owner locks: 'services' in the headless process (LAUNCHtiller services)
+
+
+def exit_now(code: int = 0, logger=None, wait: float = 2):
+    """End the process at once, after its cleanup, without the interpreter's finalization: a
+    daemon thread inside a Rust call (chia_rs, reading a block) aborts the whole process when the
+    finalization stops it (Python 3.12 ends it with pthread_exit, which cannot unwind through the
+    PyO3 frames: SIGABRT, seen 2026-11-27). The log queue is written first (up to wait seconds);
+    the atexit functions do not run: call what they do before"""
+    import sys
+    logger = logger or CONF.debug_logger
+    end = time.time() + wait
+    while logger.queue.unfinished_tasks and time.time() < end:
+        time.sleep(0.05)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except Exception:
+            pass
+    os._exit(code)
+
+
+def write_json_atomic(path, obj):
+    """Write a JSON file in one step (a temporary file renamed over it): a reader never sees half of it"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + f'.{os.getpid()}.part')
+    part.write_text(json.dumps(obj, sort_keys=True))
+    os.replace(part, path)
+
+
+def service_status(job: str):
+    """(pid of the service, status of its job) from CONF.SERVICES_STATUS, written by the service
+    every few seconds; None when the file is missing, older than 30 s or has no such job"""
+    try:
+        state = json.loads(Path(CONF.SERVICES_STATUS).read_text())
+        if time.time() - state['at'] < 30 and state['jobs'].get(job):
+            return state['pid'], state['jobs'][job]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+class OwnerLock:
+    """The owner of a job that one process at a time does on the DBs (a live scanner, the chia
+    log archive): an flock on db/<name>.lock, which goes with the process when it ends. The
+    others try again at each round, so a job goes on in roto when the service stops, and the
+    other way round. The owner writes its pid and role in the file, for the status lines"""
+
+    def __init__(self, name: str, folder=None):
+        self.path = Path(folder or CONF.DB_FOLDER) / f'{name}.lock'
+        self.file = None
+
+    def take(self) -> bool:
+        """True while this process owns the job"""
+        if self.file is not None:
+            return True
+        try:
+            import fcntl
+        except ImportError:
+            return True  # no flock (Windows): one process is assumed
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        f = open(self.path, 'a+')  # not 'w': the owner's pid stays when the lock is refused
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            f.close()
+            return False
+        f.seek(0)
+        f.truncate()
+        f.write(f'{os.getpid()} {PROCESS_ROLE}\n')
+        f.flush()
+        self.file = f  # kept open: the lock goes with the process
+        return True
+
+    def held(self) -> bool:
+        """Whether another process holds the lock now (it is tried and let go at once: this
+        process does not become the owner)"""
+        if self.file is not None:
+            return False
+        try:
+            import fcntl
+        except ImportError:
+            return False
+        if not self.path.exists():
+            return False
+        with open(self.path, 'a+') as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return True
+            fcntl.flock(f, fcntl.LOCK_UN)
+        return False
+
+    def owner_pid(self):
+        """The pid written by the owner, None when there is none"""
+        try:
+            pid = self.path.read_text().split(' ', 1)[0].strip()
+        except OSError:
+            return None
+        return int(pid) if pid.isdigit() else None
+
+    def owner(self) -> str:
+        """Who has the job, for a status line: 'the service (pid 123)', 'another roto (pid 123)'
+        or 'another roto' (an older roto writes no pid)"""
+        try:
+            pid, _, role = self.path.read_text().strip().partition(' ')
+        except OSError:
+            pid, role = '', ''
+        who = 'the service' if role == 'services' else 'another roto'
+        return f'{who} (pid {pid})' if pid.isdigit() else who
+
+    def owner_status(self) -> str:
+        """The owner and, when it is the service, the status of the job there (CONF.SERVICES_STATUS,
+        written by the service every few seconds): 'the service (pid 123): up to date at 9,600,000'"""
+        who = self.owner()
+        status = service_status(self.path.stem)
+        if status is not None and f"(pid {status[0]})" in who:
+            return f'{who}: {status[1]}'
+        return who
 
 
 #############################################################################

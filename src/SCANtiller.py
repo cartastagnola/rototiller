@@ -89,7 +89,7 @@ FULL_SCAN_LOG = CONF.DB_FOLDER / 'full_scan.log'
 # the live scanner keeps the header hash of its last heights: a reorg deeper than this is not seen
 LIVE_REORG_DEPTH = 100
 # held by the live scanner of one roto: a second roto on the same DB does not scan
-LIVE_SCAN_LOCK = CONF.DB_FOLDER / 'live_scan.lock'
+LIVE_SCAN_LOCK = 'live_scan'  # db/live_scan.lock (UTILS.OwnerLock): the name an older roto uses too
 
 
 def strip_0x(hex_str: str) -> str:
@@ -1360,7 +1360,8 @@ class ChainPuzzleScanner:
         self.puzzle_hash_cache = {}
         self.thread = None
         self.wake = threading.Event()
-        self.lock_file = None  # LIVE_SCAN_LOCK, held while this roto is the one that scans
+        self.owner_lock = UTILS.OwnerLock(LIVE_SCAN_LOCK)  # held while this process is the one that scans
+        self.followed_height = None  # the live last height of the DB, while another process scans
 
     def start(self):
         self.thread = threading.Thread(target=self.run, daemon=True, name='puzzle chain scanner')
@@ -1383,18 +1384,23 @@ class ChainPuzzleScanner:
             self.wake.clear()
 
     def take_lock(self) -> bool:
-        """One live scanner per DB: a second roto would scan the same blocks for nothing (its
+        """One live scanner per DB: a second process would scan the same blocks for nothing (its
         writes are refused anyway, see add_scan_result)"""
-        if self.lock_file is None:
-            import fcntl
-            f = open(LIVE_SCAN_LOCK, 'w')
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                f.close()
-                return False
-            self.lock_file = f  # kept open: the lock goes with the process
-        return True
+        return self.owner_lock.take()
+
+    def follow_owner(self):
+        """While another process scans (the service): reload the catalog when it counted new
+        blocks, so the puzzle views follow the chain (a load takes some 10 ms for 1,300 puzzles)"""
+        # EXPLORING: services (internal/services.md)
+        conn = self.catalog.connection()
+        try:
+            last = self.catalog.live_last_height(conn)
+        finally:
+            conn.close()
+        if last != self.followed_height:
+            if self.followed_height is not None:
+                self.catalog.load()
+            self.followed_height = self.last_height = last
 
     def find_fork(self, node_conn):
         """The first height counted whose block is no longer in the node's main chain (a
@@ -1408,8 +1414,10 @@ class ChainPuzzleScanner:
 
     def scan(self):
         if not self.take_lock():
-            self.status = 'not running: another roto scans this DB'
+            self.status = f'scanned by {self.owner_lock.owner_status()}'
+            self.follow_owner()
             return
+        self.followed_height = None
         reset_count = self.catalog.reset_count
         node_conn = node_connection()
         try:
@@ -1423,8 +1431,12 @@ class ChainPuzzleScanner:
             fork = self.find_fork(node_conn)
             if fork is not None:
                 self.status = f'reorg: counting blocks {fork:,}-{self.last_height:,} again'
+                old_hash = self.catalog.live_block_hashes(fork).get(fork)
+                row = node_conn.execute("SELECT header_hash FROM full_blocks WHERE in_main_chain = 1 AND height = ?",
+                                        (fork,)).fetchone()
                 if not self.catalog.rollback_live(fork, self.last_height, reset_count):
                     return
+                WDB.add_events([reorg_event(fork, self.last_height, self.tip, old_hash, row[0] if row else None)])
                 self.last_height = fork - 1
             height = self.last_height + 1
             while height <= self.tip:
@@ -1693,6 +1705,10 @@ class MempoolPuzzleScanner:
         self.sb_codec = None
         self.sb_maintained_at = 0
         self.sb_status = ''
+        # EXPLORING: services (internal/services.md): one process records (the spend bundle DB);
+        # in the others the scanner runs only while a view shows the mempool, and saves nothing
+        self.owner_lock = UTILS.OwnerLock('mempool_record')
+        self.recording = False
 
     def want_fast(self):
         """Called every frame by the views that show the mempool"""
@@ -1707,13 +1723,17 @@ class MempoolPuzzleScanner:
 
     def run(self):
         while True:
+            self.recording = self.owner_lock.take()
             try:
-                self.scan()
+                if self.recording or time.time() < self.fast_until:
+                    self.scan()
+                else:
+                    self.status = f'recorded by {self.owner_lock.owner_status()}'
             except Exception as e:
                 self.status = f'error: {e}'
                 logging(debug_logger, "DEBUG", f"PUZZLE MEMPOOL SCAN error: {e}")
                 UTILS.logging_traceback('PUZZLE MEMPOOL SCAN')
-            if time.time() - self.sb_maintained_at > self.SB_MAINTENANCE_DELAY:
+            if self.recording and time.time() - self.sb_maintained_at > self.SB_MAINTENANCE_DELAY:
                 self.sb_maintained_at = time.time()
                 try:
                     self.maintain_spend_bundle_db()
@@ -1758,7 +1778,7 @@ class MempoolPuzzleScanner:
                     replaced_by = next((coin_owner[c] for c in tx.removal_coin_ids if c in coin_owner), None)
                     sb_updates.append((tx.tx_id, 'replaced' if replaced_by else 'expired', None, tx.gone_at,
                                        replaced_by))
-        if sb_updates and self.open_spend_bundle_db():
+        if sb_updates and self.recording and self.open_spend_bundle_db():
             WDB.mark_bundles(self.sb_conn, sb_updates)
 
         if len(new_tx_ids) > self.MAX_SINGLE_CALLS:
@@ -1780,11 +1800,13 @@ class MempoolPuzzleScanner:
                            time.time())
             with self.lock:
                 self.txs[tx_id] = tx
-            self.save_bundle(tx, item)
-        if items and self.sb_conn is not None:
+            if self.recording:
+                self.save_bundle(tx, item)
+        if items and self.recording and self.sb_conn is not None:
             self.sb_conn.commit()
 
-        self.status = f'updated at {time.strftime("%H:%M:%S")}'
+        self.status = (f'updated at {time.strftime("%H:%M:%S")}' if self.recording else
+                       f'updated at {time.strftime("%H:%M:%S")}, recorded by {self.owner_lock.owner()}')
 
     # --- the spend bundle DB ---------------------------------------------------------------------
 
@@ -2147,6 +2169,7 @@ TAIL_INNER_MAX_COST = 11_000_000_000  # a block's cost limit: the most an inner 
 TAIL_FULL_CHUNK = 10_000  # heights a chunk of the full scan: saved together
 TAIL_FULL_LOG = CONF.DB_FOLDER / 'tail_scan.log'
 TAIL_FULL_JOB, TAIL_LIVE_JOB = 'full', 'live'
+TAIL_RESET_JOB = 'reset'  # its updated_at: when a fresh full scan deleted everything (the live scanner of any process stops)
 TAIL_LIVE_BATCH = 500  # heights scanned and saved together while catching up
 TAIL_REORG_HEIGHTS = 32  # read again at each new tip: a reorg replaces them
 TAIL_LIVE_CATCH_UP = 50_000  # the first start goes on from the full scan's end when it is this near the tip
@@ -2270,8 +2293,7 @@ def tail_save(conn, result: dict, scanned: bool = True) -> int:
     [start, end). scanned: write the range in scanned (the full scan; the live scanner keeps
     its range in scan_state). Returns the runs saved"""
     start, end = result['start'], result['end']
-    runs = [(h, r['cat_version'], r['asset_id'], r['coin_id'], r['amount'], r['extra_delta'], int(r['eve']),
-             r['hidden_puzzle_hash']) for h, r in result['runs']]
+    runs = [tail_run_row(h, r) for h, r in result['runs']]
     with conn:
         for table in TAIL_ROW_TABLES:
             conn.execute(f"DELETE FROM {table} WHERE height >= ? AND height < ?", (start, end))
@@ -2489,6 +2511,9 @@ class TailFullScanJob:
                     with conn:
                         for table in TAIL_ROW_TABLES + ('tails', 'scanned', 'scan_state'):
                             conn.execute(f"DELETE FROM {table}")
+                        # the same for a live scanner in another process (the service)
+                        conn.execute("INSERT INTO scan_state VALUES (?, NULL, NULL, ?, '{}')",
+                                     (TAIL_RESET_JOB, time.time()))
             covered = tail_coverage(conn, tip)['covered']
             process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'tail_scan',
                                         str(self.db_path or CONF.DB_TAILS), '--to', str(tip + 1),
@@ -2524,6 +2549,7 @@ class TailLiveScanner:
         self.wake = threading.Event()
         self.lock = threading.Lock()  # a fresh full scan deletes everything: not while a batch is saved
         self.generation = 0  # changed by a fresh full scan: a scan going on stops
+        self.owner_lock = UTILS.OwnerLock('tail_live_scan')  # EXPLORING: services (internal/services.md)
 
     def start(self):
         if self.thread is None:
@@ -2541,6 +2567,9 @@ class TailLiveScanner:
             self.wake.clear()
 
     def scan(self):
+        if not self.owner_lock.take():
+            self.status = f'scanned by {self.owner_lock.owner_status()}'
+            return
         node_conn = node_connection()
         try:
             tip = chain_tip(node_conn)
@@ -2549,7 +2578,8 @@ class TailLiveScanner:
         generation = self.generation
         conn = tail_connect(self.db_path)
         try:
-            live = tail_scan_state(conn).get(TAIL_LIVE_JOB)
+            states = tail_scan_state(conn)
+            live, reset = states.get(TAIL_LIVE_JOB), states.get(TAIL_RESET_JOB)
             if live is None:
                 # the first time: from the tip, or from where the full scan ended when it is near
                 start = max(tip - TAIL_REORG_HEIGHTS, TAIL_FIRST_HEIGHT)
@@ -2566,15 +2596,52 @@ class TailLiveScanner:
                 self.status = f'scanning blocks {height:,}-{end - 1:,} of {tip:,}'
                 part = tail_scan_heights((height, end))
                 with self.lock:
-                    if self.generation != generation:
+                    if self.generation != generation or tail_scan_state(conn).get(TAIL_RESET_JOB) != reset:
                         return  # a fresh full scan deleted everything: start again from the tip
+                    events = tail_live_events(conn, part, tip)
                     tail_save(conn, part, scanned=False)
                     tail_set_scan_state(conn, TAIL_LIVE_JOB, live['start'], max(end, live['end']))
+                WDB.add_events(events)
                 height = end
             self.tip = tip
             self.status = f'up to date at {tip:,}'
         finally:
             conn.close()
+
+
+def tail_run_row(height: int, run: dict) -> tuple:
+    """The tail_runs row of a run of tail_scan_heights"""
+    return (height, run['cat_version'], run['asset_id'], run['coin_id'], run['amount'], run['extra_delta'],
+            int(run['eve']), run['hidden_puzzle_hash'])
+
+
+def tail_run_event(row) -> tuple:
+    height, cat_version, asset_id, coin_id, amount, extra_delta, eve, hidden_puzzle_hash = row
+    return height, dict(cat_version=cat_version, asset_id=asset_id, coin_id=coin_id, amount=amount,
+                        extra_delta=extra_delta, eve=bool(eve), hidden_puzzle_hash=hidden_puzzle_hash)
+
+
+def tail_live_events(conn, part: dict, tip: int) -> list:
+    """The events of a TAIL live scan result, before it is saved (EXPLORING: services,
+    internal/services.md): the runs the DB does not have yet (tail_run), the ones it had that are
+    gone (reverted), and a cat_minted for a TAIL the DB did not know. Only the last
+    CONF.EVENT_HEIGHTS heights (a catch-up after a long stop does not send old runs as news)"""
+    near = max(part['start'], tip - CONF.EVENT_HEIGHTS + 1)
+    if part['end'] <= near:
+        return []
+    old = conn.execute("SELECT height, cat_version, asset_id, coin_id, amount, extra_delta, eve, hidden_puzzle_hash "
+                       "FROM tail_runs WHERE height >= ? AND height < ?", (near, part['end'])).fetchall()
+    runs = [(h, r) for h, r in part['runs'] if h >= near]
+    events = WDB.row_events('tail_run', old, [tail_run_row(h, r) for h, r in runs], tail_run_event)
+    for (cat_version, asset_id), (fingerprint, _) in part['tails'].items():
+        if conn.execute("SELECT 1 FROM tails WHERE cat_version = ? AND asset_id = ?",
+                        (cat_version, asset_id)).fetchone():
+            continue
+        heights = [h for h, r in runs if (r['cat_version'], r['asset_id']) == (cat_version, asset_id)]
+        if heights:
+            events.append(('cat_minted', min(heights), dict(cat_version=cat_version, asset_id=asset_id,
+                                                            tail_fingerprint=fingerprint)))
+    return events
 
 
 TAIL_FULL_SCAN = TailFullScanJob()
@@ -2588,6 +2655,51 @@ CHAIN_SCANNER = ChainPuzzleScanner(CATALOG, CONF.PUZZLE_SCAN_CHAIN_DELAY)
 MEMPOOL_SCANNER = MempoolPuzzleScanner(CATALOG, CONF.PUZZLE_SCAN_MEMPOOL_DELAY,
                                        CONF.PUZZLE_SCAN_MEMPOOL_FAST_DELAY, CONF.MEMPOOL_VALIDATED_TX_DELAY)
 CATALOG_WATCHER = CatalogFileWatcher(CATALOG, CONF.PUZZLE_CATALOG_WATCH_DELAY)
+
+
+def hash_hex(value):
+    """A header hash of the node DB (bytes) or of live_blocks, as hex"""
+    if value is None:
+        return None
+    return value.hex() if isinstance(value, (bytes, bytearray, memoryview)) else strip_0x(str(value))
+
+
+def reorg_event(fork: int, old_tip: int, new_tip: int, old_hash, new_hash) -> tuple:
+    """The event of a reorg seen by the chain puzzle scanner (EXPLORING: services,
+    internal/services.md): the first height whose block changed, how many blocks were rolled back
+    (the old tip is the last height counted), and the two blocks at the fork. A reorg deeper than
+    LIVE_REORG_DEPTH is not seen"""
+    return ('reorg', fork, dict(fork_height=fork, depth=old_tip - fork + 1, old_tip=old_tip, new_tip=new_tip,
+                                old_hash=hash_hex(old_hash), new_hash=hash_hex(new_hash)))
+
+
+BLOCK_WAKE_AGAIN = 3  # s: the second wake after a new block, in case the node's DB did not have it yet
+
+
+def wake_on_block(scanners: list):
+    """The callback of the daemon's new block events: the scanners read the block now, not at the
+    end of their wait (EXPLORING: services, internal/services.md). Subscribe it to NEW_BLOCK and
+    to GET_BLOCKCHAIN_STATE (TYPES.DaemonEvent): while the node syncs it sends no `block`, only
+    the state, at each new peak; a state with a peak already seen wakes nothing. Each scanner is
+    woken again BLOCK_WAKE_AGAIN seconds later: the event can come before the block is in the
+    node's DB, and a scanner that saw the same tip would wait for its next round"""
+    peak = [None]
+
+    def on_block(data=None):
+        if (data or {}).get('command') == 'get_blockchain_state':
+            try:
+                height = data['data']['blockchain_state']['peak']['height']
+            except (KeyError, TypeError):
+                return
+            if peak[0] is not None and height <= peak[0]:
+                return
+            peak[0] = height
+        for scanner in scanners:
+            scanner.wake.set()
+        timer = threading.Timer(BLOCK_WAKE_AGAIN, lambda: [scanner.wake.set() for scanner in scanners])
+        timer.daemon = True
+        timer.start()
+    return on_block
 
 
 def start_scanners():

@@ -101,6 +101,23 @@ Being explored (the TAIL scan): these words can still change.
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the
   screens label it; not "tx id", "transaction id" or "bundle id".
 
+## The service
+
+Being explored: these words can still change.
+
+- **service**: the headless process (`python -m src.LAUNCHtiller services`) that runs the live
+  scanners, the mempool recorder and the chia log archive while roto is closed. Not "daemon",
+  which is chia's.
+- **owner** (of a job): the one process that does a live job on the DBs, by its owner lock
+  (`db/<job>.lock`); the others show who it is.
+- **mempool recorder**: the mempool scanner while it owns `mempool_record`: it saves every
+  bundle it sees to the spend bundle DB.
+- **event**: what a live scanner saw confirmed at the tip (`trade`, `tail_run`, `cat_minted`),
+  a `reverted` one when a reorg took its block away, or the `reorg` itself (its fork height and
+  depth); one row of `DBiller_events.db`, with an
+  id that only grows.
+- **event socket**: the local TCP port where the service pushes the events as JSON lines.
+
 ## Offers and Splash
 
 - **offer**: a Chia trade offer, received from Splash as its encoded offer string. Rototiller

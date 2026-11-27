@@ -341,6 +341,9 @@ def screen_splash_install(stdscr, keyboardState, screenState: ScreenState,
                 path = SERVICES.SPLASH_MANAGER.install()
                 data["splash_install_path"] = str(path)
                 data["splash_install_status"] = f"installed at {path}"
+                # installing it is agreeing to run it: the service starts it, now and at every start-up
+                CONF.save_setting(SERVICES.SPLASH_AUTOSTART, True)
+                SERVICES.SERVICE.ensure()
             except Exception as e:
                 data["splash_install_error"] = str(e)
                 data["splash_install_status"] = f"installation failed: {e}"
@@ -416,6 +419,7 @@ def screen_splash_uninstall(stdscr, keyboardState, screenState: ScreenState,
         def uninstall():
             try:
                 SERVICES.SPLASH_MANAGER.uninstall()
+                CONF.save_setting(SERVICES.SPLASH_AUTOSTART, False)  # roto does not start it any more
                 data["splash_uninstall_done"] = True
             except Exception as e:
                 data["splash_uninstall_error"] = str(e)
@@ -462,43 +466,42 @@ def screen_splash_live(stdscr, keyboardState, screenState: ScreenState,
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
 
-    if not data.get("splash_start_requested"):
-        data["splash_start_requested"] = True
-        data["splash_starting"] = True
-
-        def start_splash():
-            try:
-                SERVICES.SPLASH_MANAGER.start()
-                data["splash_start_error"] = None
-            except Exception as e:
-                data["splash_start_error"] = str(e)
-            finally:
-                data["splash_starting"] = False
-
-        _start_screen_thread(screenState, "start Splash", start_splash)
-    elif data.get("splash_start_error") and "r" in keyboardState.keys:
-        data["splash_start_requested"] = False
-        data["splash_start_error"] = None
-
-    running = SERVICES.SPLASH_MANAGER.is_running()
-    if not running and not data.get("splash_starting") and "r" in keyboardState.keys:
-        data["splash_start_requested"] = False
-        data["splash_start_error"] = None
-    if not running and not data.get("splash_starting"):
-        screenState.footer_text += "| retry=r "
-    if data.get("splash_start_error"):
-        status = f"could not start Splash: {data['splash_start_error']}"
-        status_color = P_error
-    elif running:
-        status = f"running | {data.get('splash_live_count', 0):,} saved offers"
-        status_color = P_text
-    elif data.get("splash_starting"):
-        status = "starting Splash and the local offer receiver..."
-        status_color = P_text
+    # Splash runs in the service (EXPLORING: services, internal/services.md): the offers are saved
+    # also while roto is closed; this view reads its status and the offers DB. Roto starts Splash
+    # only when the user agreed (installed it, or s here), or when a Splash outside roto does not
+    # post to roto's hook (SERVICES.SplashJob)
+    service = UTILS.service_status('splash')
+    agreed = CONF.load_setting(SERVICES.SPLASH_AUTOSTART, False)
+    can_start = not agreed and SERVICES.SPLASH_MANAGER.find_binary() is not None
+    if can_start:
+        screenState.footer_text += "| start Splash with roto=s "
+    elif service is None and not SERVICES.SERVICE.running():
+        screenState.footer_text += "| start the service=s "
+    if "s" in keyboardState.keys and (can_start or service is None):
+        try:
+            if can_start:
+                CONF.save_setting(SERVICES.SPLASH_AUTOSTART, True)  # from now on, at every start-up
+            SERVICES.SERVICE.ensure()
+            data["splash_service_error"] = None
+        except Exception as e:
+            data["splash_service_error"] = str(e)
+    if data.get("splash_service_error"):
+        status, status_color = f"the service did not start: {data['splash_service_error']}", P_error
+    elif service is None and SERVICES.SERVICE.running():
+        status, status_color = "the service is starting...", P_text
+    elif service is None:
+        status, status_color = "the service is not running: no offers are received", P_error
     else:
-        status = "Splash is not running"
-        status_color = P_error
+        pid, splash = service
+        status = f"Splash in the service (pid {pid}): {splash}"
+        status_color = P_error if splash.startswith(('error', 'not installed')) else P_text
     ELEMENTS.create_text(win, pos, status[:main_win_size.x - 3], status_color, bold=True)
+    if service is not None and 'beside the Splash outside roto' in service[1]:
+        # how the Splash outside roto could post to roto instead (then roto does not run its own)
+        hook = f"http://{CONF.SPLASH_HOOK_HOST}:{CONF.SPLASH_HOOK_PORT}/offers"
+        ELEMENTS.create_text(win, pos + UIgraph.Point(0, 1),
+                             f"to use that one instead, start it with --offer-hook {hook}"[:main_win_size.x - 3], P_text)
+        pos += UIgraph.Point(0, 1)
     pos += UIgraph.Point(0, 2)
 
     now = time.monotonic()
@@ -10169,7 +10172,9 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
         text = f"archive: {archive.files} files, {UTILS.human_bytes(archive.size)} in {CHIALOG.ARCHIVE_DIR}"
         if archive.oldest:
             text += f", since {archive.oldest[6:16]}"
-        put_text(win, pos, text, P_text)
+        if archive.owner:
+            text += f" | archived by {archive.owner}"
+        put_text(win, pos, fit_text(text, main_win_size.x - 3), P_text)
     pos += UIgraph.Point(0, 2)
 
     pos_tab_title = pos

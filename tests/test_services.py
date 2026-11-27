@@ -1,0 +1,493 @@
+"""The services (EXPLORING: services, internal/services.md): owner locks, events, the event
+socket, the block wake, the daemon reconnection. Everything on temporary files, never db/"""
+import json
+import os
+import socket
+import threading
+import time
+
+import pytest
+
+import src.CONFtiller as CONF
+import src.PRICEtiller as PRICE
+import src.SCANtiller as SCAN
+import src.SERVICEStiller as SERVICES
+import src.UTILStiller as UTILS
+import src.WDBtiller as WDB
+
+
+# --- owner locks ---------------------------------------------------------------------------------
+
+def test_owner_lock_one_owner_and_its_pid(tmp_path):
+    first = UTILS.OwnerLock('job', tmp_path)
+    second = UTILS.OwnerLock('job', tmp_path)  # another open file: as another process for flock
+    assert first.take()
+    assert first.take()  # still the owner
+    assert not second.take()
+    assert second.owner() == f'another roto (pid {os.getpid()})'
+    first.file.close()  # what the end of the process does
+    first.file = None
+    assert second.take()
+
+
+def test_owner_lock_names_the_service_and_keeps_the_pid_when_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(UTILS, 'PROCESS_ROLE', 'services')
+    owner = UTILS.OwnerLock('job', tmp_path)
+    assert owner.take()
+    other = UTILS.OwnerLock('job', tmp_path)
+    assert not other.take()
+    assert not other.take()  # a refused take does not empty the file (it is not opened with 'w')
+    assert other.owner() == f'the service (pid {os.getpid()})'
+
+
+def test_owner_lock_of_an_older_roto_without_pid(tmp_path):
+    (tmp_path / 'live_scan.lock').write_text('')
+    assert UTILS.OwnerLock('live_scan', tmp_path).owner() == 'another roto'
+
+
+def test_owner_status_reads_the_service_status(tmp_path, monkeypatch):
+    monkeypatch.setattr(UTILS, 'PROCESS_ROLE', 'services')
+    monkeypatch.setattr(CONF, 'SERVICES_STATUS', tmp_path / 'services_status.json')
+    owner = UTILS.OwnerLock('price_live_scan', tmp_path)
+    assert owner.take()
+    other = UTILS.OwnerLock('price_live_scan', tmp_path)
+    who = f'the service (pid {os.getpid()})'
+    assert other.owner_status() == who  # no status file yet
+    UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(),
+                                                       jobs={'price_live_scan': 'up to date at 9,600,000'}))
+    assert other.owner_status() == f'{who}: up to date at 9,600,000'
+    UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time() - 60,
+                                                       jobs={'price_live_scan': 'old'}))
+    assert other.owner_status() == who  # too old: the service may be gone
+
+
+# --- events --------------------------------------------------------------------------------------
+
+def test_events_saved_in_order_read_after_an_id_and_trimmed(tmp_path):
+    db = tmp_path / 'events.db'
+    assert WDB.last_event_id(db) == 0
+    last = WDB.add_events([('trade', 10, {'a': 1}), ('cat_minted', 11, {'b': 2})], db)
+    assert last == 2
+    assert [(e['id'], e['type'], e['height'], e['data']) for e in WDB.events_after(0, db_path=db)] == [
+        (1, 'trade', 10, {'a': 1}), (2, 'cat_minted', 11, {'b': 2})]
+    assert [e['id'] for e in WDB.events_after(1, db_path=db)] == [2]
+    with pytest.raises(ValueError):
+        WDB.add_events([('not_a_type', 1, {})], db)
+    assert WDB.trim_events(keep_days=0, db_path=db) == 2
+    assert WDB.events_after(0, db_path=db) == []
+    assert WDB.last_event_id(db) == 2  # ids go on after a trim (AUTOINCREMENT)
+
+
+def test_row_events_new_and_reverted():
+    def data_of(row):
+        return row[0], {'v': row[1]}
+    events = WDB.row_events('trade', old_rows=[(5, 'a'), (6, 'b')], new_rows=[(6, 'b'), (7, 'c')], data_of=data_of)
+    assert events == [('reverted', 5, {'v': 'a', 'of': 'trade'}), ('trade', 7, {'v': 'c'})]
+
+
+def test_price_live_events_only_near_the_tip(tmp_path):
+    conn = PRICE.connect(tmp_path / 'prices.db')
+    old = (100, 1, 'offer', None, 'cat1', 'xch', 5, 10, None)
+    gone = (101, 1, 'offer', None, 'cat2', 'xch', 5, 10, None)
+    conn.executemany("INSERT INTO trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [old, gone])
+    conn.commit()
+
+    def trade(height, base):
+        return dict(height=height, timestamp=1, venue='offer', pool=None, kind='trade',
+                    flows={base: 5, 'xch': -10})
+    tip = 101 + CONF.EVENT_HEIGHTS - 1  # 100 is just out of the last heights, 101 in
+    part = dict(start=90, end=tip + 1, trades=[trade(100, 'cat1'), trade(102, 'cat3'), trade(80, 'cat9')])
+    events = PRICE.live_events(conn, part, tip)
+    assert [(k, h, d.get('base'), d.get('of')) for k, h, d in events] == [
+        ('reverted', 101, 'cat2', 'trade'), ('trade', 102, 'cat3', None)]
+    # a catch-up far from the tip sends nothing
+    assert PRICE.live_events(conn, dict(start=0, end=50, trades=[trade(10, 'cat4')]), tip) == []
+    # a node that brought many blocks at once: still events (more than the 32 heights read again)
+    assert [k for k, _, _ in PRICE.live_events(conn, dict(start=150, end=tip + 1, trades=[trade(160, 'cat5')]), tip)] == ['trade']
+    conn.close()
+
+
+def test_tail_live_events_new_run_and_new_cat(tmp_path):
+    conn = SCAN.tail_connect(tmp_path / 'tails.db')
+    conn.execute("INSERT INTO tails VALUES (2, 'known', 'fp', x'00')")
+    conn.commit()
+
+    def run(asset, coin):
+        return dict(cat_version=2, asset_id=asset, coin_id=coin, amount=1000, extra_delta=0, eve=True,
+                    hidden_puzzle_hash=None)
+    tip = 200
+    part = dict(start=195, end=201, runs=[(199, run('known', 'c1')), (200, run('new', 'c2'))],
+                tails={(2, 'known'): ('fp', b'\x00'), (2, 'new'): ('fp2', b'\x01')})
+    events = SCAN.tail_live_events(conn, part, tip)
+    assert [(k, h, d['asset_id']) for k, h, d in events] == [
+        ('tail_run', 199, 'known'), ('tail_run', 200, 'new'), ('cat_minted', 200, 'new')]
+    SCAN.tail_save(conn, part, scanned=False)
+    assert SCAN.tail_live_events(conn, part, tip) == []  # read again: nothing new
+    conn.close()
+
+
+# --- the event socket ----------------------------------------------------------------------------
+
+def read_line(f):
+    return json.loads(f.readline())
+
+
+def test_event_server_replays_after_an_id_then_pushes(tmp_path):
+    db = tmp_path / 'events.db'
+    WDB.add_events([('trade', 1, {'n': 1}), ('trade', 2, {'n': 2})], db)
+    server = SERVICES.EventServer(port=0, db_path=db)
+    server.POLL = 0.05
+    host, port = server.start()
+    try:
+        with socket.create_connection((host, port), timeout=5) as s:
+            f = s.makefile('rwb')
+            f.write(b'{"after": 1}\n')
+            f.flush()
+            assert read_line(f) == {'type': 'hello', 'after': 1}
+            assert read_line(f)['data'] == {'n': 2}
+            WDB.add_events([('cat_minted', 3, {'n': 3})], db)
+            event = read_line(f)
+            assert (event['id'], event['type'], event['data']) == (3, 'cat_minted', {'n': 3})
+
+        with socket.create_connection((host, port), timeout=5) as s:  # no first line: only new events
+            f = s.makefile('rwb')
+            assert read_line(f) == {'type': 'hello', 'after': 3}
+    finally:
+        server.stop()
+
+
+# --- the block wake and the daemon reconnection --------------------------------------------------
+
+def test_wake_on_block_wakes_now_and_again(monkeypatch):
+    monkeypatch.setattr(SCAN, 'BLOCK_WAKE_AGAIN', 0.05)
+
+    class Scanner:
+        def __init__(self):
+            self.wake = threading.Event()
+    scanners = [Scanner(), Scanner()]
+    SCAN.wake_on_block(scanners)({'command': 'block'})
+    assert all(s.wake.is_set() for s in scanners)
+    for s in scanners:
+        s.wake.clear()
+    time.sleep(0.2)
+    assert all(s.wake.is_set() for s in scanners)
+
+
+def test_wake_on_the_state_only_when_the_peak_moves(monkeypatch):
+    monkeypatch.setattr(SCAN, 'BLOCK_WAKE_AGAIN', 60)  # the second wake is not part of this test
+
+    class Scanner:
+        def __init__(self):
+            self.wake = threading.Event()
+    scanner = Scanner()
+    wake = SCAN.wake_on_block([scanner])
+
+    def state(height):
+        return {'command': 'get_blockchain_state', 'data': {'blockchain_state': {'peak': {'height': height}}}}
+    wake(state(100))
+    assert scanner.wake.is_set()
+    scanner.wake.clear()
+    wake(state(100))  # the same peak again: nothing new
+    assert not scanner.wake.is_set()
+    wake(state(101))
+    assert scanner.wake.is_set()
+    scanner.wake.clear()
+    wake({'command': 'get_blockchain_state', 'data': {'blockchain_state': None}})  # no state: nothing
+    assert not scanner.wake.is_set()
+
+
+def test_daemon_client_connects_again_after_a_failure(monkeypatch):
+    attempts = []
+    stop = threading.Event()
+
+    async def fail(self):
+        attempts.append(time.time())
+        if len(attempts) >= 3:
+            stop.set()
+        raise ConnectionRefusedError('daemon not up')
+
+    monkeypatch.setattr(SERVICES.DaemonWebSocketClient, '__init__', lambda self, d: setattr(self, 'ws', None))
+    monkeypatch.setattr(SERVICES.DaemonWebSocketClient, '__aenter__', fail)
+    monkeypatch.setattr(SERVICES.DaemonWebSocketClient, 'RECONNECT_FIRST', 0.01)
+    monkeypatch.setattr(SERVICES.DaemonWebSocketClient, 'RECONNECT_MAX', 0.04)
+    dispatcher = SERVICES.SocketDispatcher()
+    thread = threading.Thread(target=SERVICES.DaemonWebSocketClient.create_and_run_client, args=(dispatcher, stop))
+    thread.start()
+    thread.join(5)
+    assert not thread.is_alive()
+    assert len(attempts) == 3
+    assert not dispatcher.connected
+    assert dispatcher.connection_error == 'daemon not up'
+
+
+def test_dispatcher_logs_a_failing_callback(monkeypatch):
+    logged = []
+    monkeypatch.setattr(SERVICES, 'logging', lambda logger, level, text: logged.append((level, text)))
+    monkeypatch.setattr(SERVICES.UTILS, 'logging_traceback', lambda name: None)
+    done = threading.Event()
+
+    def broken(_data):
+        done.set()
+        raise RuntimeError('boom')
+    dispatcher = SERVICES.SocketDispatcher()
+    dispatcher.subscribe(SERVICES.TYPES.DaemonEvent.NEW_BLOCK, broken)
+    dispatcher.dispatch({'command': 'block'})
+    assert done.wait(2)
+    for _ in range(50):
+        if logged:
+            break
+        time.sleep(0.02)
+    assert logged and logged[0][0] == 'ERROR' and 'boom' in logged[0][1]
+
+
+def test_receive_messages_dispatches_and_notes_the_time():
+    import asyncio
+
+    class FakeWs:
+        def __init__(self, messages):
+            self.messages = list(messages)
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if not self.messages:
+                raise StopAsyncIteration
+            return self.messages.pop(0)
+
+    got = threading.Event()
+    dispatcher = SERVICES.SocketDispatcher()
+    dispatcher.subscribe(SERVICES.TYPES.DaemonEvent.NEW_BLOCK, lambda data: got.set())
+    client = SERVICES.DaemonWebSocketClient.__new__(SERVICES.DaemonWebSocketClient)
+    client.socket_dispatcher = dispatcher
+    client.ws = FakeWs([json.dumps({'command': 'block', 'data': {}})])
+    asyncio.run(client.receive_messages())
+    assert got.wait(2)
+    assert dispatcher.last_message_at is not None
+
+
+def test_the_service_log_ignores_the_flips_of_a_job_at_work():
+    import src.LAUNCHtiller as LAUNCH
+    kind = LAUNCH.services_status_kind
+    assert kind('scanning blocks 1-2 of 3') == kind('up to date at 9,630,031') == kind('updated at 10:30:01')
+    assert kind('scanned by another roto (pid 1)') == kind('scanned by another roto (pid 22)')
+    assert kind('error: boom') != kind('up to date at 1')
+
+
+def test_the_chain_scanner_sends_a_reorg_event(tmp_path, monkeypatch):
+    import sqlite3
+    node = sqlite3.connect(':memory:')
+    node.execute("CREATE TABLE full_blocks (height INTEGER, header_hash BLOB, in_main_chain INTEGER)")
+    # the scanner counted 98-100 with blocks a; the node's main chain changed from 99
+    node.executemany("INSERT INTO full_blocks VALUES (?, ?, 1)",
+                     [(98, b'\xa8'), (99, b'\xb9'), (100, b'\xb0'), (101, b'\xb1')])
+
+    class Node:  # the scanner closes its connection: keep the one of the test open
+        def execute(self, *a):
+            return node.execute(*a)
+
+        def close(self):
+            pass
+
+    class Catalog:
+        reset_count = 0
+        rolled_back = None
+
+        def scan_state(self):
+            return {SCAN.LIVE_SCAN_JOB: dict(start_height=90, last_height=100)}
+
+        def live_block_hashes(self, since):
+            return {h: v for h, v in {98: b'\xa8', 99: b'\xa9', 100: b'\xa0'}.items() if h >= since}
+
+        def rollback_live(self, fork, after, reset_count):
+            self.rolled_back = (fork, after)
+            return True
+
+        def add_scan_result(self, *a):
+            return True
+
+    events = []
+    monkeypatch.setattr(SCAN, 'node_connection', lambda: Node())
+    monkeypatch.setattr(SCAN, 'chain_tip', lambda conn: 101)
+    monkeypatch.setattr(SCAN, 'scan_heights', lambda *a: None)
+    monkeypatch.setattr(SCAN.WDB, 'add_events', lambda e, *a: events.extend(e))
+    scanner = SCAN.ChainPuzzleScanner(Catalog(), 1)
+    scanner.owner_lock = UTILS.OwnerLock('live_scan', tmp_path)
+    scanner.scan()
+    assert scanner.catalog.rolled_back == (99, 100)
+    assert events == [('reorg', 99, dict(fork_height=99, depth=2, old_tip=100, new_tip=101,
+                                         old_hash='a9', new_hash='b9'))]
+
+
+# --- the service seen from roto, Splash in the service -------------------------------------------
+
+def test_owner_lock_held_does_not_take_it(tmp_path):
+    probe = UTILS.OwnerLock('services', tmp_path)
+    assert not probe.held()  # no file yet
+    owner = UTILS.OwnerLock('services', tmp_path)
+    assert owner.take()
+    assert probe.held()
+    assert probe.file is None  # the probe did not become the owner
+    assert probe.owner_pid() == os.getpid()
+    owner.file.close()
+    owner.file = None
+    assert not probe.held()
+
+
+def test_roto_starts_the_service_once_and_stops_only_its_own(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    real_popen = subprocess.Popen
+
+    def fake_popen(args, **kw):  # a process that sleeps in place of the service
+        assert args[1:] == ['-m', 'src.LAUNCHtiller', 'services'] and kw['start_new_session']
+        return real_popen([sys.executable, '-c', 'import time; time.sleep(30)'], **kw)
+    monkeypatch.setattr(SERVICES.subprocess, 'Popen', fake_popen)
+    monkeypatch.setattr(SERVICES, 'SERVICE_LOG', tmp_path / 'services.log')
+    service = SERVICES.ServiceProcess()
+    service.lock = UTILS.OwnerLock('services', tmp_path)
+    assert not service.started_here()
+    assert not service.stop_started()  # nothing started: nothing stopped
+
+    pid = service.ensure()
+    assert pid and service.started_here()
+    assert service.stop_started()
+    assert not service.started_here()
+
+    other = UTILS.OwnerLock('services', tmp_path)  # a service started by someone else
+    assert other.take()
+    roto = SERVICES.ServiceProcess()
+    roto.lock = UTILS.OwnerLock('services', tmp_path)
+    assert roto.ensure() is None  # it runs: not started again
+    assert not roto.started_here() and not roto.stop_started()
+
+
+def test_splash_job_waits_for_the_user_then_starts_and_retries(tmp_path, monkeypatch):
+    monkeypatch.setattr(SERVICES.WDB, 'splash_offer_count', lambda *a: 12)
+    settings = {}
+    monkeypatch.setattr(SERVICES.CONF, 'load_setting', lambda name, default=None: settings.get(name, default))
+
+    class Manager:
+        process = None
+        process_binary = None
+        binary = None
+        starts = 0
+        fail = False
+        outside = []
+        hook_url = 'http://127.0.0.1:58445/offers'
+
+        def start_receiver(self):
+            return 58445
+
+        def outside_processes(self):
+            return self.outside
+
+        def find_binary(self):  # as SplashManager: only a file that is there
+            return self.binary if self.binary is not None and self.binary.exists() else None
+
+        def is_running(self):
+            return self.process is not None
+
+        def start(self):
+            self.starts += 1
+            if self.fail:
+                raise RuntimeError('no peers')
+            self.process = type('P', (), {'pid': 77})()
+            self.process_binary = self.binary
+            return 77
+
+        def stop_process(self):
+            self.process = self.process_binary = None
+
+    m = Manager()
+    job = SERVICES.SplashJob(m)
+    m.binary = tmp_path / 'splash'
+    m.binary.write_text('x')
+    job.round()
+    assert job.status.startswith('waiting') and m.starts == 0  # installed, but the user did not agree
+    settings[SERVICES.SPLASH_AUTOSTART] = True
+    m.fail = True
+    job.round()
+    assert job.status == 'error: no peers' and m.starts == 1
+    job.round()
+    assert m.starts == 1  # it waits RETRY seconds before the next start
+    job.failed_at = 0
+    m.fail = False
+    job.round()
+    assert job.status == 'running (pid 77) | 12 saved offers' and m.starts == 2
+    m.binary.unlink()  # uninstalled from the Splash menu: stopped
+    job.round()
+    assert m.process is None and job.status.startswith('not installed')
+
+
+def test_splash_job_uses_a_splash_outside_roto_or_runs_its_own_beside_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(SERVICES.WDB, 'splash_offer_count', lambda *a: 3)
+    monkeypatch.setattr(SERVICES.CONF, 'load_setting', lambda name, default=None: default)  # never agreed
+    manager = SERVICES.SplashManager(install_dir=tmp_path, db_path=tmp_path / 'offers.db', config_dir=tmp_path,
+                                     hook_port=0)
+    started = []
+    monkeypatch.setattr(manager, 'start', lambda: started.append(1) or 88)
+    monkeypatch.setattr(manager, 'find_binary', lambda: tmp_path / 'splash')
+    job = SERVICES.SplashJob(manager)
+    try:
+        manager.start_receiver()
+        monkeypatch.setattr(manager, 'outside_processes', lambda: [dict(pid=500, hook=manager.hook_url)])
+        job.round()
+        assert job.status.startswith("using the Splash outside roto (pid 500)") and not started
+        monkeypatch.setattr(manager, 'outside_processes', lambda: [dict(pid=501, hook='http://other/app')])
+        job.round()
+        assert started == [1]  # it posts elsewhere: roto runs its own, without the user's agreement
+        assert job.status.endswith('beside the Splash outside roto (pid 501)')
+        monkeypatch.setattr(manager, 'outside_processes', lambda: [])
+        job2 = SERVICES.SplashJob(manager)
+        job2.round()
+        assert job2.status.startswith('waiting')  # no trace of Splash: the user decides
+    finally:
+        manager.stop()
+
+
+def test_outside_splash_processes_from_proc(tmp_path):
+    def proc(pid, *args):
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / 'cmdline').write_bytes(b'\0'.join(a.encode() for a in args) + b'\0')
+    proc(10, '/usr/bin/splash', '--offer-hook', 'http://127.0.0.1:58445/offers')
+    proc(11, '/home/u/.local/share/rototiller/splash/splash-linux-amd64', '--offer-hook=http://x/y')
+    proc(12, 'splash', '--identity-file', 'id.json')
+    proc(13, 'python3', '/tmp/fakebin/splash')
+    proc(14, 'python3', '-m', 'src.LAUNCHtiller', 'services')  # not Splash
+    proc(15, '/usr/bin/splashy')  # not Splash
+    proc(1, '/sbin/init', 'splash')  # the boot option of the kernel, not Splash (seen 2026-11-27)
+    (tmp_path / 'self').mkdir()
+    found = SERVICES.outside_splash_processes(tmp_path, exclude={12})
+    assert found == [dict(pid=10, hook='http://127.0.0.1:58445/offers'), dict(pid=11, hook='http://x/y'),
+                     dict(pid=13, hook=None)]
+    assert SERVICES.outside_splash_processes(tmp_path / 'missing') == []
+
+
+def test_the_offer_hook_listens_without_a_splash_of_roto(tmp_path):
+    import urllib.request
+    manager = SERVICES.SplashManager(install_dir=tmp_path, db_path=tmp_path / 'offers.db', config_dir=tmp_path,
+                                     hook_port=0)
+    try:
+        port = manager.start_receiver()
+        assert manager.start_receiver() == port  # once
+        assert manager.hook_url == f"http://127.0.0.1:{port}/offers"
+        body = json.dumps({'offer': 'offer1outside'}).encode()
+        with urllib.request.urlopen(urllib.request.Request(manager.hook_url, data=body), timeout=3) as r:
+            assert r.status == 204
+        assert WDB.splash_offer_count(tmp_path / 'offers.db') == 1
+    finally:
+        manager.stop()
+
+
+def test_exit_now_ends_at_once_with_daemon_threads(tmp_path):
+    import subprocess
+    import sys
+    code = ("import threading, time\n"
+            "import src.UTILStiller as U\n"
+            "threading.Thread(target=lambda: time.sleep(60), daemon=True).start()\n"
+            "U.exit_now(3)\n")
+    started = time.time()
+    result = subprocess.run([sys.executable, '-c', code], cwd=os.getcwd(), capture_output=True, timeout=60)
+    assert result.returncode == 3
+    assert time.time() - started < 30
