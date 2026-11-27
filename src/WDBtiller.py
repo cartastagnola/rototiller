@@ -222,6 +222,93 @@ def splash_offer_count(db_path=None) -> int:
         conn.close()
 
 
+# EXPLORING: services (internal/services.md)
+EVENT_TYPES = ('trade', 'tail_run', 'cat_minted', 'reverted', 'reorg')
+
+
+def events_connection(db_path=None):
+    """The events DB (CONF.DB_EVENTS): what the live scanners saw confirmed at the tip, in order
+    (id), for the event socket (SERVICES.EventServer) and anyone reading the table"""
+    path = Path(db_path or CONF.DB_EVENTS)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=CONF.SQL_TIMEOUT)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                 "type TEXT NOT NULL, height INTEGER, created_at REAL NOT NULL, data TEXT NOT NULL)")
+    conn.commit()
+    return conn
+
+
+def add_events(events: list, db_path=None) -> int:
+    """Save events: (type, height, data dict) each, in order. Returns the last id"""
+    if not events:
+        return None
+    for kind, _, _ in events:
+        if kind not in EVENT_TYPES:
+            raise ValueError(f"not an event type: {kind}")
+    now = time.time()
+    conn = events_connection(db_path)
+    try:
+        with conn:
+            conn.executemany("INSERT INTO events (type, height, created_at, data) VALUES (?, ?, ?, ?)",
+                             [(k, h, now, json.dumps(d, sort_keys=True)) for k, h, d in events])
+            return conn.execute("SELECT MAX(id) FROM events").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def events_after(after_id: int, limit: int = 500, db_path=None, conn=None) -> list:
+    """The events with an id after after_id, oldest first: dicts (id, type, height, time, data).
+    after_id None: none (the caller starts from last_event_id)"""
+    own = conn is None
+    conn = conn or events_connection(db_path)
+    try:
+        rows = conn.execute("SELECT id, type, height, created_at, data FROM events WHERE id > ? ORDER BY id LIMIT ?",
+                            (after_id or 0, int(limit))).fetchall()
+        return [dict(id=i, type=k, height=h, time=t, data=json.loads(d)) for i, k, h, t, d in rows]
+    finally:
+        if own:
+            conn.close()
+
+
+def last_event_id(db_path=None, conn=None) -> int:
+    own = conn is None
+    conn = conn or events_connection(db_path)
+    try:
+        # the last id given (AUTOINCREMENT keeps it in sqlite_sequence), also when a trim emptied the table
+        row = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'events'").fetchone()
+        return row[0] if row else 0
+    finally:
+        if own:
+            conn.close()
+
+
+def trim_events(keep_days: float = None, db_path=None) -> int:
+    """Delete the events older than keep_days (CONF.EVENTS_KEEP_DAYS). Returns how many"""
+    keep_days = CONF.EVENTS_KEEP_DAYS if keep_days is None else keep_days
+    conn = events_connection(db_path)
+    try:
+        with conn:
+            return conn.execute("DELETE FROM events WHERE created_at < ?",
+                                (time.time() - keep_days * 86400,)).rowcount
+    finally:
+        conn.close()
+
+
+def row_events(kind: str, old_rows, new_rows, data_of) -> list:
+    """The events of a range read again: a row that is new is a `kind` event, a row that is gone
+    (a reorg took its block away) a reverted one. data_of(row) -> (height, data dict)"""
+    old, new = set(old_rows), set(new_rows)
+    out = []
+    for row in sorted(old - new, key=lambda r: (r[0], repr(r))):  # rows start with their height
+        height, data = data_of(row)
+        out.append(('reverted', height, dict(data, of=kind)))
+    for row in sorted(new - old, key=lambda r: (r[0], repr(r))):
+        height, data = data_of(row)
+        out.append((kind, height, data))
+    return out
+
+
 def create_cache_blockchain_db(conn):
     """Create a partial local enriched db of the blockchain"""
 

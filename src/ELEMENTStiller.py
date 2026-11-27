@@ -1764,8 +1764,12 @@ def confirm_banner_scope(screenState: ScreenState, parent_scope: Scope, banner_n
 
 def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope, banner_name: str,
                           lines: list, confirm_text: str, fit: bool = False,
-                          C_confirm=None, C_cancel=None, C_button_text=None) -> bool:
+                          C_confirm=None, C_cancel=None, C_button_text=None,
+                          extra_text: str = None, C_extra=None):
     """Banner with a question and two buttons: confirm_text and cancel (esc cancels too).
+    extra_text: a third button between them (e.g. the quit banner's turn everything off), in
+    C_extra (C_confirm by default); it returns 'extra' in the frame it is pressed. Cancel is then
+    the third button: cursor_x = 2 selects it when the banner opens.
     Draw it while its scope (confirm_banner_scope) or one of its buttons is active.
     fit: as wide as its content and a quarter of it more on each side, 2 rows higher (one above,
     one under), not 85% of the screen. C_confirm, C_cancel: the buttons (red and green by
@@ -1784,6 +1788,8 @@ def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
     C_background = screenState.colors['tab_softer']
     cancel_text = 'cancel'
     buttons_width = len(confirm_text) + 6 + 4 + len(cancel_text) + 6
+    if extra_text:
+        buttons_width += len(extra_text) + 6 + 4
     win_dim = UIgraph.Point(stdscr.getmaxyx()[1], stdscr.getmaxyx()[0])
     if fit:
         content = max([text_width(line) for line in lines] + [buttons_width])
@@ -1815,6 +1821,14 @@ def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
                                    C_text=white, C_selection=C_selection,
                                    C_button=C_confirm or screenState.colors['red'])
     pos += UIgraph.Point(len(confirm_text) + 6 + 4, 0)
+    extra_button = None
+    if extra_text:
+        extra_button = create_button(banner, screenState, scope, extra_text, pos,
+                                     custom_scope_function=ScopeActions.press_enter,
+                                     button_type='execution', C_background=C_background,
+                                     C_text=white, C_selection=C_selection,
+                                     C_button=C_extra or C_confirm or screenState.colors['red'])
+        pos += UIgraph.Point(len(extra_text) + 6 + 4, 0)
     create_button(banner, screenState, scope, cancel_text, pos,
                   custom_scope_function=ScopeActions.exit_scope_N(2),
                   button_type='execution', C_background=C_background, C_text=white,
@@ -1824,6 +1838,10 @@ def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
         confirm_button.data['pressed_enter'] = False
         screenState.activeScope = parent_scope
         return True
+    if extra_button is not None and extra_button.data.get('pressed_enter'):
+        extra_button.data['pressed_enter'] = False
+        screenState.activeScope = parent_scope
+        return 'extra'
     return False
 
 

@@ -140,18 +140,26 @@ def help_banner(stdscr, screenState: ScreenState):
         x += cw + 4
 
 
-def quit_banner_lines(screenState: ScreenState) -> list:
-    """The question, and the work that stops with roto (the threads of the screens)"""
+QUIT_EVERYTHING = 'turn everything off'  # the third button of the quit banner, when this roto started the service
+
+
+def quit_banner_lines(screenState: ScreenState, service_here: bool = False) -> list:
+    """The question, the work that stops with roto (the threads of the screens) and, when this
+    roto started the service, what each button does with it (EXPLORING: services)"""
     with screenState.lock:
         running = sorted({t.name for t in screenState.running_threads if t.is_alive()})
     lines = ["Quit rototiller?"]
     if running:
         lines.append(f"still running, it stops: {', '.join(running)}")
+    if service_here:
+        lines.append(f"quit: the service (pid {SERVICES.SERVICE.process.pid}) goes on recording, with Splash")
+        lines.append(f"{QUIT_EVERYTHING}: it stops too, and the Splash it runs")
     return lines
 
 
 def interFace(stdscr):
 
+    quit_everything = False  # the quit banner's turn everything off: the service this roto started stops too
     try:
         #### cursor init ####
         key = 0
@@ -256,6 +264,11 @@ def interFace(stdscr):
         cache_updater_thread.start()
         CHIALOG.start_archive_thread()
         daemon_dispatcher.subscribe(TYPES.DaemonEvent.NEW_BLOCK, cache_updater.on_new_block)
+        # the live scanners read each new block at once (EXPLORING: services, internal/services.md)
+        wake_scanners = SCAN.wake_on_block(
+            [SCAN.CHAIN_SCANNER, SCAN.MEMPOOL_SCANNER, SCAN.TAIL_LIVE_SCANNER, PRICE.LIVE_SCANNER])
+        daemon_dispatcher.subscribe(TYPES.DaemonEvent.NEW_BLOCK, wake_scanners)
+        daemon_dispatcher.subscribe(TYPES.DaemonEvent.GET_BLOCKCHAIN_STATE, wake_scanners)  # while the node syncs
 
         def chain_state(data):
             logging(debug_logger, "DEBUG", f"CHAIN STATE update ... ... ... ...")
@@ -317,6 +330,12 @@ def interFace(stdscr):
             print("price scanner failed to start")
             print(e)
             traceback.print_exc()
+        # the service: started when none runs, it goes on after roto is closed, with Splash
+        # (EXPLORING: services, internal/services.md)
+        try:
+            SERVICES.SERVICE.ensure()
+        except Exception as e:
+            logging(debug_logger, "ERROR", f"SERVICES not started: {e}")
         CATNAME.UPDATER.start()  # the CAT names: downloaded when missing, asked again when old
 
         screenState = ScreenState()
@@ -383,7 +402,9 @@ def interFace(stdscr):
             if quit_from is None and keyboardState.quit:
                 screenState.quit_from = quit_from = activeScope
                 banner_scope = ELEMENTS.confirm_banner_scope(screenState, quit_from, QUIT_BANNER)
-                banner_scope.cursor_x = 1  # cancel is selected when it opens
+                # the third button only when this roto started the service, decided when it opens
+                banner_scope.data['service_here'] = SERVICES.SERVICE.started_here()
+                banner_scope.cursor_x = 2 if banner_scope.data['service_here'] else 1  # cancel is selected
                 screenState.activeScope = banner_scope
                 keyboardState = KeyboardState()  # the key only opens the banner
             elif quit_from is not None:
@@ -593,11 +614,20 @@ def interFace(stdscr):
                 if screenState.help_open and quit_from is None:
                     help_banner(stdscr, screenState)
                     screenState.footer_text = "| close=any key "
-                if quit_from is not None and ELEMENTS.create_confirm_banner(
-                        stdscr, screenState, quit_from, QUIT_BANNER, quit_banner_lines(screenState), 'quit',
-                        fit=True, C_confirm=screenState.colors['orange_ee'], C_cancel=screenState.colors['yellow_bee'],
-                        C_button_text=screenState.colors['background']):
-                    break
+                if quit_from is not None:
+                    service_here = ELEMENTS.confirm_banner_scope(
+                        screenState, quit_from, QUIT_BANNER).data.get('service_here', False)
+                    # turn everything off loses nothing saved either: the same color as quit
+                    answer = ELEMENTS.create_confirm_banner(
+                        stdscr, screenState, quit_from, QUIT_BANNER, quit_banner_lines(screenState, service_here),
+                        'quit', fit=True, C_confirm=screenState.colors['orange_ee'],
+                        C_cancel=screenState.colors['yellow_bee'], C_button_text=screenState.colors['background'],
+                        extra_text=QUIT_EVERYTHING if service_here else None)
+                    if answer == 'extra':
+                        quit_everything = True
+                        break
+                    if answer:
+                        break
 
                 # keyboard execution
                 activeScope.keyboard_exec(screenState, keyboardState, activeScope)
@@ -704,6 +734,8 @@ def interFace(stdscr):
         traceback.print_exc()
 
     SERVICES.stop_splash()
+    if quit_everything:
+        SERVICES.SERVICE.stop_started()  # and with it the Splash it runs
 
 
 def curses_main_loop():

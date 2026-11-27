@@ -105,7 +105,10 @@ if ELEMENTS.create_confirm_banner(win, screenState, parent_scope, 'my_banner', l
 
 A banner that asks before something that loses nothing (quit) is not red: its buttons are the
 two warnings, with dark text, so neither looks like the right choice: confirm `orange_ee`, cancel
-`yellow_bee` (rule 15). `create_confirm_banner(..., fit=True)` makes a banner
+`yellow_bee` (rule 15). A third button between them (`extra_text`, it returns `'extra'`) is
+for a second way to confirm: the quit banner's `turn everything off`, when this roto started the
+service, in `orange_ee` like quit (it loses nothing saved either); cancel is then `cursor_x = 2`.
+`create_confirm_banner(..., fit=True)` makes a banner
 as wide as its content and a quarter of it more on each side, with one row above and one under.
 
 Example: `screen_cache_db` (clear cache, delete address); the quit banner (`UI.interFace`).

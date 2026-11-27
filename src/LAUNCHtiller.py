@@ -37,6 +37,16 @@ jobs:
   fingerprint: the hashes of its subtrees), the catalog puzzles each unknown mod shares code with,
   the known tree nearest to each tree with an unknown layer.
   python -m src.LAUNCHtiller tree_index [--db DB_TREES]
+- services (EXPLORING: services, internal/services.md): the headless process that follows the
+  chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
+  live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
+  offers are saved while roto is closed), and the event socket. One service at a time (its lock,
+  db/services.lock); roto starts one when it opens and none runs (SERVICES.SERVICE). Each job
+  takes its owner lock (UTILStiller.OwnerLock): the one a roto already runs stays there, and the
+  service takes it when that roto closes (the other way round too). Woken by each new block
+  (the daemon's websocket), else every SERVICE_FALLBACK_DELAY seconds. Run it as a systemd user
+  service: --unit prints the unit for this checkout.
+  python -m src.LAUNCHtiller services [--unit]
 - recount_live: count the heights [START, END) of the live scanner again (default: all it
   counted): their counts are taken out of DB_PUZZLES and written again from the node, in one
   transaction. Without --write it only compares the DB with the node. For counts written wrong
@@ -47,7 +57,13 @@ jobs:
 import argparse
 import json
 import multiprocessing as mp
+import os
+import re
+import signal
+import sys
+import threading
 import time
+from pathlib import Path
 
 from chia.types.blockchain_format.program import Program as PyProgram
 
@@ -214,6 +230,146 @@ def recount_live(a):
     print(f"written: {removed:,} spends taken out, {sum(node.values()):,} written; restart roto", flush=True)
 
 
+SERVICES_STATUS_EVERY = 5  # s between two writes of CONF.SERVICES_STATUS
+SERVICES_LOG_EVERY = 600  # s: a status line is printed when it changes kind, and at least this often
+SERVICES_TRIM_EVERY = 86400  # s between two trims of the events DB
+
+SERVICES_UNIT = """[Unit]
+Description=rototiller services: the chain scanners, the mempool recorder and the chia log archive, without the UI
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory={root}
+ExecStart={python} -m src.LAUNCHtiller services
+Restart=on-failure
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+{env}
+[Install]
+WantedBy=default.target
+"""
+
+
+def services_unit() -> str:
+    """The systemd user unit of this checkout: its folder, its python, CHIA_ROOT when it is set"""
+    root = Path(__file__).resolve().parent.parent
+    env = f"Environment=CHIA_ROOT={os.environ['CHIA_ROOT']}\n" if os.environ.get('CHIA_ROOT') else ''
+    return SERVICES_UNIT.format(root=root, python=sys.executable, env=env)
+
+
+def services_status_kind(text: str) -> str:
+    """The kind of a status line, for the service's log: scanning and up to date are the same kind
+    (a job at work flips between them at every block), the numbers do not count"""
+    if re.match(r'(scanning blocks|up to date at|updated at|waiting)\b', text):
+        return 'working'
+    return re.sub(r'[\d,:.]+', '#', text)
+
+
+def services(a):
+    """The headless process (EXPLORING: services, internal/services.md)"""
+    if a.unit:
+        print(services_unit(), end='')
+        return
+    import src.CONFtiller as CONF
+    import src.CHIALOGtiller as CHIALOG
+    import src.PRICEtiller as PRICE
+    import src.PUZZLEtiller as PUZ
+    import src.SERVICEStiller as SERVICES
+    import src.TYPEStiller as TYPES
+    import src.UTILStiller as UTILS
+    import src.WDBtiller as WDB
+
+    UTILS.PROCESS_ROLE = 'services'
+    stop = threading.Event()
+
+    def on_signal(signum, _frame):
+        print(f"stopping ({signal.Signals(signum).name})", flush=True)
+        stop.set()
+
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+
+    CONF.DB_FOLDER.mkdir(exist_ok=True)
+    service_lock = UTILS.OwnerLock(SERVICES.SERVICE_LOCK)
+    if not service_lock.take():
+        print(f"a service already runs (pid {service_lock.owner_pid()}): this one stops", flush=True)
+        return
+    scanners = {'live_scan': SCAN.CHAIN_SCANNER, 'mempool_record': SCAN.MEMPOOL_SCANNER,
+                'tail_live_scan': SCAN.TAIL_LIVE_SCANNER, 'price_live_scan': PRICE.LIVE_SCANNER}
+    for name in ('live_scan', 'tail_live_scan', 'price_live_scan'):
+        scanners[name].delay = CONF.SERVICE_FALLBACK_DELAY  # the new block wakes them
+    SCAN.CATALOG.load()
+    PUZ.reload_catalog_files()  # remember the state of the files loaded by CONFtiller
+    for scanner in scanners.values():
+        scanner.start()
+    SCAN.CATALOG_WATCHER.start()  # the harvest skips a puzzle named in the hand fields after the service started
+    CHIALOG.start_archive_thread()
+
+    dispatcher = SERVICES.SocketDispatcher()
+    wake_scanners = SCAN.wake_on_block(list(scanners.values()))
+    dispatcher.subscribe(TYPES.DaemonEvent.NEW_BLOCK, wake_scanners)
+    dispatcher.subscribe(TYPES.DaemonEvent.GET_BLOCKCHAIN_STATE, wake_scanners)  # while the node syncs: no block event
+    threading.Thread(target=SERVICES.DaemonWebSocketClient.create_and_run_client, args=(dispatcher, stop),
+                     daemon=True, name='daemon websocket').start()
+
+    splash = SERVICES.SplashJob(SERVICES.SPLASH_MANAGER)  # Splash and its offer hook, in this process
+
+    events = SERVICES.EventServer()
+    try:
+        host, port = events.start()
+        print(f"event socket on {host}:{port}", flush=True)
+    except OSError as e:
+        events = None
+        print(f"event socket not started: {e}", flush=True)
+
+    def statuses():
+        jobs = {name: scanner.status for name, scanner in scanners.items()}
+        archive = CHIALOG.ArchiveState
+        jobs['chia_log_archive'] = (f"archived by {archive.owner}" if archive.owner else
+                                    f"error: {archive.error}" if archive.error else
+                                    f"{archive.files} files" + (f", checked at {time.strftime('%H:%M', time.localtime(archive.last_run))}"
+                                                                if archive.last_run else ''))
+        jobs['splash'] = splash.status
+        jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
+        return jobs
+
+    print(f"rototiller services started, pid {os.getpid()}", flush=True)
+    kinds, logged_at, trimmed_at = {}, 0, 0
+    while not stop.is_set():
+        try:
+            splash.round()
+        except Exception as e:
+            splash.status = f"error: {e}"
+        jobs = statuses()
+        try:
+            UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs))
+        except OSError as e:
+            print(f"status not written: {e}", flush=True)
+        # a line when a job changes kind (working, an error, another owner, the daemon), not at every block
+        now_kinds = {name: services_status_kind(text) for name, text in jobs.items()}
+        changed = [name for name in jobs if now_kinds[name] != kinds.get(name)]
+        if changed or time.time() - logged_at > SERVICES_LOG_EVERY:
+            for name in (changed or jobs):
+                print(f"{name}: {jobs[name]}", flush=True)
+            kinds, logged_at = now_kinds, time.time()
+        if time.time() - trimmed_at > SERVICES_TRIM_EVERY:
+            trimmed_at = time.time()
+            try:
+                n = WDB.trim_events()
+                if n:
+                    print(f"events: {n:,} older than {CONF.EVENTS_KEEP_DAYS} days deleted", flush=True)
+            except Exception as e:
+                print(f"events not trimmed: {e}", flush=True)
+        stop.wait(SERVICES_STATUS_EVERY)
+
+    if events is not None:
+        events.stop()
+    SERVICES.SPLASH_MANAGER.stop()  # only the Splash this service started
+    print("rototiller services stopped", flush=True)
+    UTILS.exit_now(0)  # its scanner threads can be inside chia_rs: no finalization (it aborts)
+
+
 def main():
     ap = argparse.ArgumentParser()
     jobs = ap.add_subparsers(dest='job', required=True)
@@ -264,6 +420,10 @@ def main():
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--write', action='store_true', help='save; without it, only compare the DB with the node')
     p.set_defaults(run=recount_live)
+
+    p = jobs.add_parser('services', help='follow the chain while roto is closed (a systemd user service)')
+    p.add_argument('--unit', action='store_true', help='print the systemd user unit of this checkout')
+    p.set_defaults(run=services)
 
     a = ap.parse_args()
     a.run(a)

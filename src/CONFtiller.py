@@ -90,6 +90,14 @@ DB_PRICES = DB_FOLDER / 'DBiller_prices.db'
 DB_TAILS = DB_FOLDER / 'DBiller_tails.db'
 DB_SPLASH = DB_FOLDER / 'DBiller_splash_offers.db'
 DB_SPLASH_DATA = DB_FOLDER / 'splash'
+# EXPLORING: services (internal/services.md): the headless process (LAUNCHtiller services)
+DB_EVENTS = DB_FOLDER / 'DBiller_events.db'  # what a block confirmed (trades, TAILs), for bots and alerts
+SERVICES_STATUS = DB_FOLDER / 'services_status.json'  # the status of the service's jobs, for roto's screens
+EVENTS_HOST, EVENTS_PORT = '127.0.0.1', 58444  # the event socket: JSON lines, local only
+SPLASH_HOOK_HOST, SPLASH_HOOK_PORT = '127.0.0.1', 58445  # the offer hook: fixed, so a Splash started outside roto can post to it
+EVENTS_KEEP_DAYS = 30  # older events are deleted by the service
+EVENT_HEIGHTS = 1_000  # events only for the heights this near the tip (~5 h): not for a long catch-up after a stop
+SERVICE_FALLBACK_DELAY = 60  # s: the service's scanners wake on each new block, or after this
 
 blockchain_db_path = config["full_node"]["database_path"].replace("CHALLENGE", chain_network)
 # database_path in config.yaml is relative to the chia root (e.g. db/blockchain_v2_CHALLENGE.sqlite)

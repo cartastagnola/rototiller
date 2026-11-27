@@ -43,6 +43,8 @@ from chia_rs import Coin, FullBlock, get_spends_for_trusted_block, get_spends_fo
 
 import src.CONFtiller as CONF
 import src.SCANtiller as SCAN
+import src.UTILStiller as UTILS
+import src.WDBtiller as WDB
 from src.CONFtiller import logging, debug_logger
 
 XCH = 'xch'
@@ -1025,6 +1027,7 @@ def singleton_counts(conn, limit: int = 20) -> list:
 # ---- the full scan: a separate process (the price_scan job of LAUNCHtiller) ----
 
 FULL_JOB, LIVE_JOB = 'full', 'live'
+RESET_JOB = 'reset'  # its updated_at: when a fresh full scan deleted everything (the live scanner of any process stops)
 FULL_CHUNK = 2_000  # heights a chunk of the full scan: saved together
 FULL_LOG = CONF.DB_FOLDER / 'price_scan.log'
 
@@ -1094,6 +1097,9 @@ class FullScanJob:
                     with conn:
                         for table in HEIGHT_TABLES + ('scanned', 'scan_state'):
                             conn.execute(f"DELETE FROM {table}")
+                        # the same for a live scanner in another process (the service)
+                        conn.execute("INSERT INTO scan_state VALUES (?, NULL, NULL, ?, '{}')",
+                                     (RESET_JOB, time.time()))
             covered = coverage(conn, tip)['covered']
             process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'price_scan',
                                         str(self.db_path or CONF.DB_PRICES), '--to', str(tip + 1),
@@ -1136,6 +1142,7 @@ class LiveScanner:
         self.wake = threading.Event()
         self.lock = threading.Lock()  # a fresh full scan deletes everything: not while a batch is saved
         self.generation = 0  # changed by a fresh full scan: a scan going on stops
+        self.owner_lock = UTILS.OwnerLock('price_live_scan')  # EXPLORING: services (internal/services.md)
 
     def start(self):
         if self.thread is None:
@@ -1153,6 +1160,9 @@ class LiveScanner:
             self.wake.clear()
 
     def scan(self):
+        if not self.owner_lock.take():
+            self.status = f'scanned by {self.owner_lock.owner_status()}'
+            return
         node_conn = SCAN.node_connection()
         try:
             tip = SCAN.chain_tip(node_conn)
@@ -1161,7 +1171,8 @@ class LiveScanner:
         generation = self.generation
         conn = connect(self.db_path)
         try:
-            live = scan_state(conn).get(LIVE_JOB)
+            states = scan_state(conn)
+            live, reset = states.get(LIVE_JOB), states.get(RESET_JOB)
             if live is None:
                 # the first time: from the tip, or from where the full scan ended when it is near
                 start = max(tip - REORG_HEIGHTS, FIRST_HEIGHT)
@@ -1178,15 +1189,38 @@ class LiveScanner:
                 self.status = f'scanning blocks {height:,}-{end - 1:,} of {tip:,}'
                 part = scan_heights((height, end))
                 with self.lock:
-                    if self.generation != generation:
+                    if self.generation != generation or scan_state(conn).get(RESET_JOB) != reset:
                         return  # a fresh full scan deleted everything: start again from the tip
+                    events = live_events(conn, part, tip)
                     save(conn, part, scanned=False)
                     set_scan_state(conn, LIVE_JOB, live['start'], max(end, live['end']))
+                WDB.add_events(events)
                 height = end
             self.tip = tip
             self.status = f'up to date at {tip:,}'
         finally:
             conn.close()
+
+
+def trade_event(row) -> tuple:
+    """(height, data) of the event of a trades row"""
+    height, timestamp, venue, pool, base, quote, base_amount, quote_amount, side = row
+    return height, dict(timestamp=timestamp, venue=venue, pool=pool, base=base, quote=quote,
+                        base_amount=base_amount, quote_amount=quote_amount, side=side)
+
+
+def live_events(conn, part: dict, tip: int) -> list:
+    """The events of a live scan result, before it is saved (EXPLORING: services,
+    internal/services.md): its trades that the DB does not have yet, the ones it had that are gone
+    (reverted). Only the last CONF.EVENT_HEIGHTS heights: a scanner that catches up after a long
+    stop does not send the old trades as news (a node that brings many blocks at once still does)"""
+    near = max(part['start'], tip - CONF.EVENT_HEIGHTS + 1)
+    if part['end'] <= near:
+        return []
+    old = conn.execute("SELECT height, timestamp, venue, pool, base, quote, base_amount, quote_amount, side "
+                       "FROM trades WHERE height >= ? AND height < ?", (near, part['end'])).fetchall()
+    new = [r for r in map(trade_row, part['trades']) if r and r[0] >= near]
+    return WDB.row_events('trade', old, new, trade_event)
 
 
 FULL_SCAN = FullScanJob()
