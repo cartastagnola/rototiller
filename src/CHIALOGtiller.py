@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 import src.CONFtiller as CONF
+import src.UTILStiller as UTILS
 from src.CONFtiller import debug_logger, logging
 
 CHIA_LOG = str(Path(CONF.DEFAULT_ROOT_PATH) / CONF.config.get('logging', {}).get('log_filename', 'log/debug.log'))
@@ -36,6 +37,10 @@ class ArchiveState:
     oldest = None  # name of the oldest archive
     last_run = None
     error = None
+    owner = None  # who archives when it is another process (the service), for the screens
+
+
+OWNER_LOCK = UTILS.OwnerLock('chia_log_archive')  # EXPLORING: services (internal/services.md)
 
 
 def archive_name(path) -> str:
@@ -83,7 +88,12 @@ def archive_rotated(paths=CHIA_LOG_PATHS, folder=ARCHIVE_DIR):
 def archive_loop():
     while True:
         try:
-            archive_rotated()
+            if OWNER_LOCK.take():
+                ArchiveState.owner = None
+                archive_rotated()
+            else:  # another process archives: only count what it wrote
+                ArchiveState.owner = OWNER_LOCK.owner()
+                update_state(ARCHIVE_DIR)
             ArchiveState.error = None
         except Exception as e:
             ArchiveState.error = str(e)

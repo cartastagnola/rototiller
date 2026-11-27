@@ -46,6 +46,9 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_cat_names.db` | The names of the CATs from the name sources (`CONF.DB_CAT_NAMES`, `CATNAMEStiller`) |
 | `db/DBiller_prices.db` | The CAT trades read from the spends (`CONF.DB_PRICES`, `PRICEtiller`) |
 | `db/DBiller_tails.db` | The TAILs that ran on chain and the spends that ran them (`CONF.DB_TAILS`, `SCANtiller`; being explored) |
+| `db/DBiller_events.db` | The events of the live scanners: trades, TAIL runs, new CATs, reverted ones, kept 30 days (`CONF.DB_EVENTS`; the service, being explored) |
+| `db/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
+| `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`) |
 | `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
 
 All local SQLite connections from `WDB.get_connection()` use WAL mode, so the UI can

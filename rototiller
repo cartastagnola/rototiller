@@ -46,3 +46,8 @@ sys.stdout = sys.__stdout__
 sys.stderr = sys.__stderr__
 sys.stdout.write(mystdout.get_text())
 
+# end without the interpreter's finalization: a scanner thread inside chia_rs would abort roto
+# (UTILS.exit_now). The atexit functions do not run: interFace already stopped what they stop
+import src.UTILStiller as UTILS
+UTILS.exit_now(0)
+

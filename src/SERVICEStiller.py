@@ -6,6 +6,8 @@ import os
 import platform
 import requests
 import shutil
+import sys
+import socketserver
 import subprocess
 import time
 import csv
@@ -73,11 +75,53 @@ def splash_user_data_dir(system=None, environ=None, home=None):
     return base / "rototiller" / "splash"
 
 
+SPLASH_NAMES = {'splash', 'splash.exe'}  # the program names of Splash, besides the release assets (splash-linux-amd64, ...)
+SPLASH_AUTOSTART = 'splash_autostart'  # CONF setting: the user agreed to run Splash with roto (install, or start in the live view)
+
+
+def is_splash_name(path: str) -> bool:
+    name = os.path.basename(path)
+    return name in SPLASH_NAMES or (name.startswith('splash-') and name.split('-')[-1].split('.')[0] in ('amd64', 'arm64'))
+
+
+def outside_splash_processes(proc=None, exclude=()) -> list:
+    """The Splash processes running on this machine (Linux: /proc), but the pids in exclude:
+    [{'pid', 'hook'}], hook the --offer-hook it was started with (None: it posts its offers
+    nowhere). The program must be named like Splash (argument 0), or be a script named like it run
+    by python (argument 1): not an argument named splash (init gets the boot option `splash`)"""
+    proc = Path(proc or '/proc')
+    out = []
+    try:
+        entries = list(proc.iterdir())
+    except OSError:
+        return out  # no /proc: not Linux
+    for entry in entries:
+        if not entry.name.isdigit() or int(entry.name) in exclude:
+            continue
+        try:
+            args = (entry / 'cmdline').read_bytes().split(b'\0')
+        except OSError:
+            continue  # gone meanwhile, or not ours to read
+        args = [a.decode(errors='replace') for a in args if a]
+        if not args or not (is_splash_name(args[0]) or (
+                os.path.basename(args[0]).startswith('python') and len(args) > 1 and is_splash_name(args[1]))):
+            continue
+        hook = None
+        for i, arg in enumerate(args):
+            if arg == '--offer-hook' and i + 1 < len(args):
+                hook = args[i + 1]
+            elif arg.startswith('--offer-hook='):
+                hook = arg.split('=', 1)[1]
+        out.append(dict(pid=int(entry.name), hook=hook))
+    return sorted(out, key=lambda p: p['pid'])
+
+
 class SplashManager:
     """Install and supervise Splash, and receive its incoming-offer HTTP hook."""
 
-    def __init__(self, install_dir=None, db_path=None, config_dir=None):
+    def __init__(self, install_dir=None, db_path=None, config_dir=None, hook_port=None):
         self.install_dir = Path(install_dir or splash_user_data_dir())
+        self.hook_port = CONF.SPLASH_HOOK_PORT if hook_port is None else hook_port
         self.db_path = Path(db_path or CONF.DB_SPLASH)
         self.config_dir = Path(config_dir or CONF.DB_SPLASH_DATA)
         self.binary_name = splash_release_asset()
@@ -229,6 +273,28 @@ class SplashManager:
 
         return OfferHandler
 
+    @property
+    def hook_url(self):
+        """The offer hook of roto: the one Splash is started with, also by hand outside roto"""
+        port = self.server.server_address[1] if self.server is not None else self.hook_port
+        return f"http://{CONF.SPLASH_HOOK_HOST}:{port}/offers"
+
+    def start_receiver(self):
+        """Start the localhost-only receiver of the offers (CONF.SPLASH_HOOK_PORT), once. It also
+        receives the offers of a Splash started outside roto with --offer-hook hook_url"""
+        with self.lock:
+            if self.server is not None:
+                return self.server.server_address[1]
+            WDB.splash_connection(self.db_path).close()
+            self.server = ThreadingHTTPServer((CONF.SPLASH_HOOK_HOST, self.hook_port), self._offer_handler())
+            self.server.daemon_threads = True
+            self.server.db_path = self.db_path
+            self.server_thread = threading.Thread(
+                target=self.server.serve_forever, name="Splash offer receiver", daemon=True
+            )
+            self.server_thread.start()
+            return self.server.server_address[1]
+
     def start(self):
         """Start the localhost-only receiver and the managed Splash child process."""
         with self.lock:
@@ -238,22 +304,14 @@ class SplashManager:
             if binary is None:
                 raise RuntimeError("Splash is not installed; choose install Splash from the menu")
 
-            WDB.splash_connection(self.db_path).close()
+            self.start_receiver()
             self.config_dir.mkdir(parents=True, exist_ok=True)
-            self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._offer_handler())
-            self.server.daemon_threads = True
-            self.server.db_path = self.db_path
-            self.server_thread = threading.Thread(
-                target=self.server.serve_forever, name="Splash offer receiver", daemon=True
-            )
-            self.server_thread.start()
-            port = self.server.server_address[1]
             log_path = self.config_dir / "splash.log"
             try:
                 self.log_file = log_path.open("ab")
                 args = [
                     str(binary),
-                    "--offer-hook", f"http://127.0.0.1:{port}/offers",
+                    "--offer-hook", self.hook_url,
                     "--identity-file", str(self.config_dir / "identity.json"),
                 ]
                 options = {
@@ -266,7 +324,6 @@ class SplashManager:
                 self.process = subprocess.Popen(args, **options)
                 self.process_binary = binary
             except Exception:
-                self._stop_receiver()
                 if self.log_file is not None:
                     self.log_file.close()
                     self.log_file = None
@@ -275,7 +332,7 @@ class SplashManager:
             time.sleep(0.1)
             if self.process.poll() is not None:
                 return_code = self.process.returncode
-                self.stop()
+                self.stop_process()
                 raise RuntimeError(f"Splash exited during startup (status {return_code}); see {log_path}")
             return self.process.pid
 
@@ -289,7 +346,13 @@ class SplashManager:
         self.server_thread = None
 
     def stop(self):
-        """Stop only the Splash process started by this Rototiller instance."""
+        """Stop only the Splash process started by this Rototiller instance, and the receiver"""
+        with self.lock:
+            self.stop_process()
+            self._stop_receiver()
+
+    def stop_process(self):
+        """Stop only the Splash process started by this Rototiller instance; the receiver stays"""
         with self.lock:
             process = self.process
             self.process = None
@@ -304,7 +367,6 @@ class SplashManager:
                         process.wait(timeout=5)
                     except (OSError, subprocess.TimeoutExpired):
                         pass
-            self._stop_receiver()
             if self.log_file is not None:
                 self.log_file.close()
                 self.log_file = None
@@ -314,11 +376,205 @@ class SplashManager:
         if process is not None and process.poll() is None:
             return True
         if process is not None:
-            self.stop()
+            self.stop_process()
         return False
+
+    def outside_processes(self, proc=None) -> list:
+        """The Splash processes this one did not start, see outside_splash_processes"""
+        own = {os.getpid()} | ({self.process.pid} if self.process is not None else set())
+        return outside_splash_processes(proc, own)
 
 
 SPLASH_MANAGER = SplashManager()
+
+
+# EXPLORING: services (internal/services.md)
+SERVICE_LOCK = 'services'  # db/services.lock: held by the service process (LAUNCHtiller services)
+SERVICE_LOG = Path('logs') / 'services.log'  # the output of a service started by roto
+
+
+class ServiceProcess:
+    """The service seen from roto: whether one runs (its lock), start one in the background when
+    roto opens (it goes on after roto is closed), stop the one this roto started (the quit
+    banner's turn everything off). A service started by systemd or by hand is never stopped"""
+
+    STOP_WAIT = 15  # s for the service to stop (it stops Splash first), then it is killed
+
+    def __init__(self):
+        self.lock = UTILS.OwnerLock(SERVICE_LOCK)
+        self.process = None  # the service this roto started
+        self.message = None
+
+    def running(self) -> bool:
+        return self.lock.held()
+
+    def ensure(self):
+        """Start the service when none runs. Returns its pid when this call started it"""
+        if self.running():
+            self.message = f"the service runs (pid {self.lock.owner_pid()})"
+            return None
+        SERVICE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(SERVICE_LOG, 'ab') as log:
+            self.process = subprocess.Popen(
+                [sys.executable, '-m', 'src.LAUNCHtiller', 'services'], stdin=subprocess.DEVNULL,
+                stdout=log, stderr=subprocess.STDOUT, start_new_session=True, cwd=os.getcwd())
+        self.message = f"the service was started by this roto (pid {self.process.pid})"
+        logging(debug_logger, "DEBUG", f"SERVICES {self.message}, its output in {SERVICE_LOG}")
+        return self.process.pid
+
+    def started_here(self) -> bool:
+        """This roto started the service and it still runs"""
+        return self.process is not None and self.process.poll() is None
+
+    def stop_started(self) -> bool:
+        """Stop the service this roto started (and with it the Splash it runs). False when there is none"""
+        if not self.started_here():
+            return False
+        self.process.terminate()
+        try:
+            self.process.wait(self.STOP_WAIT)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(5)
+        logging(debug_logger, "DEBUG", f"SERVICES stopped the service {self.process.pid}")
+        return True
+
+
+SERVICE = ServiceProcess()
+
+
+class SplashJob:
+    """Splash in the service, one round every few seconds (LAUNCHtiller services). The offer hook
+    of SplashManager listens all the time (CONF.SPLASH_HOOK_PORT), and then:
+    - a Splash outside roto that posts to that hook: used, roto does not start its own;
+    - a Splash outside roto that posts elsewhere (or nowhere): roto starts its own beside it, with
+      the binary installed (two Splash on one machine take a random port each);
+    - no Splash outside: roto starts its own only when the user agreed (SPLASH_AUTOSTART: installed
+      from the Splash menu, or started from the live offers view), else it waits.
+    The service stops its own Splash when it stops"""
+
+    RETRY = 60  # s before a new start after a failed one
+
+    def __init__(self, manager: 'SplashManager'):
+        self.manager = manager
+        self.status = 'waiting'
+        self.failed_at = 0
+
+    def round(self):
+        m = self.manager
+        if m.process_binary is not None and not Path(m.process_binary).exists():
+            m.stop_process()  # uninstalled from the Splash menu while it ran
+        try:
+            m.start_receiver()
+        except OSError as e:
+            self.status = f"error: the offer hook can not listen on {m.hook_url}: {e}"
+            return
+        outside = m.outside_processes()
+        posting = [p for p in outside if p['hook'] == m.hook_url]
+        others = [p for p in outside if p['hook'] != m.hook_url]
+        beside = (f" | beside the Splash outside roto (pid {', '.join(str(p['pid']) for p in others)})"
+                  if others else '')
+        if m.is_running():
+            self.status = f"running (pid {m.process.pid}) | {WDB.splash_offer_count():,} saved offers{beside}"
+            return
+        if posting:
+            self.status = (f"using the Splash outside roto (pid {posting[0]['pid']}), it posts to roto's hook | "
+                           f"{WDB.splash_offer_count():,} saved offers")
+            return
+        if not others and not CONF.load_setting(SPLASH_AUTOSTART, False):
+            self.status = 'waiting: open the Splash screen to start it'
+            return
+        if m.find_binary() is None:
+            self.status = 'not installed: install it from the Splash menu'
+            return
+        if time.time() - self.failed_at < self.RETRY:
+            return
+        try:
+            pid = m.start()
+            self.status = f"running (pid {pid}) | {WDB.splash_offer_count():,} saved offers{beside}"
+        except Exception as e:
+            self.failed_at = time.time()
+            self.status = f"error: {e}"
+
+
+class EventServer:
+    """The event socket of the service: the events of the events DB (WDB.events_after) pushed to
+    every client, as JSON lines, on a local TCP port (CONF.EVENTS_HOST, CONF.EVENTS_PORT).
+
+    A client may send one line first, {"after": N}: the events after id N come first (none is
+    missed after a reconnection); without it, only the new ones. The server answers
+    {"type": "hello", "after": N}, then one line per event, {"id", "type", "height", "time",
+    "data"}, and {"type": "ping"} after PING seconds without events. It reads the table, so it
+    also sends the events a roto wrote while it owned a scanner"""
+
+    POLL = 0.5  # s between two reads of the table
+    PING = 30  # s without events before a ping
+    FIRST_LINE_WAIT = 1  # s the server waits for the {"after": N} line
+
+    def __init__(self, host=None, port=None, db_path=None):
+        self.address = (host or CONF.EVENTS_HOST, CONF.EVENTS_PORT if port is None else port)
+        self.db_path = db_path
+        self.server = None
+        self.thread = None
+        self.stopping = threading.Event()
+
+    def start(self):
+        events = self
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                after = None
+                self.request.settimeout(events.FIRST_LINE_WAIT)
+                try:
+                    line = self.rfile.readline(4096)
+                    if line.strip():
+                        after = int(json.loads(line)['after'])
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+                self.request.settimeout(30)
+                conn = WDB.events_connection(events.db_path)
+                try:
+                    if after is None:
+                        after = WDB.last_event_id(conn=conn)
+                    self.send(dict(type='hello', after=after))
+                    quiet_since = time.time()
+                    while not events.stopping.is_set():
+                        rows = WDB.events_after(after, conn=conn)
+                        for event in rows:
+                            self.send(event)
+                            after = event['id']
+                        if rows:
+                            quiet_since = time.time()
+                        elif time.time() - quiet_since > events.PING:
+                            self.send(dict(type='ping'))
+                            quiet_since = time.time()
+                        if len(rows) < 500:
+                            events.stopping.wait(events.POLL)
+                except OSError:
+                    pass  # the client went away
+                finally:
+                    conn.close()
+
+            def send(self, obj):
+                self.wfile.write((json.dumps(obj, sort_keys=True) + "\n").encode())
+                self.wfile.flush()
+
+        class Server(socketserver.ThreadingTCPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+
+        self.server = Server(self.address, Handler)
+        self.address = self.server.server_address
+        self.thread = threading.Thread(target=self.server.serve_forever, name='event socket', daemon=True)
+        self.thread.start()
+        return self.address
+
+    def stop(self):
+        self.stopping.set()
+        if self.server is not None:
+            self.server.shutdown()
+            self.server.server_close()
+            self.server = None
 
 
 def stop_splash():
@@ -362,9 +618,10 @@ class DaemonThreadPool:
             fn, args = self._queue.get()
             try:
                 fn(args)
-            except Exception:
-                # Silently catch errors in background tasks to prevent crash output
-                pass
+            except Exception as e:
+                # logged, not printed: a print would write over the curses screen
+                logging(debug_logger, "ERROR", f"DAEMON callback {getattr(fn, '__qualname__', fn)} failed: {e}")
+                UTILS.logging_traceback('DAEMON callback')
             finally:
                 self._queue.task_done()
 
@@ -379,6 +636,10 @@ class SocketDispatcher:
         self._oneshot_events = {event: [] for event in TYPES.DaemonEvent}
         # Use our custom pool which doesn't hang on exit
         self._executor = DaemonThreadPool(max_workers=2, thread_name_prefix="dispatcher_worker")
+        # the connection to the daemon (DaemonWebSocketClient.create_and_run_client), for the status lines
+        self.connected = False
+        self.last_message_at = None
+        self.connection_error = None
 
     def subscribe(self, event_name: TYPES.DaemonEvent, callback: callable):
         if event_name not in self._events:
@@ -457,7 +718,7 @@ class DaemonWebSocketClient():
     async def __aenter__(self):
         """Logic for 'async with' entry"""
         self.ws = await websockets.connect(self.uri, ssl=self.ssl_context)
-        print(f"{datetime.now()}: Connected to Daemon")
+        logging(debug_logger, "DEBUG", "DAEMON connected")
 
         return self
 
@@ -465,7 +726,7 @@ class DaemonWebSocketClient():
         """Logic for 'async with' exit"""
         if self.ws:
             await self.ws.close()
-            print(f"{datetime.now()}: Connection to Daemon closed automatically")
+            logging(debug_logger, "DEBUG", "DAEMON connection closed")
 
     async def subscribe_metrics(self):
         """Subscriby to deafault chia feeds"""
@@ -484,6 +745,7 @@ class DaemonWebSocketClient():
 
         async for message in self.ws:
             data = json.loads(message)
+            self.socket_dispatcher.last_message_at = time.time()
 
             logging(debug_logger, "DEBUG", f"DAEMON {datetime.now()}: daemon → {data['command']}")
 
@@ -505,7 +767,6 @@ class DaemonWebSocketClient():
                 text = traceback.format_exc()
                 text = text.replace("\n", "")
                 logging(debug_logger, "DEBUG", f"UPDATE GRACHE TIMO LOAD irogram exc {text}")
-                import time
                 time.sleep(2)
 
     async def poll_blockchain_state(self, poll_interval):
@@ -555,16 +816,39 @@ class DaemonWebSocketClient():
 
             await asyncio.sleep(poll_interval)
 
-    # only for testing
+    RECONNECT_FIRST, RECONNECT_MAX = 2, 60  # s: the wait before a new connection doubles up to the max
+
     @staticmethod
-    def create_and_run_client(socket_dispatcher: SocketDispatcher):
+    def create_and_run_client(socket_dispatcher: SocketDispatcher, stop: threading.Event = None):
+        """Connect to the daemon and dispatch its messages; when the connection drops (the node
+        restarts, the daemon is not up yet) connect again, after a wait that grows up to
+        RECONNECT_MAX. It runs until stop is set, in its own thread"""
         async def bunny_the_daemon():
             async with DaemonWebSocketClient(socket_dispatcher) as client:
+                socket_dispatcher.connected, socket_dispatcher.connection_error = True, None
                 await asyncio.gather(
                     client.subscribe_metrics(),
                     client.receive_messages(),
                 )
-        asyncio.run(bunny_the_daemon())
+
+        wait = DaemonWebSocketClient.RECONNECT_FIRST
+        while stop is None or not stop.is_set():
+            started = time.time()
+            try:
+                asyncio.run(bunny_the_daemon())
+                socket_dispatcher.connection_error = 'the daemon closed the connection'
+            except Exception as e:
+                socket_dispatcher.connection_error = str(e) or type(e).__name__
+            socket_dispatcher.connected = False
+            if time.time() - started > DaemonWebSocketClient.RECONNECT_MAX:
+                wait = DaemonWebSocketClient.RECONNECT_FIRST  # it was up for a while: a new drop
+            logging(debug_logger, "DEBUG", f"DAEMON disconnected ({socket_dispatcher.connection_error}), "
+                                           f"connecting again in {wait} s")
+            if stop is not None:
+                stop.wait(wait)
+            else:
+                time.sleep(wait)
+            wait = min(wait * 2, DaemonWebSocketClient.RECONNECT_MAX)
 
 
 

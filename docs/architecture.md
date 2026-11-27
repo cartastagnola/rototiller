@@ -42,9 +42,12 @@ flowchart LR
 2. Importing `src/CONFtiller.py` loads the Chia config, the puzzle catalogs and the
    figlet fonts, and starts the async logger thread.
 3. `interFace()` checks the node with the `healthz` RPC.
-4. It starts the daemon websocket client in a thread and subscribes callbacks:
+4. It starts the daemon websocket client in a thread (it connects again when the connection
+   drops, after a wait that grows up to 60 s) and subscribes callbacks:
    - `NEW_BLOCK` → `WDB.CacheUpdater.on_new_block`: one pass over the new blocks for every
      followed address.
+   - `NEW_BLOCK` → `SCAN.wake_on_block`: the live scanners read the new block at once, and
+     again 3 s later.
    - `GET_BLOCKCHAIN_STATE` → log sync status and peak.
 5. It creates `db/address_watchlist.csv`, the blockchain cache DB and the spend bundle DB
    if they are missing, and starts the background jobs: the cache updater (brings the
@@ -136,18 +139,19 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Thread | Started in | Work |
 | --- | --- | --- |
 | Logger | `CONFtiller` import | Writes queued log lines to `logs/debug.log` |
-| Daemon websocket | `interFace()` | Registers for `metrics` and passes events to `SocketDispatcher` |
-| Dispatcher workers (2) | `SocketDispatcher` | Run subscribed callbacks; errors are swallowed |
+| Daemon websocket | `interFace()` | Registers for `metrics` and passes events to `SocketDispatcher`; connects again when the connection drops |
+| Dispatcher workers (2) | `SocketDispatcher` | Run subscribed callbacks; an error is logged, with its traceback |
 | `FullNodeState.update_state` | `interFace()` | Every 10 s: chain state, mempool, blocks (when the band is at peak) |
 | Loader threads | Search, address viewer, coin record | Query the node DB and RPC, fill `AddressLoaders` and the cache |
 | Cache updater | `interFace()` | `WDB.CacheUpdater`: the followed addresses, one pass per new block |
-| Splash offer receiver | the live offers view | A managed Splash process posts incoming offers to a localhost-only HTTP hook; the receiver deduplicates them in `DBiller_splash_offers.db` |
+| Splash offer receiver | the service (`SERVICES.SplashJob`) | A managed Splash process posts incoming offers to a localhost-only HTTP hook in the service; the receiver deduplicates them in `DBiller_splash_offers.db`, also while roto is closed |
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
 | Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; known CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, `tail_scan`, ...: go on after roto is closed |
+| The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
 Splash is detected on `PATH` before Rototiller's per-user install. The installer downloads the
@@ -159,7 +163,33 @@ no offer-history query endpoint: Rototiller starts a
 loopback-only HTTP hook, receives the offers Splash forwards, and stores them for live viewing
 and a local filter: the words of a `filter:` prompt (and, or, not, exact text) in the offer or its
 digest, plus `after:YYYY-MM-DD` / `before:YYYY-MM-DD` on the UTC last-seen date.
-Rototiller stops a Splash process it started when the app exits.
+Splash runs in the service (being explored, below), so the offers are saved while roto is
+closed. The offer hook listens on a fixed local port (`CONF.SPLASH_HOOK_PORT`, 58445), also when
+roto runs no Splash. A Splash started outside roto with `--offer-hook
+http://127.0.0.1:58445/offers` is used as it is; a Splash outside roto that posts elsewhere
+(`SERVICES.outside_splash_processes`, from `/proc`) makes the service start its own beside it,
+with the binary installed. Without either, the service starts Splash only when the user agreed:
+installed it from the Splash menu or pressed `s` in the live offers view (`splash_autostart` in
+`db/settings.json`; uninstalling turns it off). The service stops its own Splash when it stops,
+never one it did not start.
+
+### The service (being explored)
+
+`python -m src.LAUNCHtiller services` runs the chain puzzle scanner, the mempool recorder,
+the price and TAIL live scanners, the chia log archive, the catalog file watcher and Splash
+without the UI; `--unit` prints a systemd user unit for the checkout. One service runs at a time
+(`db/services.lock`). When roto opens and none runs, it starts one in the background
+(`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed; the quit
+banner of that roto has a third button, `turn everything off`, that stops it too (and the Splash
+it runs). A service started by systemd or by hand is not stopped by roto. Each of these jobs takes an owner lock
+(`UTILS.OwnerLock`, `db/<job>.lock`): one process does it, the others show who does
+(`scanned by the service (pid N): ...`, read from `db/services_status.json`) and take it over
+when that process ends. A roto that does not own the mempool recorder scans the mempool only
+while a view shows it, and saves nothing to the spend bundle DB. The price and TAIL live
+scanners write events (`trade`, `tail_run`, `cat_minted`, `reverted`) for the last 1,000 heights
+to `db/DBiller_events.db`, and the chain puzzle scanner a `reorg` when the node's main chain
+changed under the blocks it counted (up to 100 deep); the service pushes them on a local TCP port (`CONF.EVENTS_PORT`) as
+JSON lines.
 
 `SocketDispatcher.subscribe_once(name, event, fn)` registers a one-shot callback, keyed
 by name so a screen can call it every frame without piling up duplicates.
@@ -199,7 +229,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `LOGtiller.py` | Async rotating file logger |
 | `PLATFORMtiller.py` | Picks the clipboard module: `LINUXtiller`, `MACtiller` or `WINtiller` |
 | `SCANtiller.py` | Puzzle scanners: the live chain scanner, the full scan, the mempool scanner, the puzzle catalog of what was seen; the tree scan and its index |
-| `LAUNCHtiller.py` | The jobs started as separate processes (`full_scan`, `tree_scan`, `price_scan`, ...): one subcommand each |
+| `LAUNCHtiller.py` | The jobs started as separate processes (`full_scan`, `tree_scan`, `price_scan`, ..., `services`): one subcommand each |
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |

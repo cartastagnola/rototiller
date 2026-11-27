@@ -94,7 +94,9 @@ text prompts switch to *insert* mode when selected.
 | `?` | The list of all the keys (any key closes it) | Types `?` |
 
 Quitting asks first: a banner with `quit` and `cancel` (selected). `y` quits, `n` or `Esc`
-cancels. If a screen still has a job running (a load, a refresh), the banner names it. When the
+cancels. If a screen still has a job running (a load, a refresh), the banner names it. When this
+roto started the service (being explored), the banner has a third button, `turn everything off`:
+it quits and stops the service and the Splash it runs; `quit` (and `y`) leaves them running. When the
 terminal is too small, or there is no node, roto quits without asking. Rototiller turns off the
 terminal's flow control (`ctrl-q` and `ctrl-s`) while it runs, so `ctrl-q` reaches it.
 
