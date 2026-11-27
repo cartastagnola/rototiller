@@ -3,6 +3,7 @@ import atexit
 import hashlib
 import json
 import os
+import signal
 import platform
 import requests
 import shutil
@@ -173,14 +174,22 @@ class SplashManager:
             raise RuntimeError((result.stderr or result.stdout or "Splash could not start").strip())
         return (result.stdout or result.stderr).strip()
 
-    def install(self):
-        """Download the latest official binary and verify its SHA-256 before installing."""
+    def install(self, progress=None):
+        """Download the latest official binary and verify its SHA-256 before installing.
+
+        progress(step, done, total) is called at each step, and while downloading with the
+        bytes so far and the size (total is None when the server does not send it)."""
+        def report(step, done=None, total=None):
+            if progress:
+                progress(step, done, total)
+
         if not self.binary_name:
             raise RuntimeError(f"Splash has no release binary for {platform.system()} / {platform.machine()}")
 
         request = urllib.request.Request(
             SPLASH_RELEASE_API, headers={"User-Agent": "rototiller-splash-integration"}
         )
+        report("finding the latest release")
         with urllib.request.urlopen(request, timeout=30) as response:
             release = json.load(response)
 
@@ -196,12 +205,17 @@ class SplashManager:
             asset["browser_download_url"], headers={"User-Agent": "rototiller-splash-integration"}
         )
         with urllib.request.urlopen(request, timeout=90) as response, download_path.open("wb") as output:
+            total = asset.get("size") or int(response.headers.get("Content-Length") or 0) or None
+            done = 0
+            report("downloading", done, total)
             while True:
-                chunk = response.read(1024 * 1024)
+                chunk = response.read(256 * 1024)
                 if not chunk:
                     break
                 digest.update(chunk)
                 output.write(chunk)
+                done += len(chunk)
+                report("downloading", done, total)
 
         expected = asset.get("digest") or ""
         if expected.startswith("sha256:"):
@@ -219,6 +233,7 @@ class SplashManager:
                 checksum_text = response.read(1024).decode("ascii", errors="replace")
             expected = checksum_text.strip().split()[0].lower()
 
+        report("checking the SHA-256")
         actual = digest.hexdigest()
         if len(expected) != 64 or actual != expected:
             download_path.unlink(missing_ok=True)
@@ -226,6 +241,7 @@ class SplashManager:
 
         if os.name != "nt":
             download_path.chmod(0o755)
+        report("installing")
         installed_path = self.install_dir / self.binary_name
         os.replace(download_path, installed_path)
         try:
@@ -393,10 +409,19 @@ SERVICE_LOCK = 'services'  # db/services.lock: held by the service process (LAUN
 SERVICE_LOG = Path('logs') / 'services.log'  # the output of a service started by roto
 
 
+STARTED_BY_ROTO = 'ROTOTILLER_STARTED_BY_ROTO'  # set by roto in the environment of the service it starts
+
+
+def started_by_roto() -> bool:
+    """In the service: a roto started it (not systemd, not a hand in a terminal)"""
+    return os.environ.get(STARTED_BY_ROTO) == '1'
+
+
 class ServiceProcess:
     """The service seen from roto: whether one runs (its lock), start one in the background when
-    roto opens (it goes on after roto is closed), stop the one this roto started (the quit
-    banner's turn everything off). A service started by systemd or by hand is never stopped"""
+    roto opens (it goes on after roto is closed), stop one that a roto started, this one or an
+    earlier one (the quit banner's turn everything off). A service started by systemd or by hand
+    is never stopped"""
 
     STOP_WAIT = 15  # s for the service to stop (it stops Splash first), then it is killed
 
@@ -417,7 +442,8 @@ class ServiceProcess:
         with open(SERVICE_LOG, 'ab') as log:
             self.process = subprocess.Popen(
                 [sys.executable, '-m', 'src.LAUNCHtiller', 'services'], stdin=subprocess.DEVNULL,
-                stdout=log, stderr=subprocess.STDOUT, start_new_session=True, cwd=os.getcwd())
+                stdout=log, stderr=subprocess.STDOUT, start_new_session=True, cwd=os.getcwd(),
+                env={**os.environ, STARTED_BY_ROTO: '1'})
         self.message = f"the service was started by this roto (pid {self.process.pid})"
         logging(debug_logger, "DEBUG", f"SERVICES {self.message}, its output in {SERVICE_LOG}")
         return self.process.pid
@@ -426,17 +452,46 @@ class ServiceProcess:
         """This roto started the service and it still runs"""
         return self.process is not None and self.process.poll() is None
 
-    def stop_started(self) -> bool:
-        """Stop the service this roto started (and with it the Splash it runs). False when there is none"""
-        if not self.started_here():
-            return False
-        self.process.terminate()
+    def roto_started_pid(self):
+        """The pid of the running service when a roto started it (this roto, or one before it that
+        was closed or crashed), else None: none runs, or systemd or a hand started it. An earlier
+        roto's service is known by its status file (started_by_roto), written every few seconds"""
+        if self.started_here():
+            return self.process.pid
+        pid = self.lock.owner_pid()
+        if pid is None or not self.running():
+            return None
         try:
-            self.process.wait(self.STOP_WAIT)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait(5)
-        logging(debug_logger, "DEBUG", f"SERVICES stopped the service {self.process.pid}")
+            state = json.loads(Path(CONF.SERVICES_STATUS).read_text())
+        except (OSError, ValueError):
+            return None
+        if state.get('pid') == pid and state.get('started_by_roto') and time.time() - state.get('at', 0) < 30:
+            return pid
+        return None
+
+    def stop_started(self) -> bool:
+        """Stop the service a roto started (and with it the Splash it runs). False when there is none"""
+        pid = self.roto_started_pid()
+        if pid is None:
+            return False
+        if self.started_here():
+            self.process.terminate()
+            try:
+                self.process.wait(self.STOP_WAIT)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait(5)
+        else:  # started by an earlier roto: not our child, its lock says when it is gone
+            try:
+                os.kill(pid, signal.SIGTERM)
+                end = time.time() + self.STOP_WAIT
+                while self.running() and time.time() < end:
+                    time.sleep(0.2)
+                if self.running():
+                    os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        logging(debug_logger, "DEBUG", f"SERVICES stopped the service {pid}")
         return True
 
 

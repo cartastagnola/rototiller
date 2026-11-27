@@ -158,7 +158,10 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 
 Splash is detected on `PATH` before Rototiller's per-user install. The installer downloads the
 matching official GitHub release binary and checks its SHA-256 before installing it in the
-user's application-data directory; it does not need administrator privileges. Its peer identity
+user's application-data directory; it does not need administrator privileges. The install screen
+shows each step (finding the release, the download with its MB and a bar, the SHA-256 check,
+installing), then the Splash status from the service and an `ok` button back to the Splash menu,
+which then has the live and saved offers. Its peer identity
 and log are kept in `db/splash/`. The uninstall option appears only for that private install and
 removes its binary and version marker while keeping the identity, logs, and offer DB. Splash has
 no offer-history query endpoint: Rototiller starts a
@@ -181,9 +184,11 @@ never one it did not start.
 the price and TAIL live scanners, the chia log archive, the catalog file watcher and Splash
 without the UI; `--unit` prints a systemd user unit for the checkout. One service runs at a time
 (`db/services.lock`). When roto opens and none runs, it starts one in the background
-(`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed; the quit
-banner of that roto has a third button, `turn everything off`, that stops it too (and the Splash
-it runs). A service started by systemd or by hand is not stopped by roto. Each of these jobs takes an owner lock
+(`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
+an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its
+environment and the service writes `started_by_roto` in `db/services_status.json`), the quit
+banner has a third button, `turn everything off`, that stops it too (and the Splash it runs). A
+service started by systemd or by hand is not stopped by roto. Each of these jobs takes an owner lock
 (`UTILS.OwnerLock`, `db/<job>.lock`): one process does it, the others show who does
 (`scanned by the service (pid N): ...`, read from `db/services_status.json`) and take it over
 when that process ends. A roto that does not own the mempool recorder scans the mempool only

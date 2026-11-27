@@ -320,26 +320,52 @@ def screen_splash(stdscr, keyboardState, screenState: ScreenState,
                  screenState, fullNodeState, figlet=False)
 
 
+def _install_progress_text(step, done, total):
+    """The status line of the Splash install: the step, with the MB while downloading."""
+    if step != "downloading" or done is None:
+        return f"{step}..."
+    mb = done / 1_000_000
+    if not total:
+        return f"downloading: {mb:,.1f} MB"
+    return f"downloading: {mb:,.1f} of {total / 1_000_000:,.1f} MB"
+
+
+def _progress_bar(done, total, width):
+    """A bar of width columns, the done part full, and the percentage after it."""
+    share = min(max(done / total, 0), 1)
+    full = round(share * width)
+    return "█" * full + "░" * (width - full) + f" {share:4.0%}"
+
+
 def screen_splash_install(stdscr, keyboardState, screenState: ScreenState,
                           fullNodeState: FullNodeState, figlet=False):
-    """Download and verify the official Splash release outside the render loop."""
+    """Download and verify the official Splash release outside the render loop, show each
+    step and the download as it goes, then an ok button back to the Splash menu."""
     active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    win, _, pos = puzzle_screen_win(stdscr, screenState, "install Splash")
-    data = active_scope.data
+    main_scope.update()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "install Splash")
+    data = main_scope.data
+    width = main_win_size.x - 4
     if data.get("splash_install_error") and "r" in keyboardState.keys:
         data["splash_install_started"] = False
         data["splash_install_error"] = None
-        data["splash_install_status"] = "retrying installation..."
     if data.get("splash_install_error"):
         screenState.footer_text += "| retry=r "
     if not data.get("splash_install_started"):
         data["splash_install_started"] = True
-        data["splash_install_status"] = "downloading the official release..."
+        data["splash_install_status"] = "starting..."
+        data["splash_install_download"] = None
+
+        def progress(step, done, total):
+            data["splash_install_status"] = _install_progress_text(step, done, total)
+            if step == "downloading" and total:
+                data["splash_install_download"] = (done, total)
 
         def install():
             try:
-                path = SERVICES.SPLASH_MANAGER.install()
+                path = SERVICES.SPLASH_MANAGER.install(progress)
                 data["splash_install_path"] = str(path)
                 data["splash_install_status"] = f"installed at {path}"
                 # installing it is agreeing to run it: the service starts it, now and at every start-up
@@ -349,10 +375,7 @@ def screen_splash_install(stdscr, keyboardState, screenState: ScreenState,
                 data["splash_install_error"] = str(e)
                 data["splash_install_status"] = f"installation failed: {e}"
 
-        thread = threading.Thread(target=install, name="install Splash", daemon=True)
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, "install Splash", install)
 
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
@@ -360,15 +383,30 @@ def screen_splash_install(stdscr, keyboardState, screenState: ScreenState,
     home = str(Path.home())
     if install_dir.startswith(home):
         install_dir = "~" + install_dir[len(home):]
-    ELEMENTS.create_text(win, pos, f"per-user install (no sudo): {install_dir}"[:screenState.screen_size.x - 4],
-                         P_text)
-    message = data.get("splash_install_status", "preparing installation...")
-    ELEMENTS.create_text(win, pos + UIgraph.Point(0, 2), message[:screenState.screen_size.x - 4],
+    ELEMENTS.create_text(win, pos, f"per-user install (no sudo): {install_dir}"[:width], P_text)
+    pos += UIgraph.Point(0, 2)
+    message = data.get("splash_install_status", "starting...")
+    ELEMENTS.create_text(win, pos, message[:width],
                          P_error if data.get("splash_install_error") else P_text, bold=True)
+    download = data.get("splash_install_download")
+    if download:
+        ELEMENTS.create_text(win, pos + UIgraph.Point(0, 1),
+                             _progress_bar(*download, min(50, width - 5)), P_text)
+
     if data.get("splash_install_path"):
-        ELEMENTS.create_text(win, pos + UIgraph.Point(0, 4),
-                             "The submenu will show live and saved offers when you go back.",
+        _, splash_status = UTILS.service_status('splash')
+        pos += UIgraph.Point(0, 3)
+        ELEMENTS.create_text(win, pos, f"Splash: {splash_status or 'the service starts it...'}"[:width],
                              P_text)
+        pos += UIgraph.Point(0, 2)
+        button = ELEMENTS.create_button(
+            win, screenState, main_scope, "ok", pos,
+            custom_scope_function=ScopeActions.press_enter, button_type="execution",
+        )
+        if button.data.get("pressed_enter"):
+            button.data["pressed_enter"] = False
+            # back to the Splash menu, which now has the live and saved offers
+            ScopeActions.exit_scope(main_scope, screenState)
 
 
 def screen_splash_uninstall(stdscr, keyboardState, screenState: ScreenState,
