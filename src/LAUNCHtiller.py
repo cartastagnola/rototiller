@@ -343,7 +343,8 @@ def services(a):
             splash.status = f"error: {e}"
         jobs = statuses()
         try:
-            UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs))
+            UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs,
+                                                                    started_by_roto=SERVICES.started_by_roto()))
         except OSError as e:
             print(f"status not written: {e}", flush=True)
         # a line when a job changes kind (working, an error, another owner, the daemon), not at every block

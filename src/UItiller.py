@@ -140,19 +140,20 @@ def help_banner(stdscr, screenState: ScreenState):
         x += cw + 4
 
 
-QUIT_EVERYTHING = 'turn everything off'  # the third button of the quit banner, when this roto started the service
+QUIT_EVERYTHING = 'turn everything off'  # the third button of the quit banner, when a roto started the service
 
 
-def quit_banner_lines(screenState: ScreenState, service_here: bool = False) -> list:
-    """The question, the work that stops with roto (the threads of the screens) and, when this
-    roto started the service, what each button does with it (EXPLORING: services)"""
+def quit_banner_lines(screenState: ScreenState, service_pid=None) -> list:
+    """The question, the work that stops with roto (the threads of the screens) and, when a roto
+    (this one or an earlier one) started the service, what each button does with it
+    (EXPLORING: services)"""
     with screenState.lock:
         running = sorted({t.name for t in screenState.running_threads if t.is_alive()})
     lines = ["Quit rototiller?"]
     if running:
         lines.append(f"still running, it stops: {', '.join(running)}")
-    if service_here:
-        lines.append(f"quit: the service (pid {SERVICES.SERVICE.process.pid}) goes on recording, with Splash")
+    if service_pid:
+        lines.append(f"quit: the service (pid {service_pid}) goes on recording, with Splash")
         lines.append(f"{QUIT_EVERYTHING}: it stops too, and the Splash it runs")
     return lines
 
@@ -431,8 +432,8 @@ def interFace(stdscr):
             if quit_from is None and keyboardState.quit:
                 screenState.quit_from = quit_from = activeScope
                 banner_scope = ELEMENTS.confirm_banner_scope(screenState, quit_from, QUIT_BANNER)
-                # the third button only when this roto started the service, decided when it opens
-                banner_scope.data['service_here'] = SERVICES.SERVICE.started_here()
+                # the third button only when a roto started the service, decided when it opens
+                banner_scope.data['service_here'] = SERVICES.SERVICE.roto_started_pid()
                 banner_scope.cursor_x = 2 if banner_scope.data['service_here'] else 1  # cancel is selected
                 screenState.activeScope = banner_scope
                 keyboardState = KeyboardState()  # the key only opens the banner
@@ -772,6 +773,8 @@ def interFace(stdscr):
         print("Shit happens... in the main loop")
         print(e)
         traceback.print_exc()
+        # printed under curses, the traceback is lost: keep it in the log
+        logging(debug_logger, "DEBUG", f"main loop crashed:\n{traceback.format_exc()}")
 
     SERVICES.stop_splash()
     if quit_everything:

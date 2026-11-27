@@ -344,6 +344,7 @@ def test_roto_starts_the_service_once_and_stops_only_its_own(tmp_path, monkeypat
         return real_popen([sys.executable, '-c', 'import time; time.sleep(30)'], **kw)
     monkeypatch.setattr(SERVICES.subprocess, 'Popen', fake_popen)
     monkeypatch.setattr(SERVICES, 'SERVICE_LOG', tmp_path / 'services.log')
+    monkeypatch.setattr(SERVICES.CONF, 'SERVICES_STATUS', str(tmp_path / 'services_status.json'))
     service = SERVICES.ServiceProcess()
     service.lock = UTILS.OwnerLock('services', tmp_path)
     assert not service.started_here()
@@ -360,6 +361,114 @@ def test_roto_starts_the_service_once_and_stops_only_its_own(tmp_path, monkeypat
     roto.lock = UTILS.OwnerLock('services', tmp_path)
     assert roto.ensure() is None  # it runs: not started again
     assert not roto.started_here() and not roto.stop_started()
+
+
+def _service_holding_the_lock(tmp_path, started_by_roto):
+    """A process that holds db/services.lock like a service, and writes its status file"""
+    import subprocess
+    import sys
+    code = f"""
+import fcntl, json, os, time
+f = open({str(tmp_path / 'services.lock')!r}, 'a+')
+fcntl.flock(f, fcntl.LOCK_EX)
+f.truncate(0); f.write(f'{{os.getpid()}} services'); f.flush()
+json.dump(dict(pid=os.getpid(), at=time.time(), jobs={{}}, started_by_roto={started_by_roto}),
+          open({str(tmp_path / 'services_status.json')!r}, 'w'))
+open({str(tmp_path / 'ready')!r}, 'w').close()
+time.sleep(30)
+"""
+    process = subprocess.Popen([sys.executable, '-c', code])
+    end = time.time() + 10
+    while not (tmp_path / 'ready').exists() and time.time() < end:
+        time.sleep(0.05)
+    return process
+
+
+def test_quit_stops_a_service_an_earlier_roto_started(tmp_path, monkeypatch):
+    # roto crashed or was closed, the service it started goes on: the next roto can stop it
+    monkeypatch.setattr(SERVICES.CONF, 'SERVICES_STATUS', str(tmp_path / 'services_status.json'))
+    process = _service_holding_the_lock(tmp_path, True)
+    try:
+        roto = SERVICES.ServiceProcess()
+        roto.lock = UTILS.OwnerLock('services', tmp_path)
+        assert not roto.started_here()
+        assert roto.roto_started_pid() == process.pid
+        assert roto.stop_started()
+        assert process.wait(5) == -15  # SIGTERM
+        assert roto.roto_started_pid() is None and not roto.running()
+    finally:
+        process.kill()
+
+
+def test_quit_never_stops_a_service_started_by_systemd_or_by_hand(tmp_path, monkeypatch):
+    monkeypatch.setattr(SERVICES.CONF, 'SERVICES_STATUS', str(tmp_path / 'services_status.json'))
+    process = _service_holding_the_lock(tmp_path, False)
+    try:
+        roto = SERVICES.ServiceProcess()
+        roto.lock = UTILS.OwnerLock('services', tmp_path)
+        assert roto.running() and roto.roto_started_pid() is None
+        assert not roto.stop_started() and process.poll() is None
+    finally:
+        process.kill()
+
+
+def test_started_by_roto_reads_the_environment(monkeypatch):
+    monkeypatch.delenv(SERVICES.STARTED_BY_ROTO, raising=False)
+    assert not SERVICES.started_by_roto()
+    monkeypatch.setenv(SERVICES.STARTED_BY_ROTO, '1')
+    assert SERVICES.started_by_roto()
+
+
+def test_splash_install_reports_its_steps_and_the_download(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    body = b'x' * 600_000
+    release = dict(tag_name='v1', assets=[dict(
+        name='splash-linux-amd64', size=len(body), browser_download_url='https://example/bin',
+        digest='sha256:' + hashlib.sha256(body).hexdigest())])
+
+    class Response(io.BytesIO):
+        headers = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(request, timeout=None):
+        url = request.full_url
+        return Response(json.dumps(release).encode() if url == SERVICES.SPLASH_RELEASE_API else body)
+    monkeypatch.setattr(SERVICES.urllib.request, 'urlopen', urlopen)
+    manager = SERVICES.SplashManager(install_dir=tmp_path / 'splash')
+    manager.binary_name = 'splash-linux-amd64'
+    monkeypatch.setattr(manager, 'version', lambda path: 'splash 1')
+    seen = []
+    assert manager.install(lambda step, done, total: seen.append((step, done, total))) == \
+        tmp_path / 'splash' / 'splash-linux-amd64'
+    steps = [s for s, _, _ in seen]
+    assert steps[0] == 'finding the latest release' and steps[-2:] == ['checking the SHA-256', 'installing']
+    downloads = [(d, t) for s, d, t in seen if s == 'downloading']
+    assert downloads[0] == (0, len(body)) and downloads[-1] == (len(body), len(body)) and len(downloads) > 2
+
+
+def test_install_progress_text_and_bar():
+    import src.SCREENStiller as SCREENS
+    assert SCREENS._install_progress_text('installing', None, None) == 'installing...'
+    assert SCREENS._install_progress_text('downloading', 2_500_000, 10_000_000) == \
+        'downloading: 2.5 of 10.0 MB'
+    assert SCREENS._install_progress_text('downloading', 2_500_000, None) == 'downloading: 2.5 MB'
+    assert SCREENS._progress_bar(1, 4, 8) == '██░░░░░░  25%'
+
+
+def test_enter_on_a_screen_with_nothing_to_enter_does_nothing():
+    import src.TYPEStiller as TYPES
+
+    class State:
+        scopes = {}
+        lock = None
+    scope = TYPES.Scope('install Splash', None, State())
+    scope.exec_child(None)  # it raised TypeError: roto quit on enter in the install screen
 
 
 def test_splash_job_waits_for_the_user_then_starts_and_retries(tmp_path, monkeypatch):

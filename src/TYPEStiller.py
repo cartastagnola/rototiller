@@ -794,8 +794,9 @@ class Scope():
         if self.sub_scope_selected:
             child_scope = self.sub_scope_selected
             child_scope.exec_self(*args)
-        else:
+        elif self.exec_own:
             self.exec_own(self, *args)
+        # else: a screen with nothing to enter (no element, no action): enter does nothing
 
     # we can delete this method i think... when we refactor the exec_own exec_init
     def exec_self(self, *args):
