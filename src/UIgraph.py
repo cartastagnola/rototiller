@@ -9,6 +9,7 @@ import copy
 
 import time
 import datetime
+import random
 
 from dataclasses import dataclass
 from typing import List, Tuple, Dict, Union
@@ -161,6 +162,67 @@ class Point():
 
 # help function for draw line
 import math
+
+
+# the waves of the déjà vu effect, at random in these ranges (included): how many, when each one
+# starts, how long it takes from the top to the bottom, the rows that bend above and under its
+# line, its biggest bend in columns. All go down: a later and faster one overtakes the others
+GLITCH_WAVES = (3, 4)
+GLITCH_START = (0.0, 0.5)
+GLITCH_SECONDS = (0.6, 1.8)
+GLITCH_HALF = (1, 5)
+GLITCH_SHIFT = (2, 6)
+
+
+def glitch_waves(seed: float, pairs: List[int]) -> list:
+    """The waves of one run of the effect, from GLITCH_*: (start, seconds, half, shift, line pair).
+    The same seed gives the same waves, so every frame of a run draws the same ones"""
+    rng = random.Random(seed)
+    return [(rng.uniform(*GLITCH_START), rng.uniform(*GLITCH_SECONDS), rng.randint(*GLITCH_HALF),
+             rng.randint(*GLITCH_SHIFT), rng.choice(pairs))
+            for _ in range(rng.randint(*GLITCH_WAVES))]
+
+
+def glitch_seconds(waves: list) -> float:
+    """How long the run of these waves lasts"""
+    return max(start + seconds for start, seconds, *_ in waves)
+
+
+def scan_glitch(stdscr, elapsed: float, waves: list):
+    """The déjà vu effect on the frame already drawn in stdscr, elapsed seconds after it started:
+    the scan lines of the waves (glitch_waves) go down the screen, the rows near each one bend left
+    and right, and the line itself is its pair reversed (a row of one character, ╱ at the end of a
+    table, looks the same when it bends: the line shows where it is). It moves the cells ncurses
+    already holds (overwrite with coordinates, copywin in C, keeps the characters, wide ones too,
+    and their colors), so the screens draw nothing for it; the next frame is drawn straight again"""
+    h, w = stdscr.getmaxyx()
+    snap = curses.newwin(h, w, 0, 0)
+    stdscr.overwrite(snap)
+    lines = []
+    for start, seconds, half, amplitude, P_line in waves:
+        t = (elapsed - start) / seconds
+        if not 0 <= t < 1:
+            continue
+        band = int(t * (h + 2 * half)) - half
+        lines.append((band, P_line))
+        for y in range(max(0, band - half), min(h, band + half + 1)):
+            shift = round(amplitude * math.sin((y - band) * 1.3))
+            try:
+                if shift > 0:
+                    snap.overwrite(stdscr, y, 0, y, shift, y, w - 1)
+                elif shift < 0:
+                    snap.overwrite(stdscr, y, -shift, y, 0, y, w - 1 + shift)
+            except curses.error:
+                pass  # the last cell of the screen: ncurses can not move the cursor past it
+    # the lines after all the bends: a bend copies the frame as drawn, it would erase a line
+    for band, P_line in lines:
+        if 0 <= band < h:
+            # one pair for the whole line: inch() keeps 8 bits of the pair, the cells' own colors
+            # can not be read back
+            try:
+                stdscr.chgat(band, 0, w, curses.color_pair(P_line) | curses.A_REVERSE)
+            except curses.error:
+                pass  # the last row, as above
 
 
 def ipart(x):

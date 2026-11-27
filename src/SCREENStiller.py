@@ -259,6 +259,7 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             ('Splash', screen_splash, ScopeActions.activate_scope, None),
             ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
+            ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('colors', screen_colors, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
         ]
         print("indiddiie")
@@ -6396,6 +6397,52 @@ def screen_candle_test(stdscr, keyboardState, screenState, fullNodeState: FullNo
     tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, max(room, 20))
     CANDLE.create_candle_graph(win, screenState, keyboardState, main_scope, f"candles_{tab}", pos, size,
                                trades, quote='XCH', base='CAT', top_left=tabs_end + 2)
+
+
+# the screens the glitch test bends, t switches: the made up table, then real screens drawn without keys
+GLITCH_TEST_VIEWS = ['table', 'blocks', 'vdf', 'graph']
+
+
+def screen_glitch_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): the déjà vu effect (UIgraph.scan_glitch)
+    on a made up table (box lines and wide characters) or on a real screen, the blocks, the vdf
+    chains or the candle graph; r starts it, t switches the screen"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    data = main_scope.data
+
+    if keyboardState.key == 't':
+        data['view'] = (data.get('view', 0) + 1) % len(GLITCH_TEST_VIEWS)
+    view = GLITCH_TEST_VIEWS[data.get('view', 0)]
+
+    if view == 'table':
+        win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'glitch test')
+        pairs = [screenState.colorPairs[name] for name in ('body', 'xch', 'title', 'error')]
+        put_text(win, pos, "─" * (main_win_size.x - 2), pairs[0])
+        for i in range(max(main_win_size.y - pos.y - 3, 0)):
+            row = f"│ {9_619_900 + i:>10,} │ 0x{(i * 2654435761) % 16**12:012x}… │ 漢字 ● ▀▌ │ {'█' * (i % 12):<12}│"
+            put_text(win, pos + UIgraph.Point(0, i + 1), row, pairs[i % len(pairs)])
+    else:
+        # the real screen in its own scope, as the quit banner draws the screen under it; it gets
+        # the keys (r and t are free in them), so e.g. home moves the band to the peak
+        handler = {'blocks': screen_blocks, 'vdf': screen_blocks_vdf, 'graph': screen_candle_test}[view]
+        # kept in data: main_scope.update() drops the sub scopes that are not drawn as elements
+        view_scope = data.setdefault('view_scopes', {}).get(view)
+        if view_scope is None:
+            view_scope = Scope(f"glitch_{view}", handler, screenState)
+            view_scope.parent_scope = active_scope
+            data['view_scopes'][view] = view_scope
+        screenState.activeScope = view_scope
+        try:
+            view_scope.screen(stdscr, keyboardState, screenState, fullNodeState)
+        finally:
+            screenState.activeScope = active_scope
+
+    if keyboardState.key == 'r' and screenState.glitch_start is None:
+        screenState.glitch_start = time.monotonic()
+    screenState.footer_text += f"| glitch=r | screen=t ({view}) "
 
 
 COLORS_VIEW_TABS = ['palette', 'elements', 'data']

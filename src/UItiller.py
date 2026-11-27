@@ -638,6 +638,17 @@ def interFace(stdscr):
                     # DEBUG
                     #win_loading.addstr(1, 2, '_|_'.join(names), curses.color_pair(P_loading))
 
+            # the déjà vu effect, on the frame as drawn
+            if screenState.glitch_start is not None:
+                # random waves, the same in every frame of the run (the start is the seed)
+                waves = UIgraph.glitch_waves(screenState.glitch_start,
+                                             sorted(set(screenState.colorPairs.values())))
+                elapsed = time.monotonic() - screenState.glitch_start
+                if elapsed < UIgraph.glitch_seconds(waves):
+                    UIgraph.scan_glitch(stdscr, elapsed, waves)
+                else:
+                    screenState.glitch_start = None
+
             frame_curses_start = time.perf_counter()
             #curses.doupdate()
             stdscr.refresh()

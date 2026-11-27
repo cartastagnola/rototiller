@@ -82,7 +82,11 @@ Each frame of `interFace()`:
 6. It runs `activeScope.keyboard_exec(...)` and every function in
    `activeScope.custom_keyboard_exec`.
 7. It shows `loading...` for any live thread in `screenState.running_threads`.
-8. It refreshes the screen and sleeps to cap the frame rate at 30 fps.
+8. While `screenState.glitch_start` is set, it bends the frame already drawn (the déjà vu
+   effect, `UIgraph.scan_glitch`: random waves, `UIgraph.glitch_waves` seeded with the start, go
+   down the screen at their own speeds, each a row reversed in a random pair with the rows near
+   it moved left and right; it moves the cells ncurses holds, the screens draw nothing for it).
+9. It refreshes the screen and sleeps to cap the frame rate at 30 fps.
 
 Screens are immediate-mode: every frame redraws everything from state. Screen functions
 create their child scopes on first draw and reuse them after that.
