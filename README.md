@@ -10,7 +10,7 @@ It uses **ncurses** for rendering and **Chia RPC** to communicate with the node.
 Garbage in → garbage out.  
 This code is alpha. Like… *pre-alpha*. A **very deep pre-alpha**.
 
-Working today: the **full node** section (block explorer, mempool, search, address watchlist, reorgs, log heat map), the **cacheDB** view and the **puzzles** section (chain scanners, every puzzle seen on chain and its classification, known CATs). There is some code for wallet interaction, but it is **disabled** in this version.
+Working today: the **full node** section (block explorer, mempool, search, address watchlist, reorgs, log heat map), the **cacheDB** view, the **puzzles** section (chain scanners, every puzzle seen on chain and its classification, known CATs), and **Splash** offer reception with a local searchable history. There is some code for wallet interaction, but it is **disabled** in this version.
 
 <img width="2977" height="1698" alt="Screenshot from 2026-01-02 22-27-27" src="https://github.com/user-attachments/assets/168d6b2a-c877-4995-ad3a-f8e285afd9e3" />
 
@@ -18,7 +18,7 @@ Working today: the **full node** section (block explorer, mempool, search, addre
 
 - Puzzle / address viewer  
 - Monitor address activity  
-- Long term: wallet support, mempool viewer, more block explorer features, Splash network support, and why not trading from the terminal
+- Long term: wallet support, mempool viewer, more block explorer features, and why not trading from the terminal
 
 ## Known Issues
 

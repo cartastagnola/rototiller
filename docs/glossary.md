@@ -101,6 +101,15 @@ Being explored (the TAIL scan): these words can still change.
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the
   screens label it; not "tx id", "transaction id" or "bundle id".
 
+## Offers and Splash
+
+- **offer**: a Chia trade offer, received from Splash as its encoded offer string. Rototiller
+  stores the string and a local SHA-256 digest for deduplication; the digest is not the Chia
+  offer name.
+- **Splash**: the peer-to-peer network for sharing Chia offers, and its command-line node. It
+  forwards incoming offers to Rototiller's local HTTP hook; Rototiller keeps the searchable
+  history because Splash itself does not index offers.
+
 ## The tree system
 
 Built beside the current system, to compare the two; still being explored.

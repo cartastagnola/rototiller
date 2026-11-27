@@ -17,6 +17,8 @@ flowchart LR
         DISP[SocketDispatcher<br/>2 worker threads]
         LOAD[Loader threads<br/>address / coin queries]
         CACHE[(db/ cache + CSV)]
+        SPLASH[Splash child + localhost offer hook]
+        OFFERS[(db/ Splash offers)]
     end
 
     RPC --> FNS
@@ -27,8 +29,10 @@ flowchart LR
     DB --> LOAD
     RPC --> LOAD
     LOAD --> CACHE
+    SPLASH -->|incoming offers| OFFERS
     FNS --> LOOP
     LOAD --> LOOP
+    OFFERS --> LOOP
 ```
 
 ## Startup
@@ -133,6 +137,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | `FullNodeState.update_state` | `interFace()` | Every 10 s: chain state, mempool, blocks (when the band is at peak) |
 | Loader threads | Search, address viewer, coin record | Query the node DB and RPC, fill `AddressLoaders` and the cache |
 | Cache updater | `interFace()` | `WDB.CacheUpdater`: the followed addresses, one pass per new block |
+| Splash offer receiver | the live offers view | A managed Splash process posts incoming offers to a localhost-only HTTP hook; the receiver deduplicates them in `DBiller_splash_offers.db` |
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
 | Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
@@ -140,6 +145,17 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | CAT names | `interFace()`; known CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, `tail_scan`, ...: go on after roto is closed |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
+
+Splash is detected on `PATH` before Rototiller's per-user install. The installer downloads the
+matching official GitHub release binary and checks its SHA-256 before installing it in the
+user's application-data directory; it does not need administrator privileges. Its peer identity
+and log are kept in `db/splash/`. The uninstall option appears only for that private install and
+removes its binary and version marker while keeping the identity, logs, and offer DB. Splash has
+no offer-history query endpoint: Rototiller starts a
+loopback-only HTTP hook, receives the offers Splash forwards, and stores them for live viewing
+and a local filter: the words of a `filter:` prompt (and, or, not, exact text) in the offer or its
+digest, plus `after:YYYY-MM-DD` / `before:YYYY-MM-DD` on the UTC last-seen date.
+Rototiller stops a Splash process it started when the app exits.
 
 `SocketDispatcher.subscribe_once(name, event, fn)` registers a one-shot callback, keyed
 by name so a screen can call it every frame without piling up duplicates.
@@ -167,8 +183,8 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `TYPEStiller.py` | State classes, `Scope`, `ScopeActions`, coin record types, `PuzzleStatus` enum |
 | `KEYBOARDtiller.py` | Key decoding and default key handlers |
 | `RPCtiller.py` | Sync wrappers over Chia's async RPC clients, with a whitelist of calls per service |
-| `SERVICEStiller.py` | Daemon websocket client, event dispatcher, price and wallet fetchers |
-| `WDBtiller.py` | SQLite access: cache DB, spend bundle DB, wallet DB, chunk loaders, block and mempool models |
+| `SERVICEStiller.py` | Daemon websocket client, event dispatcher, price and wallet fetchers, Splash installer and offer receiver |
+| `WDBtiller.py` | SQLite access: cache DB, spend bundle DB, Splash offers DB, wallet DB, chunk loaders, block and mempool models |
 | `PUZZLEtiller.py` | Puzzle decoding, layer unrolling, coin type detection, CLVM formatting |
 | `RECOGNIZEtiller.py` | The inferred custody of a puzzle not in the catalog, read from its code (being explored) |
 | `CONFtiller.py` | Config, paths, constants, catalogs, fonts, logger |
