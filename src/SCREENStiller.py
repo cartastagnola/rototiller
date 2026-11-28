@@ -253,7 +253,7 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
     if len(activeScope.sub_scopes) == 0:
         menu_items = [
             ('full node', screen_full_node, ScopeActions.activate_scope, None),
-            ('cacheDB', screen_cache_db, ScopeActions.activate_scope, None),
+            ('storage', screen_storage, ScopeActions.activate_scope, None),  # EXPLORING: storage (internal/storage.md)
             ('trading', screen_trading, ScopeActions.activate_scope, None),
             ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
             ('Splash', screen_splash, ScopeActions.activate_scope, None),
@@ -2261,25 +2261,181 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
     archive_loader.start_updater_thread()
 
 
+# EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern
+SB_VIEW_TABS = ['PATTERNS', 'BUNDLES', 'WATCH LATER']
+SB_VIEW_RELOAD = 60  # s between two reads of the spend bundle DB
+SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
+SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee [XCH]', 'first seen', 'last seen']
+SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee [XCH]', 'cost', 'spends', 'pattern', 'bundle hash/tx_id']
+
+
+def _sb_view_load():
+    conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
+    try:
+        bundles = WDB.spend_bundle_summaries(conn)
+    finally:
+        conn.close()
+    return {'bundles': bundles, 'patterns': SCAN.bundle_patterns(SCAN.CATALOG, bundles)}
+
+
+def _sb_time(t) -> str:
+    return datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M') if t else '-'
+
+
+def _sb_fee(fee) -> str:
+    return '-' if fee is None else f"{fee / XCH_MOJO:.6f}"
+
+
+def sb_pattern_rows(patterns: list, groups: list) -> tuple:
+    """The rows and keys (the patterns) of the PATTERNS tab, the ones the filter takes"""
+    rows, keys = [], []
+    for p in patterns:
+        if not ELEMENTS.filter_match(groups, p['pattern']):
+            continue
+        rows.append([p['pattern'], f"{p['bundles']:,}", f"{p['share']:.1%}",
+                     f"{p['never_confirmed']:,} ({p['never_confirmed'] / p['bundles']:.0%})",
+                     _sb_fee(p['median_fee']), _sb_time(p['first_seen']), _sb_time(p['last_seen'])])
+        keys.append(p['pattern'])
+    return rows, keys
+
+
+def sb_bundle_rows(bundles: list, groups: list, pattern: str = None, watched: bool = False,
+                   limit: int = SB_VIEW_MAX_ROWS) -> tuple:
+    """The rows and keys (the bundle hashes) of the BUNDLES and WATCH LATER tabs, newest first:
+    the ones of the pattern (None: all), watched only for WATCH LATER, that the filter takes;
+    at most limit. Returns (rows, keys, how many match)"""
+    rows, keys, found = [], [], 0
+    for b in bundles:
+        if (watched and not b['keep']) or (pattern is not None and b['pattern'] != pattern):
+            continue
+        if not ELEMENTS.filter_match(groups, [b['status'], b['pattern'], b['hash']]):
+            continue
+        found += 1
+        if len(rows) < limit:
+            rows.append([_sb_time(b['first_seen']), b['status'],
+                         f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
+                         f"{b['cost']:,}" if b['cost'] else '-', len(b['fingerprints']), b['pattern'],
+                         f"0x{b['hash']}"])
+            keys.append(f"0x{b['hash']}")
+    return rows, keys, found
+
+
+def scopeAction_bundles_of_pattern(scope: Scope, screenState: ScreenState, pattern: str = None):
+    """enter on a pattern: the BUNDLES tab with only its bundles, the table keeps the focus"""
+    if pattern is None:
+        return scope
+    main = scope.parent_scope
+    main.data['sb_pattern'] = pattern
+    main.cursor_x += 1 - main.cursor_x % len(SB_VIEW_TABS)
+    scope.cursor = 0
+    screenState.activeScope = scope
+    return scope
+
+
+def scopeAction_sb_view_row(scope: Scope, screenState: ScreenState, key: str = None):
+    """enter on a row of the spend bundles view: a pattern shows its bundles, a bundle opens"""
+    if key is None:
+        return scope
+    if scope.parent_scope.cursor_x % len(SB_VIEW_TABS) == 0:
+        return scopeAction_bundles_of_pattern(scope, screenState, key)
+    return ScopeActions.open_transaction(scope, screenState, key)
+
+
 def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    menu_items = [
-        ('watch later', screen_sb_watch_later, ScopeActions.activate_scope, None),
-        # archive: off until FullNodeState creates spend_bundle_archive_loader again
-        # ('archive', screen_sb_archive, ScopeActions.activate_scope, None),
-        ('mempool', screen_mempool, ScopeActions.activate_scope, None)
-    ]
-
+    """Every saved spend bundle (the mempool recorder saves each one it sees): PATTERNS groups
+    them by the puzzles they spend (SCAN.bundle_pattern), BUNDLES lists them, WATCH LATER the
+    watched ones. A filter: prompt over the table of the tab; enter on a pattern shows its
+    bundles, enter on a bundle opens it"""
     active_scope: Scope = screenState.activeScope
-    if len(active_scope.sub_scopes) == 0:
-        for name, handler, exec_fun, exec_key in menu_items:
-            new_scope: Scope = Scope(name, handler, screenState)
-            new_scope.exec = exec_fun
-            new_scope.parent_scope = active_scope
-            active_scope.sub_scopes[name] = new_scope
-            if exec_key:
-                new_scope.keyboard_exec = exec_key
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'spend bundles')
+    data = main_scope.data
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    width = main_win_size.x - 3
+    tab = main_scope.cursor_x % len(SB_VIEW_TABS)
 
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+    _storage_load(screenState, data, "reading the spend bundles", _sb_view_load, every=SB_VIEW_RELOAD)
+    loaded = data.get('storage')
+    if data.get('storage_error'):
+        ELEMENTS.create_text(win, pos, data['storage_error'][:width], P_error)
+        return
+    if loaded is None:
+        ELEMENTS.create_text(win, pos, "reading the spend bundles...", P_text, bold=True)
+        return
+    bundles, patterns = loaded['bundles'], loaded['patterns']
+
+    # status on the title row (rule 1)
+    watched = sum(1 for b in bundles if b['keep'])
+    status = f"{len(bundles):,} bundles | {len(patterns):,} patterns | {watched:,} watched"
+    title_end = 1 + len('spend bundles') + 4 + 2
+    if title_end + len(status) <= main_win_size.x - 2:
+        put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
+    else:
+        put_text(win, pos, status[:width], P_text, True)
+        pos += UIgraph.Point(0, 1)
+    pattern = data.get('sb_pattern') if tab == 1 else None
+    if pattern is not None:
+        put_text(win, pos, f"pattern: {pattern}"[:width], P_text)
+    pos += UIgraph.Point(0, 2 if pattern is not None else 1)
+
+    # the filter, over the table of the tab (rule 4)
+    prompt_length = min(60, main_win_size.x - 4)
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'sb_search', pos,
+                                          "filter: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table('sb_view'),
+                                          search=True)
+    search = search_scope.data.get('prompt', '')
+    groups = ELEMENTS.parse_filter(search)
+    if tab == 0:
+        rows, keys = sb_pattern_rows(patterns, groups)
+        found = len(rows)
+        legend = list(SB_PATTERNS_LEGEND)
+        widths = [max(24, main_win_size.x - 125), None, None, None, None, None, None]
+    else:
+        rows, keys, found = sb_bundle_rows(bundles, groups, pattern, watched=(tab == 2))
+        legend = list(SB_BUNDLES_LEGEND)
+        widths = [16, 9, None, None, None, None, max(24, main_win_size.x - 125), None]
+    data['sb_view_rows'] = len(rows)
+    shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
+    put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), shown[:max(width - prompt_length - 3, 0)], P_text)
+    pos += UIgraph.Point(0, 3)
+
+    # the keys of the screen (rule 3)
+    if screenState.activeScope is not search_scope:
+        screenState.footer_text += "| tab=←→ "
+        if pattern is not None:
+            screenState.footer_text += "| all patterns=x "
+            if 'x' in keyboardState.keys:
+                data['sb_pattern'] = None
+
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 2)
+    tab_name = 'sb_view'
+    full_name = f"{main_scope.id}_{tab_name}"
+    signature = (tab, search, pattern, id(loaded))
+    if full_name in screenState.scopes:
+        # one table for the three tabs: sized again when what it shows changes
+        tab_scope = screenState.scopes[full_name]
+        if tab_scope.data.get('sb_signature') != signature:
+            tab_scope.data['sb_signature'] = signature
+            tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            tab_scope.cursor = 0
+        if screenState.activeScope is tab_scope:
+            screenState.footer_text += "| its bundles=enter " if tab == 0 else "| open bundle=enter "
+    if rows:
+        ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, None, False, pos,
+                            UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                            keyboardState, scopeAction_sb_view_row, False, False, legend,
+                            column_widths=widths)
+    else:
+        put_text(win, pos + UIgraph.Point(1, 1),
+                 "no watched bundle: w in a bundle view adds it" if tab == 2 and not search else "nothing found",
+                 P_text)
+    titles = [f" {name} " for name in SB_VIEW_TABS]
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, width)
 
 
 def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -2294,6 +2450,7 @@ def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNode
         menu_items = [
             ('blocks', screen_blocks, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
             ('mempool', screen_mempool, ScopeActions.activate_scope, None),
+            ('spend bundles', screen_spend_bundles, ScopeActions.activate_scope, None),  # EXPLORING: spend bundles
             ('search puzzles and addresses', screen_full_node_search, ScopeActions.activate_scope, None),
             ('watchlist', screen_address_watchlist, ScopeActions.activate_scope, None),
             ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
@@ -3337,6 +3494,247 @@ def start_cache_job(screenState: ScreenState, data: dict, job: str, done_message
     job_thread.setName(job)
     with screenState.lock:
         screenState.running_threads.append(job_thread)
+
+
+# EXPLORING: storage (internal/storage.md)
+def screen_storage(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The storage menu: the cache DB, the disk use of every DB and folder, the spend bundles"""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    menu_items = [
+        ('cache DB', screen_cache_db, ScopeActions.activate_scope, None),
+        ('disk use', screen_disk_use, ScopeActions.activate_scope, None),
+        ('spend bundles', screen_storage_spend_bundles, ScopeActions.activate_scope, None),
+    ]
+    if len(active_scope.sub_scopes) == 0:
+        for name, handler, exec_fun, exec_key in menu_items:
+            child = Scope(name, handler, screenState)
+            child.exec = exec_fun
+            child.parent_scope = active_scope
+            active_scope.sub_scopes[name] = child
+    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+def _maintenance_line() -> str:
+    """The last daily maintenance of the service, from CONF.MAINTENANCE_FILE"""
+    data = WDB.load_maintenance()
+    if not data.get('last_run'):
+        return "daily maintenance (by the service): not run yet"
+    at = datetime.fromtimestamp(data['last_run']).strftime('%Y-%m-%d %H:%M')
+    return f"daily maintenance (by the service): {at}, {data.get('last_result', '')}"
+
+
+def _storage_job(screenState: ScreenState, data: dict, job: str, fn, *args):
+    """A slow change of the storage screens (a delete, a compacting) in a thread, one at a time
+    (rule 6): data['storage_job'] while it runs, then data['storage_message'] and a reload"""
+    data['storage_job'] = job
+    data['storage_message'] = None
+
+    def run():
+        try:
+            data['storage_message'] = fn(*args)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"STORAGE {job} ERROR {e}")
+            UTILS.logging_traceback("STORAGE")
+            data['storage_message'] = f"{job}: error: {e}"
+        finally:
+            data['storage_loaded_at'] = 0  # reload
+            data['storage_job'] = None
+
+    _start_screen_thread(screenState, job, run)
+
+
+def _storage_load(screenState: ScreenState, data: dict, name: str, fn, every: float = 60):
+    """Load data['storage'] with fn in a thread, again after a job or every few seconds"""
+    if data.get('storage_loading') or data.get('storage_job'):
+        return
+    if time.time() - data.get('storage_loaded_at', 0) < every:
+        return
+    data['storage_loading'] = True
+
+    def run():
+        try:
+            data['storage'] = fn()
+            data['storage_error'] = None
+        except Exception as e:
+            UTILS.logging_traceback("STORAGE LOAD")
+            data['storage_error'] = f"{name}: error: {e}"
+        finally:
+            data['storage_loaded_at'] = time.time()
+            data['storage_loading'] = False
+
+    _start_screen_thread(screenState, name, run)
+
+
+def _compact(path):
+    before, after = WDB.compact_db(path)
+    return f"{Path(path).name} compacted: {UTILS.human_bytes(before)} -> {UTILS.human_bytes(after)}"
+
+
+def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The space of every DB (with its waste: free pages and empty space inside the pages) and of
+    the folders roto writes (logs, catalog); c compacts the selected DB"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "disk use")
+    data = main_scope.data
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    width = main_win_size.x - 3
+
+    _storage_load(screenState, data, "measuring the disk use", WDB.storage_rows)
+    rows = data.get('storage')
+    if data.get('storage_error'):
+        ELEMENTS.create_text(win, pos, data['storage_error'][:width], P_error)
+        return
+    if rows is None:
+        ELEMENTS.create_text(win, pos, "measuring the disk use...", P_text, bold=True)
+        return
+
+    totals = {}
+    for r in rows:
+        totals[r['group']] = totals.get(r['group'], 0) + r['size']
+    text = (f"total {UTILS.human_bytes(sum(totals.values()))} | "
+            + " | ".join(f"{g} {UTILS.human_bytes(n)}" for g, n in totals.items()))
+    ELEMENTS.create_text(win, pos, text[:width], P_text, bold=True)
+    pos += UIgraph.Point(0, 1)
+    ELEMENTS.create_text(win, pos, _maintenance_line()[:width], P_text)
+    pos += UIgraph.Point(0, 1)
+    if data.get('storage_job'):
+        ELEMENTS.create_text(win, pos, f"{data['storage_job']}...", P_text, bold=True)
+    elif data.get('storage_message'):
+        ELEMENTS.create_text(win, pos, data['storage_message'][:width], P_text)
+    pos += UIgraph.Point(0, 2)
+
+    def when(t):
+        return datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M') if t else '-'
+
+    table = [[r['group'], r['name'], r['size'],
+              f"{UTILS.human_bytes(r['waste'])} ({r['waste_share']:.0%})" if 'waste' in r else '-',
+              when(r.get('compacted_at')) if r['is_db'] else '-', r['path']] for r in rows]
+    legend = ['group', 'name', 'size', 'waste', 'last compacted', 'path']
+    formatters = [None, None, UTILS.human_bytes, None, None, None]
+    tab_size = UIgraph.Point(min(140, main_win_size.x - 4), max(5, main_win_size.y - pos.y - 2))
+    tab_scope = ELEMENTS.create_tab(win, screenState, main_scope, "disk_use", table, None, None, False,
+                                    pos, tab_size, keyboardState, ScopeActions.exit_scope, False, False,
+                                    legend, [8, 30, None, None, None, None], formatters)
+    if tab_scope is screenState.activeScope and not data.get('storage_job'):
+        selected = rows[tab_scope.cursor % len(rows)]
+        screenState.footer_text += "| measure again=r "
+        if selected['is_db']:
+            screenState.footer_text += "| compact=c "
+            if 'c' in keyboardState.keys:
+                _storage_job(screenState, data, f"compacting {selected['name']}", _compact, selected['path'])
+        if 'r' in keyboardState.keys:
+            data['storage_loaded_at'] = 0
+
+
+def _sb_storage_load():
+    conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
+    try:
+        stats = WDB.sb_storage_stats(conn)
+    finally:
+        conn.close()
+    stats['space'] = WDB.db_space(DB_SB)
+    return stats
+
+
+def _sb_delete(kind):
+    conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
+    try:
+        n = WDB.delete_spend_bundles(conn, kind)
+    finally:
+        conn.close()
+    before, after = WDB.compact_db(DB_SB)
+    return (f"{n:,} spend bundles deleted ({WDB.SB_DELETES[kind]}), the file "
+            f"{UTILS.human_bytes(before)} -> {UTILS.human_bytes(after)}")
+
+
+def screen_storage_spend_bundles(stdscr, keyboardState, screenState: ScreenState,
+                                 fullNodeState: FullNodeState, figlet=False):
+    """The spend bundle DB: what it holds, the delete by age of the service (off by default) and
+    the three deletes. A watched bundle is never deleted: only taking it out of watch later does"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update_2d()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "spend bundles")
+    data = main_scope.data
+    P_text = screenState.colorPairs["body"]
+    P_error = screenState.colorPairs["error"]
+    width = main_win_size.x - 3
+
+    _storage_load(screenState, data, "reading the spend bundle DB", _sb_storage_load, every=30)
+    stats = data.get('storage')
+    if data.get('storage_error'):
+        ELEMENTS.create_text(win, pos, data['storage_error'][:width], P_error)
+        return
+    if stats is None:
+        ELEMENTS.create_text(win, pos, "reading the spend bundle DB...", P_text, bold=True)
+        return
+
+    total = stats['full'] + stats['trimmed']
+    space = stats['space']
+    text = (f"{total:,} bundle{'s' * (total != 1)} | full {stats['full']:,} | trimmed {stats['trimmed']:,} | "
+            f"watched {stats['watched']:,} (never deleted) | file {UTILS.human_bytes(space['file_size'])}, "
+            f"waste {UTILS.human_bytes(space['waste'])} ({space['waste_share']:.0%})")
+    ELEMENTS.create_text(win, pos, text[:width], P_text, bold=True)
+    pos += UIgraph.Point(0, 1)
+    text = " | ".join(f"{s} {stats['by_status'].get(s, 0):,}" for s in WDB.SB_STATUSES)
+    ELEMENTS.create_text(win, pos, text[:width], P_text)
+    pos += UIgraph.Point(0, 1)
+    ELEMENTS.create_text(win, pos, _maintenance_line()[:width], P_text)
+    pos += UIgraph.Point(0, 2)
+
+    # the delete by age of the service: a switch, saved in the settings
+    on = bool(CONF.load_setting(CONF.SB_DELETE_OLD, False))
+    switch = ELEMENTS.create_button(win, screenState, main_scope, f"every day, delete the never confirmed "
+                                    f"older than {CONF.SB_KEEP_DAYS} days", pos,
+                                    custom_scope_function=ScopeActions.press_enter, button_type='boolean')
+    if switch.data.get('pressed_enter'):
+        switch.data['pressed_enter'] = False
+        on = not on
+        CONF.save_setting(CONF.SB_DELETE_OLD, on)
+    switch.bool = on
+    pos += UIgraph.Point(0, 4)
+
+    # the three deletes, each after a banner (rule 5); 75 columns: they fit at 80
+    ELEMENTS.create_text(win, pos, "delete:", P_text, bold=True)
+    pos += UIgraph.Point(0, 1)
+    if data.get('storage_job'):
+        ELEMENTS.create_text(win, pos + UIgraph.Point(0, 1), f"{data['storage_job']}...", P_text, bold=True)
+    else:
+        labels = {'never_confirmed_old': f"never confirmed, {CONF.SB_KEEP_DAYS}+ days",
+                  'old': f"all, {CONF.SB_KEEP_DAYS}+ days", 'all': "everything"}
+        x = pos.x
+        for kind, label in labels.items():
+            button = ELEMENTS.create_button(win, screenState, main_scope, label, UIgraph.Point(x, pos.y),
+                                            custom_scope_function=ScopeActions.press_enter,
+                                            button_type='execution')
+            x += len(label) + 7 + 3
+            if button.data.get('pressed_enter'):
+                button.data['pressed_enter'] = False
+                data['sb_delete'] = kind
+                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'sb_delete_banner')
+                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+                screenState.activeScope = banner_scope
+    pos += UIgraph.Point(0, 4)
+    if data.get('storage_message') and not data.get('storage_job'):
+        ELEMENTS.create_text(win, pos, data['storage_message'][:width], P_text)
+
+    kind = data.get('sb_delete')
+    if kind:
+        count = stats['deletes'][kind]
+        lines = [f"Delete the spend bundles: {WDB.SB_DELETES[kind]}?",
+                 f"{count['bundles']:,} bundles and their {count['spends']:,} spends are deleted, "
+                 f"then the file is compacted.",
+                 f"The watched bundles ({stats['watched']:,}) are kept."]
+        if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'sb_delete_banner', lines,
+                                          'delete them'):
+            _storage_job(screenState, data, f"deleting the spend bundles: {WDB.SB_DELETES[kind]}",
+                         _sb_delete, kind)
 
 
 def hinted_tab_of(puzzle_type) -> str:
@@ -5941,6 +6339,12 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         conn.commit()
         main_scope.data['watch_later'] = WDB.add_spend_bundles_to_watch_later(conn, spend_bundle_hash)
         conn.close()
+    elif keyboardState.key == 'w':
+        # only the user takes a bundle out of watch later: then it can be trimmed and deleted again
+        conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
+        if WDB.remove_spend_bundle_from_group(conn, spend_bundle_hash, "watch later"):
+            main_scope.data['watch_later'] = False
+        conn.close()
     P_text = screenState.colorPairs['tab_soft']
     P_body = screenState.colorPairs['body']
 
@@ -5960,9 +6364,9 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
     put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {tx.fee / XCH_MOJO:.6f} XCH | "
              f"cost: {tx.cost:,} | coins in/out: {tx.removed_coins_count} / {tx.added_coins_count}", P_body)
     pos += UIgraph.Point(0,1)
-    put_text(tx_win, pos, 'in watch later' if main_scope.data['watch_later'] else 'not saved', P_text)
-    if not main_scope.data['watch_later']:
-        screenState.footer_text += "| watch later=w "
+    put_text(tx_win, pos, 'in watch later' if main_scope.data['watch_later'] else 'not in watch later', P_text)
+    screenState.footer_text += ("| remove from watch later=w " if main_scope.data['watch_later']
+                                else "| watch later=w ")
     pos += UIgraph.Point(0,1)
 
 
@@ -6327,14 +6731,14 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
                         prepped_scope=tab_scope)
 
 
-MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'type', 'cost', 'fee [XCH]', 'fee/cost', 'coins in', 'coins out', 'age']
+MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'pattern', 'cost', 'fee [XCH]', 'fee/cost', 'coins in', 'coins out', 'age']
 
 
 def mempool_tx_row(tx, now: float) -> list:
     """Row of a mempool transaction (SCAN.MempoolTx), with the columns of MEMPOOL_TX_LEGEND"""
     return [
         f"0x{tx.tx_id[:16]}...",
-        SCAN.tx_type(SCAN.CATALOG, tx.layered_puzzle_fingerprints),
+        SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints),
         f"{tx.cost:,}",
         f"{tx.fee / XCH_MOJO:.6f}",
         f"{tx.fee_per_cost:.2f}",

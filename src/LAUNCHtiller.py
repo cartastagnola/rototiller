@@ -232,7 +232,6 @@ def recount_live(a):
 
 SERVICES_STATUS_EVERY = 5  # s between two writes of CONF.SERVICES_STATUS
 SERVICES_LOG_EVERY = 600  # s: a status line is printed when it changes kind, and at least this often
-SERVICES_TRIM_EVERY = 86400  # s between two trims of the events DB
 
 SERVICES_UNIT = """[Unit]
 Description=rototiller services: the chain scanners, the mempool recorder and the chia log archive, without the UI
@@ -332,7 +331,26 @@ def services(a):
                                                                 if archive.last_run else ''))
         jobs['splash'] = splash.status
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
+        jobs['maintenance'] = maintenance_state['status']
         return jobs
+
+    # EXPLORING: storage (internal/storage.md): once a day, in a thread (a VACUUM can take a while)
+    maintenance_state = {'status': 'waiting for its first run', 'thread': None}
+
+    def maintenance():
+        maintenance_state['status'] = f"running since {time.strftime('%H:%M')}"
+        try:
+            n = WDB.trim_events()
+            if n:
+                print(f"events: {n:,} older than {CONF.EVENTS_KEEP_DAYS} days deleted", flush=True)
+        except Exception as e:
+            print(f"events not trimmed: {e}", flush=True)
+        try:
+            lines = WDB.daily_maintenance(report=lambda text: None)  # the status line says it, in the log too
+            maintenance_state['status'] = (f"done at {time.strftime('%H:%M')}: "
+                                           f"{'; '.join(lines) if lines else 'nothing to do'}")
+        except Exception as e:
+            maintenance_state['status'] = f"error: {e}"
 
     print(f"rototiller services started, pid {os.getpid()}", flush=True)
     kinds, logged_at, trimmed_at = {}, 0, 0
@@ -354,14 +372,11 @@ def services(a):
             for name in (changed or jobs):
                 print(f"{name}: {jobs[name]}", flush=True)
             kinds, logged_at = now_kinds, time.time()
-        if time.time() - trimmed_at > SERVICES_TRIM_EVERY:
+        if time.time() - trimmed_at > CONF.MAINTENANCE_EVERY and not (
+                maintenance_state['thread'] and maintenance_state['thread'].is_alive()):
             trimmed_at = time.time()
-            try:
-                n = WDB.trim_events()
-                if n:
-                    print(f"events: {n:,} older than {CONF.EVENTS_KEEP_DAYS} days deleted", flush=True)
-            except Exception as e:
-                print(f"events not trimmed: {e}", flush=True)
+            maintenance_state['thread'] = threading.Thread(target=maintenance, name='maintenance', daemon=True)
+            maintenance_state['thread'].start()
         stop.wait(SERVICES_STATUS_EVERY)
 
     if events is not None:

@@ -198,6 +198,9 @@ scanners write events (`trade`, `tail_run`, `cat_minted`, `reverted`) for the la
 to `db/DBiller_events.db`, and the chain puzzle scanner a `reorg` when the node's main chain
 changed under the blocks it counted (up to 100 deep); the service pushes them on a local TCP port (`CONF.EVENTS_PORT`) as
 JSON lines.
+Once a day a `maintenance` thread of the service deletes the old events, the old spend bundles
+when the user turned it on, and compacts the DBs that waste space (see
+[Data](data.md#maintenance-being-explored)); the storage menu shows the result.
 
 `SocketDispatcher.subscribe_once(name, event, fn)` registers a one-shot callback, keyed
 by name so a screen can call it every frame without piling up duplicates.

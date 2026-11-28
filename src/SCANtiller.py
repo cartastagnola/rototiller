@@ -2039,14 +2039,50 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
     return list(bundles.values())
 
 
-def tx_type(catalog: PuzzleCatalog, layered_puzzle_fingerprints: list):
-    """Names of the puzzles spent by a transaction, 'unknown' for the new ones"""
+# EXPLORING: spend bundles (internal/spend-bundles.md), point 2: the patterns of the bundles
+PATTERN_SEPARATOR = ' + '
+PATTERN_UNKNOWN = 'unknown'
+
+
+def bundle_pattern(catalog: PuzzleCatalog, layered_puzzle_fingerprints: list, labels: dict = None) -> str:
+    """The pattern of a spend bundle: the names of the puzzles it spends (the catalog labels,
+    'unknown' for a new one), sorted, and a name spent more than once with '+' (1 or more: the
+    fee and change coins vary), e.g. 'CAT standard transaction + standard transaction+'. Bundles
+    with one pattern spend the same puzzles; it groups them, it is not yet the name of what they
+    do. labels: a cache of the labels by fingerprint, for many bundles"""
     counts = {}
     for fingerprint in layered_puzzle_fingerprints:
-        name, family, status = catalog.label(fingerprint)
-        name = name or 'unknown'
+        if labels is not None and fingerprint in labels:
+            name = labels[fingerprint]
+        else:
+            name = (catalog.label(fingerprint)[0] if fingerprint else None) or PATTERN_UNKNOWN
+            if labels is not None:
+                labels[fingerprint] = name
         counts[name] = counts.get(name, 0) + 1
-    return ', '.join(f"{n}x {name}" if n > 1 else name for name, n in counts.items())
+    return PATTERN_SEPARATOR.join(f"{name}+" if n > 1 else name for name, n in sorted(counts.items()))
+
+
+def bundle_patterns(catalog: PuzzleCatalog, bundles: list) -> list:
+    """Group the saved bundles (WDB.spend_bundle_summaries) by pattern: each bundle gets its
+    'pattern'; returns a dict per pattern, the biggest first: bundles, share, never confirmed,
+    median fee (of the bundles with one), first and last seen"""
+    labels, groups = {}, {}
+    for b in bundles:
+        b['pattern'] = bundle_pattern(catalog, b['fingerprints'], labels)
+        groups.setdefault(b['pattern'], []).append(b)
+    total = len(bundles) or 1
+    out = []
+    for pattern, members in groups.items():
+        fees = sorted(b['fee'] for b in members if b['fee'] is not None)
+        out.append({
+            'pattern': pattern, 'bundles': len(members), 'share': len(members) / total,
+            'never_confirmed': sum(b['status'] in WDB.SB_NEVER_CONFIRMED for b in members),
+            'median_fee': fees[len(fees) // 2] if fees else None,
+            'first_seen': min(b['first_seen'] for b in members),
+            'last_seen': max(b['first_seen'] for b in members),
+        })
+    out.sort(key=lambda p: (-p['bundles'], p['pattern']))
+    return out
 
 
 # --- behaviour hints: what the spends of each fingerprint output once run ------------------------
