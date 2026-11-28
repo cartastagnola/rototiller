@@ -46,11 +46,64 @@ screenState.footer_text += "| delete address=d "
 - the footer is rebuilt every frame, so add the text every frame.
 
 The footer is one line: the keys of the screen first, then the keys of every screen
-(`move`, `open`, `back`, `quit`, `help`), cut with `▶` at the edge (`UI.footer_line`). `?`
-opens a banner with them all: the screen's, the general ones, and how to write a filter when
-the screen has a filter prompt (`UI.help_banner`). A screen never needs a second footer line.
+(`move`, `open`, `back`, `quit`, `help`), cut with `▶` at the edge (`UI.footer_line`). A screen
+never needs a second footer line: `?` opens the keys banner, with all of them.
 
-Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`).
+### The keys banner (`?`)
+
+A screen does not draw it: `UI.help_banner` builds it from two things the screen gives every
+frame, and the same look holds for every screen.
+
+```
+      keys
+
+       current screen                                    ← title: white bold on chia green (xch)
+        ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+         the mempool blocks are an estimate: …          ← notes: white on tab_even_softer,
+           the next lines of a note, indented              half blocks above and under
+        ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+        ▐ctrl ←→      ▌  next tx block                   ← key: white bold on tab_even_softer,
+        ▐home or 0    ▌  go to peak                        what it does: chia green
+
+       every screen                                      ← the general keys (UI.HELP_GENERAL)
+        ▐←↑↓→ hjkl    ▌  move
+```
+
+All on the banner's background (`copy_banner`, white on `tab_softer`): no rows dark and light,
+they would mix with the tables behind it.
+
+**1. The keys: the footer.** Every `| action=key` of `screenState.footer_text` is a line of
+"current screen": `key` in the key column, `action` beside it. An item without `=` goes in the
+key column alone. So a key is in the banner exactly while it is in the footer: add it only
+while it works (rule above). Write the key as the user presses it (`ctrl ←→`, `home or 0`,
+`enter`), the action short and lowercase (`next tx block`).
+
+**2. What is not a key: the notes.** How a table is ordered, what a number means, what is an
+estimate: a note, at the top of "current screen", never in the body of the screen:
+
+```python
+screenState.help_notes.append("a mempool block: its transactions, the highest fee per cost first")
+```
+
+- lowercase, no full stop, like the footer; one note per thing to say;
+- only while it is true (the mempool block note only while a mempool block is selected);
+- a long note wraps at 72 columns (`UI.HELP_NOTE_WIDTH`), or the screen's width, the next
+  lines indented;
+- like the footer, `help_notes` is emptied every frame: append it every frame.
+
+**3. What the banner adds by itself.** The "filter" section (`UI.HELP_FILTER`, how to write a
+filter) when the footer has the filter help (`ELEMENTS.FILTER_HELP`) or a `filter` key, and the
+"every screen" section (`UI.HELP_GENERAL`). A key of every screen goes there, not in the footer
+of each screen.
+
+**Size.** 6 empty columns on each side and 2 empty rows above and under the content
+(`UI.HELP_MARGIN`). Taller than the screen, "every screen" goes in a second column when it fits
+the width, otherwise the banner scrolls with ↑↓ and page up/down (`UI.HELP_PAGE`), `▲ N more`
+and `▼ N more` saying what is out of view, and the footer says `scroll=↑↓ pgup pgdn`. Any other
+key closes it, a resize does not.
+
+Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `screen_blocks`
+(the keys of the band and two notes: the mempool block estimate, the order of a mempool block).
 
 ## 4. Focus and navigation
 

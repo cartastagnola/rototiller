@@ -70,8 +70,9 @@ Each frame of `interFace()`:
    `screenState.quit_from`) takes the keys. While it is open, the screen of `quit_from` is
    drawn without keys, and the banner over it. `y` or its quit button ends the loop; `n`, esc or
    cancel give the keys back to `quit_from`. `?` (visual mode) sets `help`, which opens the keys
-   banner (`UI.help_banner`, `screenState.help_open`): any key closes it, and that key does
-   nothing else. The terminal's flow control (IXON) is turned off at
+   banner (`UI.help_banner`, `screenState.help_open`): when it is taller than the screen ↑↓ and
+   page up/down scroll it (`screenState.help_scroll`), any other key closes it (a resize does
+   not), and that key does nothing else. The terminal's flow control (IXON) is turned off at
    startup (`UI.flow_control_off`), so `ctrl-q` reaches roto.
 2. Size check: below 80x24 a "dinky terminal" message is shown; below 32x4 the app exits. With
    no screen to keep (too small, no node), a quit request ends the loop at once.

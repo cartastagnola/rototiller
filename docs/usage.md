@@ -116,7 +116,9 @@ terminal's flow control (`ctrl-q` and `ctrl-s`) while it runs, so `ctrl-q` reach
 
 ## Blocks
 
-The top bar shows the peak height, chain time and local time. Below it:
+The top bar shows the peak height (the sync progress while the node syncs), the sync status,
+the network space and the network, as many as fit, then the chain time and the local time.
+Below it:
 
 - **Go to block** prompt: a height (`0` to peak) or a 64-character header hash, with
   or without `0x`.
@@ -125,11 +127,18 @@ The top bar shows the peak height, chain time and local time. Below it:
   follows new blocks only while it sits on the peak. A transaction block is colored by how
   full it is, from light mint (empty) to chia green (full); a block without transactions is
   light mint. A mempool block is colored the same way, from light azure (empty) to dark azure
-  (full).
+  (full). On a small terminal (fewer than 21 rows left for the table under the full band) the
+  band is compact, 3 rows high: a transaction or mempool block is 2 rows × 4 columns with only
+  how full it is (`95%`), a block without transactions 1 row × 2 columns, and the selected one
+  is white. The line under them, in the color of the selected block with dark text, has what the
+  full band writes in it: height, signage point, fee, cost, how full, how long ago (for
+  a mempool block its transactions, cost and how full).
 - **Node status**: sync state, peak height and hash, previous hashes, estimated
   network space and difficulty.
 - **Block detail**: the selected block. `Enter` on the band moves focus into it and
   `Esc` returns to the band.
+- **Mempool block**: its transactions, the highest fee per cost first, each with its cost and
+  how much of a block it takes (`% of block`, of `BLOCK_MAX_COST`).
 
 The mempool is in the full node menu, and so is **spend bundles**: every bundle the mempool
 recorder saved, in three tabs (←→). **PATTERNS** groups them by pattern (the puzzles they spend,

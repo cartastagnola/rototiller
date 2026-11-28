@@ -5420,6 +5420,9 @@ def open_block_colors(main_scope: Scope, screenState: ScreenState, keyboardState
     return True
 
 
+BLOCK_BAND_COMPACT_BELOW = 21  # rows the table under the full band would get: below, the compact band
+
+
 def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
 
     active_scope: Scope = screenState.activeScope
@@ -5430,12 +5433,7 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
     if open_block_colors(main_scope, screenState, keyboardState):
         return
 
-    # load blockchain database
-    ## TODO: move it on startup
-
     full_node_meta: FullNodeMeta = fullNodeState.deepcopy_meta()
-    #print("size: ", deep_getsizeof(full_node_meta))
-    #print("size2: ", asizeof.asizeof(full_node_meta))
 
     height_last_block = full_node_meta.peak_height
 
@@ -5458,18 +5456,15 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
     width = screenState.screen_size.x
 
     if 'peak_timestamp' not in main_scope.data:
-        main_scope.data["peak_timestamp"] = "None"
+        main_scope.data["peak_timestamp"] = "–"  # until a transaction block is the peak
 
-
-    # nLinesUsed = screenState.headerLines + screenState.footerLines
-    # node_data = stdscr.subwin(height - nLinesUsed, width, screenState.headerLines, 0)
     node_data = createFullSubWin(stdscr, screenState, height, width)
     node_data.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
 
     pos = UIgraph.Point(2,1)
     main_win_size = node_data.getmaxyx()
     main_win_size = UIgraph.Point(main_win_size[1], main_win_size[0])
-    block_band_size = UIgraph.Point(main_win_size.x - pos.x * 2, 10)
+    block_band_size = UIgraph.Point(main_win_size.x - pos.x * 2, ELEMENTS.BLOCK_BAND_ROWS)
 
     # node data
     genesis_challenge = full_node_meta.genesis_challenge
@@ -5481,12 +5476,13 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
     space = full_node_meta.net_space
     node_id = full_node_meta.node_id
     peak_height = full_node_meta.peak_height
+    # only transaction blocks have a timestamp: on another peak, the time of the last one seen
     peak_timestamp = full_node_meta.peak_timestamp
     if peak_timestamp:
         peak_timestamp = datetime.fromtimestamp(peak_timestamp).strftime('%Y-%m-%d %H:%M:%S')
-        #main_scope.data["peak_timestamp"]
-    #else:
-    #    peak_timestamp = main_scope.data["peak_timestamp"]
+        main_scope.data["peak_timestamp"] = peak_timestamp
+    else:
+        peak_timestamp = main_scope.data["peak_timestamp"]
 
     ### node summary
     local = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -5510,11 +5506,12 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
     local_time = f"local time: {local}"
     chain_time = f"chain time: {peak_timestamp}"
 
+    # by importance: what does not fit the width is dropped from the end
     text_list = []
-    text_list.append(f"network: {network_name}")
+    text_list.append(f"peak: {peak_height_header}")
     text_list.append(f"sync status: {sync_status}")
-    text_list.append(f"peak: {peak_height}")
     text_list.append(f"netspace: {space[0]:.3f}{space[1]}")
+    text_list.append(f"network: {network_name}")
 
     spacing = ' ' * 4
     tot_len = len(local_time + spacing)
@@ -5529,15 +5526,19 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
     ELEMENTS.create_text_aligned(node_data, pos, f"chain time: {peak_timestamp}", P_header, align_h=2, bold=True, inv_color=True)
     # local/chain time superimposition
     pos_local = pos + UIgraph.Point(0, 1)
-    #ELEMENTS.create_text(node_data, pos_local, ' ' * block_band_size.x, P_text, True, inv_color=True)
     ELEMENTS.create_text_aligned(node_data, pos_local, f"local time: {local}", P_text, align_h=2, bold=True, inv_color=False)
     pos += UIgraph.Point(0, 2)
 
-    pre_text = "Go to block: "
+    pre_text = "go to block: "
     prompt_lenght = min(80, width - 4)
     scope_go_to = ELEMENTS.create_prompt(node_data, screenState, keyboardState, main_scope, 'go to block', pos,
                                          pre_text, prompt_lenght, P_text, True, False, custom_scope_function=ScopeActions.press_enter)
     pos += UIgraph.Point(0,3)
+
+    # on a small terminal the compact band, so the table under it keeps some rows
+    rows_under_full_band = main_win_size.y - pos.y - ELEMENTS.BLOCK_BAND_ROWS - 3
+    if rows_under_full_band < BLOCK_BAND_COMPACT_BELOW:
+        block_band_size = UIgraph.Point(block_band_size.x, ELEMENTS.BLOCK_BAND_COMPACT_ROWS)
 
     ### ←→ move the band only from the band and the go to block prompt, on the tabs they switch
     ### the tab. The keys are applied after the screen: take them away from main_scope.cursor_x
@@ -5552,6 +5553,11 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             tab_step = int(keyboardState.moveRight) - int(keyboardState.moveLeft)
         keyboardState.moveLeft = False
         keyboardState.moveRight = False
+
+    if synced:  # the band shows the mempool blocks (SCAN.mempool_blocks)
+        screenState.help_notes.append("the mempool blocks are an estimate: the transactions by fee per cost, the highest "
+                                      "first, each block takes them in order until the next one does not fit (a farmer "
+                                      "can skip it and take a smaller one)")
 
     ### ctrl-←→ (ctrl-h, ctrl-l): to the next transaction block, over the others
     if blocks_loader is not None and screenState.activeScope is main_scope and not tab_was_selected:
@@ -5578,19 +5584,35 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
     tables_drawn = []
     idx_mempool_block = main_scope.cursor_x - (height_last_block + 2)  # after the peak and the separator
 
+    # each view under the band (mempool block, peak, block) has its tables on other rows: when the
+    # view changes, ncurses sees the same lines moved, scrolls the terminal and a band flashes in
+    # the table colors. redrawln makes it send the lines again instead (rule 13)
+    if block_band_scope is None:
+        view = None
+    elif synced and 0 <= idx_mempool_block < len(mempool_blocks):
+        view = 'mempool'
+    else:
+        view = 'peak' if block_band_scope.data['on_peak'] else 'block'
+    view = (view, block_band_size.y)
+    if main_scope.data.get('drawn_view', view) != view:
+        try:
+            stdscr.redrawln(0, stdscr.getmaxyx()[0])
+        except curses.error:
+            pass
+    main_scope.data['drawn_view'] = view
+
     if block_band_scope is None:
         pass  # no blocks DB
     elif synced and 0 <= idx_mempool_block < len(mempool_blocks):
         mempool_block: WDB.MempoolBlock = mempool_blocks[idx_mempool_block]
         now = time.time()
-        put_text(node_data, pos + UIgraph.Point(1, 0),
-                 f"mempool_{idx_mempool_block}: {len(mempool_block.transactions):,} transactions, highest fee per cost first",
-                 P_text)
-        pos += UIgraph.Point(0, 1)
+        screenState.help_notes.append("a mempool block: its transactions, the highest fee per cost first")
         max_y = main_win_size.y - pos.y - 3
         if max_y > 4:
             tx_ids = [tx.tx_id for tx in mempool_block.transactions]
-            rows = [mempool_tx_row(tx, now) for tx in mempool_block.transactions]
+            # after the cost, how much of a block it takes
+            rows = [row[:3] + [f"{tx.cost / BLOCK_MAX_COST * 100:.2f}%"] + row[3:]
+                    for tx, row in ((tx, mempool_tx_row(tx, now)) for tx in mempool_block.transactions)]
             table = table_for_tab(main_scope, screenState, MEMPOOL_BLOCK_TXS_TAB, (tx_ids, int(now)), rows)
             txs_scope = ELEMENTS.create_tab(node_data,
                                             screenState,
@@ -5606,67 +5628,60 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                             open_spend_bundle,
                                             True,
                                             False,
-                                            list(MEMPOOL_TX_LEGEND))
+                                            MEMPOOL_TX_LEGEND[:3] + ['% of block'] + MEMPOOL_TX_LEGEND[3:])
             txs_scope.exec_esc = ScopeActions.exit_scope
             tables_drawn.append(txs_scope)
 
     elif block_band_scope.data['on_peak']:
 
-        #ELEMENTS.create_text(node_data, pos, "chia show -s       ", P_text, True, inv_color=True)
-        #pos += UIgraph.Point(0, 2)
-
         # chia show data
         chia_show_data = []
         chia_show_label = []
 
-        chia_show_label.append("Node ID")
+        chia_show_label.append("node id")
         chia_show_data.append(node_id)
 
-        chia_show_label.append("Port")
+        chia_show_label.append("port")
         chia_show_data.append(full_node_port)
 
-        chia_show_label.append("RPC port")
+        chia_show_label.append("rpc port")
         chia_show_data.append(full_node_rpc_port)
 
-        chia_show_label.append("Genesis Challenge")
+        chia_show_label.append("genesis challenge")
         chia_show_data.append(genesis_challenge)
 
         peak_hash = full_node_meta.peak_header_hash
-        #peak_height = full_node_meta.peak_height
-        #peak_timestamp = full_node_meta.peak_timestamp
 
         if synced:
-            chia_show_label.append(f"Current Blockchain Status: Full Node Synced. Height")
+            chia_show_label.append(f"current blockchain status: full node synced. height")
             chia_show_data.append(peak_height)
 
-            #chia_show_label.append(f"Peak: Hash")
-            #chia_show_data.append(peak_hash)
 
         elif peak_height is not None and sync_mode:
             sync_max_block = full_node_meta.sync_tip_height
             sync_current_block = full_node_meta.sync_progress_height
 
-            chia_show_label.append(f"Current Blockchain Status: Syncing")
+            chia_show_label.append(f"current blockchain status: syncing")
             chia_show_data.append(f"{sync_current_block}/{sync_max_block}")
 
             chia_show_label.append("behind")
             chia_show_data.append(f"{sync_max_block - sync_current_block}")
 
         elif peak_height is not None:
-            chia_show_label.append(f"Current Blockchain Status: Not Synced. Peak height")
+            chia_show_label.append(f"current blockchain status: not synced. peak height")
             chia_show_data.append(peak_height)
 
         else:
-            chia_show_label.append("Searching for an initial chain")
+            chia_show_label.append("searching for an initial chain")
             chia_show_data.append("You may be able to expedite with 'chia peer full_node -a host:port' using a known node.")
 
-            chia_show_label.append(f"Finished challenge")
+            chia_show_label.append(f"finished challenge")
             chia_show_data.append(full_node_meta.finished_challenge_slot_hashes)
 
             chia_show_label.append("infused")
             chia_show_data.append(full_node_meta.finished_infused_challenge_slot_hashes)
 
-            chia_show_label.append("Reward")
+            chia_show_label.append("reward")
             chia_show_data.append(full_node_meta.finished_reward_slot_hashes)
 
             chia_show_label.append(f"prev hash")
@@ -5676,23 +5691,23 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             chia_show_data.append(full_node_meta.prev_transaction_block_hash)
 
         if peak_height is not None:
-            chia_show_label.append(f"Peak - Hash")
+            chia_show_label.append(f"peak - hash")
             chia_show_data.append(peak_hash)
 
-            chia_show_label.append("Peak - Time")
+            chia_show_label.append("peak - time")
             chia_show_data.append(peak_timestamp)
 
-            chia_show_label.append("Peak - Height")
+            chia_show_label.append("peak - height")
             chia_show_data.append(peak_height)
 
-            chia_show_label.append(f"Estimated network space {space[1]}")
+            chia_show_label.append(f"estimated network space{space[1]}")
             chia_show_data.append(f"{space[0]:.4f}")
 
 
-            chia_show_label.append(f"Current difficulty")
+            chia_show_label.append(f"current difficulty")
             chia_show_data.append(difficulty)
 
-            chia_show_label.append("Current VDF sub_slot_iters")
+            chia_show_label.append("current vdf sub_slot_iters")
             chia_show_data.append(sub_slot_iters)
 
         chia_show = [chia_show_label, chia_show_data]
@@ -6067,7 +6082,7 @@ def screen_blocks_vdf(stdscr, keyboardState: KeyboardState, screenState: ScreenS
         ELEMENTS.create_text(win, pos, "no blocks: the node is not reachable", P_error, bold=True)
         return
 
-    pre_text = "Go to block: "
+    pre_text = "go to block: "
     prompt_lenght = min(80, width - 4)
     scope_go_to = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'go to block vdf', pos,
                                          pre_text, prompt_lenght, P_text, True, False,

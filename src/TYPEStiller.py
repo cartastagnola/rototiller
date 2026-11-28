@@ -497,7 +497,7 @@ class FullNodeState:
             full_node_meta.sync_mode = blockchain_state["sync"]["sync_mode"]
             full_node_meta.sub_slot_iters = blockchain_state["sub_slot_iters"]
             # full_node_meta.net_space = blockchain_state["space"]
-            full_node_meta.net_space = blockchain_state["space"] / (1024**6), ' Eib'
+            full_node_meta.net_space = blockchain_state["space"] / (1024**6), ' EiB'
             full_node_meta.node_id = blockchain_state["node_id"]
             full_node_meta.sync_tip_height = blockchain_state["sync"]["sync_tip_height"]
             full_node_meta.sync_progress_height = blockchain_state["sync"]["sync_progress_height"]
@@ -595,6 +595,10 @@ class ScreenState:
         self.help_open = False  # the keys banner (?) is open
         self.glitch_start = None  # time.monotonic() when the déjà vu effect started (UIgraph.scan_glitch)
         self.footer_keys = []  # the keys of the screen in the last footer, for the keys banner
+        self.help_notes = []  # what the screen says about itself in the keys banner: rebuilt every frame, like footer_text
+        self.help_notes_shown = []  # the notes of the last frame before the banner opened
+        self.help_scroll = 0  # the first row of the keys banner shown, when it does not fit
+        self.help_drawn_scroll = 0  # help_scroll in the last frame: when it changes, the rows are sent again
         self.daemon_socket_dispatcher = None
         self.cache_updater = None  # WDB.CacheUpdater
         #self.session_search_list = []

@@ -30,7 +30,7 @@ RGB = {
     'tab_dark': (0, 10, 45),  # table rows, dark
     'tab_soft': (28, 36, 68),  # table rows, light; tab titles; cancel button
     'tab_softer': (38, 46, 78),  # banners
-    'tab_even_softer': (58, 66, 98),  # text field in a banner
+    'tab_even_softer': (58, 66, 98),  # text field in a banner; the notes in the keys banner
     'tab_selected': (244, 43, 3),  # table: rows marked in a multiple selection
     'bar_dark': (20, 25, 50),  # (not in use)
     'bar_soft': (35, 40, 80),  # (not in use)
