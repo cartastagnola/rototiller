@@ -477,7 +477,8 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
     # field = u'\u2591' * total_length  # old filler
     field = ' ' * total_length
     if scope.selected():
-        screen_state.footer_text += "| paste=ctrl-v "
+        if scope is screen_state.activeScope:
+            screen_state.footer_text += "| paste=ctrl-v "  # only while typing in it
         stdscr.attron(curses.A_REVERSE)
         stdscr.addstr(pos.y, pos.x, field, curses.color_pair(P_text_field))
         stdscr.attroff(curses.A_REVERSE)
@@ -3382,6 +3383,48 @@ def mempool_band_pair(screenState: ScreenState, cost):
     return heatmap_pair_fg(screenState, BLOCK_BAND_PAIRS, color)
 
 
+BLOCK_BAND_ROWS = 10  # rows of the band: the height, 4 lines in each tx block, the time ago
+BLOCK_BAND_COMPACT_ROWS = 3  # the compact band, on small terminals: the blocks, then one line with
+                             # what the full band writes in the selected block
+BLOCK_BAND_COMPACT_BLOCK_ROWS = 2  # its blocks: a tx block 2 rows × 4 columns with its fullness,
+                                   # a block without transactions 1 row × 2 columns
+
+
+def band_fullness_text(cost) -> str:
+    """The fullness of a block in the compact band, in 4 columns: 0% to 100%"""
+    return f"{min(round(max(cost or 0, 0) / BLOCK_MAX_COST * 100), 100)}%"
+
+
+def band_used_text(cost) -> str:
+    """The fullness of a block as the full band writes it: used: 94.9%"""
+    return f"{truncate((cost or 0) / BLOCK_MAX_COST * 100, 2):.3g}%"
+
+
+def band_block_info(block) -> str:
+    """The line under the compact band for the selected block: what the full band writes in it"""
+    gap = ' ' * 3
+    if block is None:
+        return 'no data...'
+    parts = [f"{block.height:_}"]
+    if block.is_transaction_block:
+        parts += [f"sp: {block.signage_point_index}", f"fee: {human_mojo(block.fees)}",
+                  f"cost: {human_int(block.cost)}", f"used: {band_used_text(block.cost)}"]
+    else:
+        parts.append(f"sp: {block.signage_point_index}")
+    if block.timestamp:
+        parts.append(time_ago(datetime.fromtimestamp(block.timestamp)))
+    return gap.join(parts)
+
+
+def band_compact_item(win, point: UIgraph.Point, dim: UIgraph.Point, P_item, text: str, selected: bool, P_selected):
+    """One item of the compact band, on its bottom rows: the selected one is white (color only, rule 13)"""
+    P = P_selected if selected else P_item
+    p = point + UIgraph.Point(0, BLOCK_BAND_COMPACT_BLOCK_ROWS - dim.y)
+    draw_rect(win, p, dim, P)
+    if text:
+        create_text(win, p + UIgraph.Point(0, dim.y - 1), text, P, True, inv_color=True)
+
+
 def create_block_band(stdscr,
                       keyboardState: KeyboardState,
                       screenState: ScreenState,
@@ -3394,8 +3437,10 @@ def create_block_band(stdscr,
                       current_peak: int,
                       node_synced: bool):
     """Block band navigator mempool.space style...
-    The selection is parent_scope.cursor_x: the keyboard and the go to block prompt move it."""
-    base_point = UIgraph.Point(1,1)
+    The selection is parent_scope.cursor_x: the keyboard and the go to block prompt move it.
+    With size.y below BLOCK_BAND_ROWS it is the compact band (BLOCK_BAND_COMPACT_ROWS)."""
+    compact = size.y < BLOCK_BAND_ROWS
+    base_point = UIgraph.Point(0, 0) if compact else UIgraph.Point(1, 1)
 
     # the band has a fixed name to reference the scope from other threads
 
@@ -3518,7 +3563,6 @@ def create_block_band(stdscr,
     P_block_mini = block_band_pair(screenState, None)
     P_selected = screenState.colorPairs["win_selected"]
     P_not_selected = screenState.colorPairs["tab_soft_bg"]
-    P_white = screenState.colorPairs["down"]  # for the commented separators
     P_separator = screenState.colorPairs["tab_soft_bg"]
     P_btc_text = screenState.colorPairs["btc_text"]
     P_btc_inv = screenState.colorPairs["btc_inv"]
@@ -3559,6 +3603,12 @@ def create_block_band(stdscr,
     rec_dim = UIgraph.Point(rec_dim_x, rec_dim_y)
     rec_mini_dim = UIgraph.Point(6, 3)
     block_spacer = 2
+    separator_len = 5  # the stripe between the mempool and the peak, with its margin
+    if compact:
+        rec_dim = UIgraph.Point(4, 2)
+        rec_mini_dim = UIgraph.Point(2, 1)
+        block_spacer = 1
+        separator_len = 3
 
     # the band is drawn on a pad wider than the band: the last item can go past the edge and
     # it is cut when the pad is copied on stdscr. Copied, not refreshed: a refresh of its own
@@ -3587,7 +3637,7 @@ def create_block_band(stdscr,
         if local_idx_block >= local_idx_mempool:
             block_lenght = rec_dim.x
         elif local_idx_block == local_peak + separator:
-            block_lenght = 5  # to change if the geometry of the spacer change
+            block_lenght = separator_len
         elif local_idx_block < local_peak + separator:
             break
 
@@ -3639,6 +3689,8 @@ def create_block_band(stdscr,
 
 
     current_idx = idx_last_item
+    info = ''  # compact: the line under the band, for the selected item
+    P_info = P_text  # in the color of the selected item, dark text (the pair reversed, like its %)
 
     # block blipping
     while current_idx >= mempool_idx:
@@ -3646,6 +3698,22 @@ def create_block_band(stdscr,
             if base_point.x >= size.x:
                 break
             idx_item_mempool = current_idx - mempool_idx
+            if compact:
+                cost = mempool_blocks[idx_item_mempool].total_cost if mempool_blocks else None
+                band_compact_item(win_band, base_point, rec_dim, mempool_band_pair(screenState, cost),
+                                  band_fullness_text(cost) if mempool_blocks else '',
+                                  current_idx == selected_idx_local, P_selected_block)
+                if current_idx == selected_idx_local:
+                    P_info = mempool_band_pair(screenState, cost)
+                    if mempool_blocks:
+                        n_txs = len(mempool_blocks[idx_item_mempool].transactions)
+                        info = '   '.join([f"mempool_{idx_item_mempool}", f"txs: {human_int(n_txs)}",
+                                           f"cost: {human_int(cost)}", f"used: {band_used_text(cost)}"])
+                    else:
+                        info = 'mempool_empty'
+                base_point += UIgraph.Point(rec_dim.x + block_spacer, 0)
+                current_idx -= 1
+                continue
             if len(mempool_blocks) > 0:
                 mempool_block: WDB.MempoolBlock = mempool_blocks[idx_item_mempool]
                 total_cost = mempool_block.total_cost
@@ -3657,9 +3725,6 @@ def create_block_band(stdscr,
                 draw_rect(win_band, p, rec_dim, P_mempool)
                 p = p + UIgraph.Point(0, 1)
                 create_text(win_band, p, f'txs: {human_int(len(mempool_block.transactions))}', P_mempool, True, inv_color=True)
-
-                #p = p + UIgraph.Point(0, 1)
-                #create_text(win_band, p, f'fee: {human_mojo(block.fees)}', P_azzure, True, inv_color=True)
                 p = p + UIgraph.Point(0, 1)
                 create_text(win_band, p, f'cost: {human_int(total_cost)}', P_mempool, True, inv_color=True)
                 p = p + UIgraph.Point(0, 1)
@@ -3694,28 +3759,18 @@ def create_block_band(stdscr,
         current_idx -= 1
 
     if current_idx == current_peak + separator and base_point.x < size.x:
-        ############### separation line #####################################
-        #    ## dot line
-        #    for i in range(rec_dim.y + 3):
-        #        p = base_point
-        #        create_text(win_band, p + UIgraph.Point(0, i), u'\u254F', P_white, True)
-        #    base_point += UIgraph.Point(1 + 2, 0)
-        #
-        #    ## up arrow
-        #    for i in range(rec_dim.y + 3):
-        #        p = base_point
-        #        create_text(win_band, p + UIgraph.Point(0, i), u'\u2571', P_white, True)
-        #        create_text(win_band, p + UIgraph.Point(1, i), u'\u2572', P_white, True)
-        #    base_point += UIgraph.Point(2 + 2, 0)
-
         ##################### band stripe ##############################
 
         P_option = P_separator
         if current_idx == selected_idx_local:
             P_option = P_selected
 
-        base_point += UIgraph.Point(1, 0)
-        for i in range(rec_dim.y + 3):
+        if current_idx == selected_idx_local:
+            info = f"peak: {current_peak_global:_}"
+            P_info = P_separator
+        stripe_margin = 0 if compact else 1
+        base_point += UIgraph.Point(stripe_margin, 0)
+        for i in range(rec_dim.y if compact else rec_dim.y + 3):
             p = base_point
             if i % 2:
                 create_text(win_band, p + UIgraph.Point(0, i), u'\u25E2', P_option, True)
@@ -3726,19 +3781,7 @@ def create_block_band(stdscr,
                 create_text(win_band, p + UIgraph.Point(1, i), u'\u25E2', P_option, True)
                 create_text(win_band, p + UIgraph.Point(2, i), u'\u25E4', P_option, True)
 
-        base_point += UIgraph.Point(6, 0)
-
-        ##################### band stripe double ##############################
-        #    for i in range(rec_dim.y + 3):
-        #        p = base_point
-        #        if i % 2:
-        #            create_text(win_band, p + UIgraph.Point(0, i), u'\u25E2', P_white, True)
-        #            create_text(win_band, p + UIgraph.Point(1, i), u'\u25E4', P_white, True)
-        #        else:
-        #            create_text(win_band, p + UIgraph.Point(0, i), u'\u25E4', P_white, True)
-        #            create_text(win_band, p + UIgraph.Point(1, i), u'\u25E2', P_white, True)
-        #    base_point += UIgraph.Point(2 + 2, 0)
-
+        base_point += UIgraph.Point(separator_len + block_spacer - stripe_margin, 0)
 
         current_idx -= 1
 
@@ -3756,12 +3799,23 @@ def create_block_band(stdscr,
         if current_idx < len(block_states):
             block: WDB.BlockState = block_states[current_idx]
 
-        ######## DEBUG ONLY
-        #with open('block_loader.txt', 'w') as f:
-        #    for n, i in enumerate(block_states):
-        #        if i is not None:
-        #            i = str(i)[:35]
-        #        f.write(f'{n} - {i} \n')
+        if compact:
+            if block is None:
+                P_item, dim, text = P_text, rec_dim, ''
+            elif block.height == 675317 and selected_idx < 675317:
+                P_item, dim, text = P_btc_inv, rec_dim, ''
+            elif block.is_transaction_block is True:
+                P_item, dim, text = block_band_pair(screenState, block.cost), rec_dim, band_fullness_text(block.cost)
+            else:
+                P_item, dim, text = P_block_mini, rec_mini_dim, ''
+            band_compact_item(win_band, base_point, dim, P_item, text,
+                              current_idx == selected_idx_local, P_selected_block)
+            if current_idx == selected_idx_local:
+                info = band_block_info(block)
+                P_info = P_item
+            base_point += UIgraph.Point(dim.x + block_spacer, 0)
+            current_idx -= 1
+            continue
 
         if block is None:
 
@@ -3841,9 +3895,6 @@ def create_block_band(stdscr,
             fullness = f"{fullness:.3g}%"
             create_text(win_band, p, f'used: {fullness}', P_tx, True, inv_color=True)
 
-            # block debugging
-            #create_text(win_band, p, f'idx: {current_idx}', P_tx, True, inv_color=True)
-
             time_passed = time_ago(datetime.fromtimestamp(block.timestamp))
             p1 = base_point
             P_option = P_tx
@@ -3875,10 +3926,6 @@ def create_block_band(stdscr,
             p = p + UIgraph.Point(0, 1)
             draw_rect(win_band, p, rec_mini_dim, P_block_mini)
             create_text(win_band, p, f'sp{block.signage_point_index}', P_block_mini, True, inv_color=True)
-            # debugging local_idx
-            #p = p + UIgraph.Point(0, 1)
-            #create_text(win_band, p, f'x{current_idx}', P_block_mini, True, inv_color=True)
-
 
             p1 = base_point + UIgraph.Point(0, 3)
             if current_idx == selected_idx_local:
@@ -3895,6 +3942,11 @@ def create_block_band(stdscr,
             base_point += UIgraph.Point(rec_mini_dim.x + 2, 0)
 
         current_idx -= 1
+
+    if compact:  # the line of the selected item, in its color with dark text
+        row = UIgraph.Point(0, BLOCK_BAND_COMPACT_BLOCK_ROWS)
+        create_text(win_band, row, ' ' * size.x, P_info, inv_color=True)
+        create_text(win_band, row + UIgraph.Point(1, 0), info[:max(size.x - 2, 0)], P_info, True, inv_color=True)
 
     win_band.overwrite(stdscr, 0, 0, position.y, position.x, position.y + size.y - 1, position.x + size.x - 1)
 

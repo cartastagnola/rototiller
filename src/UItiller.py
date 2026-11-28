@@ -1,5 +1,6 @@
 import os
 import re
+import textwrap
 import sys
 import termios
 import traceback
@@ -92,9 +93,16 @@ def footer_line(screen_text: str, width: int) -> str:
     return line
 
 
-def help_banner(stdscr, screenState: ScreenState):
-    """The banner of ?: the keys of the screen (its footer), the keys of every screen and, with a
-    filter prompt, how to write a filter. Any key closes it"""
+HELP_MARGIN = UIgraph.Point(6, 2)  # the keys banner: empty columns on each side, empty rows above and under
+HELP_PAGE = 10  # rows of a page up/down in the keys banner
+HELP_SCREEN_SECTION = 'current screen'  # the first section of the keys banner: the notes and keys of the screen
+HELP_NOTE_WIDTH = 72  # the notes of a screen in the keys banner wrap at this width, or the screen's
+
+
+def help_banner(stdscr, screenState: ScreenState) -> bool:
+    """The banner of ?: what the screen says about itself (screenState.help_notes), the keys of the
+    screen (its footer), the keys of every screen and, with a filter prompt, how to write a filter.
+    Taller than the screen it scrolls (screenState.help_scroll, ↑↓): True then. Any other key closes it"""
     pairs = []
     filter_help = ELEMENTS.FILTER_HELP.strip(' |')
     has_filter = False
@@ -105,39 +113,97 @@ def help_banner(stdscr, screenState: ScreenState):
         action, _, key = item.partition('=')
         pairs.append((key or action, action if key else ''))
         has_filter = has_filter or action == 'filter'
-    sections = [("this screen", pairs)]
+    sections = [(HELP_SCREEN_SECTION, pairs)]
     if has_filter:
         sections.append(("filter", HELP_FILTER))
     sections.append(("every screen", HELP_GENERAL))
 
+    height, width = stdscr.getmaxyx()
+    mx, my = HELP_MARGIN.x, HELP_MARGIN.y
+    # a note longer than the banner can be goes on more lines, the next ones indented
+    note_w = max(min(HELP_NOTE_WIDTH, width - 2 - 2 * mx - 2), 20)
+    notes = [line for note in screenState.help_notes_shown
+             for line in textwrap.wrap(note, note_w, subsequent_indent='  ')]
+
+    banner = screenState.colorPairs["copy_banner"]
+    C = screenState.colors
+    def pair(fg, bg):
+        return UIgraph.addCustomColorTuple((C[fg], C[bg]), screenState.cursesColors)
+
     def column(parts):
-        """The lines of some sections: (text, bold)"""
+        """The lines of some sections, each a list of (text, pair, bold) and the pair that fills the
+        rest of the line (None: the banner). A section: its title white on green, then, indented, the notes
+        of the screen in a box (only in its own section), then the keys, white in a column on the color
+        of the box, with what they do green"""
         key_w = max([len(k) for _, items in parts for k, _ in items] + [0]) + 3
+        note_w = max([len(n) for n in notes] + [0]) + 2
+        P_note = pair('white', 'tab_even_softer')
+        P_frame = pair('tab_even_softer', 'tab_softer')
+        P_action = pair('chia_green', 'tab_softer')
         out = []
         for title, items in parts:
-            if items:
-                out.append((title, True))
-                out += [(f"  {k:<{key_w}}{a}", False) for k, a in items]
-                out.append(('', False))
+            section_notes = notes if title == HELP_SCREEN_SECTION else []
+            if not (section_notes or items):
+                continue
+            out.append(([(f" {title} ", screenState.colorPairs["xch"], True)], None))  # white on green
+            if section_notes:  # the box: half blocks above and under, so it has a margin of half a row
+                out.append(([("  ", banner, False), ('▄' * note_w, P_frame, False)], None))
+                out += [([("  ", banner, False), (f" {n:<{note_w - 2}} ", P_note, False)], None) for n in section_notes]
+                out.append(([("  ", banner, False), ('▀' * note_w, P_frame, False)], None))
+            # the keys: a column on the color of the box
+            out += [([("  ", banner, False), (f" {k:<{key_w - 2}} ", P_note, True), (f"  {a}", P_action, False)], None)
+                    for k, a in items]
+            out.append(([], None))
         return out[:-1] if out else out
 
-    height, width = stdscr.getmaxyx()
+    rows_free = height - 2 - 2 * my - 2  # the banner: the margins, the title and the empty row under it
     columns = [column(sections)]
-    if len(columns[0]) + 2 > height - 4:  # too tall: the general keys in a second column
-        columns = [column(sections[:-1]), column(sections[-1:])]
-    widths = [max([len(text) for text, _ in c] + [0]) for c in columns]
-    w = min(sum(widths) + 4 * (len(columns) - 1) + 8, width - 2)
-    h = min(max(len(c) for c in columns) + 3, height - 2)
-    win = stdscr.subwin(h, w, (height - h) // 2, (width - w) // 2)
-    P = screenState.colorPairs["copy_banner"]
-    for y in range(h - 1):
-        ELEMENTS.create_text(win, UIgraph.Point(0, y), ' ' * w, P)
-    ELEMENTS.create_text(win, UIgraph.Point(4, 0), 'keys', P, True)
-    x = 4
+    def widths_of(cols):
+        return [max([sum(len(t) for t, _, _ in segs) for segs, _ in c] + [0]) for c in cols]
+
+    if len(columns[0]) > rows_free:  # too tall: the general keys in a second column, if it fits the width
+        two = [column(sections[:-1]), column(sections[-1:])]
+        if sum(widths_of(two)) + 4 + 2 * mx <= width - 2:
+            columns = two
+    widths = widths_of(columns)
+    rows = max(len(c) for c in columns)
+    w = min(sum(widths) + 4 * (len(columns) - 1) + 2 * mx, width - 2)
+    h = min(rows + 2 + 2 * my, height - 2)
+    visible = max(h - 2 - 2 * my, 1)
+
+    # still too tall: it scrolls, ▲ ▼ say how many rows are out of view
+    screenState.help_scroll = max(0, min(screenState.help_scroll, rows - visible))
+    first = screenState.help_scroll
+    top, left = (height - h) // 2, (width - w) // 2
+    if screenState.help_open and screenState.help_drawn_scroll != first:
+        stdscr.redrawln(top, h)  # its rows move: without it ncurses scrolls the terminal (rule 13)
+    screenState.help_drawn_scroll = first
+
+    win = stdscr.subwin(h, w, top, left)
+    for y in range(h):
+        try:
+            ELEMENTS.create_text(win, UIgraph.Point(0, y), ' ' * w, banner)
+        except curses.error:  # the last cell of a window: drawn, but the cursor cannot move past it
+            pass
+    ELEMENTS.create_text(win, UIgraph.Point(mx, my), 'keys', banner, True)
+    x = mx
     for c, cw in zip(columns, widths):
-        for y, (text, bold) in enumerate(c[:h - 3]):
-            ELEMENTS.create_text(win, UIgraph.Point(x, y + 2), text[:max(w - x - 2, 0)], P, bold)
+        for y, (segs, P_fill) in enumerate(c[first:first + visible]):
+            room = max(w - x - 2, 0)
+            cx = x
+            for text, P_seg, bold in segs:
+                text = text[:max(room - (cx - x), 0)]
+                if text:
+                    ELEMENTS.create_text(win, UIgraph.Point(cx, my + 2 + y), text, P_seg, bold)
+                cx += len(text)
+            if P_fill is not None and cx < x + min(cw, room):
+                ELEMENTS.create_text(win, UIgraph.Point(cx, my + 2 + y), ' ' * (x + min(cw, room) - cx), P_fill)
         x += cw + 4
+    if first > 0:
+        ELEMENTS.create_text(win, UIgraph.Point(mx, my + 1), f"▲ {first} more", banner)
+    if rows - first - visible > 0 and my + 2 + visible < h:
+        ELEMENTS.create_text(win, UIgraph.Point(mx, my + 2 + visible), f"▼ {rows - first - visible} more", banner)
+    return rows > visible
 
 
 QUIT_EVERYTHING = 'turn everything off'  # the third button of the quit banner, when a roto started the service
@@ -415,13 +481,20 @@ def interFace(stdscr):
             keyboardState = KeyboardState()
             KEYBOARD.processing(stdscr, screenState, keyboardState, activeScope)
 
-            # the keys banner: ? opens it, any key closes it (the key does nothing else)
+            # the keys banner: ? opens it, ↑↓ and page up/down scroll it when it does not fit, any
+            # other key closes it (the key does nothing else)
             if screenState.help_open:
-                if keyboardState.keys or keyboardState.enter or keyboardState.esc:
+                if keyboardState.moveUp or keyboardState.moveDown:
+                    screenState.help_scroll += 1 if keyboardState.moveDown else -1
+                elif keyboardState.pageUp or keyboardState.pageDown:
+                    screenState.help_scroll += HELP_PAGE if keyboardState.pageDown else -HELP_PAGE
+                elif ([k for k in keyboardState.keys if k != chr(curses.KEY_RESIZE)]  # a resize does not close it
+                      or keyboardState.enter or keyboardState.esc):
                     screenState.help_open = False
                 keyboardState = KeyboardState()
             elif keyboardState.help:
                 screenState.help_open = True
+                screenState.help_scroll = 0
                 keyboardState = KeyboardState()
 
             # the quit banner: ctrl-q (anywhere) or q (outside a text field) opens it; y or its
@@ -550,6 +623,8 @@ def interFace(stdscr):
                 # helper footer: one line (footer_line), the keys of the last frame's screen
                 if not screenState.help_open:  # open, the footer is its own: keep the screen's keys
                     screenState.footer_keys = footer_items(screenState.footer_text)
+                    screenState.help_notes_shown = screenState.help_notes
+                screenState.help_notes = []
                 footerText = footer_line(screenState.footer_text, width)
                 screenState.footer_text = ""
                 nLines = 1
@@ -642,8 +717,8 @@ def interFace(stdscr):
                 # the colors of a banner (ui-rules, 5 and 15): quitting loses nothing, so not red;
                 # the two warnings, dark text: quit orange, cancel yellow, neither looks the right choice
                 if screenState.help_open and quit_from is None:
-                    help_banner(stdscr, screenState)
-                    screenState.footer_text = "| close=any key "
+                    scrolls = help_banner(stdscr, screenState)
+                    screenState.footer_text = ("| scroll=↑↓ pgup pgdn " if scrolls else "") + "| close=any key "
                 if quit_from is not None:
                     service_here = ELEMENTS.confirm_banner_scope(
                         screenState, quit_from, QUIT_BANNER).data.get('service_here', False)
