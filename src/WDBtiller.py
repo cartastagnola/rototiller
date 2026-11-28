@@ -1343,8 +1343,37 @@ def add_spend_bundles_to_watch_later(conn, spend_bundle_hash) -> bool:
     return True
 
 
-def remove_spend_bundle_from_group(spend_bundle_hash):
-    pass
+def remove_spend_bundle_from_group(conn, spend_bundle_hash, group_name: str = "watch later") -> bool:
+    """Take a bundle out of a group; in no group any more, it is not kept (it can be trimmed and
+    deleted by age again). False if the bundle is not in that group. Commits"""
+    row = conn.execute(
+        "SELECT g.id, b.id FROM spend_bundle_groups g JOIN spend_bundles b ON b.id = g.spend_bundle_id "
+        "JOIN spend_bundle_group_names n ON n.id = g.group_id WHERE b.spend_bundle_hash = ? AND n.name = ?;",
+        (_bundle_hash_bytes(spend_bundle_hash), group_name)).fetchone()
+    if row is None:
+        return False
+    conn.execute("DELETE FROM spend_bundle_groups WHERE id = ?;", (row[0],))
+    if conn.execute("SELECT 1 FROM spend_bundle_groups WHERE spend_bundle_id = ?;", (row[1],)).fetchone() is None:
+        conn.execute("UPDATE spend_bundles SET keep = 0 WHERE id = ?;", (row[1],))
+    conn.commit()
+    return True
+
+
+def spend_bundle_summaries(conn) -> list:
+    """Every saved bundle, newest first, for the spend bundles view: a dict with id, hash (hex),
+    first_seen, status, block_height, fee, cost, trimmed, keep and the layered puzzle
+    fingerprints of its spends, in order (EXPLORING: spend bundles)"""
+    fingerprints = {}
+    for bundle_id, fingerprint in conn.execute(
+            "SELECT spend_bundle_id, fingerprint FROM coin_spends ORDER BY spend_bundle_id, spend_index;"):
+        fingerprints.setdefault(bundle_id, []).append(fingerprint)
+    out = []
+    for row in conn.execute("SELECT id, spend_bundle_hash, first_seen, status, block_height, fee, cost, trimmed, keep "
+                            "FROM spend_bundles ORDER BY first_seen DESC;"):
+        out.append({'id': row[0], 'hash': bytes(row[1]).hex(), 'first_seen': row[2], 'status': row[3],
+                    'block_height': row[4], 'fee': row[5], 'cost': row[6], 'trimmed': row[7], 'keep': row[8],
+                    'fingerprints': fingerprints.get(row[0], [])})
+    return out
 
 
 BUNDLE_COLUMNS = ("id, spend_bundle_hash, first_seen, last_seen, status, block_height, fee, cost, "
@@ -5267,3 +5296,226 @@ if __name__ == "__main__":
 
 
 
+
+
+######################## storage ##########################
+# EXPLORING: storage (internal/storage.md)
+# The space of the DBs and folders (the storage menu), the spend bundle deletes, the compacting
+# (VACUUM) and the daily maintenance of the service. A watched bundle (keep = 1) is never deleted.
+
+# the deletes of the spend bundles screen: (label, what it deletes)
+SB_NEVER_CONFIRMED = ('conflict', 'replaced', 'expired')
+SB_DELETES = {
+    'never_confirmed_old': f"never reached the chain, older than {CONF.SB_KEEP_DAYS} days",
+    'old': f"all older than {CONF.SB_KEEP_DAYS} days",
+    'all': "everything",
+}
+SB_DELETE_CHUNK = 2_000  # bundles per transaction: the mempool recorder writes between two
+
+
+def _sb_delete_where(kind: str, keep_days: float = None):
+    """The WHERE of the bundles a delete takes (never the watched ones), and its parameters"""
+    keep_days = CONF.SB_KEEP_DAYS if keep_days is None else keep_days
+    before = time.time() - keep_days * 86400
+    if kind == 'never_confirmed_old':
+        marks = ', '.join('?' * len(SB_NEVER_CONFIRMED))
+        return f"keep = 0 AND first_seen < ? AND status IN ({marks})", (before, *SB_NEVER_CONFIRMED)
+    if kind == 'old':
+        return "keep = 0 AND first_seen < ?", (before,)
+    if kind == 'all':
+        return "keep = 0", ()
+    raise ValueError(f"unknown spend bundle delete {kind!r}")
+
+
+def sb_storage_stats(conn, keep_days: float = None) -> dict:
+    """What the spend bundles screen shows: bundles by status, full and trimmed, the watched
+    ones, and for each delete how many bundles and spends it takes"""
+    out = {'by_status': {}, 'full': 0, 'trimmed': 0, 'watched': 0, 'deletes': {}}
+    for status, trimmed, keep, count in conn.execute(
+            "SELECT status, trimmed, keep, COUNT(*) FROM spend_bundles GROUP BY 1, 2, 3;"):
+        out['by_status'][status] = out['by_status'].get(status, 0) + count
+        out['trimmed' if trimmed else 'full'] += count
+        out['watched'] += count if keep else 0
+    for kind in SB_DELETES:
+        where, params = _sb_delete_where(kind, keep_days)
+        bundles, spends = conn.execute(
+            f"SELECT COUNT(*), (SELECT COUNT(*) FROM coin_spends WHERE spend_bundle_id IN "
+            f"(SELECT id FROM spend_bundles WHERE {where})) FROM spend_bundles WHERE {where};",
+            params + params).fetchone()
+        out['deletes'][kind] = {'bundles': bundles, 'spends': spends}
+    return out
+
+
+def delete_spend_bundles(conn, kind: str, keep_days: float = None) -> int:
+    """Delete the bundles of a delete (SB_DELETES), with their spends and created coins, never a
+    watched one; a chunk per transaction. Returns how many bundles. Does not compact"""
+    where, params = _sb_delete_where(kind, keep_days)
+    deleted = 0
+    while True:
+        ids = [r[0] for r in conn.execute(f"SELECT id FROM spend_bundles WHERE {where} LIMIT ?;",
+                                          params + (SB_DELETE_CHUNK,))]
+        if not ids:
+            return deleted
+        marks = ', '.join('?' * len(ids))
+        with conn:
+            for table in ('coin_spends', 'created_coins', 'spend_bundle_groups'):
+                conn.execute(f"DELETE FROM {table} WHERE spend_bundle_id IN ({marks});", ids)
+            conn.execute(f"UPDATE spend_bundles SET replaced_by = NULL WHERE replaced_by IN ({marks});", ids)
+            conn.execute(f"DELETE FROM spend_bundles WHERE id IN ({marks});", ids)
+        deleted += len(ids)
+
+
+def db_space(path, deep: bool = True) -> dict:
+    """The size of a DB file (with its WAL) and its waste: free pages, and with deep the empty
+    space inside the pages too (dbstat: it reads every page, ~2 s for 1 GB)"""
+    path = Path(path)
+    wal = Path(f"{path}-wal")
+    out = {'file_size': path.stat().st_size, 'wal_size': wal.stat().st_size if wal.exists() else 0}
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
+    try:
+        page_size = conn.execute("PRAGMA page_size;").fetchone()[0]
+        size = page_size * conn.execute("PRAGMA page_count;").fetchone()[0]
+        waste = page_size * conn.execute("PRAGMA freelist_count;").fetchone()[0]
+        if deep:
+            waste += conn.execute("SELECT SUM(unused) FROM dbstat WHERE aggregate = 1;").fetchone()[0] or 0
+    finally:
+        conn.close()
+    out['waste'] = waste
+    out['waste_share'] = waste / size if size else 0
+    return out
+
+
+def needs_compacting(space: dict) -> bool:
+    return space['waste'] > CONF.COMPACT_MIN_BYTES and space['waste_share'] > CONF.COMPACT_SHARE
+
+
+def compact_db(path) -> tuple:
+    """VACUUM a DB (it rewrites the file without the holes), then empty the WAL. It holds the
+    write lock for the time it takes: a writer waits (SQL_TIMEOUT). Returns (size before, after)"""
+    path = Path(path)
+    before = path.stat().st_size
+    conn = sqlite3.connect(path, timeout=CONF.SQL_TIMEOUT)
+    try:
+        conn.execute("VACUUM;")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+    finally:
+        conn.close()
+    after = path.stat().st_size
+    record_maintenance(path, compacted_at=time.time(), before=before, after=after)
+    return before, after
+
+
+def load_maintenance() -> dict:
+    """CONF.MAINTENANCE_FILE: {'last_run': time, 'last_result': text, 'dbs': {path: {...}}}"""
+    try:
+        with open(CONF.MAINTENANCE_FILE) as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_MAINTENANCE_LOCK = threading.Lock()
+
+
+def record_maintenance(db_path=None, **values):
+    """Write in CONF.MAINTENANCE_FILE: the values of one DB, or of the whole run without db_path"""
+    with _MAINTENANCE_LOCK:
+        data = load_maintenance()
+        if db_path is None:
+            data.update(values)
+        else:
+            data.setdefault('dbs', {}).setdefault(str(db_path), {}).update(values)
+        UTILS.write_json_atomic(CONF.MAINTENANCE_FILE, data)
+
+
+def maintained_dbs(folder=None) -> list:
+    """The DBs the daily maintenance may compact: every DB of the folder but the cache DB (4.4 GB:
+    about a minute and as much free disk again), which is compacted by hand only"""
+    folder = Path(folder or CONF.DB_FOLDER)
+    cache = Path(CONF.DB_CACHED_BLOCKCHAIN).name
+    return sorted(p for p in folder.glob('*.db') if p.name != cache)
+
+
+def daily_maintenance(folder=None, report=print) -> list:
+    """The daily maintenance of the service: the spend bundle delete by age when the user turned
+    it on (CONF.SB_DELETE_OLD, off by default), then the compacting of each DB that wastes more
+    than COMPACT_SHARE and COMPACT_MIN_BYTES. Returns the lines it reported"""
+    lines = []
+
+    def say(text):
+        lines.append(text)
+        report(text)
+
+    if CONF.load_setting(CONF.SB_DELETE_OLD, False):
+        conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+        try:
+            n = delete_spend_bundles(conn, 'never_confirmed_old')
+            say(f"spend bundles: {n:,} never confirmed, older than {CONF.SB_KEEP_DAYS} days, deleted")
+        except sqlite3.Error as e:
+            say(f"spend bundles not deleted: {e}")
+        finally:
+            conn.close()
+    for path in maintained_dbs(folder):
+        try:
+            space = db_space(path)
+            if not needs_compacting(space):
+                continue
+            before, after = compact_db(path)
+            say(f"{path.name}: compacted, {UTILS.human_bytes(before)} -> {UTILS.human_bytes(after)}")
+        except (OSError, sqlite3.Error) as e:
+            say(f"{path.name}: not compacted: {e}")
+    record_maintenance(last_run=time.time(), last_result='; '.join(lines) or 'nothing to do')
+    return lines
+
+
+def folder_size(path) -> int:
+    """The bytes of every file under a folder (or of one file); 0 when it is missing"""
+    path = Path(path)
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for root, _, files in os.walk(path):
+        for name in files:
+            try:
+                total += os.lstat(os.path.join(root, name)).st_size
+            except OSError:
+                pass
+    return total
+
+
+# the folders of the disk use screen besides the DBs: (group, name, path)
+STORAGE_FOLDERS = (
+    ('db', 'chia log archive', CONF.DB_FOLDER / 'chia_log'),
+    ('db', 'Splash data', CONF.DB_FOLDER / 'splash'),
+    ('logs', 'logs', Path('logs')),
+    ('catalog', 'git clones', Path('resources/puzzles/repo_sources')),
+    ('catalog', 'built puzzles', Path('resources/puzzles/build')),
+    ('catalog', 'catalog files', Path('resources/puzzles/catalog')),
+    ('catalog', 'chain scan', Path('resources/puzzles/chain_scan')),
+    ('catalog', 'harvested puzzles', Path(CONF.PUZZLE_HARVESTING_DIR)),
+)
+
+
+def storage_rows(folder=None) -> list:
+    """The rows of the disk use screen: a dict per DB (with its waste and last compacting) and per
+    folder of STORAGE_FOLDERS, biggest first in each group"""
+    folder = Path(folder or CONF.DB_FOLDER)
+    compacted = load_maintenance().get('dbs', {})
+    rows = []
+    for path in sorted(folder.glob('*.db')):
+        row = {'group': 'db', 'name': path.name, 'path': str(path), 'is_db': True}
+        try:
+            space = db_space(path)
+            row.update(size=space['file_size'] + space['wal_size'], waste=space['waste'],
+                       waste_share=space['waste_share'])
+        except (OSError, sqlite3.Error) as e:
+            row.update(size=folder_size(path), error=str(e))
+        row['compacted_at'] = compacted.get(str(path), {}).get('compacted_at')
+        rows.append(row)
+    for group, name, path in STORAGE_FOLDERS:
+        rows.append({'group': group, 'name': name, 'path': str(path), 'is_db': False,
+                     'size': folder_size(path)})
+    order = {'db': 0, 'logs': 1, 'catalog': 2}
+    rows.sort(key=lambda r: (order[r['group']], -r['size']))
+    return rows
