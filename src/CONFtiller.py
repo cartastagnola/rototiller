@@ -96,6 +96,12 @@ SERVICES_STATUS = DB_FOLDER / 'services_status.json'  # the status of the servic
 EVENTS_HOST, EVENTS_PORT = '127.0.0.1', 58444  # the event socket: JSON lines, local only
 SPLASH_HOOK_HOST, SPLASH_HOOK_PORT = '127.0.0.1', 58445  # the offer hook: fixed, so a Splash started outside roto can post to it
 EVENTS_KEEP_DAYS = 30  # older events are deleted by the service
+# EXPLORING: storage (internal/storage.md)
+MAINTENANCE_FILE = DB_FOLDER / 'maintenance.json'  # the last daily maintenance and the last compacting of each DB
+SB_KEEP_DAYS = 30  # the spend bundle deletes by age: older than this
+SB_DELETE_OLD = 'spend_bundles_delete_old'  # setting: the service deletes the never-confirmed bundles by age (off by default)
+COMPACT_SHARE, COMPACT_MIN_BYTES = 0.25, 50_000_000  # the service compacts a DB wasting more than both
+MAINTENANCE_EVERY = 86400  # s between two daily maintenances of the service
 EVENT_HEIGHTS = 1_000  # events only for the heights this near the tip (~5 h): not for a long catch-up after a stop
 SERVICE_FALLBACK_DELAY = 60  # s: the service's scanners wake on each new block, or after this
 

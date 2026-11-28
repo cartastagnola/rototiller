@@ -38,7 +38,7 @@ To use a new RPC method, add it to the right dict first.
 | `db/address_watchlist.csv` | Saved addresses: address, name, notes |
 | `db/settings.json` | The choices made in the screens (see Configuration constants) |
 | `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
-| `db/DBiller_spend_bundles.db` | Spend bundles grouped into lists such as "watch later" |
+| `db/DBiller_spend_bundles.db` | Every bundle the mempool recorder sees, and the lists such as "watch later" (see below) |
 | `db/DBiller_puzzles.db` | The puzzles seen on chain: one row per layered puzzle fingerprint, its spends and an example (`CONF.DB_PUZZLES`, `SCANtiller`) |
 | `db/DBiller_trees.db` | The tree scan: one row per tree, the unknown puzzle mods and the code index (`SCAN.DB_TREES`) |
 | `db/DBiller_compare_puzzles.db`, `db/DBiller_compare_trees.db` | Debug: the two scans over the same heights, for the compare trees view |
@@ -48,7 +48,8 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_tails.db` | The TAILs that ran on chain and the spends that ran them (`CONF.DB_TAILS`, `SCANtiller`; being explored) |
 | `db/DBiller_events.db` | The events of the live scanners: trades, TAIL runs, new CATs, reverted ones, kept 30 days (`CONF.DB_EVENTS`; the service, being explored) |
 | `db/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
-| `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`) |
+| `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`), and `started_by_roto` |
+| `db/maintenance.json` | The last daily maintenance of the service (time, result) and the last compacting of each DB (`CONF.MAINTENANCE_FILE`; being explored) |
 | `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
 
 All local SQLite connections from `WDB.get_connection()` use WAL mode, so the UI can
@@ -112,6 +113,24 @@ and the fingerprints stay; the node DB has the rest (`SCAN.saved_spend_bundle` r
 coin spent with another solution makes it `conflict`, kept whole. Bundles in a group (`keep`)
 are never trimmed.
 
+Nothing is deleted by itself unless the user turns on the delete by age (`spend_bundles_delete_old`,
+storage → spend bundles): the service then deletes once a day the bundles that never reached the
+chain, older than 30 days (`CONF.SB_KEEP_DAYS`, by `first_seen`). The screen also deletes them by
+hand, or all the bundles older than 30 days, or everything (`WDB.delete_spend_bundles`, 2,000 per
+transaction, with their spends and created coins). A bundle in a group (`keep`) is never deleted;
+taking it out of its last group (`WDB.remove_spend_bundle_from_group`) clears `keep`.
+
+## Maintenance (being explored)
+
+Once a day (`CONF.MAINTENANCE_EVERY`), in a thread of the service: the events older than 30 days
+are deleted, the spend bundles by age when the user turned it on, then every DB of `db/` that
+wastes more than 25% and more than 50 MB (`COMPACT_SHARE`, `COMPACT_MIN_BYTES`) is compacted with
+a VACUUM (`WDB.compact_db`). The waste is the free pages plus the empty space inside the pages
+(`WDB.db_space`, from `dbstat`): a trimmed spend bundle row is rewritten smaller in place and
+leaves a hole. The cache DB is never compacted by the service (a VACUUM of 4 GB takes about a
+minute and as much free disk again): `c` in storage → disk use does it by hand. A VACUUM holds the
+write lock while it runs; a writer waits up to `SQL_TIMEOUT`.
+
 ## Configuration constants
 
 Set in `src/CONFtiller.py`. There is no config file of rototiller's own; the choices made in
@@ -120,6 +139,8 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | Setting | Meaning |
 | --- | --- |
 | `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
+| `splash_autostart` | The service starts Splash (set when it is installed from the Splash menu) |
+| `spend_bundles_delete_old` | The service deletes every day the never-confirmed spend bundles older than 30 days, default off |
 
 | Constant | Default | Meaning |
 | --- | --- | --- |

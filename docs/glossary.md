@@ -98,6 +98,10 @@ Being explored (the TAIL scan): these words can still change.
 - **template**: all the solution fingerprints of a puzzle merged: modes, each with a core and
   optional kinds.
 - **stamp**: the conditions a family layer adds to every spend.
+- **pattern** (of a spend bundle): the names of the puzzles it spends (their catalog labels),
+  sorted, a name spent more than once with `+` (one or more: fee and change coins vary), e.g.
+  `CAT standard transaction + standard transaction+` (`SCAN.bundle_pattern`). It groups the bundles
+  that spend the same puzzles; it is not the name of what they do. Being explored.
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the
   screens label it; not "tx id", "transaction id" or "bundle id".
 
@@ -117,6 +121,19 @@ Being explored: these words can still change.
   depth); one row of `DBiller_events.db`, with an
   id that only grows.
 - **event socket**: the local TCP port where the service pushes the events as JSON lines.
+
+## Storage
+
+Being explored: these words can still change.
+
+- **storage**: the menu of the space roto uses (the cache DB, the disk use, the spend bundles).
+- **waste** (of a DB): the space of the file that holds no data, free pages and empty space
+  inside the pages; it goes only with a compacting.
+- **compact**: rewrite a DB without its waste (SQLite's VACUUM). Not "vacuum" or "shrink" in
+  the screens.
+- **watched bundle**: a spend bundle in a group, such as watch later (`keep`): never trimmed,
+  never deleted until the user takes it out.
+- **never confirmed**: a spend bundle that did not reach the chain: replaced, expired or conflict.
 
 ## Offers and Splash
 

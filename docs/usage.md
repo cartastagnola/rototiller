@@ -11,7 +11,8 @@ intro
 └── main menu
     ├── full node
     │   ├── blocks                          block explorer: node status, block band, block detail
-    │   ├── mempool                         the spend bundles waiting in the mempool
+    │   ├── mempool                         the spend bundles waiting in the mempool, with their pattern
+    │   ├── spend bundles                   every saved bundle: by pattern, all of them, watch later (being explored)
     │   ├── search puzzles and addresses    search by address, puzzle hash or coin id
     │   │   ├── address viewer              coins of one address/puzzle hash
     │   │   │   └── coin record             one coin, its puzzle and its type
@@ -22,7 +23,10 @@ intro
     │   ├── blocks and vdf chains           the blocks with their VDF chains
     │   ├── log heat map                    the chia log as a time heat map
     │   └── live log                        the chia log as it is written, like tail -F
-    ├── cacheDB                             addresses saved in the cache DB, their size
+    ├── storage                             the space roto uses, and its maintenance (being explored)
+    │   ├── cache DB                        addresses saved in the cache DB, their size
+    │   ├── disk use                        every DB and folder: size, waste, last compacting; c compacts a DB
+    │   └── spend bundles                   what the spend bundle DB holds, the deletes, the delete by age
     ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
     └── puzzles
         ├── chain scanners                  the scans of the chain: full, live, mempool, prices, TAILs
@@ -34,6 +38,13 @@ intro
         ├── lists                           families, puzzle types, custodies, issuances, projects
         └── known CATs                      the CATs with a name, their prices
 ```
+
+**storage → spend bundles** shows the bundles by status, full and trimmed, and the watched ones.
+Three buttons delete, each after a banner with the counts: the bundles that never reached the
+chain (replaced, expired, conflict) older than 30 days, all the bundles older than 30 days, or
+everything; then the file is compacted. A watched bundle (in watch later) is never deleted: `w`
+in the bundle view takes it out of watch later. The switch above the buttons (off by default)
+lets the service delete every day the never-confirmed bundles older than 30 days.
 
 The main menu also has three test screens: menu test and candle test, to be removed, and
 **colors**, every color in use with its role, the elements drawn with them and the data colors
@@ -120,8 +131,13 @@ The top bar shows the peak height, chain time and local time. Below it:
 - **Block detail**: the selected block. `Enter` on the band moves focus into it and
   `Esc` returns to the band.
 
-The mempool is in the full node menu. The other spend bundle screens (watch later, the
-archive) are only reachable in debugging mode.
+The mempool is in the full node menu, and so is **spend bundles**: every bundle the mempool
+recorder saved, in three tabs (←→). **PATTERNS** groups them by pattern (the puzzles they spend,
+see the glossary), with the count, the share, how many never reached the chain, the median fee
+and when they were first and last seen; `Enter` on a pattern shows its bundles in **BUNDLES**
+(`x` shows them all again). **BUNDLES** lists the newest 5,000 that match, `Enter` opens one
+(a trimmed bundle is rebuilt from the node). **WATCH LATER** has the watched ones: `w` in a bundle
+view adds it, or takes it out. A `filter:` prompt (`/`) filters the table of the tab.
 
 ## Search puzzles and addresses
 
