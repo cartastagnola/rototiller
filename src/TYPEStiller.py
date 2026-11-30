@@ -827,6 +827,19 @@ class ScopeActions():
         return scope
 
     @staticmethod
+    def select_scope_next_sibling(scope: Scope, screenState: ScreenState, *args):
+        """Enter on the block band: the element after it is selected (the tabs under the band),
+        the parent stays active, so ←→ switch the tabs and enter goes into the table"""
+        parent = scope.parent_scope
+        items = list(parent.sub_scopes.values())
+        if scope not in items or items.index(scope) + 1 >= len(items):
+            return parent
+        parent.cursor = items.index(scope) + 1
+        parent.sub_scope_selected = items[parent.cursor]
+        screenState.activeScope = parent
+        return parent
+
+    @staticmethod
     def activate_scope_next_sibling(scope: Scope, screenState: ScreenState, *args):
         ### used in the block band
         parent = scope.parent_scope

@@ -1479,7 +1479,8 @@ def block_coins(db_path, height) -> tuple:
 
 def saved_bundles_spending_coins(db_path, coin_ids: list) -> list:
     """Bundles saved in the spend bundle DB that spend at least one of these coins (hex ids):
-    a list of (bundle hash, {coin id: solution}), all in hex, with all the coins of the bundle.
+    a list of (bundle hash, {coin id: solution}, fee, cost), hashes and solutions in hex, with all
+    the coins of the bundle; fee and cost as saved (None when not known).
     A trimmed bundle has no solutions (None): it was checked against its block when trimmed"""
     conn = sqlite3.connect(db_path, timeout=SQL_TIMEOUT)
     try:
@@ -1492,14 +1493,15 @@ def saved_bundles_spending_coins(db_path, coin_ids: list) -> list:
 
         bundles = []
         for bundle_id in bundle_ids:
-            bundle_hash = conn.execute("SELECT spend_bundle_hash FROM spend_bundles WHERE id = ?;",
+            bundle_hash = conn.execute("SELECT spend_bundle_hash, fee, cost FROM spend_bundles WHERE id = ?;",
                                        (bundle_id,)).fetchone()
             coins = conn.execute("SELECT coin_id, solution FROM coin_spends WHERE spend_bundle_id = ?;",
                                  (bundle_id,)).fetchall()
             if bundle_hash is not None:
                 bundles.append((bytes(bundle_hash[0]).hex(),
                                 {bytes(coin_id).hex(): bytes(solution).hex() if solution is not None else None
-                                 for coin_id, solution in coins}))
+                                 for coin_id, solution in coins},
+                                bundle_hash[1], bundle_hash[2]))
         return bundles
     finally:
         conn.close()

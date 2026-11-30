@@ -2778,13 +2778,13 @@ def create_block_band(stdscr,
         scope.parent_scope = parent_scope
         scope.main_scope = parent_scope
         #scope.exec = ScopeActions.activate_scope
-        scope.exec = ScopeActions.activate_scope_next_sibling
+        scope.exec = ScopeActions.select_scope_next_sibling
         parent_scope.cursor_x = current_peak + separator  # separator default selection
         parent_scope.sub_scopes[name] = scope
         scope.visible = True
 
         ## TODO; activate next scope
-        scope.exec_own = ScopeActions.activate_scope_next_sibling
+        scope.exec_own = ScopeActions.select_scope_next_sibling
 
         scope.data["idx_last_item"] = current_peak + separator + min(mempool_blocks_count, 2)  # show max 2 mempool block by default
         scope.data["last_peak"] = current_peak
