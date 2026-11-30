@@ -371,7 +371,8 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
   `WDB.DataChunkLoader`, with its `parser`.
 - `TableLook`: `legend`, `widths` (fixed or None per column), `formatters`, `background_like`,
   `P_frame` and `P_row_select` (rule 11), `cycle` (rule 4), `row_height` (the lines of a row, its
-  text on the middle one).
+  text on the middle one), `cell_attrs` (a curses attribute per cell: the underline of a
+  link, rule 17).
 - The table is as wide as its window from `pos.x`: to put two side by side, give each a window
   (`win.derwin`). The columns that do not fit come with ←→ (the first one always shows).
 - A section: a row whose first cell is a `TableSection` is its title, white bold; ↑↓ skip it
@@ -385,6 +386,29 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
 
 Example: the block details (`screen_blocks`, a gap and the reward chain block as a tree), the
 colors screen ("elements": a section, rows 3 lines tall).
+
+## 17. Links: a row that opens something is underlined
+
+In a table where some rows open something and others do not (a table of properties: the coin
+record, the block DETAILS), the value of a row that opens something is underlined, and only those
+rows react to enter.
+
+- The footer says what enter opens while such a row is selected: `| open block=enter`,
+  `| open coin=enter`, `| open address=enter`; on another row it says nothing.
+- What opens: a height, the block (in the blocks screen the band moves there; from another screen
+  a blocks screen opens on it, on the tab of the coin with its row selected); a coin id, its coin
+  record; an address or a puzzle hash, the address viewer.
+- Nothing to open, no link: the spent height of an unspent coin, the parent of a reward coin.
+- Enter on a row without a link does nothing. Esc comes back to the row it left.
+- A list where every row opens the same thing (a watchlist, the coins of a block) has no
+  underline: its footer says `open=enter`.
+- The link is the key of the row (`TableSource.keys`): `('block', height, tab, coin id)`,
+  `('coin', coin id)`, `('address', address or puzzle hash)` or None. `SCREENS.open_link` is the
+  activation, `link_cell_attrs` the underline, `link_footer` the footer.
+
+Example: `screen_coin_record` (COIN tab: the heights, the parent, the puzzle hashes and addresses,
+the hint, the owner), `screen_blocks` (DETAILS: the farmer and pool puzzle hashes, the previous
+transaction block).
 
 ## 15. Colors: only the palette, each color for its role
 

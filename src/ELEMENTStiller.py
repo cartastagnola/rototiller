@@ -1000,7 +1000,7 @@ class TableLook:
     P_row_select: int = None
     cycle: bool = None
     row_height: int = 1
-    cell_attrs: dict = None  # {(row, column): curses attribute}, e.g. A_UNDERLINE (EXPERIMENT: links)
+    cell_attrs: dict = None  # {(row, column): curses attribute}: the underline of a link (rule 17)
 
 
 @dataclass

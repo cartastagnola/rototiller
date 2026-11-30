@@ -4363,50 +4363,98 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 
-# EXPERIMENT: links (PLAN) - how a row that opens something looks, switched with L in the coin record
-LINK_STYLES = ['no mark', '› before the value', '› and underline', 'underline', 'link color (azure)',
-               '› and link color', '› after the label']
-LINK_OPENS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address'}
+# links (docs/ui-rules.md rule 17): a row of a table that opens something. Its key is the link:
+# ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash), or None
+LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address'}
 
 
-def coin_record_links(rows: list, coin_record) -> dict:
-    """{row index: what Enter would open} of the COIN tab: the heights a block, the parent a coin,
-    the puzzle hashes and addresses the address viewer. Nothing to open, no link (an unspent
-    coin's spent height, a reward coin's parent)"""
-    spent = coin_record[2] is not None and coin_record[2] > 0
-    kinds = {'Confirmed Index': 'block', 'Puzzle Hash': 'address', 'Address': 'address'}
-    if spent:
-        kinds['Spent Index'] = 'block'
+def link_cell_attrs(links: list, column: int = 1) -> dict:
+    """TableLook.cell_attrs of a table with links: the value of a link row underlined"""
+    return {(i, column): curses.A_UNDERLINE for i, link in enumerate(links) if link}
+
+
+def link_footer(screenState: ScreenState, table_name: str, links: list):
+    """The footer names what enter opens, while the selected row of the active table is a link"""
+    table_scope = screenState.scopes.get(table_name)
+    if table_scope is not None and table_scope is screenState.activeScope and 0 <= table_scope.cursor < len(links):
+        link = links[table_scope.cursor]
+        if link:
+            screenState.footer_text += f"| {LINK_ACTIONS[link[0]]}=enter "
+
+
+def open_link(scope: Scope, screenState: ScreenState, link):
+    """Enter on a row of a table with links: open it; a row without a link does nothing"""
+    if not link:
+        return scope
+    kind = link[0]
+    if kind == 'coin':
+        return ScopeActions.open_coin_record(scope, screenState, link[1])
+    if kind == 'address':
+        return scopeAction_address_loader(scope, screenState, link[1])
+    if kind == 'block':
+        return open_block(scope, screenState, *link[1:])
+    return scope
+
+
+def open_block(scope: Scope, screenState: ScreenState, height: int, tab: str = None, coin_id: str = None):
+    """A block at its height, on a tab (BLOCK_TABS) with a coin selected in it: in the blocks
+    screen the band moves there; from another screen a blocks screen opens on it (esc comes back)"""
+    main_scope = scope.main_scope
+    if main_scope.screen is screen_blocks:
+        target = main_scope
+    else:
+        target = Scope(f"{scope.parent_scope.name}_block_{height}", screen_blocks, screenState)
+        target.parent_scope = scope
+        target.exec = None
+        target.keyboard_exec = KEYBOARD.block_band_execution
+    target.data['go_to_height'] = height
+    if tab:
+        target.data['block_tab'] = tab
+    if coin_id:
+        target.data['select_coin'] = coin_id
+    screenState.activeScope = target
+    return target
+
+
+def coin_record_links(rows: list, coin_record) -> list:
+    """The link of each row of the COIN tab (rule 17): the heights the block (on the tab of the
+    coin, the coin selected), the parent its coin, the puzzle hashes and addresses the address
+    viewer. Nothing to open, no link: an unspent coin's spent height, a reward coin's parent"""
+    coin_id = f"0x{bytes(coin_record[0]).hex()}"
+    puzzle_hash = f"0x{bytes(coin_record[4]).hex()}"
+    parent_hash = f"0x{bytes(coin_record[9]).hex()}" if coin_record[9] else None
+    by_label = {'Confirmed Index': ('block', coin_record[1], 'block_coins_added', coin_id),
+                'Puzzle Hash': ('address', puzzle_hash), 'Address': ('address', puzzle_hash)}
+    if coin_record[2] is not None and coin_record[2] > 0:
+        by_label['Spent Index'] = ('block', coin_record[2], 'block_coins_removed', coin_id)
     if not coin_record[3]:  # a reward coin: its parent is not a coin
-        kinds['Parent Coin Info / Coin_id'] = 'coin'
-    if coin_record[9]:
-        kinds.update({'Parent Puzzle Hash': 'address', 'Parent Address': 'address'})
-    links = {}
-    for i, row in enumerate(rows):
+        by_label['Parent Coin Info / Coin_id'] = ('coin', f"0x{bytes(coin_record[5]).hex()}")
+    if parent_hash:
+        by_label.update({'Parent Puzzle Hash': ('address', parent_hash), 'Parent Address': ('address', parent_hash)})
+    links = []
+    for row in rows:
         label = row[0] if isinstance(row[0], str) else None
-        if label in kinds:
-            links[i] = kinds[label]
+        if label in by_label:
+            links.append(by_label[label])
         elif label in ('Hint', 'owner') and str(row[1]).startswith(CONF.ADD_PREFIX):
-            links[i] = 'address'
+            links.append(('address', str(row[1])))
+        else:
+            links.append(None)
     return links
 
 
-def link_style_rows(rows: list, links: dict, style: int, screenState: ScreenState) -> tuple:
-    """(rows, colors, cell_attrs) of a table with its links drawn in LINK_STYLES[style]"""
-    name = LINK_STYLES[style]
-    rows = [list(r) for r in rows]
-    colors = [[None] * len(r) for r in rows]
-    attrs = {}
-    for i in links:
-        if '› before' in name or name in ('› and underline', '› and link color'):
-            rows[i][1] = f"› {rows[i][1]}"
-        if name == '› after the label':
-            rows[i][0] = f"{rows[i][0]} ›"
-        if 'underline' in name:
-            attrs[(i, 1)] = curses.A_UNDERLINE
-        if 'link color' in name:
-            colors[i][1] = screenState.colors['azure_up']
-    return rows, colors, attrs
+def block_details_links(block_data: list) -> list:
+    """The link of each row of DETAILS (block_data: [labels, values]): the farmer and pool puzzle
+    hashes the address viewer, the previous transaction block the band"""
+    links = []
+    for label, value in zip(*block_data) if len(block_data) == 2 else []:
+        if label in ('farmer_puzzle_hash', 'pool_puzzle_hash') and value:
+            links.append(('address', str(value) if str(value).startswith('0x') else f"0x{value}"))
+        elif label == 'prev_transaction_block_height' and isinstance(value, int) and value > 0:
+            links.append(('block', value, 'current_bloc'))
+        else:
+            links.append(None)
+    return links
 
 
 def memo_texts(memos: list, is_list: bool = True) -> tuple:
@@ -4713,31 +4761,16 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     pos += UIgraph.Point(0, 2)
     _, tab_name, rows = tabs[tab]
 
-    # EXPERIMENT: links - L switches how the rows that open something look (COIN tab only)
-    style = main_scope.data.get('link_style', 0)
-    if 'L' in keyboardState.keys and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
-        style = (style + 1) % len(LINK_STYLES)
-        main_scope.data['link_style'] = style
-    screenState.footer_text += "| link style=L "
-    colors, attrs = None, None
-    if tab == 0:
-        links = coin_record_links(rows, coin_record)
-        rows, colors, attrs = link_style_rows(rows, links, style, screenState)
-        table_scope = screenState.scopes.get(f"{main_scope.id}_{tab_name}")
-        if table_scope is not None and table_scope is screenState.activeScope and table_scope.cursor in links:
-            screenState.footer_text += f"| {LINK_OPENS[links[table_scope.cursor]]}=enter (not yet) "
-
+    # the rows that open something (rule 17): underlined, enter opens them
+    links = coin_record_links(rows, coin_record) if tab == 0 else [None] * len(rows)
+    link_footer(screenState, f"{main_scope.id}_{tab_name}", links)
     ELEMENTS.create_table(coin_win, screenState, main_scope, tab_name,
-                          ELEMENTS.TableSource(rows, None, colors),
-                          ELEMENTS.TableLook(['property', 'value'], cell_attrs=attrs),
+                          ELEMENTS.TableSource(rows, links),
+                          ELEMENTS.TableLook(['property', 'value'], cell_attrs=link_cell_attrs(links)),
                           pos, UIgraph.Point(width - pos.x - 1, height - pos.y - 3), keyboardState,
-                          ScopeActions.exit_scope, no_cache=True)
-    tabs_end = ELEMENTS.create_tab_titles(coin_win, screenState, main_scope, pos_tabs, [t for t, _, _ in tabs], tab,
-                                          width - pos_tabs.x - 1)
-    style_text = f"link style (L): {style + 1}/{len(LINK_STYLES)} {LINK_STYLES[style]}"
-    if tab == 0 and tabs_end + 3 + len(style_text) < width:
-        ELEMENTS.create_text(coin_win, UIgraph.Point(tabs_end + 3, pos_tabs.y + 1), style_text,
-                             screenState.colorPairs["body"], bold=False)
+                          open_link, no_cache=True)
+    ELEMENTS.create_tab_titles(coin_win, screenState, main_scope, pos_tabs, [t for t, _, _ in tabs], tab,
+                               width - pos_tabs.x - 1)
 
     # w: save the coin to the coin watchlist (the banner of the address viewer, for a coin)
     banner_name = 'save_coin_banner'
@@ -5441,17 +5474,23 @@ def go_to_block(scope_go_to: Scope, main_scope: Scope, block_band_scope: Scope, 
     if height or height == 0:
         scope_go_to.data['prompt'] = ''
         scope_go_to.data['cursor'] = 0
-        main_scope.cursor_x = height
-        if block_band_scope is not None:
-            blocks_loader.update_offset(height)
-            blocks_loader.start_updater_thread()
-
-            # offset selected block on the right if possible
-            right_block_offset = 2
-            if height_last_block - height < right_block_offset:
-                right_block_offset = 0
-            block_band_scope.data["idx_last_item"] = height + right_block_offset
+        select_block_height(main_scope, block_band_scope, blocks_loader, height, height_last_block)
         ScopeActions.select_next_scope(scope_go_to, screenState)
+
+
+def select_block_height(main_scope: Scope, block_band_scope: Scope, blocks_loader: WDB.DataChunkLoader,
+                        height: int, height_last_block: int):
+    """Select the block at height (main_scope.cursor_x), and move the block band there if there is
+    one (block_band_scope)"""
+    main_scope.cursor_x = height
+    if block_band_scope is not None:
+        blocks_loader.update_offset(height)
+        blocks_loader.start_updater_thread()
+        # offset selected block on the right if possible
+        right_block_offset = 2
+        if height_last_block - height < right_block_offset:
+            right_block_offset = 0
+        block_band_scope.data["idx_last_item"] = height + right_block_offset
 
 
 # EXPLORING: UI tests (internal/ui-tests.md)
@@ -5635,6 +5674,10 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                                       blocks_loader, height_last_block, synced)
 
         go_to_block(scope_go_to, main_scope, block_band_scope, blocks_loader, height_last_block, screenState)
+        # a link to a block (rule 17, open_block): the band goes there
+        go_height = main_scope.data.pop('go_to_height', None)
+        if go_height is not None and 0 <= go_height <= height_last_block:
+            select_block_height(main_scope, block_band_scope, blocks_loader, go_height, height_last_block)
 
 
     pos += UIgraph.Point(0, block_band_size.y + 0)
@@ -5876,21 +5919,13 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
         if max_y <= 4:
             pass  # no room for a table
         elif table_name == 'current_bloc':
-            tab_scope = ELEMENTS.create_tab(node_data,
-                                            screenState,
-                                            main_scope,
-                                            "current_bloc",
-                                            block_data,
-                                            None,
-                                            None,
-                                            True,
-                                            pos,
-                                            tab_size,
-                                            keyboardState,
-                                            ScopeActions.exit_scope,
-                                            False,
-                                            False,
-                                            block_legend)
+            # the rows that open something (rule 17): underlined, enter opens them
+            links = block_details_links(block_data)
+            link_footer(screenState, f"{main_scope.id}_current_bloc", links)
+            tab_scope = ELEMENTS.create_table(node_data, screenState, main_scope, "current_bloc",
+                                              ELEMENTS.TableSource(block_data, links or None, transpose=True),
+                                              ELEMENTS.TableLook(block_legend, cell_attrs=link_cell_attrs(links)),
+                                              pos, tab_size, keyboardState, open_link)
         else:
             legend = BLOCK_BUNDLES_LEGEND if table_name == 'block_spend_bundles' else BLOCK_COINS_LEGEND.get(table_name, BLOCK_PUZZLE_TYPES_LEGEND)
             keys = None
@@ -5921,6 +5956,16 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                             True,
                                             False,
                                             list(legend))
+
+        # a link to a coin of this block (rule 17, open_block): its row selected, the table active
+        coin_to_select = main_scope.data.get('select_coin')
+        if coin_to_select and tab_scope is not None and table_name in ('block_coins_added', 'block_coins_removed'):
+            row_keys = (tab_rows or {}).get(table_name, ([], None))[1] or []
+            if coin_to_select in row_keys:
+                tab_scope.cursor = row_keys.index(coin_to_select)
+                screenState.activeScope = tab_scope
+                main_scope.sub_scope_selected = tab_scope
+                main_scope.data.pop('select_coin')
 
         if tab_scope is not None:
             # esc keeps the table selected, so ←→ go on switching the tabs

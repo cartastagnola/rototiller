@@ -139,7 +139,8 @@ Below it:
   network space and difficulty.
 - **Block detail**: the selected block, in tabs. `Enter` on the band selects the tabs (`←`/`→`
   switch them), `Enter` again goes into the table; `Esc` goes back to the tabs, then to the
-  previous menu.
+  previous menu. In DETAILS the underlined values open something with `Enter`: the farmer
+  and pool puzzle hashes the address viewer, the previous transaction block height that block.
   SPEND BUNDLES shows the cost and fee of a bundle seen in the mempool, also when it comes from
   the spend bundle DB (`saved`).
 - **Mempool block**: its transactions, the highest fee per cost first, each with its cost and
@@ -222,6 +223,9 @@ Three tabs (`←`/`→`, `Enter` goes into the table):
 
 - **COIN**: its parent, puzzle hash, amount, confirmed and spent heights, memo, hint, and the
   data of its puzzle (a section; for an unspent coin, its parent's).
+  The underlined values open something with `Enter`: a height its block (on COINS ADDED or
+  COINS REMOVED, the coin selected), the parent its coin record, a puzzle hash or an address
+  (the hint, the owner) the address viewer.
 - **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
   section: its path, its puzzle and its curried arguments.
 - **SOLUTION**: the data given to the puzzle as it is: its clvm, disassembled, and its items
