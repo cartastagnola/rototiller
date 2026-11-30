@@ -5195,10 +5195,7 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
                    number(total_cost(k)) if k[2] is not None else '-',
                    share(total_cost(k)) if k[2] is not None else '-']
                   for k in sorted(kinds, key=lambda k: (-total_cost(k), -k[1]))]
-    if kinds_rows:
-        kinds_rows.append(['total', sum(k[1] for k in kinds), number(sum(k[2] or 0 for k in kinds)),
-                           number(sum(k[3] or 0 for k in kinds)), number(sum(k[4] or 0 for k in kinds)),
-                           number(sum(total_cost(k) for k in kinds)), share(sum(total_cost(k) for k in kinds))])
+    # no total row: the split byte cost is rounded, so its sum is a few units off the block cost in DETAILS
 
     bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), f"{b[3] / XCH_MOJO:.6f}" if b[3] is not None else '-', b[4]]
                     for b in bundles]
