@@ -5799,9 +5799,6 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             block_data = current_block.b_block_to_2d_list()
         else:
             block_data = current_block.block_state_to_2d_list()
-        # the title of a section (the reward chain block) in white, its value empty
-        block_colors = [[screenState.colors['white'] if key == WDB.BLOCK_RCB_TITLE else None for key in block_data[0]],
-                        [None] * len(block_data[1])]
 
         # the block before the first has no coins (cursor -1)
         coins_block = current_block if main_scope.cursor_x != -1 else None
@@ -5839,7 +5836,7 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                             "current_bloc",
                                             block_data,
                                             None,
-                                            block_colors,
+                                            None,
                                             True,
                                             pos,
                                             tab_size,

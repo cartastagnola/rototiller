@@ -1018,6 +1018,16 @@ class ScopeActions():
     #        return scope.parent_scope
 
 
+@dataclass
+class TableSection:
+    """A row whose first cell is a TableSection is the title of a section (its other cells are
+    not drawn): white bold, ↑↓ skip it and y copies nothing. tree: the rows after it, up to the
+    next section, are drawn as its branches (│, └ on the last one), only on screen: a copy has
+    the plain value. An empty title is a gap between two parts of the table"""
+    title: str = ''
+    tree: bool = False
+
+
 if __name__ == "__main__":
     from src.UTILStiller import Timer
     lapper = Timer()

@@ -1676,7 +1676,6 @@ class BundleState:
         self.trimmed = bool(trimmed)
         self.keep = bool(keep)
 
-BLOCK_RCB_TITLE = 'reward chain block'  # the title of its section in the details of a block
 
 # block state type
 class BlockState:
@@ -1930,11 +1929,11 @@ class BlockState:
         keys.append('cost')
         values.append(self.cost)
 
-        # the reward chain block: a section, its title after an empty row (BLOCK_RCB_TITLE), its fields
-        # under it as a tree
-        keys.append('')
+        # the reward chain block: a section (ELEMENTS.TableSection: its title, its fields as a tree),
+        # after a gap
+        keys.append(TYPES.TableSection())  # here, not at import: TYPEStiller imports this module
         values.append('')
-        keys.append(BLOCK_RCB_TITLE)
+        keys.append(TYPES.TableSection('reward chain block', tree=True))
         values.append('')
         rcb = [('n_iteration_challenge_chain', self.n_iteration_challenge_chain),
                ('is_transaction_block', self.is_transaction_block),
@@ -1945,8 +1944,8 @@ class BlockState:
                ('pool_public_key', self.pool_public_key),
                ('proof_of_space_proof', self.proof_of_space_proof),
                ('proof_of_space_size', self.proof_of_space_size)]
-        for i, (key, value) in enumerate(rcb):  # a tree under the title (in the label: a copy of it has it too)
-            keys.append(f"  {'└' if i == len(rcb) - 1 else '│'} {key}")
+        for key, value in rcb:
+            keys.append(key)
             values.append(value)
 
         return [keys, values]
