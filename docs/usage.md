@@ -138,7 +138,8 @@ Below it:
 - **Node status**: sync state, peak height and hash, previous hashes, estimated
   network space and difficulty.
 - **Block detail**: the selected block, in tabs. `Enter` on the band selects the tabs (`←`/`→`
-  switch them), `Enter` again goes into the table; `Esc` goes back to the tabs, then to the band.
+  switch them), `Enter` again goes into the table; `Esc` goes back to the tabs, then to the
+  previous menu.
   SPEND BUNDLES shows the cost and fee of a bundle seen in the mempool, also when it comes from
   the spend bundle DB (`saved`).
 - **Mempool block**: its transactions, the highest fee per cost first, each with its cost and

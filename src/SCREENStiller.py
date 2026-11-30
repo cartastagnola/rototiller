@@ -5557,13 +5557,6 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
         if selected_scope.name.removeprefix(f"{main_scope.id}_") in block_tab_names:
             tab_was_selected = True
             tab_step = int(keyboardState.moveRight) - int(keyboardState.moveLeft)
-            # esc on the tabs: back to the band (enter on the band selects the tabs, it does not
-            # go into the table: enter again does)
-            band = main_scope.sub_scopes.get('block_band')
-            if keyboardState.esc and band is not None:
-                keyboardState.esc = False
-                main_scope.cursor = list(main_scope.sub_scopes.values()).index(band)
-                main_scope.sub_scope_selected = band
         keyboardState.moveLeft = False
         keyboardState.moveRight = False
 
