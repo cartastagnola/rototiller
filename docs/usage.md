@@ -19,6 +19,8 @@ intro
     │   │   └── coin record                 when the search value is a coin id
     │   ├── watchlist                       saved addresses
     │   │   └── address viewer
+    │   ├── coin watchlist                  saved coins
+    │   │   └── coin record
     │   ├── reorgs                          the forks seen by the node
     │   ├── blocks and vdf chains           the blocks with their VDF chains
     │   ├── log heat map                    the chia log as a time heat map
@@ -217,15 +219,28 @@ type (standard, CAT, NFT, ...). For spent coins it decodes the puzzle reveal and
 each puzzle layer. See [Puzzle recognition](../resources/puzzles/README.md).
 
 - **Memo**: the memos its parent wrote when it created the coin, interpreted: the first one of
-  32 bytes is the hint (as an address), a text is in quotes, anything else in hex. **Raw
-  Memo** has each one in hex.
+  32 bytes is the hint (as an address), a text is in quotes, anything else in hex, a memo that
+  is a list in brackets. Memos meant as a list that are a single value show `not a list, no
+  hint`: chia reads no hint from them. **Raw Memo** has each one in hex.
 - **Hint** and **Raw Hint**: the hint as an address, and in hex.
 - **Hint Owner**: whether the hint is the puzzle hash of one of the coin's layers (`yes: layer
   (1) ...`), so the coin really belongs to the hinted address. Nothing checks a hint on chain:
   the sender writes what it wants. An unspent coin's puzzle is not on chain yet, so only a
   hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
 
-The help banner (`?`) explains the memo and the hint owner too.
+The help banner (`?`) explains the memo and the hint owner too. `w` saves the coin to the
+coin watchlist (a banner for its name).
+
+## Coin watchlist
+
+The CSV file `db/coin_watchlist.csv`, like the address watchlist: a coin id, a name and notes
+on each line, lines starting with `#` ignored. `w` in a coin record adds one, or edit the file;
+`Enter` on a row opens its coin record. A line that is not a coin id is shown in red.
+
+```csv
+#coin id, name, 'some notes'
+0x529a0112935aef795dde6e36e785e89f078f8e4869ce7d6dd3eb11f6857a20ea, memo text, 'a hint and a text memo'
+```
 
 The node is read once per coin and new block, in the background: the puzzle and solution
 layers appear when they are loaded.

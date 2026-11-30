@@ -36,6 +36,7 @@ To use a new RPC method, add it to the right dict first.
 | File | Purpose |
 | --- | --- |
 | `db/address_watchlist.csv` | Saved addresses: address, name, notes |
+| `db/coin_watchlist.csv` | Saved coins: coin id, name, notes |
 | `db/settings.json` | The choices made in the screens (see Configuration constants) |
 | `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
 | `db/DBiller_spend_bundles.db` | Every bundle the mempool recorder sees, and the lists such as "watch later" (see below) |

@@ -972,34 +972,36 @@ class ScopeActions():
             return scope.parent_scope
 
     @staticmethod
-    def save_address(scope: Scope, screen_state: ScreenState, address: str,
-                     address_name: str, scope_prompt: Scope, *args):
-
-        path = CONF.USER_ADDX_WATCHLIST
-        watchlist_raw = WDB.load_csv(path)
-        watchlist = WDB.load_csv_no_comments(path)
-
-        exist = False
-        for item in watchlist:
-            if len(item) <= 1:
-                continue
-            else:
-                if address_name == item[1]:
-                    exist = True
-                    break
-
-        if exist:
-            scope_prompt.data["valid_data"] = False
-            scope_prompt.data["short_invalid_data_message"] = 'name exist'
-            screen_state.activeScope = scope.parent_scope
-            return scope.parent_scope
-        else:
-            watchlist_raw.append((address, address_name, ''))
+    def save_to_watchlist(path, saved_message: str):
+        """The save button of a watchlist banner (ELEMENTS.create_save_address_banner): adds
+        (value, name, '') to the CSV at path, a name used already is refused"""
+        def save(scope: Scope, screen_state: ScreenState, value: str, name: str, scope_prompt: Scope, *args):
+            watchlist_raw = WDB.load_csv(path) if path.exists() else []
+            watchlist = WDB.load_csv_no_comments(path) if path.exists() else []
+            if any(len(item) > 1 and item[1] == name for item in watchlist):
+                scope_prompt.data["valid_data"] = False
+                scope_prompt.data["short_invalid_data_message"] = 'name exist'
+                screen_state.activeScope = scope.parent_scope
+                return scope.parent_scope
+            watchlist_raw.append((value, name, ''))
             WDB.save_csv(path, watchlist_raw)
             scope_prompt.data['prompt'] = ''
             screen_state.activeScope = scope.parent_scope.parent_scope
-            screen_state.footer_message = 'address saved...'
+            screen_state.footer_message = saved_message
             return scope.parent_scope.parent_scope
+        return save
+
+    @staticmethod
+    def save_address(scope: Scope, screen_state: ScreenState, address: str,
+                     address_name: str, scope_prompt: Scope, *args):
+        return ScopeActions.save_to_watchlist(CONF.USER_ADDX_WATCHLIST, 'address saved...')(
+            scope, screen_state, address, address_name, scope_prompt)
+
+    @staticmethod
+    def save_coin(scope: Scope, screen_state: ScreenState, coin_id: str,
+                  coin_name: str, scope_prompt: Scope, *args):
+        return ScopeActions.save_to_watchlist(CONF.USER_COIN_WATCHLIST, 'coin saved...')(
+            scope, screen_state, coin_id, coin_name, scope_prompt)
 
     @staticmethod
     def change_button_bool(scope: Scope, screenState: ScreenState):

@@ -2456,6 +2456,7 @@ def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNode
             ('spend bundles', screen_spend_bundles, ScopeActions.activate_scope, None),  # EXPLORING: spend bundles
             ('search puzzles and addresses', screen_full_node_search, ScopeActions.activate_scope, None),
             ('watchlist', screen_address_watchlist, ScopeActions.activate_scope, None),
+            ('coin watchlist', screen_coin_watchlist, ScopeActions.activate_scope, None),
             ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
             ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
             ('log heat map', screen_log_heatmap, ScopeActions.activate_scope, None),
@@ -3322,6 +3323,77 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
                                     tab_legend,
                                     prepped_scope=tab_scope)
 
+
+
+def coin_watchlist_rows(path) -> tuple:
+    """(rows, keys, colors) of the coin watchlist CSV: name, coin id, notes; key: the coin id with
+    0x (None for a line that is not a coin id, shown in the error color)"""
+    if not path.exists():
+        WDB.save_csv(path, [('#coin id', ' name', " 'some notes'")])
+    rows, keys, colors = [], [], []
+    for line in WDB.load_csv_no_comments(path):
+        if not line:
+            continue
+        coin_id, name, notes = (list(line) + ['', ''])[:3]
+        coin_hex = coin_id.strip().removeprefix('0x')
+        valid = len(coin_hex) == 64 and all(c in '0123456789abcdefABCDEF' for c in coin_hex)
+        rows.append([name, f"0x{coin_hex.lower()}" if valid else f"ERROR: not a coin id - {coin_id}", notes])
+        keys.append(f"0x{coin_hex.lower()}" if valid else None)
+        colors.append([None, None, None] if valid else ['error_white'] * 3)
+    return rows, keys, colors
+
+
+def open_watchlist_coin(scope: Scope, screenState: ScreenState, coin_id: str):
+    """Enter on a row of the coin watchlist: its coin record (nothing on a line in error)"""
+    if coin_id is None:
+        return scope
+    return ScopeActions.open_coin_record(scope, screenState, coin_id)
+
+
+def screen_coin_watchlist(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The coins saved in db/coin_watchlist.csv (w in a coin record): enter opens one"""
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, 'coin watchlist', screenState.colorPairs["xch"],
+                                      screenState.colors["background"], 3, True, inv_color=False)
+    pos += UIgraph.Point(0, 3)
+
+    rows, keys, colors = coin_watchlist_rows(CONF.USER_COIN_WATCHLIST)
+    colors = [[screenState.colorPairs[c] if c else None for c in row] for row in colors]
+
+    # the table takes the keys when the screen opens; esc leaves the screen
+    tab_name = "coin_watchlist"
+    scope_name = f"{main_scope.id}_{tab_name}"
+    if scope_name not in screenState.scopes:
+        tab_scope = Scope(scope_name, main_scope.screen, screenState)
+        tab_scope.parent_scope = main_scope
+        tab_scope.main_scope = main_scope
+        tab_scope.exec = ScopeActions.activate_scope
+        tab_scope.exec_esc = TYPES.ScopeActions.exit_scope_N(2)
+        tab_scope.exec_own = open_watchlist_coin
+        main_scope.sub_scopes[tab_name] = tab_scope
+        tab_scope.visible = True
+    tab_scope = screenState.scopes[scope_name]
+    if screenState.activeScope is main_scope:
+        screenState.activeScope = tab_scope
+
+    screenState.help_notes.append(f"the coins of {CONF.USER_COIN_WATCHLIST}: w in a coin record adds one, the "
+                                  f"file can be edited too (coin id, name, notes)")
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                          ELEMENTS.TableSource(rows, keys, colors),
+                          ELEMENTS.TableLook(['name', 'coin id', 'notes']),
+                          pos, UIgraph.Point(width - 2, height - pos.y - 3), keyboardState,
+                          open_watchlist_coin, prepped_scope=tab_scope)
 
 
 def screen_cache_db(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -4291,31 +4363,41 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 
-def memo_texts(memos: list) -> tuple:
+def memo_texts(memos: list, is_list: bool = True) -> tuple:
     """(the memos interpreted, the memos raw) of a coin, for the coin record. A memo is free:
     the first one of 32 bytes is the hint (an address), a text is shown in quotes, the rest in
-    hex. Raw: each memo in hex"""
+    hex, a memo that is a list in brackets. Raw: each memo in hex. is_list False: the memos are
+    an atom, not a list (chia reads no hint from it)"""
     if not memos:
         return "none", "none"
-    texts, raws = [], []
-    for n, memo in enumerate(memos):
+
+    def text(memo):
+        if isinstance(memo, list):
+            return f"[{', '.join(text(m) for m in memo)}]"
         if not isinstance(memo, bytes):
-            texts.append(str(memo))
-            raws.append(str(memo))
-            continue
-        raws.append(f"0x{memo.hex()}")
-        if n == 0 and len(memo) == 32:
-            texts.append(f"hint {encode_puzzle_hash(bytes32(memo), CONF.ADD_PREFIX)}")
-            continue
+            return str(memo)
         try:
-            text = memo.decode('utf-8')
+            decoded = memo.decode('utf-8')
         except UnicodeDecodeError:
-            text = None
-        if text and text.isprintable():
-            texts.append(f'"{text}"')
+            decoded = None
+        if decoded and decoded.isprintable() and len(memo) != 32:
+            return f'"{decoded}"'
+        return f"0x{memo.hex()}"
+
+    def raw(memo):
+        if isinstance(memo, list):
+            return f"[{' '.join(raw(m) for m in memo)}]"
+        return f"0x{memo.hex()}" if isinstance(memo, bytes) else str(memo)
+
+    texts = []
+    for n, memo in enumerate(memos):
+        if is_list and n == 0 and isinstance(memo, bytes) and len(memo) == 32:
+            texts.append(f"hint {encode_puzzle_hash(bytes32(memo), CONF.ADD_PREFIX)}")
         else:
-            texts.append(f"0x{memo.hex()}")
-    return ", ".join(texts), " ".join(raws)
+            texts.append(text(memo))
+    if not is_list:
+        return f"not a list, no hint: {texts[0]}", raw(memos[0])
+    return ", ".join(texts), " ".join(raw(m) for m in memos)
 
 
 def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -4486,8 +4568,8 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     ]
 
     # --- Memo and hint from cache (coin_record[13], [14]) ---
-    memos = WDB.full_memo_items(coin_record[13])
-    memo_text, memo_raw = memo_texts(memos) if coin_record[13] is not None else ("None", "None")
+    memos, memos_is_list = WDB.full_memo_items(coin_record[13])
+    memo_text, memo_raw = memo_texts(memos, memos_is_list) if coin_record[13] is not None else ("None", "None")
     raw_hint = coin_record[14]
     hint = encode_puzzle_hash(bytes32(raw_hint), CONF.ADD_PREFIX) if UTILS.is_bytes32(raw_hint) else None
 
@@ -4702,6 +4784,17 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                         False,
                         tab_legend,
                         no_cache=True)
+
+    # w: save the coin to the coin watchlist (the banner of the address viewer, for a coin)
+    banner_name = 'save_coin_banner'
+    save_scope = screenState.scopes[banner_name] if banner_name in screenState.scopes else None
+    screenState.footer_text += "| save_to_watchlist=w "
+    if 'w' in keyboardState.keys and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        screenState.activeScope = save_scope  # None the first time: the banner makes its scope
+    if screenState.activeScope == save_scope or (save_scope is not None and
+                                                 screenState.activeScope.name in save_scope.sub_scopes):
+        ELEMENTS.create_save_address_banner(coin_win, screenState, main_scope, coin_name_hex, 'coin',
+                                            ScopeActions.save_coin)
 
 
 def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):

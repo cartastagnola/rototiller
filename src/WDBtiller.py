@@ -2588,7 +2588,7 @@ class FetchMaker:
                 # extract memos
                 memos = cond_list[3] if len(cond_list) > 3 else []
                 if memos:
-                    memo_json = json.dumps([memo_to_text(m) for m in memos]).encode()
+                    memo_json = memos_to_json(memos)
                     logging(debug_logger, "DEBUG", f"MEMO FETCHER MEMOS JSON {memo_json}!!!")
                 else:
                     memo_json = b'[]'
@@ -3513,7 +3513,7 @@ class FetchMaker:
                                 if cp == target_puz and ca == target_amt and len(cl) > 3:
                                     memos = cl[3]
                                     if memos:
-                                        coin_memo = json.dumps([memo_to_text(m) for m in memos]).encode()
+                                        coin_memo = memos_to_json(memos)
                                     break
                                 else:
                                     coin_memo = b'[]'
@@ -3542,38 +3542,54 @@ class FetchMaker:
         return coin_memo
 
 
-def memo_to_text(memo) -> str:
-    """A memo of a CREATE_COIN as saved in full_memo: an atom in hex (0x...), a list as text"""
-    return f"0x{bytes(memo).hex()}" if isinstance(memo, bytes) else str(memo)
+def memo_to_text(memo):
+    """A memo of a CREATE_COIN as saved in full_memo: an atom in hex (0x...), a list as a list of
+    them (a memo can be a list)"""
+    if isinstance(memo, (bytes, bytearray)):
+        return f"0x{bytes(memo).hex()}"
+    if isinstance(memo, (list, tuple)):
+        return [memo_to_text(m) for m in memo]
+    return str(memo)
 
 
-def full_memo_items(full_memo) -> list:
-    """The memos saved in full_memo (a JSON list), as bytes. The old rows have the Python
-    text of the bytes (b'...'); an item that is neither stays text"""
+def memos_to_json(memos) -> bytes:
+    """The memos of a CREATE_COIN (as_python of its 4th argument) for full_memo: a JSON list. The
+    memos are meant to be a list; when they are an atom, it is saved as itself (a JSON string):
+    chia reads no hint from it"""
+    if isinstance(memos, (bytes, bytearray)):
+        return json.dumps(memo_to_text(memos)).encode()
+    return json.dumps([memo_to_text(m) for m in memos]).encode()
+
+
+def full_memo_items(full_memo) -> tuple:
+    """(memos, is_list) from full_memo: the memos as bytes, a memo that is a list as a list.
+    is_list False: the memos were an atom, not a list. The old rows have the Python text of the
+    bytes (b'...'); an item that is neither stays text"""
     if full_memo is None:
-        return []
+        return [], True
     try:
         items = json.loads(bytes(full_memo).decode('utf-8'))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return [bytes(full_memo)]
-    if not isinstance(items, list):
-        return [str(items)]
-    memos = []
-    for item in items:
+        return [bytes(full_memo)], True
+
+    def parse(item):
+        if isinstance(item, list):
+            return [parse(i) for i in item]
         if isinstance(item, str) and item.startswith('0x'):
             try:
-                memos.append(bytes.fromhex(item[2:]))
-                continue
+                return bytes.fromhex(item[2:])
             except ValueError:
-                pass
+                return item
         if isinstance(item, str) and item[:2] in ("b'", 'b"'):
             try:
-                memos.append(ast.literal_eval(item))
-                continue
+                return ast.literal_eval(item)
             except (ValueError, SyntaxError):
-                pass
-        memos.append(item)
-    return memos
+                return item
+        return item
+
+    if not isinstance(items, list):
+        return [parse(items)], False
+    return [parse(i) for i in items], True
 
 
 def make_sql_fetcher(table, sorting_column=None):
