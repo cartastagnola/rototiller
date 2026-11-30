@@ -228,7 +228,8 @@ each puzzle layer. See [Puzzle recognition](../resources/puzzles/README.md).
   the sender writes what it wants. An unspent coin's puzzle is not on chain yet, so only a
   hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
 
-The help banner (`?`) explains the memo and the hint owner too. `w` saves the coin to the
+The help banner (`?`) explains the memo and the hint owner too: what is certain (a list or not,
+the hint) and what is a guess (a text: a short number can look like one, Raw Memo has the bytes). `w` saves the coin to the
 coin watchlist (a banner for its name).
 
 ## Coin watchlist

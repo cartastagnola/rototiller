@@ -4755,9 +4755,14 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     tab_data = [labels, values]
 
     # the help banner (?): what the memo and hint rows mean (ui rule 3)
-    screenState.help_notes.append("memo: what the parent wrote when it created the coin; the first one of 32 bytes "
-                                  "is the hint (as an address), a text is in quotes, the rest in hex; raw memo: each "
-                                  "one in hex")
+    screenState.help_notes.append("memo: what the parent wrote when it created the coin; a memo is bytes or a list "
+                                  "(in brackets), and that is certain: clvm knows atoms from pairs")
+    screenState.help_notes.append("the hint: the first memo when it is 32 bytes, as chia reads it (the node indexes "
+                                  "it); memos that are one value, not a list, have no hint")
+    screenState.help_notes.append("a text in quotes is a guess: bytes that are printable utf-8 and not 32 long; a "
+                                  "short number can look like text, raw memo has the bytes in hex")
+    screenState.help_notes.append("other memos are in hex: the bytes do not say what they are (a puzzle hash, a coin "
+                                  "id, a launcher or asset id, a number), only the puzzle that reads them knows")
     screenState.help_notes.append("hint owner: is the hint the puzzle hash of one of the coin's layers? nothing checks "
                                   "a hint on chain, the sender writes what it wants: yes means the coin really belongs "
                                   "to the hinted address, no that the hint points somewhere else")
