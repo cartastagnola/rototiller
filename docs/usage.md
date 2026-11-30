@@ -150,8 +150,8 @@ The mempool is in the full node menu, and so is **spend bundles**: every bundle 
 recorder saved, in three tabs (←→). **PATTERNS** groups them by pattern (the puzzles they spend,
 see the glossary), with the count, the share, how many never reached the chain, the median fee
 and when they were first and last seen; `Enter` on a pattern shows its bundles in **BUNDLES**
-(`x` shows them all again). **BUNDLES** lists the newest 5,000 that match, each fee in exact XCH and
-in mojos, `Enter` opens one
+(`x` shows them all again). **BUNDLES** lists the newest 5,000 that match, each fee in XCH, or in mojos
+(`ω`) when it is under 0.001 XCH; `Enter` opens one
 (a trimmed bundle is rebuilt from the node). **WATCH LATER** has the watched ones: `w` in a bundle
 view adds it, or takes it out. A `filter:` prompt (`/`) filters the table of the tab.
 

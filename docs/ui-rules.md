@@ -410,16 +410,18 @@ Example: `screen_coin_record` (COIN tab: the heights, the parent, the puzzle has
 the hint, the owner), `screen_blocks` (DETAILS: the farmer and pool puzzle hashes, the previous
 transaction block).
 
-## 18. XCH amounts: the exact XCH and the mojos
+## 18. XCH amounts: XCH when it reads, else mojos with ω
 
-An amount of XCH (a coin, a fee) shows both: the exact XCH with every decimal it has, no
-rounding (`UTILS.xch_amount`: `0.000000000050`, `1.5`), and the mojos with thousands separators
-(`50`, `1,500,000,000,000`). In a table, two columns side by side, `[XCH]` and `[mojo]` in their
-titles (`SCREENS.xch_amount_columns`); in a table of properties, two rows. An amount not known
-is `-` in both.
+An amount of XCH (a coin, a fee) is one value, `UTILS.human_amount`: in XCH with 3 decimals when
+it is at least 0.001 XCH (`1_234.5`, `0.25`), `<>` at the end when decimals are hidden
+(`0.001<>`); below, in mojos with `ω` (`3_513_303 ω`, `50 ω`). The values are padded so the units
+line up in a column. The column title has no unit (`fee`, `amount`): each value says its own. An
+amount not known is `-`. A table of properties that is about one coin can show the exact amount
+too (`UTILS.xch_amount`, every decimal) beside the mojos.
 
-Example: `screen_coin_record` (`Amount XCH`, `Amount mojo`), `screen_spend_bundles` (BUNDLES and
-WATCH LATER: `fee [XCH]`, `fee [mojo]`).
+Example: `screen_address_viewer` (INBOUND and OUTBOUND, `amount`), `screen_spend_bundles`
+(PATTERNS `median fee`, BUNDLES and WATCH LATER `fee`), `screen_blocks` (SPEND BUNDLES `fee`);
+`screen_coin_record` (`Amount XCH`, `Amount mojo`: one coin, exact).
 
 ## 15. Colors: only the palette, each color for its role
 
