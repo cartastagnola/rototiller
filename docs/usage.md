@@ -215,13 +215,20 @@ prompt goes into the table (which stops it), as in trading.
 ## Coin record
 
 The title is the coin id, then the name of its puzzle (a spent coin: its puzzle is on chain).
-Three tabs (`←`/`→`, `Enter` goes into the table):
+Four tabs (`←`/`→`, `Enter` goes into the table):
 
 - **COIN**: its parent, puzzle hash, amount, confirmed and spent heights, memo, hint, and the
   data of its puzzle (a section; for an unspent coin, its parent's).
 - **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
   section: its path, its puzzle and its curried arguments.
-- **SOLUTION**: the solution's clvm and its layers, the same way.
+- **SOLUTION**: the data given to the puzzle as it is: its clvm, disassembled, and its items
+  (`arg 0`, `arg 1`, ...).
+- **SOLUTION BY LAYER**: the solution split by the layers of the puzzle, each a section: the
+  arguments of a layer are named by the parameters of its Chialisp source in the catalog (after
+  its curried ones), and the one named like `inner_solution` goes to the layer inside (with two
+  puzzles inside, the one curried as `INNER_PUZZLE`). A guess by the names: a layer without a
+  source (a puzzle curried again, one not written in Chialisp, an unknown one) is numbered and
+  the split stops there; the `split` row says where.
 
 An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
 [Puzzle recognition](../resources/puzzles/README.md).

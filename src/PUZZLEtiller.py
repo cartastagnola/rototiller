@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dataclasses import dataclass
 import contextlib
 import hashlib
 import json
@@ -1134,6 +1135,166 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
         save_unknown_puzzle(puzzle_hash, puzzle)
 
     return array
+
+
+# --- the solution of a spend: its items (option 1) and its arguments named by the layers (option 2)
+SOLUTION_INNER_NAMES = ('inner_puzzle_solution', 'inner_solution', 'solution')  # the part for the next layer
+
+
+@dataclass
+class ModParams:
+    """The parameters of a Chialisp mod: items (a name, or a ModParams for a nested pattern) and
+    rest (the name after '.', or None)"""
+    items: list
+    rest: str = None
+
+    def text(self) -> str:
+        inner = ' '.join(i.text() if isinstance(i, ModParams) else i for i in self.items)
+        return f"({inner}{' . ' + self.rest if self.rest else ''})"
+
+
+def chialisp_forms(source: str) -> list:
+    """The forms of a Chialisp source, as nested lists of tokens (comments and strings skipped)"""
+    tokens = []
+    for line in source.splitlines():
+        line = re.sub(r'"[^"]*"', ' "" ', line).split(';', 1)[0]
+        tokens += line.replace('(', ' ( ').replace(')', ' ) ').split()
+    stack = [[]]
+    for token in tokens:
+        if token == '(':
+            stack.append([])
+        elif token == ')':
+            if len(stack) > 1:
+                done = stack.pop()
+                stack[-1].append(done)
+        else:
+            stack[-1].append(token)
+    return stack[0]
+
+
+def mod_params(source: str):
+    """The parameters of the first (mod ...) of a Chialisp source: a name (the whole
+    environment), a ModParams, or None without a mod"""
+    def find(forms):
+        for form in forms:
+            if isinstance(form, list):
+                if form and form[0] == 'mod' and len(form) > 1:
+                    return form[1]
+                found = find(form)
+                if found is not None:
+                    return found
+        return None
+
+    def build(form):
+        if not isinstance(form, list):
+            return form
+        if '.' in form:
+            i = form.index('.')
+            return ModParams([build(f) for f in form[:i]], form[i + 1] if i + 1 < len(form) else None)
+        return ModParams([build(f) for f in form])
+
+    found = find(chialisp_forms(source or ''))
+    return None if found is None else build(found)
+
+
+def solution_items(solution: PyProgram) -> list:
+    """Option 1: the items of a solution as (label, program): arg 0, arg 1... and the rest of a
+    list that does not end in nil. A solution that is an atom is one item"""
+    if not solution.listp():
+        return [('solution', solution)]
+    items, n = [], 0
+    while solution.listp():
+        items.append((f"arg {n}", solution.first()))
+        solution = solution.rest()
+        n += 1
+    if solution.atom:
+        items.append(('rest', solution))
+    return items
+
+
+def name_solution(params, curried: int, solution: PyProgram):
+    """The arguments of a solution named by the mod's parameters, after its curried ones: a list
+    of (name, program), or None when the parameters can not be split there (one name for the
+    whole environment of a curried mod, fewer parameters than curried arguments)"""
+    if isinstance(params, str):
+        return [(params, solution)] if curried == 0 else None
+    if curried > len(params.items):
+        return None
+    out = []
+    for p in params.items[curried:]:
+        if not solution.listp():
+            break  # the solution is shorter: the other parameters are nil
+        out.append((p.text() if isinstance(p, ModParams) else p, solution.first()))
+        solution = solution.rest()
+    if params.rest:
+        out.append((params.rest, solution))
+    elif solution.listp() or solution.atom:
+        out += [(f"extra {n}", item) for n, (_, item) in enumerate(solution_items(solution))]
+    return out
+
+
+def node_children(nodes: list, i: int) -> list:
+    """The layers right inside layer i of unroll_puzzle_to_nodes (the next ones a level deeper,
+    up to the next one at its level or above)"""
+    children = []
+    for j in range(i + 1, len(nodes)):
+        if nodes[j]['level'] <= nodes[i]['level']:
+            break
+        if nodes[j]['level'] == nodes[i]['level'] + 1:
+            children.append(j)
+    return children
+
+
+def curried_param_name(params, child: dict) -> str:
+    """The name of the curried parameter a layer is in, from its path (its last R_n: the index of
+    the curried argument in its parent); '' when it is not known"""
+    found = re.findall(r'\(R_(\d+)\)', child.get('path') or '')
+    if not found or not isinstance(params, ModParams):
+        return ''
+    n = int(found[-1])
+    item = params.items[n] if n < len(params.items) else None
+    return item if isinstance(item, str) else ''
+
+
+def solution_by_layer(nodes: list, solution: PyProgram) -> tuple:
+    """Option 2: the solution split by the layers of the puzzle (unroll_puzzle_to_nodes), from the
+    outer one: each layer's arguments named by its mod's parameters (the Chialisp source in the
+    catalog), and the part named like SOLUTION_INNER_NAMES goes to the layer inside. Returns
+    (layers, note): layers a list of (node index, [(name, program)], named), named False when the
+    arguments are numbered (no source, a puzzle curried again, unknown); note says where it
+    stopped, or None when every layer got its part. A guess by the names: a puzzle that builds
+    its inner solution in code is split wrong"""
+    layers, i = [], 0
+    while nodes and i is not None:
+        node = nodes[i]
+        entry = CONF.KNOWN_PUZZLES.get(node['hash'] or '', {}) if node.get('hash') else {}
+        params = mod_params(entry.get('clvm')) if entry else None
+        named = name_solution(params, len(node['args']), solution) if params is not None else None
+        if named is None:
+            layers.append((i, solution_items(solution), False))
+            reason = 'no Chialisp source in the catalog' if params is None else 'its parameters do not split there'
+            rest = len(nodes) - i - 1
+            return layers, (f"the arguments of ({i}) are numbered: {reason}" +
+                            (f"; the {rest} layer{'s' if rest > 1 else ''} inside {'are' if rest > 1 else 'is'} not followed"
+                             if rest else ''))
+        layers.append((i, named, True))
+        children = node_children(nodes, i)
+        if not children:
+            return layers, None
+        if len(children) > 1:
+            # more puzzles curried in (an NFT ownership layer: TRANSFER_PROGRAM and INNER_PUZZLE):
+            # the one whose curried parameter is named like an inner puzzle
+            inner_children = [j for j in children if 'inner' in curried_param_name(params, nodes[j]).lower()]
+            if len(inner_children) != 1:
+                return layers, f"({i}) has {len(children)} puzzles inside: which one gets the solution is not known"
+            children = inner_children
+        inner = next((value for name in SOLUTION_INNER_NAMES for n, value in named if n == name), None)
+        if inner is None:  # another name of it (did_innerpuz: my_amount_or_inner_solution)
+            inner = next((value for n, value in named if 'inner' in n and 'solution' in n), None)
+        if inner is None:
+            return layers, f"no argument of ({i}) is named like an inner solution: the layers inside are not followed"
+        solution, i = inner, children[0]
+    return layers, None
 
 
 def is_puzzle_hash_atom(program: PyProgram) -> bool:

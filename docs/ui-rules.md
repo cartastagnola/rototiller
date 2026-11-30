@@ -31,7 +31,7 @@ so the two look like one element:
   after the last one `◀` and `▶` show on which side there are more.
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
-80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution).
+80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution / solution by layer).
 
 ## 3. No help text in the body
 

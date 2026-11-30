@@ -4475,8 +4475,19 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                     # None for an unspent coin: no puzzle and no solution on chain yet
                     puzzle_record = PUZ.unroll_puzzle_from_coin_id(coin_record_roto)
                     if puzzle_record is not None and puzzle_record.puzzle_and_sol_rpc:
+                        # not unroll_puzzle_to_nodes: a solution is not a puzzle (it saved the
+                        # solutions as unknown puzzles)
+                        # text only: a Program can not go to another thread (chia_rs panics)
                         solution = PyProgram.fromhex(puzzle_record.puzzle_and_sol_rpc['solution'])
-                        unrolled_solution = PUZ.unroll_puzzle_to_nodes(solution)
+
+                        def texts(pairs):
+                            return [(label, PUZ.rs_disassemble(bytes(item))) for label, item in pairs]
+
+                        layers, note = PUZ.solution_by_layer(puzzle_record.unrolled_puzzles or [], solution)
+                        unrolled_solution = (f"0x{bytes(solution).hex()}", PUZ.rs_disassemble(bytes(solution)),
+                                             texts(PUZ.solution_items(solution)),
+                                             ([(i, texts(args), named) for i, args, named in layers], note))
+                        del solution, layers
                 except Exception as e:
                     logging(debug_logger, "DEBUG", f"unroll puzzle failed: {e}")
                     UTILS.logging_traceback("unroll puzzle")
@@ -4608,9 +4619,9 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     spent = coin_record[2] is not None and coin_record[2] > 0
     if not spent:
         not_yet = [["not on chain yet", "the coin is unspent: its puzzle and solution come when it is spent"]]
-        puzzle_rows, solution_rows = not_yet, not_yet
+        puzzle_rows = solution_rows = layer_solution_rows = not_yet
     elif puzzle_record is None or puzzle_record.unrolled_puzzles is None:
-        puzzle_rows = solution_rows = [["loading...", ""]]
+        puzzle_rows = solution_rows = layer_solution_rows = [["loading...", ""]]
     else:
         reveal = puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'] if puzzle_record.puzzle_and_sol_rpc else None
         puzzle_rows = [["puzzle type", puzzle_record.layered_puzzle_type],
@@ -4620,8 +4631,20 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                        ["clvm", reveal],
                        ["disassembled clvm", puzzle_record.puzzle_disassembled]]
         puzzle_rows += layer_rows(puzzle_record.unrolled_puzzles)
-        solution = puzzle_record.puzzle_and_sol_rpc['solution'] if puzzle_record.puzzle_and_sol_rpc else None
-        solution_rows = [["clvm", solution]] + layer_rows(unrolled or [])
+        solution_rows = layer_solution_rows = [["solution", "not read"]]
+        if unrolled is not None:
+            solution_hex, solution_text, items, (layers, note) = unrolled
+            # SOLUTION: its items as they are (arg 0, arg 1...)
+            solution_rows = [["clvm", solution_hex], ["disassembled clvm", solution_text],
+                             [TYPES.TableSection(), ''], [TYPES.TableSection('items', tree=True), '']]
+            solution_rows += [[label, text] for label, text in items]
+            # SOLUTION BY LAYER: each layer's arguments named by its mod (a guess by the names)
+            layer_solution_rows = [["split", note or "every layer got its part of the solution"]]
+            for i, args, named in layers:
+                node = puzzle_record.unrolled_puzzles[i]
+                title = f"({i}) {node['puzz_name']}" + ("" if named else ": numbered")
+                layer_solution_rows += [[TYPES.TableSection(), ''], [TYPES.TableSection(title, tree=True), '']]
+                layer_solution_rows += [[name, text] for name, text in args]
 
     # the help banner (?): what the memo and hint rows mean (ui rule 3)
     screenState.help_notes.append("memo: what the parent wrote when it created the coin; a memo is bytes or a list "
@@ -4638,11 +4661,16 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     if not spent:
         screenState.help_notes.append("an unspent coin: its puzzle is not on chain yet, only a hint equal to its puzzle "
                                       "hash can be checked (not checked otherwise)")
+    screenState.help_notes.append("solution: the data given to the puzzle, its items as they are; solution by layer: "
+                                  "each layer's part, named by the parameters of its chialisp source in the catalog")
+    screenState.help_notes.append("solution by layer is a guess by the names: the part named like inner_solution goes "
+                                  "to the layer inside; a layer without a source is numbered and the split stops there")
 
     # the tabs (ui rule 2): the table 2 lines under the titles, the titles drawn after it
     tabs = [(" COIN ", "coin_data_tab", coin_rows),
             (" PUZZLE ", "coin_puzzle_tab", puzzle_rows),
-            (" SOLUTION ", "coin_solution_tab", solution_rows)]
+            (" SOLUTION ", "coin_solution_tab", solution_rows),
+            (" SOLUTION BY LAYER ", "coin_solution_layer_tab", layer_solution_rows)]
     tab = main_scope.cursor_x % len(tabs)
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| tab=←→ "
