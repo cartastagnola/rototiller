@@ -1,3 +1,4 @@
+import ast
 import json
 import zstd
 import copy
@@ -2587,7 +2588,7 @@ class FetchMaker:
                 # extract memos
                 memos = cond_list[3] if len(cond_list) > 3 else []
                 if memos:
-                    memo_json = json.dumps([str(m) for m in memos]).encode()
+                    memo_json = json.dumps([memo_to_text(m) for m in memos]).encode()
                     logging(debug_logger, "DEBUG", f"MEMO FETCHER MEMOS JSON {memo_json}!!!")
                 else:
                     memo_json = b'[]'
@@ -3512,7 +3513,7 @@ class FetchMaker:
                                 if cp == target_puz and ca == target_amt and len(cl) > 3:
                                     memos = cl[3]
                                     if memos:
-                                        coin_memo = json.dumps([str(m) for m in memos]).encode()
+                                        coin_memo = json.dumps([memo_to_text(m) for m in memos]).encode()
                                     break
                                 else:
                                     coin_memo = b'[]'
@@ -3539,6 +3540,40 @@ class FetchMaker:
             cache_conn.commit()
 
         return coin_memo
+
+
+def memo_to_text(memo) -> str:
+    """A memo of a CREATE_COIN as saved in full_memo: an atom in hex (0x...), a list as text"""
+    return f"0x{bytes(memo).hex()}" if isinstance(memo, bytes) else str(memo)
+
+
+def full_memo_items(full_memo) -> list:
+    """The memos saved in full_memo (a JSON list), as bytes. The old rows have the Python
+    text of the bytes (b'...'); an item that is neither stays text"""
+    if full_memo is None:
+        return []
+    try:
+        items = json.loads(bytes(full_memo).decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return [bytes(full_memo)]
+    if not isinstance(items, list):
+        return [str(items)]
+    memos = []
+    for item in items:
+        if isinstance(item, str) and item.startswith('0x'):
+            try:
+                memos.append(bytes.fromhex(item[2:]))
+                continue
+            except ValueError:
+                pass
+        if isinstance(item, str) and item[:2] in ("b'", 'b"'):
+            try:
+                memos.append(ast.literal_eval(item))
+                continue
+            except (ValueError, SyntaxError):
+                pass
+        memos.append(item)
+    return memos
 
 
 def make_sql_fetcher(table, sorting_column=None):

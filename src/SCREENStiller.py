@@ -4291,6 +4291,33 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 
+def memo_texts(memos: list) -> tuple:
+    """(the memos interpreted, the memos raw) of a coin, for the coin record. A memo is free:
+    the first one of 32 bytes is the hint (an address), a text is shown in quotes, the rest in
+    hex. Raw: each memo in hex"""
+    if not memos:
+        return "none", "none"
+    texts, raws = [], []
+    for n, memo in enumerate(memos):
+        if not isinstance(memo, bytes):
+            texts.append(str(memo))
+            raws.append(str(memo))
+            continue
+        raws.append(f"0x{memo.hex()}")
+        if n == 0 and len(memo) == 32:
+            texts.append(f"hint {encode_puzzle_hash(bytes32(memo), CONF.ADD_PREFIX)}")
+            continue
+        try:
+            text = memo.decode('utf-8')
+        except UnicodeDecodeError:
+            text = None
+        if text and text.isprintable():
+            texts.append(f'"{text}"')
+        else:
+            texts.append(f"0x{memo.hex()}")
+    return ", ".join(texts), " ".join(raws)
+
+
 def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
 
     width = screenState.screen_size.x
@@ -4357,9 +4384,25 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                 with screenState.lock:
                     main_scope.data['coin_puzzle_data'] = puzzle_info
 
+            # the layers of the puzzle and of the solution of a spent coin: they call the node,
+            # once per coin and new block (not on every frame, it made roto slow)
+            if row is not None:
+                puzzle_record, unrolled_solution = None, None
+                try:
+                    coin_record_roto = TYPES.CoinRecordRoto(row[:10])
+                    # None for an unspent coin: no puzzle and no solution on chain yet
+                    puzzle_record = PUZ.unroll_puzzle_from_coin_id(coin_record_roto)
+                    if puzzle_record is not None and puzzle_record.puzzle_and_sol_rpc:
+                        solution = PyProgram.fromhex(puzzle_record.puzzle_and_sol_rpc['solution'])
+                        unrolled_solution = PUZ.unroll_puzzle_to_nodes(solution)
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"unroll puzzle failed: {e}")
+                    UTILS.logging_traceback("unroll puzzle")
+                with screenState.lock:
+                    main_scope.data['coin_puzzle_record'] = (puzzle_record, unrolled_solution)
+
             with screenState.lock:
                 main_scope.data['coin_loading'] = False
-            logging(debug_logger, "DEBUG", f"THREAD FINISHED!!!!!!!!!!!!")
 
         except Exception as e:
             logging(debug_logger, "DEBUG", f"coin cache load failed: {e}")
@@ -4373,7 +4416,6 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     # --- cache logic ---
     def load_coin_cache():
         t = threading.Thread(target=query_db, daemon=True)
-        logging(debug_logger, "DEBUG", f"THREAD START !!!!!!!!!!!!")
         t.start()
 
     # invalidate cache if coin changed
@@ -4382,6 +4424,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             main_scope.data['coin_loading'] = True
             main_scope.data['coin_cache_name'] = coin_name_hex
             main_scope.data['coin_puzzle_data'] = None
+            main_scope.data['coin_puzzle_record'] = None
         load_coin_cache()
         cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
         cache_cursor = cache_conn.cursor()
@@ -4436,52 +4479,15 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         "Record Type",
         "Child Count",
         "Coin Type",
-        "Full Memo",
-        "Raw Hint",
+        "Memo",
+        "Raw Memo",
         "Hint",
+        "Raw Hint",
     ]
 
-    # --- Memo from cache ---
-    _memo = coin_record[13]
-    _memo_display = "None"
-    if _memo is not None:
-        try:
-            raw_memo = bytes(_memo).decode('utf-8')
-            if raw_memo.startswith('['):
-                try:
-                    parsed = json.loads(raw_memo)
-                    if isinstance(parsed, list):
-                        _memo_display = ", ".join(parsed)
-                    else:
-                        _memo_display = raw_memo
-                except json.JSONDecodeError:
-                    _memo_display = raw_memo
-            else:
-                _memo_display = raw_memo
-        except UnicodeDecodeError:
-            _memo_display = f"0x{bytes(_memo).hex()}"
-
-    ## only for DEBUG
-    # one RPC per coin, not one per frame
-    if main_scope.data.get('debug_rpc_memo_coin') != coin_name_hex:
-        main_scope.data['debug_rpc_memo'] = WDB.FetchMaker.fetch_rpc_coin_memo(coin_name_hex, coin_record)
-        main_scope.data['debug_rpc_memo_coin'] = coin_name_hex
-    coin_memo = main_scope.data['debug_rpc_memo']
-    coin_memo_de = ''
-    if coin_memo:
-        for i in json.loads(coin_memo):
-            try:
-                parsed = ast.literal_eval(i)
-                if isinstance(parsed, bytes) and len(parsed) == 32:
-                    item = encode_puzzle_hash(bytes32(parsed), CONF.ADD_PREFIX)
-                else:
-                    item = str(parsed)
-            except Exception:
-                item = i
-            coin_memo_de = coin_memo_de + item + ', '
-    coin_memo = coin_memo_de
-
-    # --- Hint from cache (coin_record[14]) ---
+    # --- Memo and hint from cache (coin_record[13], [14]) ---
+    memos = WDB.full_memo_items(coin_record[13])
+    memo_text, memo_raw = memo_texts(memos) if coin_record[13] is not None else ("None", "None")
     raw_hint = coin_record[14]
     hint = encode_puzzle_hash(bytes32(raw_hint), CONF.ADD_PREFIX) if UTILS.is_bytes32(raw_hint) else None
 
@@ -4493,7 +4499,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         f"0x{bytes32(coin_record[4])}",
         encode_puzzle_hash(bytes32(coin_record[4]), CONF.ADD_PREFIX),
         f"0x{bytes32(coin_record[5])}", # parent coin_id
-        f"0x{bytes32(coin_record[9])}",
+        f"0x{bytes32(coin_record[9])}" if coin_record[9] else "None",  # None: a reward coin, no parent coin
         encode_puzzle_hash(bytes32(coin_record[9]), CONF.ADD_PREFIX) if coin_record[9] else "None",
         UTILS.xch_amount(int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6]),
         int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6],
@@ -4501,9 +4507,10 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         TYPES.CacheCoinRecordType(coin_record[8]).name if coin_record[8] is not None else "None",
         str(coin_record[10]),
         str(coin_record[11]),
-        _memo_display,
-        raw_hint,
+        memo_text,
+        memo_raw,
         hint,
+        f"0x{bytes(raw_hint).hex()}" if raw_hint is not None else "None",
     ]
 
     # --- Hint owner and puzzle data (read by query_db) ---
@@ -4511,10 +4518,6 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         puzzle_info = main_scope.data.get('coin_puzzle_data')
     labels.append("Hint Owner")
     values.append("loading..." if puzzle_info is None else puzzle_info[0])
-
-    if coin_memo is not None:
-        labels.append("RPC Spent debug")
-        values.append(str(coin_memo))
 
     if puzzle_info is not None and puzzle_info[1]:
         _, pairs, source = puzzle_info
@@ -4527,18 +4530,9 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             labels.append(f'-{key}')
             values.append(value)
 
-    # --- Unrolled Puzzle ---
-    # Construct a temporary CoinRecordRoto from the cached row so we can reuse the new helper.
-    # The raw cached table already returns columns in the expected order:
-    # coin_name, confirmed_index, spent_index, coinbase, puzzle_hash,
-    # coin_parent, amount, timestamp, record_type, parent_puzzle_hash
-    try:
-        coin_record_roto = TYPES.CoinRecordRoto(coin_record[:10])
-        puzzle_record = PUZ.unroll_puzzle_from_coin_id(coin_record_roto)
-    except Exception as e:
-        logging(debug_logger, "DEBUG", f"unroll puzzle failed: {e}")
-        UTILS.logging_traceback("unroll puzzle")
-        puzzle_record = None
+    # --- Unrolled Puzzle (read by query_db) ---
+    with screenState.lock:
+        puzzle_record, unrolled = main_scope.data.get('coin_puzzle_record') or (None, None)
 
     if puzzle_record is not None and puzzle_record.unrolled_puzzles is not None:
         labels.append('')
@@ -4609,12 +4603,6 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
 
     # --- unrolled solution ---
 
-
-    # an unspent coin has no solution yet: the node refuses the call and roto stopped
-    unrolled = None
-    if coin_record_roto.spent_block_index > 0:
-        puzzle, solution = WDB.FetchMaker._fetch_puzzle_and_solution(coin_record_roto)
-        unrolled = PUZ.unroll_puzzle_to_nodes(solution)
 
 
     if puzzle_record is not None and unrolled is not None:

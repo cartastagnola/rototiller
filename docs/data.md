@@ -78,7 +78,9 @@ The first time an address is searched (or added to the watchlist), its cache is 
    puzzle hash, then copies every node `coin_record` row confirmed or spent at or above
    it, 1000 rows at a time.
 2. `FetchMaker.memo_fetcher()` runs each coin's parent spend over RPC to extract memos,
-   stores them as a JSON list of hex strings in `full_memo`, and records progress in
+   stores them as a JSON list of hex strings (`0x...`, `WDB.memo_to_text`) in `full_memo`
+   (older rows have the Python text of the bytes, `b'...'`: `WDB.full_memo_items` reads
+   both), and records progress in
    `cached_memo_progress`. It sleeps 50 ms between calls and resumes where it stopped.
 3. `insert_cache_address_info()` stores the balance and coin counts at the peak height.
 

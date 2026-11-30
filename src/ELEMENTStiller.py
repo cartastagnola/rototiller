@@ -1858,8 +1858,8 @@ def create_copy_banner(stdscr, screenState: ScreenState, parent_scope: Scope, da
         scope.data['copied_data'] = data
 
         def copy_to_clipboard(scope: Scope, screenState: ScreenState):
-            if scope.cursor_x == 0:
-                copied_item = str(scope.data['copied_data'])
+            if scope.cursor_x == 0:  # all: the cells of the row, a tab between them (it was the Python list)
+                copied_item = '\t'.join(scope.data['copied_data'][1:])
             else:
                 copied_item = scope.data['copied_data'][scope.cursor_x]
             PLAT.write_clipboard(copied_item)

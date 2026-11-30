@@ -340,7 +340,8 @@ away from the new one).
 ## 14. Every table can be copied
 
 Every table has the copy: `y` on its selected row opens the copy banner, which copies one cell of
-the row or all of it (`| copy=y` in the footer while the table is active).
+the row or all of it, the cells with a tab between them (`| copy=y` in the footer while the
+table is active).
 
 - use `ELEMENTS.create_table` (rule 16): it has the copy built in, and the main loop draws the banner over the
   screen (`screenState.pending_action`), so a screen needs nothing more;

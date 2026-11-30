@@ -215,3 +215,15 @@ prompt goes into the table (which stops it), as in trading.
 Shows a coin's parent, puzzle hash, amount, confirmed and spent heights, and its detected
 type (standard, CAT, NFT, ...). For spent coins it decodes the puzzle reveal and lists
 each puzzle layer. See [Puzzle recognition](../resources/puzzles/README.md).
+
+- **Memo**: the memos its parent wrote when it created the coin, interpreted: the first one of
+  32 bytes is the hint (as an address), a text is in quotes, anything else in hex. **Raw
+  Memo** has each one in hex.
+- **Hint** and **Raw Hint**: the hint as an address, and in hex.
+- **Hint Owner**: whether the hint is the puzzle hash of one of the coin's layers (`yes: layer
+  (1) ...`), so the coin really belongs to the hinted address. Nothing checks a hint on chain:
+  the sender writes what it wants. An unspent coin's puzzle is not on chain yet, so only a
+  hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
+
+The node is read once per coin and new block, in the background: the puzzle and solution
+layers appear when they are loaded.
