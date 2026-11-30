@@ -1060,8 +1060,8 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
                       selected: int, max_width: int, P_selected=None, P_other=None) -> int:
     """The titles of a tab selector (docs/ui-rules.md rule 2), drawn after the table they sit on:
     the ▀ under the selected title is the table's top border. When they do not fit max_width,
-    the titles scroll so the selected one is always visible, and an arrow at the start (◀) or at
-    the end (▶) shows on which side there are more. The first visible title is kept in
+    the titles scroll so the selected one is always visible, and after the last one ◀ and ▶ show on
+    which side there are more (the first title always starts with the table). The first visible title is kept in
     scope.data, so the titles move only when the selection leaves the view.
     Returns the x after the last thing drawn (for a status next to the tabs)."""
     P_selected = P_selected if P_selected is not None else screenState.colorPairs["xch"]
@@ -1093,10 +1093,7 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
             first -= 1
     scope.data[key] = first
 
-    x = pos.x
-    if arrows:
-        create_text(scr, UIgraph.Point(x, pos.y + 1), '◀' if first > 0 else ' ', P_arrow, True)
-        x += 2
+    x = pos.x  # the first title starts with the table (the arrows go after the last one)
     for i in range(first, last + 1):
         text = titles[i]
         P_used = P_selected if i == selected else P_other
@@ -1108,8 +1105,9 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
             create_text(scr, p + UIgraph.Point(0, 2), ' ' * widths[i], P_used, True)
         x += widths[i]
     if arrows:
-        create_text(scr, UIgraph.Point(x + 1, pos.y + 1), '▶' if last < n - 1 else ' ', P_arrow, True)
-        x += 2
+        create_text(scr, UIgraph.Point(x + 1, pos.y + 1), '◀' if first > 0 else ' ', P_arrow, True)
+        create_text(scr, UIgraph.Point(x + 3, pos.y + 1), '▶' if last < n - 1 else ' ', P_arrow, True)
+        x += 4
     return x
 
 
@@ -3385,7 +3383,8 @@ def mempool_band_pair(screenState: ScreenState, cost):
 
 BTC_BLOCK = 675317  # drawn in BTC orange while the selection is before it
 BLOCK_BAND_ROWS = 10  # rows of the band: the height, 4 lines in each tx block, the time ago
-BLOCK_BAND_COMPACT_ROWS = 3  # the compact band, on small terminals: the blocks, then one line with
+BLOCK_BAND_COMPACT_ROWS = 4  # the compact band, on small terminals: a row for the frame of the selected
+                             # item, the blocks, then one line with
                              # what the full band writes in the selected block
 BLOCK_BAND_COMPACT_BLOCK_ROWS = 2  # its blocks: a tx block 2 rows × 4 columns with its fullness,
                                    # a block without transactions 1 row × 2 columns
@@ -3418,12 +3417,23 @@ def band_block_info(block) -> str:
 
 
 def band_compact_item(win, point: UIgraph.Point, dim: UIgraph.Point, P_item, text: str, selected: bool, P_selected):
-    """One item of the compact band, on its bottom rows: the selected one is white (color only, rule 13)"""
-    P = P_selected if selected else P_item
+    """One item of the compact band, on its bottom rows (point: the top of the rows of the blocks),
+    in its own color. The selected one has a white frame, on top and on its right (under it is
+    the line of its data)"""
     p = point + UIgraph.Point(0, BLOCK_BAND_COMPACT_BLOCK_ROWS - dim.y)
-    draw_rect(win, p, dim, P)
+    draw_rect(win, p, dim, P_item)
     if text:
-        create_text(win, p + UIgraph.Point(0, dim.y - 1), text, P, True, inv_color=True)
+        create_text(win, p + UIgraph.Point(0, dim.y - 1), text, P_item, True, inv_color=True)
+    if selected:
+        band_compact_frame(win, p, dim, P_selected)
+
+
+def band_compact_frame(win, p: UIgraph.Point, dim: UIgraph.Point, P_frame):
+    """The frame of the selected item of the compact band, its top left corner at p: half blocks
+    on the row above and the column on its right (the spacer), so it touches the item"""
+    create_text(win, p + UIgraph.Point(0, -1), '\u2584' * dim.x + '\u2596', P_frame, True)
+    for i in range(dim.y):
+        create_text(win, p + UIgraph.Point(dim.x, i), '\u258c', P_frame, True)
 
 
 def band_item_labels(win, point: UIgraph.Point, dim: UIgraph.Point, top: str, bottom: str, P_label,
@@ -3458,7 +3468,9 @@ def create_block_band(stdscr,
     The selection is parent_scope.cursor_x: the keyboard and the go to block prompt move it.
     With size.y below BLOCK_BAND_ROWS it is the compact band (BLOCK_BAND_COMPACT_ROWS)."""
     compact = size.y < BLOCK_BAND_ROWS
-    base_point = UIgraph.Point(0, 0) if compact else UIgraph.Point(1, 1)
+    base_point = UIgraph.Point(0, 1)  # compact: the row above is for the frame of the selected item
+    if not compact:
+        base_point = UIgraph.Point(1, 1)
 
     # the band has a fixed name to reference the scope from other threads
 
@@ -3708,7 +3720,7 @@ def create_block_band(stdscr,
                         if mempool_block else 'mempool_empty')
 
         elif kind == 'separator':
-            P_stripe = P_selected if selected else P_separator
+            P_stripe = P_selected if selected and not compact else P_separator
             if selected:
                 info = f"peak: {current_peak_global:_}"
                 P_info = P_separator
@@ -3716,6 +3728,8 @@ def create_block_band(stdscr,
             for i in range(rec_dim.y if compact else rec_dim.y + 3):
                 create_text(win_band, p + UIgraph.Point(stripe_margin, i),
                             '\u25E2\u25E4\u25E2' if i % 2 else '\u25E4\u25E2\u25E4', P_stripe, True)
+            if compact and selected:
+                band_compact_frame(win_band, p, UIgraph.Point(3, rec_dim.y), P_selected_block)
 
         else:
             time_passed = time_ago(datetime.fromtimestamp(block.timestamp)) if block and block.timestamp else ''
@@ -3756,7 +3770,7 @@ def create_block_band(stdscr,
         x += width + block_spacer
 
     if compact:  # the line of the selected item, in its color with dark text
-        row = UIgraph.Point(0, BLOCK_BAND_COMPACT_BLOCK_ROWS)
+        row = UIgraph.Point(0, base_point.y + BLOCK_BAND_COMPACT_BLOCK_ROWS)
         create_text(win_band, row, ' ' * size.x, P_info, inv_color=True)
         create_text(win_band, row + UIgraph.Point(1, 0), info[:max(size.x - 2, 0)], P_info, True, inv_color=True)
 

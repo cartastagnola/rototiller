@@ -5131,6 +5131,20 @@ BLOCK_COINS_LEGEND = {'block_coins_added': ['coin id', 'amount [mojo]', 'origin'
 BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'coins', 'cost', 'fee [XCH]', 'seen in']
 BLOCK_PUZZLE_TYPES_LEGEND = ['puzzle type', 'coins', 'execution cost', 'condition cost', 'byte cost (estimate)', 'total cost', 'of the block']
 MEMPOOL_BLOCK_TXS_TAB = 'mempool_block_txs'
+# the columns of a mempool block (MEMPOOL_TX_LEGEND with % of block after the cost): the pattern
+# is the only long one; narrow at 80 columns so the cost and % of block show beside it (←→
+# scroll to the others), wide from MEMPOOL_BLOCK_WIDE_FROM, where all the columns fit
+MEMPOOL_BLOCK_WIDTHS = [None, 15, None, None, None, None, None, None, None]
+MEMPOOL_BLOCK_WIDTHS_WIDE = [None, 45, None, None, None, None, None, None, None]
+MEMPOOL_BLOCK_WIDE_FROM = 160
+
+
+def mempool_block_widths(width: int) -> list:
+    """The column widths of the mempool block table at this screen width, from the 80 columns
+    ones to the wide ones"""
+    t = min(max((width - 80) / (MEMPOOL_BLOCK_WIDE_FROM - 80), 0), 1)
+    return [None if a is None else round(a + (b - a) * t)
+            for a, b in zip(MEMPOOL_BLOCK_WIDTHS, MEMPOOL_BLOCK_WIDTHS_WIDE)]
 BLOCK_DATA_CACHE_SIZE = 200  # blocks kept in memory: the loaded chunks of the band (3 of 50) and some more
 BLOCK_DATA_MAX_AGE = 60  # s, a coin added to a block can be spent later: the selected block is read again
 BLOCK_PREFETCH_PAUSE = 0.005  # s between two prefetched blocks: the UI thread gets the GIL
@@ -5623,12 +5637,13 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                             None,
                                             False,
                                             pos,
-                                            UIgraph.Point(80, max_y),
+                                            UIgraph.Point(main_win_size.x - pos.x - 1, max_y),
                                             keyboardState,
                                             open_spend_bundle,
                                             True,
                                             False,
-                                            MEMPOOL_TX_LEGEND[:3] + ['% of block'] + MEMPOOL_TX_LEGEND[3:])
+                                            MEMPOOL_TX_LEGEND[:3] + ['% of block'] + MEMPOOL_TX_LEGEND[3:],
+                                            mempool_block_widths(main_win_size.x))
             txs_scope.exec_esc = ScopeActions.exit_scope
             tables_drawn.append(txs_scope)
 
@@ -5653,23 +5668,23 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
         peak_hash = full_node_meta.peak_header_hash
 
         if synced:
-            chia_show_label.append(f"current blockchain status: full node synced. height")
-            chia_show_data.append(peak_height)
+            chia_show_label.append("status")
+            chia_show_data.append("synced")
 
 
         elif peak_height is not None and sync_mode:
             sync_max_block = full_node_meta.sync_tip_height
             sync_current_block = full_node_meta.sync_progress_height
 
-            chia_show_label.append(f"current blockchain status: syncing")
-            chia_show_data.append(f"{sync_current_block}/{sync_max_block}")
+            chia_show_label.append("status")
+            chia_show_data.append(f"syncing {sync_current_block}/{sync_max_block}")
 
             chia_show_label.append("behind")
             chia_show_data.append(f"{sync_max_block - sync_current_block}")
 
         elif peak_height is not None:
-            chia_show_label.append(f"current blockchain status: not synced. peak height")
-            chia_show_data.append(peak_height)
+            chia_show_label.append("status")
+            chia_show_data.append("not synced")
 
         else:
             chia_show_label.append("searching for an initial chain")
@@ -5691,23 +5706,23 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             chia_show_data.append(full_node_meta.prev_transaction_block_hash)
 
         if peak_height is not None:
-            chia_show_label.append(f"peak - hash")
+            chia_show_label.append("peak hash")
             chia_show_data.append(peak_hash)
 
-            chia_show_label.append("peak - time")
+            chia_show_label.append("peak time")
             chia_show_data.append(peak_timestamp)
 
-            chia_show_label.append("peak - height")
+            chia_show_label.append("peak height")
             chia_show_data.append(peak_height)
 
-            chia_show_label.append(f"estimated network space{space[1]}")
+            chia_show_label.append(f"netspace ({space[1].strip()})")
             chia_show_data.append(f"{space[0]:.4f}")
 
 
-            chia_show_label.append(f"current difficulty")
+            chia_show_label.append("difficulty")
             chia_show_data.append(difficulty)
 
-            chia_show_label.append("current vdf sub_slot_iters")
+            chia_show_label.append("vdf sub-slot iterations")
             chia_show_data.append(sub_slot_iters)
 
         chia_show = [chia_show_label, chia_show_data]
@@ -5784,6 +5799,9 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             block_data = current_block.b_block_to_2d_list()
         else:
             block_data = current_block.block_state_to_2d_list()
+        # the title of a section (the reward chain block) in white, its value empty
+        block_colors = [[screenState.colors['white'] if key == WDB.BLOCK_RCB_TITLE else None for key in block_data[0]],
+                        [None] * len(block_data[1])]
 
         # the block before the first has no coins (cursor -1)
         coins_block = current_block if main_scope.cursor_x != -1 else None
@@ -5821,7 +5839,7 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                             "current_bloc",
                                             block_data,
                                             None,
-                                            None,
+                                            block_colors,
                                             True,
                                             pos,
                                             tab_size,
