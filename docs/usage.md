@@ -214,9 +214,17 @@ prompt goes into the table (which stops it), as in trading.
 
 ## Coin record
 
-Shows a coin's parent, puzzle hash, amount, confirmed and spent heights, and its detected
-type (standard, CAT, NFT, ...). For spent coins it decodes the puzzle reveal and lists
-each puzzle layer. See [Puzzle recognition](../resources/puzzles/README.md).
+The title is the coin id, then the name of its puzzle (a spent coin: its puzzle is on chain).
+Three tabs (`←`/`→`, `Enter` goes into the table):
+
+- **COIN**: its parent, puzzle hash, amount, confirmed and spent heights, memo, hint, and the
+  data of its puzzle (a section; for an unspent coin, its parent's).
+- **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
+  section: its path, its puzzle and its curried arguments.
+- **SOLUTION**: the solution's clvm and its layers, the same way.
+
+An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
+[Puzzle recognition](../resources/puzzles/README.md).
 
 - **Memo**: the memos its parent wrote when it created the coin, interpreted: the first one of
   32 bytes is the hint (as an address), a text is in quotes, anything else in hex, a memo that

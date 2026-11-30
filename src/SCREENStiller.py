@@ -4533,9 +4533,18 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     with screenState.lock:
         coin_record = main_scope.data.get('coin_cache')
 
+    # the title: the coin, then the name of its puzzle in the same style (a spent coin: its puzzle
+    # is on chain; read by query_db)
+    with screenState.lock:
+        puzzle_record, unrolled = main_scope.data.get('coin_puzzle_record') or (None, None)
     text = f"coin: {coin_name_hex}"
     ELEMENTS.create_text_double_space(coin_win, screenState, pos, text, P_title_selected, C_background,
                                       3, True, inv_color=False)
+    puzzle_name = puzzle_record.layered_puzzle_name if puzzle_record is not None else None
+    name_x = pos.x + len(text) + 3  # the frame of the title (a space each side), then a space
+    if puzzle_name and name_x + len(puzzle_name) + 2 < width:
+        ELEMENTS.create_text_double_space(coin_win, screenState, UIgraph.Point(name_x, pos.y), puzzle_name,
+                                          P_title_selected, C_background, 3, True, inv_color=False)
     pos += UIgraph.Point(0, 4)
 
     if coin_record is None:
@@ -4545,214 +4554,74 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             ELEMENTS.create_text(coin_win, pos, f"Coin record not found {main_scope.data['coin_loading']}", P_error, bold=False)
         return
 
-    labels = [
-        "Coin_id / coin_name",
-        "Confirmed Index",
-        "Spent Index",
-        "Coinbase",
-        "Puzzle Hash",
-        "Address",
-        "Parent Coin Info / Coin_id",
-        "Parent Puzzle Hash",
-        "Parent Address",
-        "Amount XCH",
-        "Amount mojo",
-        "Timestamp",
-        "Record Type",
-        "Child Count",
-        "Coin Type",
-        "Memo",
-        "Raw Memo",
-        "Hint",
-        "Raw Hint",
-    ]
-
-    # --- Memo and hint from cache (coin_record[13], [14]) ---
+    # --- the COIN tab: the coin, its memo and hint, the data of its puzzle ---
     memos, memos_is_list = WDB.full_memo_items(coin_record[13])
     memo_text, memo_raw = memo_texts(memos, memos_is_list) if coin_record[13] is not None else ("None", "None")
     raw_hint = coin_record[14]
     hint = encode_puzzle_hash(bytes32(raw_hint), CONF.ADD_PREFIX) if UTILS.is_bytes32(raw_hint) else None
-
-    values = [
-        str(bytes32(coin_record[0]).hex()),
-        str(coin_record[1]),
-        str(coin_record[2]),
-        str(bool(coin_record[3])),
-        f"0x{bytes32(coin_record[4])}",
-        encode_puzzle_hash(bytes32(coin_record[4]), CONF.ADD_PREFIX),
-        f"0x{bytes32(coin_record[5])}", # parent coin_id
-        f"0x{bytes32(coin_record[9])}" if coin_record[9] else "None",  # None: a reward coin, no parent coin
-        encode_puzzle_hash(bytes32(coin_record[9]), CONF.ADD_PREFIX) if coin_record[9] else "None",
-        UTILS.xch_amount(int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6]),
-        int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6],
-        str(coin_record[7]),
-        TYPES.CacheCoinRecordType(coin_record[8]).name if coin_record[8] is not None else "None",
-        str(coin_record[10]),
-        str(coin_record[11]),
-        memo_text,
-        memo_raw,
-        hint,
-        f"0x{bytes(raw_hint).hex()}" if raw_hint is not None else "None",
-    ]
-
-    # --- Hint owner and puzzle data (read by query_db) ---
+    amount = int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6]
     with screenState.lock:
         puzzle_info = main_scope.data.get('coin_puzzle_data')
-    labels.append("Hint Owner")
-    values.append("loading..." if puzzle_info is None else puzzle_info[0])
 
+    coin_rows = [
+        ["Coin_id / coin_name", str(bytes32(coin_record[0]).hex())],
+        ["Confirmed Index", str(coin_record[1])],
+        ["Spent Index", str(coin_record[2])],
+        ["Coinbase", str(bool(coin_record[3]))],
+        ["Puzzle Hash", f"0x{bytes32(coin_record[4])}"],
+        ["Address", encode_puzzle_hash(bytes32(coin_record[4]), CONF.ADD_PREFIX)],
+        ["Parent Coin Info / Coin_id", f"0x{bytes32(coin_record[5])}"],
+        # None: a reward coin, its parent is not a coin
+        ["Parent Puzzle Hash", f"0x{bytes32(coin_record[9])}" if coin_record[9] else "None"],
+        ["Parent Address", encode_puzzle_hash(bytes32(coin_record[9]), CONF.ADD_PREFIX) if coin_record[9] else "None"],
+        ["Amount XCH", UTILS.xch_amount(amount)],
+        ["Amount mojo", amount],
+        ["Timestamp", str(coin_record[7])],
+        ["Record Type", TYPES.CacheCoinRecordType(coin_record[8]).name if coin_record[8] is not None else "None"],
+        ["Child Count", str(coin_record[10])],
+        ["Coin Type", str(coin_record[11])],
+        ["Memo", memo_text],
+        ["Raw Memo", memo_raw],
+        ["Hint", hint],
+        ["Raw Hint", f"0x{bytes(raw_hint).hex()}" if raw_hint is not None else "None"],
+        ["Hint Owner", "loading..." if puzzle_info is None else puzzle_info[0]],
+    ]
     if puzzle_info is not None and puzzle_info[1]:
         _, pairs, source = puzzle_info
-        labels.append('')
-        values.append('')
         # an unspent coin is read from its parent's puzzle: the data are the parent's
-        labels.append('PUZZLE_DATA' if source == 'coin' else 'PUZZLE_DATA (parent coin)')
-        values.append('')
-        for key, value in pairs:
-            labels.append(f'-{key}')
-            values.append(value)
+        coin_rows.append([TYPES.TableSection(), ''])
+        coin_rows.append([TYPES.TableSection('puzzle data' if source == 'coin' else 'puzzle data (parent coin)',
+                                             tree=True), ''])
+        coin_rows += [[key, value] for key, value in pairs]
 
-    # --- Unrolled Puzzle (read by query_db) ---
-    with screenState.lock:
-        puzzle_record, unrolled = main_scope.data.get('coin_puzzle_record') or (None, None)
+    # --- the PUZZLE and SOLUTION tabs: their layers, one section each ---
+    def layer_rows(nodes: list) -> list:
+        rows = []
+        for n, node in enumerate(nodes):
+            rows.append([TYPES.TableSection()] + [''])
+            rows.append([TYPES.TableSection(f"({n}) {node['puzz_name']}", tree=True), ''])
+            rows.append(['path', node['path']])
+            rows.append(['puzzle', node['disassembly']])
+            rows += [[f"arg {i}", arg] for i, arg in enumerate(node['args'])]
+        return rows
 
-    if puzzle_record is not None and puzzle_record.unrolled_puzzles is not None:
-        labels.append('')
-        values.append('')
-        labels.append('LAYERED_PUZZLE')
-        values.append('')
-
-        labels.append('-puzzle_type')
-        values.append(puzzle_record.layered_puzzle_type)
-        labels.append('-puzzle_name')
-        values.append(puzzle_record.layered_puzzle_name)
-        labels.append('-puzzle_status')
-        values.append(puzzle_record.layered_puzzle_status)
-
-        labels.append('-sub_puzzle_list')
-        values.append('')
-        for n, puz in enumerate(puzzle_record.unrolled_puzzles):
-            value = f"({n}) {puz['puzz_name']}"
-            if n == 0:
-                values[-1] = value
-            else:
-                labels.append('')
-                values.append(value)
-
-        labels.append('-clvm')
-        if puzzle_record.puzzle_and_sol_rpc:
-            values.append(puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'])
-        else:
-            values.append(None)
-        labels.append('-disassembled_clvm')
-        values.append(puzzle_record.puzzle_disassembled)
-
-        labels.append('')
-        values.append('')
-        labels.append('UNCURRIED_PUZZLEs')
-        values.append('')
-
-        for puz in puzzle_record.unrolled_puzzles:
-            labels.append('-sub_puzzle_name')
-            values.append(puz['puzz_name'])
-
-            labels.append('--path:')
-            values.append(puz['path'])
-
-            labels.append('--puzzle_disassembled')
-            values.append(puz['disassembly'])
-
-            labels.append('--args:')
-            values.append('')
-            for n, arg in enumerate(puz['args']):
-                value = f"<...>(R, {n}) | {arg} "
-                if n == 0:
-                    values[-1] = value
-                else:
-                    labels.append('')
-                    values.append(value)
-
-            labels.append('')
-            values.append('')
-    # --- end unrolled puzzle ---
-
-
-
-
-
-
-
-
-    # --- unrolled solution ---
-
-
-
-    if puzzle_record is not None and unrolled is not None:
-        labels.append('')
-        values.append('')
-        labels.append('SOLUTION')
-        values.append('')
-
-
-        labels.append('-sub_puzzle_list')
-        values.append('')
-        for n, puz in enumerate(unrolled):
-            value = f"({n}) {puz['puzz_name']}"
-            if n == 0:
-                values[-1] = value
-            else:
-                labels.append('')
-                values.append(value)
-
-
-        labels.append('')
-        values.append('')
-        labels.append('UNCURRIED_PUZZLEs')
-        values.append('')
-
-        for puz in unrolled:
-            labels.append('-sub_puzzle_name')
-            values.append(puz['puzz_name'])
-
-            labels.append('--path:')
-            values.append(puz['path'])
-
-            labels.append('--puzzle_disassembled')
-            values.append(puz['disassembly'])
-
-            labels.append('--args:')
-            values.append('')
-            for n, arg in enumerate(puz['args']):
-                value = f"<...>(R, {n}) | {arg} "
-                if n == 0:
-                    values[-1] = value
-                else:
-                    labels.append('')
-                    values.append(value)
-
-            labels.append('')
-            values.append('')
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    # --- end unrolled solution ---
-
-
-
-    tab_legend = ['property', 'value']
-    tab_data = [labels, values]
+    spent = coin_record[2] is not None and coin_record[2] > 0
+    if not spent:
+        not_yet = [["not on chain yet", "the coin is unspent: its puzzle and solution come when it is spent"]]
+        puzzle_rows, solution_rows = not_yet, not_yet
+    elif puzzle_record is None or puzzle_record.unrolled_puzzles is None:
+        puzzle_rows = solution_rows = [["loading...", ""]]
+    else:
+        reveal = puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'] if puzzle_record.puzzle_and_sol_rpc else None
+        puzzle_rows = [["puzzle type", puzzle_record.layered_puzzle_type],
+                       ["puzzle name", puzzle_record.layered_puzzle_name],
+                       ["puzzle status", puzzle_record.layered_puzzle_status],
+                       ["layers", ', '.join(f"({n}) {p['puzz_name']}" for n, p in enumerate(puzzle_record.unrolled_puzzles))],
+                       ["clvm", reveal],
+                       ["disassembled clvm", puzzle_record.puzzle_disassembled]]
+        puzzle_rows += layer_rows(puzzle_record.unrolled_puzzles)
+        solution = puzzle_record.puzzle_and_sol_rpc['solution'] if puzzle_record.puzzle_and_sol_rpc else None
+        solution_rows = [["clvm", solution]] + layer_rows(unrolled or [])
 
     # the help banner (?): what the memo and hint rows mean (ui rule 3)
     screenState.help_notes.append("memo: what the parent wrote when it created the coin; a memo is bytes or a list "
@@ -4766,29 +4635,27 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     screenState.help_notes.append("hint owner: is the hint the puzzle hash of one of the coin's layers? nothing checks "
                                   "a hint on chain, the sender writes what it wants: yes means the coin really belongs "
                                   "to the hinted address, no that the hint points somewhere else")
-    if coin_record[2] is not None and coin_record[2] <= 0:
+    if not spent:
         screenState.help_notes.append("an unspent coin: its puzzle is not on chain yet, only a hint equal to its puzzle "
                                       "hash can be checked (not checked otherwise)")
 
-    max_y = height - pos.y - 3
-    tab_size = UIgraph.Point(min(120, width - 4), max_y)
-
-    ELEMENTS.create_tab(coin_win,
-                        screenState,
-                        main_scope,
-                        "coin_data_tab",
-                        tab_data,
-                        None,
-                        None,
-                        True,      # transpose
-                        pos,
-                        tab_size,
-                        keyboardState,
-                        ScopeActions.exit_scope,
-                        False,
-                        False,
-                        tab_legend,
-                        no_cache=True)
+    # the tabs (ui rule 2): the table 2 lines under the titles, the titles drawn after it
+    tabs = [(" COIN ", "coin_data_tab", coin_rows),
+            (" PUZZLE ", "coin_puzzle_tab", puzzle_rows),
+            (" SOLUTION ", "coin_solution_tab", solution_rows)]
+    tab = main_scope.cursor_x % len(tabs)
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| tab=←→ "
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 2)
+    _, tab_name, rows = tabs[tab]
+    ELEMENTS.create_table(coin_win, screenState, main_scope, tab_name,
+                          ELEMENTS.TableSource(rows),
+                          ELEMENTS.TableLook(['property', 'value']),
+                          pos, UIgraph.Point(width - pos.x - 1, height - pos.y - 3), keyboardState,
+                          ScopeActions.exit_scope, no_cache=True)
+    ELEMENTS.create_tab_titles(coin_win, screenState, main_scope, pos_tabs, [t for t, _, _ in tabs], tab,
+                               width - pos_tabs.x - 1)
 
     # w: save the coin to the coin watchlist (the banner of the address viewer, for a coin)
     banner_name = 'save_coin_banner'
