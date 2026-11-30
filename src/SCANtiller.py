@@ -1955,6 +1955,9 @@ def mempool_blocks(txs: list):
     return blocks
 
 
+BLOCK_SPENDS_MAX_COST = WDB.DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM * 10  # the cap to run a block's spends again
+
+
 def block_spends_by_puzzle(catalog: PuzzleCatalog, header_hash: str, height: int, block_cost: int):
     """The coins spent in a block by puzzle type, it does not change the catalog. Returns (types,
     coin_types, coin_solutions): types is a list of (name, coins, execution cost, condition
@@ -1968,7 +1971,9 @@ def block_spends_by_puzzle(catalog: PuzzleCatalog, header_hash: str, height: int
     costs = None
     try:
         bundle = SpendBundle([CoinSpend.from_json_dict(spend) for spend in spends], G2Element())
-        conditions = get_conditions_from_spendbundle(bundle, WDB.DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM,
+        # the bundle is uncompressed: its byte cost is higher than the block's, and a nearly full
+        # block goes over the max (BLOCK_COST_EXCEEDS_MAX). The node checked the block already
+        conditions = get_conditions_from_spendbundle(bundle, BLOCK_SPENDS_MAX_COST,
                                                       WDB.DEFAULT_CONSTANTS, height)
         costs = {bytes(spend.coin_id).hex(): (spend.execution_cost, spend.condition_cost)
                  for spend in conditions.spends}
