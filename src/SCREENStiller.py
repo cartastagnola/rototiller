@@ -4672,6 +4672,17 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     tab_legend = ['property', 'value']
     tab_data = [labels, values]
 
+    # the help banner (?): what the memo and hint rows mean (ui rule 3)
+    screenState.help_notes.append("memo: what the parent wrote when it created the coin; the first one of 32 bytes "
+                                  "is the hint (as an address), a text is in quotes, the rest in hex; raw memo: each "
+                                  "one in hex")
+    screenState.help_notes.append("hint owner: is the hint the puzzle hash of one of the coin's layers? nothing checks "
+                                  "a hint on chain, the sender writes what it wants: yes means the coin really belongs "
+                                  "to the hinted address, no that the hint points somewhere else")
+    if coin_record[2] is not None and coin_record[2] <= 0:
+        screenState.help_notes.append("an unspent coin: its puzzle is not on chain yet, only a hint equal to its puzzle "
+                                      "hash can be checked (not checked otherwise)")
+
     max_y = height - pos.y - 3
     tab_size = UIgraph.Point(min(120, width - 4), max_y)
 
