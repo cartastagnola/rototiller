@@ -1169,29 +1169,6 @@ def create_tab(scr,
 
     ## TODO: check if the list is change, if yes reset the 'column_sizes'
 
-    if 'lapper' not in scope.data:
-        scope.data["lapper"] = UTILS.Timer('tabba')
-    lapper = scope.data["lapper"]
-    lapper.start()
-    lapper.clocking("begin")
-
-    ### transpose if needed
-    # the shape of the data should be like this:
-    # [['DBX', '61.0000', '0.0041477', '-0.601%', '0.10754', '-0.601%', '0.25301', '6.55972'],
-    # ['MBX', '218853', '8.2087e-07', '-0.226%', '0.000021282', '-0.226%', '0.17965', '4.65769'],
-    # [...]]
-    ### TODO: traspose is too costly for large dataset, the data should be right from the beginning
-    ### or chached it
-    #if transpose and dataTable:
-    #    if 'transposed' not in scope.data or scope.data['transposed'] is None:
-    #        if dataTable:
-    #            dataTable = transpose_table(dataTable)
-    #            scope.data['cached_data_table'] = dataTable
-    #            scope.data['transposed'] = True
-    #        if data_table_color:
-    #            data_table_color = transpose_table(data_table_color)
-    #            scope.data['data_table_color'] = data_table_color
-
     if transpose:
         dataTable = transpose_table(dataTable)
         if data_table_color:
@@ -1206,24 +1183,19 @@ def create_tab(scr,
     total_item_count = None
     row_count = None
     circular_selection = True
-    lapper.clocking("if chunk")
     if chunk_loader:
         # get the scope.cursor and load the chunks...
         chunk_size = chunk_loader.chunk_size
         dataTable, first_idx = chunk_loader.get_items_hot_chunks()
-        lapper.clocking("get hot chunk")
         # remove None elements
         dataTable = [row for row in dataTable if row is not None]
-        lapper.clocking("remove None")
 
         total_item_count = chunk_loader.total_row_count
         row_count = len(dataTable)
         circular_selection = False
 
-        lapper.clocking("some stuffs")
         if chunk_data_parser is not None:
             dataTable, data_table_keys = chunk_data_parser(dataTable)
-        lapper.clocking("parser chunks")
         # update the offset in the loader
         # chunk_loader.update_offset(select)
     elif chunk_loader == []:
@@ -1250,7 +1222,10 @@ def create_tab(scr,
         """calc_size_column removes the columns that do not fit, and an empty table gets a row:
         on copies, the screen's rows (often kept between frames) stay whole"""
         nonlocal dataTable, data_table_color, data_table_legend, column_widths, formatters
-        scope.data['cached_source'] = dataTable  # the screen's rows, to compare the next frame
+        scope.data['cached_source'] = dataTable  # the screen's rows, for the copy banner
+        # a snapshot to compare the next frame: the screen can keep its rows between frames and
+        # change them in place
+        scope.data['cached_snapshot'] = [tuple(r) for r in dataTable]
         dataTable = [list(r) for r in dataTable]
         data_table_color = [list(r) for r in data_table_color] if data_table_color else data_table_color
         data_table_legend = list(data_table_legend) if data_table_legend is not None else None
@@ -1270,14 +1245,12 @@ def create_tab(scr,
             scope.data['column_sizes'] = None
         own_copies()
     else:
-        old_source = scope.data.get('cached_source') or []
         old_first_idx = scope.data['chunk_first_idx']
 
-        # compare only the first and the last row, and the first chunk idx
-        if (dataTable and old_source and
-            len(dataTable[0]) == len(old_source[0]) and
-            dataTable[0] == old_source[0] and
-            dataTable[-1] == old_source[-1] and
+        # the whole table: comparing only the first and the last row kept old values in the
+        # middle (e.g. the peak height in "chia show -s")
+        if (dataTable and
+            [tuple(r) for r in dataTable] == scope.data.get('cached_snapshot') and
             chunk_first_idx == old_first_idx and
             not width_changed and
             not screenState.screen_resized):
@@ -1291,7 +1264,15 @@ def create_tab(scr,
             own_copies()
             scope.data['column_sizes'] = None
 
-    lapper.clocking("we chunk")
+
+    # an empty table has nothing to open: no activation (enter on the "empty table" row crashed
+    # the watchlist); it comes back with the first row
+    if total_item_count:
+        if scope.exec_own is None and scope.data.get('activation') is not None:
+            scope.exec_own = scope.data.pop('activation')
+    elif scope.exec_own is not None:
+        scope.data['activation'] = scope.exec_own
+        scope.exec_own = None
 
     ### update scope
     if scope is screenState.activeScope:
@@ -1321,14 +1302,8 @@ def create_tab(scr,
     ### if no data, make an epmty line
 
     if len(dataTable) == 0:
-        if data_table_legend is not None or len(data_table_legend) > 0:
-            new_empty_line = []
-            for i in data_table_legend:
-                new_empty_line.append('')
-            new_empty_line[0] = "empty table"
-            dataTable.append(new_empty_line)
+        dataTable.append(["empty table"] + [''] * (len(data_table_legend) - 1 if data_table_legend else 0))
 
-    lapper.clocking("first color init")
 
     ### make empty data_table_color if...
     if data_table_color is None or not data_table_color:
@@ -1355,7 +1330,6 @@ def create_tab(scr,
         elif data_table_legend:
             formatters = [None] * len(data_table_legend)
 
-    lapper.clocking("color_ewnd")
 
     ### assert the shape of the data
     if data_table_legend:
@@ -1366,7 +1340,6 @@ def create_tab(scr,
             assert len(data_table_legend) == len(column_widths), f"column widths list lenght ({len(column_widths)}) differ from the data ({len(dataTable[0])})"
             assert len(data_table_legend) == len(formatters), f"formatters list lenght ({len(formatters)}) differ from the data ({len(dataTable[0])})"
 
-    lapper.clocking("first")
 
     ### tab geometry
     ## get the dimensions and the position of the main window and calculate the pos
@@ -1396,7 +1369,6 @@ def create_tab(scr,
 
     ### TODO: remove
     ### make the data as string before, it is wastefull to cast everything every frame
-    lapper.clocking("cast init")
 
     ### curse customs colors
     P_soft = screenState.colorPairs["tab_soft"]
@@ -1431,7 +1403,6 @@ def create_tab(scr,
     col_len = row_count
     visible_row_count = y_tabSize - height_low_bar - height_legend
 
-    lapper.clocking("first inti alst")
     ### recalculate firt and last element
     idx_first_element, idx_last_element, select = recalcultate_first_and_last_element(selected_idx, idx_first_element, visible_row_count)
     #### update first element when window is resized
@@ -1440,7 +1411,6 @@ def create_tab(scr,
         idx_first_element = max(idx_first_element - (visible_row_count - tab_length), 0)
         idx_first_element, idx_last_element, select = recalcultate_first_and_last_element(selected_idx, idx_first_element, visible_row_count)
 
-    lapper.clocking("calu first alst")
     ### update first element
     scope.data["idx_first_element"] = idx_first_element
 
@@ -1462,15 +1432,6 @@ def create_tab(scr,
         select -= first_idx
 
 
-    if chunk_loader:
-        global DEBUG_OBJ
-        DEBUG_OBJ.text = (
-            f"first el: {idx_first_element} | last el: {idx_last_element} | scp.cur; {scope.cursor} | sel: {select} |"
-            f" c. off: {chunk_loader.current_offset} | c. arena id: {chunk_loader.main_chunk_pointer} |"
-            f" dataT len: {len(dataTable)} | first id {first_idx} | "
-            f" firstIdx {idx_first_element}, lastIdx: {idx_last_element}, select {select} count: {visible_row_count}, countEff: {idx_last_element - idx_first_element}"
-        )
-
     count = 0
 
     ### max dim for the table
@@ -1490,7 +1451,6 @@ def create_tab(scr,
             scr.addstr(pos_y + i, pos_x + x_tabSize, u'\u258c',
                        curses.color_pair(P_win_selected))
 
-    lapper.clocking("second")
 
     # calculate max dim and max number of columns
     # TODO: calc max size only for the visible columns
@@ -1511,7 +1471,6 @@ def create_tab(scr,
     else:
         x_colSize, x_colStart, max_str_len_columns = scope.data['column_sizes']
 
-    lapper.clocking("max size")
 
     ### legend loop ###
     row = 0
@@ -1569,14 +1528,6 @@ def create_tab(scr,
 
         table.attron(P_current_attron)
         table.addstr(row, 0, ' ' * (x_tabSize))
-        ##################################################
-        #####work around curses bug last char last column
-        ##################################################
-        #try:
-        #    table.addstr(data_idx, 0, ' ' * (x_tabSize))
-        #except:
-        #    pass
-        ###################################################
 
         if multipleSelection:
             if data_idx in scope.data['idx_selected']:
@@ -1624,19 +1575,12 @@ def create_tab(scr,
     # idx_first_element
     # idx_last_element
 
-    lapper.clocking("thirdddd")
 
     steps = total_item_count - visible_row_count
     if steps > 0:
         bar_dim = max(visible_row_count - steps, 1)
         bar_pos = floor(original_idx_first_element / steps * min(steps, visible_row_count - 1))
 
-        #global DEBUG_OBJ
-        #DEBUG_OBJ.text = (
-        #    f"steps: {steps}, bar_dim: {bar_dim}, bar_pos: {bar_pos}"
-        #    f" visible_row_count: {visible_row_count}, tot_elem: {col_len}"
-        #    f" ratio idx/step: {original_idx_first_element / steps}"
-        #)
 
         bar_row = height_legend
         table.attron(curses.color_pair(P_soft))
@@ -1668,10 +1612,6 @@ def create_tab(scr,
         def copy_action():
             create_copy_banner(table, screenState, scope, current_selection_data, False)
         screenState.pending_action.append([1, copy_action])
-
-    lapper.clocking("end inside")
-    lapper.end()
-    print(lapper)
 
     return scope
 
