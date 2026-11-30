@@ -87,3 +87,16 @@ def test_the_rows_of_the_view_follow_the_tab_the_pattern_and_the_filter():
     assert keys == ['0xbb'] and rows[0][1] == 'expired'
     rows, keys, found = SCREENS.sb_bundle_rows(bundles, [], limit=1)
     assert len(rows) == 1 and found == 3
+
+
+def test_the_fee_of_a_bundle_in_exact_xch_and_mojos():
+    """ui rule 18: no rounding (it was 6 decimals: 50 mojos showed 0.000000)"""
+    import src.SCREENStiller as SCREENS
+    assert SCREENS.xch_amount_columns(50) == ['0.00000000005', '50']
+    assert SCREENS.xch_amount_columns(1_500_000_000_000) == ['1.5', '1,500,000,000,000']
+    assert SCREENS.xch_amount_columns(0) == ['0', '0']
+    assert SCREENS.xch_amount_columns(None) == ['-', '-']
+    bundles = [_b(['std'], h='aa')]
+    SCAN.bundle_patterns(Catalog(), bundles)  # it gives each bundle its pattern
+    rows, _, _ = SCREENS.sb_bundle_rows(bundles, [])
+    assert len(rows[0]) == len(SCREENS.SB_BUNDLES_LEGEND)

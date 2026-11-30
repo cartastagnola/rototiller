@@ -410,6 +410,17 @@ Example: `screen_coin_record` (COIN tab: the heights, the parent, the puzzle has
 the hint, the owner), `screen_blocks` (DETAILS: the farmer and pool puzzle hashes, the previous
 transaction block).
 
+## 18. XCH amounts: the exact XCH and the mojos
+
+An amount of XCH (a coin, a fee) shows both: the exact XCH with every decimal it has, no
+rounding (`UTILS.xch_amount`: `0.000000000050`, `1.5`), and the mojos with thousands separators
+(`50`, `1,500,000,000,000`). In a table, two columns side by side, `[XCH]` and `[mojo]` in their
+titles (`SCREENS.xch_amount_columns`); in a table of properties, two rows. An amount not known
+is `-` in both.
+
+Example: `screen_coin_record` (`Amount XCH`, `Amount mojo`), `screen_spend_bundles` (BUNDLES and
+WATCH LATER: `fee [XCH]`, `fee [mojo]`).
+
 ## 15. Colors: only the palette, each color for its role
 
 The interface uses only these colors, each for the role it has here. Every color of rototiller

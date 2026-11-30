@@ -2269,7 +2269,8 @@ SB_VIEW_TABS = ['PATTERNS', 'BUNDLES', 'WATCH LATER']
 SB_VIEW_RELOAD = 60  # s between two reads of the spend bundle DB
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee [XCH]', 'first seen', 'last seen']
-SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee [XCH]', 'cost', 'spends', 'pattern', 'bundle hash/tx_id']
+SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee [XCH]', 'fee [mojo]', 'cost', 'spends', 'pattern',
+                     'bundle hash/tx_id']
 
 
 def _sb_view_load():
@@ -2287,6 +2288,13 @@ def _sb_time(t) -> str:
 
 def _sb_fee(fee) -> str:
     return '-' if fee is None else f"{fee / XCH_MOJO:.6f}"
+
+
+def xch_amount_columns(mojos) -> list:
+    """An amount of XCH in two columns (ui rule 18): the exact XCH, every decimal, and the mojos"""
+    if mojos is None:
+        return ['-', '-']
+    return [UTILS.xch_amount(mojos), f"{int(mojos):,}"]
 
 
 def sb_pattern_rows(patterns: list, groups: list) -> tuple:
@@ -2316,7 +2324,7 @@ def sb_bundle_rows(bundles: list, groups: list, pattern: str = None, watched: bo
         found += 1
         if len(rows) < limit:
             rows.append([_sb_time(b['first_seen']), b['status'],
-                         f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
+                         f"{b['block_height']:,}" if b['block_height'] else '-', *xch_amount_columns(b['fee']),
                          f"{b['cost']:,}" if b['cost'] else '-', len(b['fingerprints']), b['pattern'],
                          f"0x{b['hash']}"])
             keys.append(f"0x{b['hash']}")
@@ -2400,7 +2408,7 @@ def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: Full
     else:
         rows, keys, found = sb_bundle_rows(bundles, groups, pattern, watched=(tab == 2))
         legend = list(SB_BUNDLES_LEGEND)
-        widths = [16, 9, None, None, None, None, max(24, main_win_size.x - 125), None]
+        widths = [16, 9, None, None, None, None, None, max(24, main_win_size.x - 125), None]
     data['sb_view_rows'] = len(rows)
     shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
     put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), shown[:max(width - prompt_length - 3, 0)], P_text)
