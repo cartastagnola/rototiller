@@ -115,9 +115,10 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
 - `list_tab_scope` is only for screens whose only element is one list.
 - With elements in rows and columns, use `main_scope.update_2d()`, so ↑↓←→ follow the
   layout; `update()` cycles through the elements in creation order.
-- In a table, ↑↓ move one row and go round at the ends; page up and page down move by the
-  visible rows and stop at the ends; 0 or home go to the first row (`create_tab`). Home comes
-  from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
+- In a table, ↑↓ move one row and go round at the ends (`TableLook(cycle=False)`: they stop
+  there; a chunk loader stops by default); page up and page down move by the visible rows and
+  stop at the ends; 0 or home go to the first row; the title of a section is skipped (rule 16).
+  Home comes from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
 - A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
   screen, and the footer says `| search=/` while the focus is elsewhere (named after the
   prompt's label: `| filter=/` for a `filter:` prompt)
@@ -341,15 +342,48 @@ away from the new one).
 Every table has the copy: `y` on its selected row opens the copy banner, which copies one cell of
 the row or all of it (`| copy=y` in the footer while the table is active).
 
-- use `ELEMENTS.create_tab`: it has the copy built in, and the main loop draws the banner over the
+- use `ELEMENTS.create_table` (rule 16): it has the copy built in, and the main loop draws the banner over the
   screen (`screenState.pending_action`), so a screen needs nothing more;
 - the banner shows the whole row, also the columns the screen has no room for: put the values a
   user wants to copy (ids, hashes, fingerprints, addresses) in the row, at the end when they do
   not need to be read on the screen; a long value is shortened in the banner, copied whole;
-- a table drawn without `create_tab` needs its own copy with the same banner
+- a table drawn without `create_table` needs its own copy with the same banner
   (`ELEMENTS.create_copy_banner`).
 
 Example: `screen_puzzles_compare_trees` (the fingerprints at the end), `screen_address_viewer`.
+
+## 16. Tables: `create_table`
+
+A table is `ELEMENTS.create_table(win, screenState, parent_scope, name, source, look, pos, size,
+keyboardState, activation)`: what it shows and how it looks are two objects, so a call reads
+by name.
+
+```python
+ELEMENTS.create_table(win, screenState, main_scope, "coins",
+                      ELEMENTS.TableSource(rows, keys, colors),
+                      ELEMENTS.TableLook(legend, widths=[None, 15, None], cycle=False),
+                      pos, UIgraph.Point(width, height), keyboardState, open_coin)
+```
+
+- `TableSource`: `rows` (or columns, with `transpose=True`), `keys` (one per row, given to the
+  activation on enter), `colors` (the text color of each cell, or None); or `loader`, a
+  `WDB.DataChunkLoader`, with its `parser`.
+- `TableLook`: `legend`, `widths` (fixed or None per column), `formatters`, `background_like`,
+  `P_frame` and `P_row_select` (rule 11), `cycle` (rule 4), `row_height` (the lines of a row, its
+  text on the middle one).
+- The table is as wide as its window from `pos.x`: to put two side by side, give each a window
+  (`win.derwin`). The columns that do not fit come with ←→ (the first one always shows).
+- A section: a row whose first cell is a `TableSection` is its title, white bold; ↑↓ skip it
+  and `y` copies nothing. `TableSection(title, tree=True)` draws the rows after it, up to the
+  next section, as its branches (`│`, `└` on the last one), only on screen: a copy has the
+  plain name. `TableSection()` (no title) is a gap between two parts of the table.
+- An empty table shows `empty table` and enter does nothing on it.
+
+`create_tab` is the old signature (positional arguments) over `create_table`: new code uses
+`create_table`, the screens move to it one at a time.
+
+Example: the block details (`screen_blocks`, a gap and the reward chain block as a tree), the
+colors screen ("elements": a section, rows 3 lines tall).
 
 ## 15. Colors: only the palette, each color for its role
 

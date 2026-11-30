@@ -1,7 +1,7 @@
 """The parts of create_table without curses: the columns, the window, the cursor, the tree"""
 import random
 
-from src.ELEMENTStiller import (TableSection, calc_size_column, table_columns, table_move,
+from src.ELEMENTStiller import (TableSection, cast_table_items_to_string, table_columns, table_move,
                                 table_tree_marks, table_texts, table_window)
 from src.TYPEStiller import KeyboardState
 
@@ -110,3 +110,163 @@ def test_tree_marks_and_texts():
     # a section without a tree, and a tree that ends at the next section
     rows = [[TableSection('x', tree=True), ''], ['a', 1], ['b', 2], [TableSection('y'), ''], ['c', 3]]
     assert table_tree_marks(rows) == {1: '│', 2: '└'}
+
+
+# --- the old column code (ELEMENTStiller before create_table, 2026-11-30), kept as the reference of
+# test_columns_as_before. It changes the lists it receives
+def delete_table_column_LEGACY(table, idx_col):
+    if idx_col < 0:
+        return [row[:idx_col] for row in table]
+    else:
+        return [row[:idx_col] + row[idx_col + 1:] for row in table]
+
+
+def delete_table_column(table, idx_col):
+    for row in table:
+        row.pop(idx_col)
+
+
+def calc_size_column(data_table, data_table_color, data_table_legend, scope, max_table_width,
+                     multiple_selection, x_tab_size, column_widths, formatters):
+    """Return max_dims, but it changes also all the data table input to trunkate the tab
+    if needed
+    column_widths: it is possible to set fixed size to columns
+    """
+
+    casted_data_table = cast_table_items_to_string(data_table, formatters)
+
+    n_rows = len(data_table)
+    n_columns = len(data_table[0])
+
+    ### calculate max dim for columns
+    max_dims_origin = [0] * n_columns
+    total_dims = 0
+    x_col_start = [0]
+    x_col_dim = []
+    column_separator = 3
+    for idx in range(n_rows):
+        for idx2, u in enumerate(casted_data_table[idx]):
+            if len(str(u)) > max_dims_origin[idx2]:
+                max_dims_origin[idx2] = len(u)
+
+    # trim string too long (if str > 2/3 of the witdh of the table)
+    # max_dims[0] is the first columns, it should have more space in some cases
+    # but here is not clear... WIP
+    max_dims = [0] * n_columns
+    max_str_length = int((x_tab_size - max_dims[0]) * (2/3))
+    for n, i in enumerate(max_dims_origin):
+        if column_widths[n]:
+            max_dims[n] = column_widths[n]
+        elif i > max_str_length:
+            max_dims[n] = max_str_length
+        else:
+            max_dims[n] = i
+
+    if data_table_legend is not None:
+        #assert length legend == n_columns
+        for idx, i in enumerate(data_table_legend):
+            if len(i) > max_dims[idx]:
+                max_dims[idx] = len(i)
+
+    # add separator
+    max_dims[0] += column_separator * 2  # first column double space
+    total_dims += max_dims[0]
+    for idx in range(1, n_columns):
+        max_dims[idx] += column_separator
+        total_dims += max_dims[idx]
+
+    ### add selection column
+    if multiple_selection:
+        n_columns += 1  # add the selection column
+        x_col_start[0] += 7  # add the selection column
+        #max_dims.insert(0, 7)
+    else:
+        x_col_start[0] += 1  # add CONST, one char before the column
+
+    ### scroll horizontally
+    idx_fix_item = 1  # CONST fixed element orizontally
+    if scope.cursor_x < 0:
+        scope.cursor_x = 0
+    elif scope.cursor_x > (n_columns - idx_fix_item - 1):
+        scope.cursor_x = (n_columns - idx_fix_item - 1)
+
+    scope_x = scope.cursor_x
+    # remove column based on the cursor value
+    while scope_x > 0:  # and total_dims > max_table_width:
+        dim = max_dims.pop(idx_fix_item)
+        max_dims_origin.pop(idx_fix_item)
+        delete_table_column(data_table, idx_fix_item)
+        delete_table_column(data_table_color, idx_fix_item)
+        formatters.pop(idx_fix_item)
+        column_widths.pop(idx_fix_item)
+        if data_table_legend is not None:
+            data_table_legend.pop(idx_fix_item)
+        total_dims -= dim
+        scope_x -= 1
+
+
+    ### remove last column until there is enough space
+    def remove_last_column():
+        dim = max_dims.pop(-1)
+        max_dims_origin.pop(-1)
+        delete_table_column(data_table, -1)
+        delete_table_column(data_table_color, -1)
+        formatters.pop(-1)
+        column_widths.pop(-1)
+        if data_table_legend is not None:
+            data_table_legend.pop(-1)
+        return dim
+
+    if total_dims > max_table_width:
+        while total_dims > max_table_width and len(max_dims) > 2:
+            total_dims -= remove_last_column()
+
+        # shrink the second column instead of removing it: the first one alone is usually
+        # labels without their values. The text is cut when it is drawn
+        excess = total_dims - max_table_width
+        if excess > 0 and len(max_dims) == 2:
+            min_width = 10 + column_separator
+            if data_table_legend is not None:
+                min_width = max(min_width, len(data_table_legend[1]) + column_separator)
+            if max_dims[1] - excess >= min_width:
+                max_dims[1] -= excess
+                total_dims -= excess
+            else:
+                total_dims -= remove_last_column()
+    else:
+        ## WIP: if there are enough space, it enlarge fixed size columns
+        count_fix_size_col = 0
+        for n in column_widths:
+            if n:
+                count_fix_size_col += 1
+        if count_fix_size_col > 0:
+            remainder = max_table_width - total_dims - column_separator * 2
+            remainder_per_item = remainder // count_fix_size_col
+
+        total_dims = 0
+        for n, i in enumerate(max_dims):
+            if column_widths[n]:
+                # grow up to its longest value, never below what it has: its width or its
+                # legend, with the separator (max_dims_origin is only the values, so a column
+                # of short values under a long legend was cut, and lost its separator)
+                grown = min(max_dims[n] + max(remainder_per_item, 0), max_dims_origin[n] + 2)
+                max_dims[n] = max(max_dims[n], grown)
+            total_dims += max_dims[n]
+
+
+    ### calculate the remainder space to re-distribuite later
+    ### first column is fixed
+    if n_columns > 1:
+        x_remainder = (x_tab_size - total_dims) // (n_columns - 1)
+
+    ### calculate each col dimension and starting position
+    x_col_dim.append(max_dims[0])
+    for i in range(1, len(max_dims)):
+        x_col_dim.append(i + x_remainder)
+
+    x_col_start.append(x_col_start[-1] + max_dims[0])
+    for i in range(1, len(max_dims) - 1):
+        x_col_start.append(x_col_start[-1] + max_dims[i] + x_remainder)
+
+    return x_col_dim, x_col_start, max_dims
+    #return x_col_dim, x_col_start, max_str_length

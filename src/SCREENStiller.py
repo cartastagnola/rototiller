@@ -1110,7 +1110,7 @@ def screen_coin_wallet(stdscr, keyboardState, screenState: ScreenState, fullNode
                                 False,
                                 False,
                                 None,  # addresses_table_legend,
-                                data_chunk_loader)
+                                chunk_loader=data_chunk_loader)  # it went in column_widths
 
             # conn creation should be more logic inside the update, so i can be 
             # created only when needed
@@ -1419,11 +1419,13 @@ def screen_wallet(stdscr, keyboardState, screenState: ScreenState, fullNodeState
 
         # chia tab
         pos += UIgraph.Point(0,2)
-        ELEMENTS.create_tab_large(
-            wallet_win, screenState, main_scope,
-            "chia_data", data_table, [XCH_FAKETAIL], data_table_color, False,
-            pos, UIgraph.Point(150,6), keyboardState, "chia_data", 2,
-            open_coin_wallet, False, False, data_table_legend)
+        # rows 2 lines tall (the arguments of the old create_tab_large were shifted: the name in
+        # place of the activation)
+        ELEMENTS.create_table(
+            wallet_win, screenState, main_scope, "chia_data",
+            ELEMENTS.TableSource(data_table, [XCH_FAKETAIL], data_table_color),
+            ELEMENTS.TableLook(data_table_legend, row_height=2),
+            pos, UIgraph.Point(150, 6), keyboardState, ScopeActions.open_coin_wallet)
 
         #if button_graph.bool and False: # never graph
         if False:
@@ -1592,11 +1594,12 @@ def screen_wallet(stdscr, keyboardState, screenState: ScreenState, fullNodeState
                                     data_table_legend)
             else:
                 row_size = 5
-                ELEMENTS.create_tab_large(
-                    wallet_win, screenState, main_scope, "coins_data", dataTable,
-                    data_table_keys, data_table_color, False, pos,
-                    tab_size, keyboardState, "coins_data", row_size, open_coin_wallet,
-                    True, False, data_table_legend, historic_prices_currency_graph)
+                # rows row_size lines tall (create_tab_large took a graph per row, never drawn)
+                ELEMENTS.create_table(
+                    wallet_win, screenState, main_scope, "coins_data",
+                    ELEMENTS.TableSource(dataTable, data_table_keys, data_table_color),
+                    ELEMENTS.TableLook(data_table_legend, row_height=row_size),
+                    pos, tab_size, keyboardState, ScopeActions.open_coin_wallet)
 
             #debug
             #wallet_win.addstr(31, 10, f"cursor: {str(active_scope.cursor)}")
@@ -7073,22 +7076,36 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
             put_text(win, banner + UIgraph.Point(0, n), line.ljust(banner_w), screenState.colorPairs["copy_banner"],
                      bold=(n == 1))
 
-    # a table under them all: alternating rows, a gray row, a yellow row (its selected row shows
-    # only while it is active: it is the label above)
+    # a table under them all: alternating rows, a gray row, a yellow row, a section with its rows
+    # as a tree (its selected row shows only while it is active: it is the label above); beside
+    # it, a table with rows 3 lines tall
     p = UIgraph.Point(pos.x, max(p.y, banner.y + len(lines)) + 2)
-    table_w = width
+    tall_w = 30 if width >= 100 else 0
+    table_w = width - tall_w
     rows = [['row 1', 'light', '1.00'], ['row 2', 'dark', '2.00'], ['row 3', 'light', '3.00'],
-            ['row 4', 'not available', '4.00'], ['row 5', 'warning', '5.00'], ['row 6', 'dark', '6.00']]
+            ['row 4', 'not available', '4.00'], ['row 5', 'warning', '5.00'],
+            [TYPES.TableSection('a section', tree=True), '', ''], ['row 7', 'in the section', '7.00'],
+            ['row 8', 'its last row', '8.00']]
     colors = fresh_table_colors(rows)
     colors[3] = [C["gray"]] * 3
     colors[4] = [C["yellow_bee"]] * 3
-    tab_name = f"{showcase.id}_colors_table"
     room = max(bottom - p.y, 0)
     if room >= 5:
-        ELEMENTS.create_tab(win, screenState, showcase, tab_name, rows, [r[0] for r in rows], colors,
-                                        False, p, UIgraph.Point(table_w, min(room, len(rows) + 4)), keyboardState,
-                                        scopeAction_nothing, True, False, ['name', 'kind', 'value'],
-                                        column_widths=[8, 14, None])
+        # create_table is as wide as its window from its x: each table in a window of its own
+        table_h = min(room, len(rows) + 4)
+        table_win = win.derwin(table_h + 1, table_w, p.y, p.x) if tall_w else win
+        ELEMENTS.create_table(table_win, screenState, showcase, f"{showcase.id}_colors_table",
+                              ELEMENTS.TableSource(rows, [str(r[0]) for r in rows], colors),
+                              ELEMENTS.TableLook(['name', 'kind', 'value'], widths=[8, 14, None]),
+                              UIgraph.Point(0, 0) if tall_w else p, UIgraph.Point(table_w, table_h), keyboardState,
+                              scopeAction_nothing)
+    if room >= 8 and tall_w:
+        tall_win = win.derwin(min(room, 11), tall_w, p.y, p.x + table_w)
+        ELEMENTS.create_table(tall_win, screenState, showcase, f"{showcase.id}_colors_tall",
+                              ELEMENTS.TableSource([['tall', '3 lines'], ['rows', 'text in the middle']]),
+                              ELEMENTS.TableLook(['rows', ''], row_height=3),
+                              UIgraph.Point(1, 0), UIgraph.Point(tall_w - 1, min(room, 11)), keyboardState,
+                              scopeAction_nothing)
 
 
 def colors_view_data(win, screenState, pos, width, bottom, swatch, pair):

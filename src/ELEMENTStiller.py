@@ -74,164 +74,6 @@ def transpose_table(table: List[List]):
     return [[row[i] for row in table] for i in range(len(table[0]))]
 
 
-def delete_table_column_LEGACY(table, idx_col):
-    if idx_col < 0:
-        return [row[:idx_col] for row in table]
-    else:
-        return [row[:idx_col] + row[idx_col + 1:] for row in table]
-
-
-def delete_table_column(table, idx_col):
-    for row in table:
-        row.pop(idx_col)
-
-
-def calc_size_column(data_table, data_table_color, data_table_legend, scope, max_table_width,
-                     multiple_selection, x_tab_size, column_widths, formatters):
-    """Return max_dims, but it changes also all the data table input to trunkate the tab
-    if needed
-    column_widths: it is possible to set fixed size to columns
-    """
-
-    casted_data_table = cast_table_items_to_string(data_table, formatters)
-
-    n_rows = len(data_table)
-    n_columns = len(data_table[0])
-
-    ### calculate max dim for columns
-    max_dims_origin = [0] * n_columns
-    total_dims = 0
-    x_col_start = [0]
-    x_col_dim = []
-    column_separator = 3
-    for idx in range(n_rows):
-        for idx2, u in enumerate(casted_data_table[idx]):
-            if len(str(u)) > max_dims_origin[idx2]:
-                max_dims_origin[idx2] = len(u)
-
-    # trim string too long (if str > 2/3 of the witdh of the table)
-    # max_dims[0] is the first columns, it should have more space in some cases
-    # but here is not clear... WIP
-    max_dims = [0] * n_columns
-    max_str_length = int((x_tab_size - max_dims[0]) * (2/3))
-    for n, i in enumerate(max_dims_origin):
-        if column_widths[n]:
-            max_dims[n] = column_widths[n]
-        elif i > max_str_length:
-            max_dims[n] = max_str_length
-        else:
-            max_dims[n] = i
-
-    if data_table_legend is not None:
-        #assert length legend == n_columns
-        for idx, i in enumerate(data_table_legend):
-            if len(i) > max_dims[idx]:
-                max_dims[idx] = len(i)
-
-    # add separator
-    max_dims[0] += column_separator * 2  # first column double space
-    total_dims += max_dims[0]
-    for idx in range(1, n_columns):
-        max_dims[idx] += column_separator
-        total_dims += max_dims[idx]
-
-    ### add selection column
-    if multiple_selection:
-        n_columns += 1  # add the selection column
-        x_col_start[0] += 7  # add the selection column
-        #max_dims.insert(0, 7)
-    else:
-        x_col_start[0] += 1  # add CONST, one char before the column
-
-    ### scroll horizontally
-    idx_fix_item = 1  # CONST fixed element orizontally
-    if scope.cursor_x < 0:
-        scope.cursor_x = 0
-    elif scope.cursor_x > (n_columns - idx_fix_item - 1):
-        scope.cursor_x = (n_columns - idx_fix_item - 1)
-
-    scope_x = scope.cursor_x
-    # remove column based on the cursor value
-    while scope_x > 0:  # and total_dims > max_table_width:
-        dim = max_dims.pop(idx_fix_item)
-        max_dims_origin.pop(idx_fix_item)
-        delete_table_column(data_table, idx_fix_item)
-        delete_table_column(data_table_color, idx_fix_item)
-        formatters.pop(idx_fix_item)
-        column_widths.pop(idx_fix_item)
-        if data_table_legend is not None:
-            data_table_legend.pop(idx_fix_item)
-        total_dims -= dim
-        scope_x -= 1
-
-
-    ### remove last column until there is enough space
-    def remove_last_column():
-        dim = max_dims.pop(-1)
-        max_dims_origin.pop(-1)
-        delete_table_column(data_table, -1)
-        delete_table_column(data_table_color, -1)
-        formatters.pop(-1)
-        column_widths.pop(-1)
-        if data_table_legend is not None:
-            data_table_legend.pop(-1)
-        return dim
-
-    if total_dims > max_table_width:
-        while total_dims > max_table_width and len(max_dims) > 2:
-            total_dims -= remove_last_column()
-
-        # shrink the second column instead of removing it: the first one alone is usually
-        # labels without their values. The text is cut when it is drawn
-        excess = total_dims - max_table_width
-        if excess > 0 and len(max_dims) == 2:
-            min_width = 10 + column_separator
-            if data_table_legend is not None:
-                min_width = max(min_width, len(data_table_legend[1]) + column_separator)
-            if max_dims[1] - excess >= min_width:
-                max_dims[1] -= excess
-                total_dims -= excess
-            else:
-                total_dims -= remove_last_column()
-    else:
-        ## WIP: if there are enough space, it enlarge fixed size columns
-        count_fix_size_col = 0
-        for n in column_widths:
-            if n:
-                count_fix_size_col += 1
-        if count_fix_size_col > 0:
-            remainder = max_table_width - total_dims - column_separator * 2
-            remainder_per_item = remainder // count_fix_size_col
-
-        total_dims = 0
-        for n, i in enumerate(max_dims):
-            if column_widths[n]:
-                # grow up to its longest value, never below what it has: its width or its
-                # legend, with the separator (max_dims_origin is only the values, so a column
-                # of short values under a long legend was cut, and lost its separator)
-                grown = min(max_dims[n] + max(remainder_per_item, 0), max_dims_origin[n] + 2)
-                max_dims[n] = max(max_dims[n], grown)
-            total_dims += max_dims[n]
-
-
-    ### calculate the remainder space to re-distribuite later
-    ### first column is fixed
-    if n_columns > 1:
-        x_remainder = (x_tab_size - total_dims) // (n_columns - 1)
-
-    ### calculate each col dimension and starting position
-    x_col_dim.append(max_dims[0])
-    for i in range(1, len(max_dims)):
-        x_col_dim.append(i + x_remainder)
-
-    x_col_start.append(x_col_start[-1] + max_dims[0])
-    for i in range(1, len(max_dims) - 1):
-        x_col_start.append(x_col_start[-1] + max_dims[i] + x_remainder)
-
-    return x_col_dim, x_col_start, max_dims
-    #return x_col_dim, x_col_start, max_str_length
-
-
 def recalcultate_first_and_last_element(select, idx_first_element, rows_number):
     """calculate if the current index is in the range of visible rows, if not it
     correct the range of visible rows """
@@ -1148,7 +990,8 @@ class TableLook:
     {row: row}, a row drawn with the background of another; P_frame, P_row_select: the pairs of
     the selection frame and of the selected row while the table is active, in place of green;
     cycle: ↑ on the first row goes to the last and ↓ on the last to the first, or they stop at
-    the ends (None: on for a list, off for a chunk loader)"""
+    the ends (None: on for a list, off for a chunk loader); row_height: the lines of a row, its
+    text on the middle one"""
     legend: list = None
     widths: list = None
     formatters: list = None
@@ -1156,6 +999,7 @@ class TableLook:
     P_frame: int = None
     P_row_select: int = None
     cycle: bool = None
+    row_height: int = 1
 
 
 @dataclass
@@ -1355,7 +1199,7 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     exec_args = [screenState]
     if active:
         page_height = min(size.y, scr.getmaxyx()[0] - position.y - 1)
-        page = max(1, page_height - 1 - (TABLE_LEGEND_ROWS if legend is not None else 0))
+        page = max(1, (page_height - 1 - (TABLE_LEGEND_ROWS if legend is not None else 0)) // look.row_height)
         table_move(scope, keyboardState, rows, total, first_idx, page, cycle)
         screenState.scope_exec_args = exec_args
         screenState.footer_text += "| copy=y | page=pgup pgdn | top=0 "
@@ -1371,7 +1215,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     width = parent_w - position.x - 2  # the frame on the right
     height = min(size.y, parent_h - position.y - 1)
     legend_rows = TABLE_LEGEND_ROWS if legend is not None else 0
-    visible = height - 1 - legend_rows  # the last row: the end of the table
+    visible_lines = height - 1 - legend_rows  # the last line: the end of the table
+    visible = max(visible_lines // look.row_height, 1)  # rows
 
     # the columns: again only when the rows, the width or the horizontal scroll change
     snapshot = [tuple(row) for row in shown_rows]
@@ -1419,7 +1264,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
                                           legend_rows, width, active)
     if active and selected_row is not None and rows:
         exec_args.append(keys[cursor - first_idx] if keys else None)
-    draw_table_end(table, screenState, total, visible, first, legend_rows, legend_rows + drawn, height, width)
+    draw_table_end(table, screenState, total, visible, visible_lines, first, legend_rows,
+                   legend_rows + drawn * look.row_height, height, width)
 
     # y: the copy banner, with all the columns of the row (also those that do not fit, ui rule 14)
     copy_scope = screenState.scopes['copy']
@@ -1471,8 +1317,9 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
     selected_row = None
     start = max(start, 0)
     texts = table_texts(rows[start:stop], look.formatters, first_idx + start, marks)
+    height = look.row_height
     for line, (i, row, text) in enumerate(zip(range(start, stop), rows[start:stop], texts)):
-        y = top + line
+        y = top + line * height + height // 2  # the text on the middle line of the row
         shade = line + background_like.get(i + first_idx, i + first_idx) - (i + first_idx)
         C_row, P_row = C_bk[shade % 2], curses.color_pair(P_bk[shade % 2])
         section = is_table_section(row)
@@ -1481,7 +1328,8 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
             if active:
                 P_row = curses.color_pair(P_select)
         table.attron(P_row)
-        table.addstr(y, 0, ' ' * width)
+        for row_line in range(top + line * height, top + (line + 1) * height):
+            table.addstr(row_line, 0, ' ' * width)
         if section:  # its title, white bold, from the first column
             P_title = UIgraph.addCustomColorTuple((screenState.colors["white"], C_row), screenState.cursesColors)
             table.attron(curses.color_pair(P_title) | curses.A_BOLD)
@@ -1498,15 +1346,15 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
     return selected_row, len(texts)
 
 
-def draw_table_end(table, screenState: ScreenState, total: int, visible: int, first: int, top: int,
-                   end: int, height: int, width: int):
-    """The scroll bar on the right, when there are more rows than fit, and the ╱ lines from end to
-    the last line of the table"""
+def draw_table_end(table, screenState: ScreenState, total: int, visible: int, lines: int, first: int,
+                   top: int, end: int, height: int, width: int):
+    """The scroll bar on the right, when there are more rows than fit (visible rows, on lines),
+    and the ╱ lines from end to the last line of the table"""
     steps = total - visible
     if steps > 0:
-        bar_size = max(visible - steps, 1)
-        bar_at = floor(first / steps * min(steps, visible - 1))
-        for i in range(visible):
+        bar_size = max(lines - steps, 1)
+        bar_at = floor(first / steps * min(steps, lines - 1))
+        for i in range(lines):
             P = "tab_dark" if bar_at <= i < bar_at + bar_size else "tab_soft_bg"
             table.attron(curses.color_pair(screenState.colorPairs[P]))
             table.addstr(top + i, width - 1, '█')
@@ -1525,11 +1373,13 @@ def create_tab(scr, screenState: ScreenState, parent_scope: Scope, tab_name: str
                size: UIgraph.Point, keyboardState, scope_activation_func, active=False,
                multipleSelection=False, data_table_legend=None, column_widths=None, formatters=None,
                chunk_loader: WDB.DataChunkLoader = None, chunk_data_parser=None, prepped_scope=None,
-               no_cache=False, background_like=None, P_frame=None, P_row_select=None, cycle=None):
+               no_cache=False, background_like=None, P_frame=None, P_row_select=None, cycle=None,
+               row_height=1):
     """The old signature of create_table (the screens move to it one at a time). active and
     multipleSelection are not used"""
     source = TableSource(dataTable, data_table_keys, data_table_color, transpose, chunk_loader, chunk_data_parser)
-    look = TableLook(data_table_legend, column_widths, formatters, background_like, P_frame, P_row_select, cycle)
+    look = TableLook(data_table_legend, column_widths, formatters, background_like, P_frame, P_row_select, cycle,
+                     row_height)
     return create_table(scr, screenState, parent_scope, tab_name, source, look, position, size,
                         keyboardState, scope_activation_func, prepped_scope, no_cache)
 
@@ -2129,426 +1979,6 @@ def safe_addstr(win, y: int, x: int, string: str) -> None:
         win.addstr(y, x, string)
     except curses.error:
         pass
-
-
-def create_tab_large(scr,
-                     screenState,
-                     parent_scope,
-                     tab_name: str,
-                     dataTable,
-                     data_table_keys: List[str],
-                     data_table_color,
-                     transpose: bool,
-                     pos,
-                     size,
-                     keyboardState,
-                     sub_scope_activation,
-                     row_height,
-                     active=False,
-                     multipleSelection=False,
-                     data_table_legend=None,
-                     column_widths=None,
-                     formatters=None,
-                     graph_data=None,
-                     is_singular_item_table=True):
-    """
-    Create a beautiful and shining tab for large content blocks with custom row heights.
-    - dataTable: 2-dimensional data list
-    - data_table_keys: keys used when select actions fire
-    - active: selection logic active
-    - is_singular_item_table: if single-item, parent navigation is respected
-    """
-    ### Unique Name Assignment
-    tab_name = f"{parent_scope.id}_{tab_name}"
-
-    ### Scope Initialization & Registration
-    if tab_name not in screenState.scopes:
-        scope = Scope(tab_name, parent_scope.screen, screenState)
-        scope.parent_scope = parent_scope
-        scope.main_scope = parent_scope
-        scope.exec = ScopeActions.activate_scope
-        parent_scope.sub_scopes[tab_name] = scope
-        scope.visible = True
-        scope.exec_own = sub_scope_activation
-
-    scope = screenState.scopes[tab_name]
-    scope.set_visible()
-    scope.base_point = pos
-
-    ### Transpose if requested
-    if transpose and dataTable:
-        dataTable = transpose_table(dataTable)
-        if data_table_color:
-            data_table_color = transpose_table(data_table_color)
-
-    ### Update scope status
-    tab_scope_is_active = False
-    scope_exec_args = [screenState]
-    total_item_count = len(dataTable) if dataTable is not None else 0
-    row_count = total_item_count
-
-    if scope is screenState.activeScope:
-        if False:  # Reserved fallback path matching your original logic structures
-            screenState.activeScope = scope.parent_scope
-        else:
-            scope.update_no_sub(total_item_count)
-            screenState.scope_exec_args = scope_exec_args
-            tab_scope_is_active = True
-            screenState.footer_text += "| copy=y "
-
-    selected_idx = scope.cursor
-
-    ### If no data, populate a fallback empty representation
-    if total_item_count == 0:
-        if data_table_legend:
-            new_empty_line = [''] * len(data_table_legend)
-            new_empty_line[0] = "empty table"
-            dataTable = [new_empty_line]
-            total_item_count = 1
-            row_count = 1
-
-    ### Ensure custom data table colors exist
-    if data_table_color is None:
-        row = len(dataTable)
-        col = len(dataTable[0]) if row > 0 else 0
-        data_table_color = [[None] * col for _ in range(row)]
-        scope.data['data_table_color'] = data_table_color
-
-    if column_widths is None:
-        cols_count = len(dataTable[0]) if len(dataTable) > 0 else (len(data_table_legend) if data_table_legend else 0)
-        column_widths = [None] * cols_count
-
-    if formatters is None:
-        cols_count = len(dataTable[0]) if len(dataTable) > 0 else (len(data_table_legend) if data_table_legend else 0)
-        formatters = [None] * cols_count
-
-    ### Assert basic physical shape integrity
-    if data_table_legend and len(dataTable) > 0:
-        assert len(data_table_legend) == len(dataTable[0]), \
-            f"legend data length ({len(data_table_legend)}) differs from the data ({len(dataTable[0])})"
-        assert len(data_table_legend) == len(column_widths), \
-            f"column widths list length ({len(column_widths)}) differs from the data ({len(dataTable[0])})"
-
-    ### Geometry & Window boundaries
-    win_width = screenState.screen_size.x
-    win_height = screenState.screen_size.y
-
-    if row_height != 2:
-        row_height = row_height + (not row_height % 2)
-
-    x_tabSize = size.x
-    y_tabSize = size.y
-
-    height_low_bar = 1
-    height_legend = 3 if data_table_legend is not None else 0
-    # Curses color initializations
-    P_soft = screenState.colorPairs["tab_soft"]
-    P_dark = screenState.colorPairs["tab_dark"]
-    P_soft_bg = screenState.colorPairs["tab_soft_bg"]
-    P_dark_bg = screenState.colorPairs["tab_dark_bg"]
-    P_select = screenState.colorPairs["tab_select"]
-    P_selected = screenState.colorPairs["tab_selected"]
-    P_win_selected = screenState.colorPairs["win_selected"]
-    if tab_scope_is_active:
-        P_win_selected = screenState.colorPairs["body"]
-    P_win_background = screenState.colorPairs["tab_soft"]
-
-    C_default_background = screenState.colors["background"]
-    C_soft_background = screenState.colors["tab_soft"]
-    C_dark_background = screenState.colors["tab_dark"]
-
-    table_bk_colors = [C_soft_background, C_dark_background]
-    table_color_pairs = [P_soft, P_dark]
-    table_alternative_bk_pairs = [P_soft_bg, P_dark_bg]
-
-
-    if multipleSelection and "idx_selected" not in scope.data:
-        scope.data["idx_selected"] = []
-    if "idx_first_element" not in scope.data:
-        scope.data["idx_first_element"] = 0
-    idx_first_element = scope.data["idx_first_element"]
-
-    # Calculate actual row space and correct items fitting inside height boundaries
-    col_len = row_count
-    visible_row_count = y_tabSize - height_low_bar - height_legend
-    visible_item_count = max(visible_row_count // row_height, 1)
-
-    ### Calculate vertical viewport slicing boundaries
-    idx_first_element, idx_last_element, select = recalcultate_first_and_last_element(
-        selected_idx, idx_first_element, visible_item_count
-    )
-    
-    # Adjust scrolling when resized
-    tab_length = idx_last_element - idx_first_element
-    if tab_length < visible_item_count:
-        idx_first_element = max(idx_first_element - (visible_item_count - tab_length), 0)
-        idx_first_element, idx_last_element, select = recalcultate_first_and_last_element(
-            selected_idx, idx_first_element, visible_item_count
-        )
-
-    scope.data["idx_first_element"] = idx_first_element
-    original_idx_first_element = idx_first_element
-
-    # Absolute drawing limits
-    max_table_width = win_width - pos.x - 3
-    x_tabSize = max_table_width
-
-    y_copy_win = win_height - pos.y - 2
-    copy_win = scr.subwin(y_copy_win, x_tabSize, pos.y, pos.x)
-
-    table = scr.subwin(y_tabSize, x_tabSize, pos.y, pos.x)
-    table.bkgd(' ', curses.color_pair(P_win_background))
-
-    # Highlight active border frame
-    if scope.selected():
-        scr.addstr(pos.y + y_tabSize - 1, pos.x, u'\u2580' * x_tabSize, curses.color_pair(P_win_selected))
-        scr.addstr(pos.y + y_tabSize - 1, pos.x + x_tabSize, u'\u2598', curses.color_pair(P_win_selected))
-        for i in range(y_tabSize):
-            scr.addstr(pos.y + i - 1, pos.x + x_tabSize, u'\u258c', curses.color_pair(P_win_selected))
-
-    if scope.selected() and data_table_keys is not None and len(data_table_keys) == 1:
-        screenState.scope_exec_args = [screenState, data_table_keys[0]]
-    else:
-        screenState.scope_exec_args = [screenState]
-
-    # Precalculate column positions
-    x_colSize, x_colStart, max_str_len_columns = calc_size_column(
-        dataTable, data_table_color, data_table_legend,
-        scope, max_table_width, multipleSelection,
-        x_tabSize, column_widths, formatters
-    )
-
-    row = 0
-    if data_table_legend is not None:
-        frame_legend = UIgraph.addCustomColorTuple(
-            (C_soft_background, C_default_background),
-            screenState.cursesColors
-        )
-        table.attron(curses.color_pair(frame_legend) | curses.A_BOLD)
-
-        table.addstr(row, 0, u'\u2584' * x_tabSize)
-        table.addstr(row + 2, 0, u'\u2580' * x_tabSize)
-        row += 1
-
-        table.attron(curses.color_pair(P_soft))
-        table.addstr(row, 0, ' ' * x_tabSize)
-
-        if multipleSelection:
-            table.addstr(row, 0, u' \u25A1 /\u25A0')
-        else:
-            table.addstr(row, 0, ' ')
-
-        for idx, leg_item in enumerate(data_table_legend):
-            table.addstr(row, x_colStart[idx], str(leg_item))
-
-        if row_height == 2:
-            table_color_pairs.reverse()
-            table_bk_colors.reverse()
-            table_alternative_bk_pairs.reverse()
-
-        table.attroff(curses.A_BOLD)
-
-
-
-
-
-
-
-
-    #if data_table_legend is not None:
-
-    #    frame_legend = UIgraph.addCustomColorTuple(
-    #        (C_soft_background, C_default_background),
-    #        screenState.cursesColors)
-    #    table.attron(curses.color_pair(frame_legend) | curses.A_BOLD)
-
-    #    table.addstr(row, 0, u'\u2584' * (x_tabSize))
-    #    table.addstr(row + 2, 0, u'\u2580' * (x_tabSize))
-    #    row += 1
-    #    table.attron(curses.color_pair(P_soft))
-    #    table.addstr(row, 0, ' ' * (x_tabSize))
-    #    if multipleSelection:
-    #        table.addstr(row, 0, u' \u25A1 /\u25A0')
-    #    else:
-    #        table.addstr(row, 0, ' ')
-    #    for idx, leg_item in enumerate(data_table_legend):
-    #        table.addstr(row, x_colStart[idx], str(leg_item))
-    #    if row_height == 2:
-    #        table_color_pairs.reverse()  # to begin always with the soft color
-    #        table_bk_colors.reverse()  # to begin always with the soft color
-    #        table_alternative_bk_pairs.reverse()  # to begin always with the soft color
-
-    #    # disable bold
-    #    table.attroff(curses.A_BOLD)
-
-
-
-
-
-
-
-
-
-
-    ### Data drawing lifecycle
-    current_selection_data = None
-    row = height_legend
-
-    # Viewport-sliced elements
-    sliced_raw_dataTable = dataTable[idx_first_element:idx_last_element]
-    sliced_idx_dataTable = range(idx_first_element, idx_last_element)
-
-    # Cast visible rows on-the-fly to ensure max scroll velocity
-    sliced_dataTable = cast_table_items_to_string(sliced_raw_dataTable, formatters)
-
-    count = 0
-    for data_row, raw_data_row, data_idx in zip(sliced_dataTable, sliced_raw_dataTable, sliced_idx_dataTable):
-        C_custom_bk = table_bk_colors[count % 2]
-        P_current_attron = curses.color_pair(table_color_pairs[count % 2])
-        P_current_bg = curses.color_pair(table_alternative_bk_pairs[count % 2])
-
-        if data_idx == select and tab_scope_is_active:
-            P_current_attron = curses.color_pair(P_select)
-            scope_exec_args.append(data_table_keys[data_idx] if data_table_keys else None)
-            current_selection_data = raw_data_row
-        elif data_idx == select:
-            current_selection_data = raw_data_row
-
-        table.attron(P_current_attron)
-
-        # Draw empty spacing background using the custom heights logic
-        text_double_space(
-            table, UIgraph.Point(0, row), ' ' * x_tabSize,
-            P_current_attron, P_current_bg,
-            0, row_height
-        )
-
-        # Draw selection indicators if multipleSelection is active
-        if multipleSelection:
-            # Safely check selection list context
-            if data_idx in scope.data.get("idx_selected", []):
-                P_current_attron = curses.color_pair(P_selected)
-                C_custom_bk = screenState.colors["chia_green"]
-                table.attron(P_current_attron)
-                P_sel_bg = curses.color_pair(table_color_pairs[not count % 2])
-                text_double_space(
-                    table, UIgraph.Point(0, row), ' ' * x_tabSize,
-                    P_current_attron, P_sel_bg,
-                    0, row_height
-                )
-                text_double_space(
-                    table, UIgraph.Point(1, row), u' \u25A1',
-                    P_current_attron, P_current_bg,
-                    0, row_height
-                )
-            else:
-                text_double_space(
-                    table, UIgraph.Point(1, row), u' \u25A1',
-                    P_current_attron, P_current_bg,
-                    0, row_height
-                )
-
-        # Draw row strings column-by-column
-        for i_col, col_val in enumerate(data_row):
-            text_color = data_table_color[data_idx][i_col] if data_idx < len(data_table_color) else None
-            P_mod_attron = P_current_attron
-            
-            if text_color is not None and (data_idx != select or not tab_scope_is_active):
-                text_c_pair = UIgraph.addCustomColorTuple(
-                    (text_color, C_custom_bk),
-                    screenState.cursesColors
-                )
-                P_mod_attron = curses.color_pair(text_c_pair)
-                table.attron(P_mod_attron)
-
-            # Safeguard text overflow limits
-            max_str_length = max_str_len_columns[i_col] - 2
-            col_str = str(col_val)
-            if len(col_str) > max_str_length:
-                if max_str_length > 10:
-                    col_str = col_str[:max_str_length - 10] + "<...>" + col_str[-5:]
-                elif max_str_length > 4:
-                    col_str = col_str[:max_str_length - 4] + "<...>"
-                else:
-                    col_str = "." * max_str_length
-
-            text_double_space(
-                table, UIgraph.Point(x_colStart[i_col], row), col_str,
-                P_mod_attron, P_current_bg,
-                0, row_height
-            )
-            table.attron(P_current_attron)
-
-        row += row_height
-        count += 1
-
-    ### Draw lateral position scrollbar
-    steps = total_item_count - visible_item_count
-    if steps > 0:
-        bar_dim = max(visible_row_count - steps, 1)
-        bar_pos = (original_idx_first_element * min(steps, visible_row_count - 1)) // steps
-
-        bar_row = height_legend
-        table.attron(curses.color_pair(P_soft))
-        for i in range(visible_row_count):
-            if i == bar_pos:
-                table.attron(curses.color_pair(P_dark))
-            elif i == (bar_pos + bar_dim):
-                table.attron(curses.color_pair(P_soft))
-            table.addstr(bar_row + i, max_table_width - 1, u'\u2588')
-
-    ### Render low margin background filler
-    row += 1
-    table.attron(curses.color_pair(P_soft_bg) | curses.A_BOLD)
-    while row <= (y_tabSize - height_low_bar):
-        try:
-            table.addstr(row, 0, u'\u2571' * x_tabSize)
-        except curses.error:
-            pass
-        row += 1
-    table.attroff(curses.A_BOLD)
-
-    ### Manage Clipboard Action Hook if active
-    copy_scope = screenState.scopes.get('copy')
-    if (keyboardState.yank and tab_scope_is_active) or (scope.selected() and screenState.activeScope == copy_scope):
-        def copy_action():
-            create_copy_banner(copy_win, screenState, scope, current_selection_data, False)
-        screenState.pending_action.append([1, copy_action])
-
-    return scope
-
-
-###################################33#########################3
-###################################33#########################3
-###################################33#########################3
-###################################33#########################3
-#
-#import random
-#xx = 25
-#yy = 15
-#ll = []
-#selectable = 25
-#for i in range(selectable):
-#    x = random.randint(0,xx - 1)
-#    y = random.randint(0,yy - 1)
-#    ll.append([x,y])
-#
-## sort
-#from collections import defaultdict
-#sorted_Y = defaultdict(list)
-#for i in ll:
-#    sorted_Y[i[1]].append(i)
-#
-#for key in sorted_Y.keys():
-#    sorted_Y[key] = sorted(sorted_Y[key])
-#selector = []
-#for key in sorted(sorted_Y.keys()):
-#    selector.append(sorted_Y[key])
-#
-#############################################################
-#############################################################
-#############################################################
-#############################################################
 
 
 def create_selector(stdscr, screenState: ScreenState, parent_scope: Scope, name: str,

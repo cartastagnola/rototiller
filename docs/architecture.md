@@ -224,7 +224,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | --- | --- |
 | `UItiller.py` | Startup, main loop, header/footer |
 | `SCREENStiller.py` | All screens (`screen_*`) and address loading |
-| `ELEMENTStiller.py` | Widgets: tables (`create_tab`, `create_tab_large`), prompts, buttons, menus, banners, block band |
+| `ELEMENTStiller.py` | Widgets: tables (`create_table`, its parts `table_columns`, `table_window`, `table_move`, `draw_table_rows`; `create_tab`, the old signature), prompts, buttons, menus, banners, block band |
 | `TYPEStiller.py` | State classes, `Scope`, `ScopeActions`, coin record types, `PuzzleStatus` enum |
 | `KEYBOARDtiller.py` | Key decoding and default key handlers |
 | `RPCtiller.py` | Sync wrappers over Chia's async RPC clients, with a whitelist of calls per service |
