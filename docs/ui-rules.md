@@ -27,8 +27,8 @@ so the two look like one element:
 - the selected tab uses `xch`, the others `title`;
 - ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`;
 - draw the titles with `ELEMENTS.create_tab_titles`: when they do not fit the width they
-  scroll, the selected one always visible, and `◀` at the start or `▶` at the end shows on
-  which side there are more.
+  scroll, the selected one always visible; the first title always starts with the table, and
+  after the last one `◀` and `▶` show on which side there are more.
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
 80 columns), `screen_puzzle_detail` (pages).

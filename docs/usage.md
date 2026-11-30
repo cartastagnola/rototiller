@@ -128,9 +128,9 @@ Below it:
   full it is, from light mint (empty) to chia green (full); a block without transactions is
   light mint. A mempool block is colored the same way, from light azure (empty) to dark azure
   (full). On a small terminal (fewer than 21 rows left for the table under the full band) the
-  band is compact, 3 rows high: a transaction or mempool block is 2 rows × 4 columns with only
+  band is compact, 4 rows high: a transaction or mempool block is 2 rows × 4 columns with only
   how full it is (`95%`), a block without transactions 1 row × 2 columns, and the selected one
-  is white. The line under them, in the color of the selected block with dark text, has what the
+  keeps its color with a white frame on top and on its right. The line under them, in the color of the selected block with dark text, has what the
   full band writes in it: height, signage point, fee, cost, how full, how long ago (for
   a mempool block its transactions, cost and how full).
 - **Node status**: sync state, peak height and hash, previous hashes, estimated

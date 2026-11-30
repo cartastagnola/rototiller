@@ -1676,6 +1676,8 @@ class BundleState:
         self.trimmed = bool(trimmed)
         self.keep = bool(keep)
 
+BLOCK_RCB_TITLE = 'reward chain block'  # the title of its section in the details of a block
+
 # block state type
 class BlockState:
 
@@ -1916,44 +1918,9 @@ class BlockState:
         else:
             values.append(None)
 
-        # block:
-        keys.append('farmer_puzzle_hash_b')
-        values.append(self.farmer_puzzle_hash_b)
-        keys.append('pool_puzzle_hash_b')
-        values.append(self.pool_puzzle_hash_b)
-
+        # block (the fields that repeat the block record, the _b ones, are not shown):
         keys.append('additions_merkle_root')
         values.append(self.additions_merkle_root)
-        keys.append('timestamp_b')
-        values.append(self.timestamp_b)
-        keys.append('n_iteration_challenge_chain')
-        values.append(self.n_iteration_challenge_chain)
-        keys.append('reward chain block (rcb)')
-        values.append('')
-        keys.append('rcb / height')
-        values.append(self.rcb_height)
-        keys.append('rcb / pos_ss_cc_challenge_hash')
-        values.append(self.rcb_pos_ss_cc_challenge_hash)
-        keys.append('rcb / challenge_chain_sp_signature')
-        values.append(self.rcb_challenge_chain_sp_signature)
-        keys.append('rcb / reward_chain_sp_signature')
-        values.append(self.rcb_reward_chain_sp_signature)
-        keys.append('is_transaction_block')
-        values.append(self.is_transaction_block)
-        keys.append('plot_public_key')
-        values.append(self.plot_public_key)
-        keys.append('pool_public_key')
-        values.append(self.pool_public_key)
-        keys.append('proof_of_space_proof')
-        values.append(self.proof_of_space_proof)
-        keys.append('proof_of_space_size')
-        values.append(self.proof_of_space_size)
-        keys.append('signage_point_index_b')
-        values.append(self.signage_point_index_b)
-        keys.append('total_iters_b')
-        values.append(self.total_iters_b)
-        keys.append('weight_b')
-        values.append(self.weight_b)
         keys.append('transactions_generator')
         values.append(self.transactions_generator)
         keys.append('transactions_generator_ref_list')
@@ -1962,8 +1929,25 @@ class BlockState:
         values.append(self.aggregate_signature)
         keys.append('cost')
         values.append(self.cost)
-        keys.append('fees_b')
-        values.append(self.fees_b)
+
+        # the reward chain block: a section, its title after an empty row (BLOCK_RCB_TITLE), its fields
+        # under it as a tree
+        keys.append('')
+        values.append('')
+        keys.append(BLOCK_RCB_TITLE)
+        values.append('')
+        rcb = [('n_iteration_challenge_chain', self.n_iteration_challenge_chain),
+               ('is_transaction_block', self.is_transaction_block),
+               ('pos_ss_cc_challenge_hash', self.rcb_pos_ss_cc_challenge_hash),
+               ('challenge_chain_sp_signature', self.rcb_challenge_chain_sp_signature),
+               ('reward_chain_sp_signature', self.rcb_reward_chain_sp_signature),
+               ('plot_public_key', self.plot_public_key),
+               ('pool_public_key', self.pool_public_key),
+               ('proof_of_space_proof', self.proof_of_space_proof),
+               ('proof_of_space_size', self.proof_of_space_size)]
+        for i, (key, value) in enumerate(rcb):  # a tree under the title (in the label: a copy of it has it too)
+            keys.append(f"  {'└' if i == len(rcb) - 1 else '│'} {key}")
+            values.append(value)
 
         return [keys, values]
 
