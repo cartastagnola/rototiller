@@ -1000,6 +1000,7 @@ class TableLook:
     P_row_select: int = None
     cycle: bool = None
     row_height: int = 1
+    cell_attrs: dict = None  # {(row, column): curses attribute}, e.g. A_UNDERLINE (EXPERIMENT: links)
 
 
 @dataclass
@@ -1341,7 +1342,12 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
             color = colors[i][col] if colors and i < len(colors) and colors[i] else None
             if color is not None and (i != selected or not active):
                 table.attron(curses.color_pair(UIgraph.addCustomColorTuple((color, C_row), screenState.cursesColors)))
+            attr = (look.cell_attrs or {}).get((i + first_idx, col), 0)
+            if attr:
+                table.attron(attr)
             table.addstr(y, x, cut_cell_text(text[col], col_width - 2))
+            if attr:
+                table.attroff(attr)
             table.attron(P_row)
     return selected_row, len(texts)
 

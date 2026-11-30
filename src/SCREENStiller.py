@@ -4363,6 +4363,52 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 
+# EXPERIMENT: links (PLAN) - how a row that opens something looks, switched with L in the coin record
+LINK_STYLES = ['no mark', '› before the value', '› and underline', 'underline', 'link color (azure)',
+               '› and link color', '› after the label']
+LINK_OPENS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address'}
+
+
+def coin_record_links(rows: list, coin_record) -> dict:
+    """{row index: what Enter would open} of the COIN tab: the heights a block, the parent a coin,
+    the puzzle hashes and addresses the address viewer. Nothing to open, no link (an unspent
+    coin's spent height, a reward coin's parent)"""
+    spent = coin_record[2] is not None and coin_record[2] > 0
+    kinds = {'Confirmed Index': 'block', 'Puzzle Hash': 'address', 'Address': 'address'}
+    if spent:
+        kinds['Spent Index'] = 'block'
+    if not coin_record[3]:  # a reward coin: its parent is not a coin
+        kinds['Parent Coin Info / Coin_id'] = 'coin'
+    if coin_record[9]:
+        kinds.update({'Parent Puzzle Hash': 'address', 'Parent Address': 'address'})
+    links = {}
+    for i, row in enumerate(rows):
+        label = row[0] if isinstance(row[0], str) else None
+        if label in kinds:
+            links[i] = kinds[label]
+        elif label in ('Hint', 'owner') and str(row[1]).startswith(CONF.ADD_PREFIX):
+            links[i] = 'address'
+    return links
+
+
+def link_style_rows(rows: list, links: dict, style: int, screenState: ScreenState) -> tuple:
+    """(rows, colors, cell_attrs) of a table with its links drawn in LINK_STYLES[style]"""
+    name = LINK_STYLES[style]
+    rows = [list(r) for r in rows]
+    colors = [[None] * len(r) for r in rows]
+    attrs = {}
+    for i in links:
+        if '› before' in name or name in ('› and underline', '› and link color'):
+            rows[i][1] = f"› {rows[i][1]}"
+        if name == '› after the label':
+            rows[i][0] = f"{rows[i][0]} ›"
+        if 'underline' in name:
+            attrs[(i, 1)] = curses.A_UNDERLINE
+        if 'link color' in name:
+            colors[i][1] = screenState.colors['azure_up']
+    return rows, colors, attrs
+
+
 def memo_texts(memos: list, is_list: bool = True) -> tuple:
     """(the memos interpreted, the memos raw) of a coin, for the coin record. A memo is free:
     the first one of 32 bytes is the hint (an address), a text is shown in quotes, the rest in
@@ -4666,13 +4712,32 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     pos_tabs = pos
     pos += UIgraph.Point(0, 2)
     _, tab_name, rows = tabs[tab]
+
+    # EXPERIMENT: links - L switches how the rows that open something look (COIN tab only)
+    style = main_scope.data.get('link_style', 0)
+    if 'L' in keyboardState.keys and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        style = (style + 1) % len(LINK_STYLES)
+        main_scope.data['link_style'] = style
+    screenState.footer_text += "| link style=L "
+    colors, attrs = None, None
+    if tab == 0:
+        links = coin_record_links(rows, coin_record)
+        rows, colors, attrs = link_style_rows(rows, links, style, screenState)
+        table_scope = screenState.scopes.get(f"{main_scope.id}_{tab_name}")
+        if table_scope is not None and table_scope is screenState.activeScope and table_scope.cursor in links:
+            screenState.footer_text += f"| {LINK_OPENS[links[table_scope.cursor]]}=enter (not yet) "
+
     ELEMENTS.create_table(coin_win, screenState, main_scope, tab_name,
-                          ELEMENTS.TableSource(rows),
-                          ELEMENTS.TableLook(['property', 'value']),
+                          ELEMENTS.TableSource(rows, None, colors),
+                          ELEMENTS.TableLook(['property', 'value'], cell_attrs=attrs),
                           pos, UIgraph.Point(width - pos.x - 1, height - pos.y - 3), keyboardState,
                           ScopeActions.exit_scope, no_cache=True)
-    ELEMENTS.create_tab_titles(coin_win, screenState, main_scope, pos_tabs, [t for t, _, _ in tabs], tab,
-                               width - pos_tabs.x - 1)
+    tabs_end = ELEMENTS.create_tab_titles(coin_win, screenState, main_scope, pos_tabs, [t for t, _, _ in tabs], tab,
+                                          width - pos_tabs.x - 1)
+    style_text = f"link style (L): {style + 1}/{len(LINK_STYLES)} {LINK_STYLES[style]}"
+    if tab == 0 and tabs_end + 3 + len(style_text) < width:
+        ELEMENTS.create_text(coin_win, UIgraph.Point(tabs_end + 3, pos_tabs.y + 1), style_text,
+                             screenState.colorPairs["body"], bold=False)
 
     # w: save the coin to the coin watchlist (the banner of the address viewer, for a coin)
     banner_name = 'save_coin_banner'
