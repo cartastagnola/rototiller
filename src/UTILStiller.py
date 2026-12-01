@@ -103,6 +103,12 @@ class OwnerLock:
         self.file = f  # kept open: the lock goes with the process
         return True
 
+    def release(self):
+        """Let the job go before the process ends (a lock for one piece of work)"""
+        if self.file is not None:
+            self.file.close()  # closing the file drops the flock
+            self.file = None
+
     def held(self) -> bool:
         """Whether another process holds the lock now (it is tried and let go at once: this
         process does not become the owner)"""

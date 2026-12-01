@@ -2497,7 +2497,7 @@ class AddressLoaders():
         self.total_hinted_coin_count = -1
         self.layered_puzzle_type = 'No data'
         self.layered_puzzle_name = 'No data'
-        self.cache_progress = None  # (coins done, total coins or None) while the cache is building
+        self.cache_progress = None  # (coins done, total coins or None, stage) while the cache is building
         # coins hinted to the address, by the puzzle hash they use (load_hinted_groups)
         self.hinted_groups = None  # list of WDB.FetchMaker.get_hinted_groups dicts, None while loading
         self.hinted_types = {}  # puzzle_hash -> (puzzle_type, metadata, layered_name, verified)
@@ -2642,6 +2642,9 @@ def load_the_loaders(address_loaders: AddressLoaders):
 ###################### CACHE MODE #######################################
 ###################### CACHE MODE #######################################
 ###################### CACHE MODE #######################################
+CACHE_RELOAD_DETAILS = 10  # s between two reloads of the viewer while the details of its coins are added
+
+
 def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: AddressLoaders, inbound: bool = True,
                                 outbound: bool = True, uncurry_puzzle: bool = True, update_cache: bool = False,
                                 follow: bool = True):
@@ -2725,22 +2728,43 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
             else:
                 logging(debug_logger, "DEBUG", f"DB LOAD starting cache fetcher")
 
-                def show_cache_progress(done, total):
-                    # reload the tables on the coins already cached
+                # the tables are reloaded in their own thread: the build never waits for them (a
+                # reload in the build thread paused it, 30 s a reload on a big address)
+                reload_lock = threading.Lock()
+                reload_state = {'running': False, 'again': False, 'last': 0.0}
+
+                def reload_tables():
+                    while True:
+                        load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound,
+                                                    uncurry_puzzle=False)
+                        with reload_lock:
+                            if not reload_state['again']:
+                                reload_state['running'] = False
+                                return
+                            reload_state['again'] = False
+
+                def show_cache_progress(done, total, stage):
                     with address_loaders.lock:
-                        address_loaders.cache_progress = (done, total)
-                    load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle=False)
+                        address_loaders.cache_progress = (done, total, stage)
+                    # the coins show as they come; their details fill in, a reload every few seconds
+                    if stage == 'details' and time.time() - reload_state['last'] < CACHE_RELOAD_DETAILS:
+                        return
+                    with reload_lock:
+                        reload_state['last'] = time.time()
+                        if reload_state['running']:
+                            reload_state['again'] = True  # one more after the running one
+                            return
+                        reload_state['running'] = True
+                    threading.Thread(target=reload_tables, daemon=True, name="reload address tables").start()
 
                 with address_loaders.lock:
-                    address_loaders.cache_progress = (0, None)  # total not known yet
-                built_height = cache_updater.node_peak(db_conn)[0]
+                    address_loaders.cache_progress = (0, None, 'coins')  # total not known yet
                 try:
-                    WDB.FetchMaker.cache_fetcher(db_conn, cache_conn, puzzle_hash, callback=show_cache_progress)
+                    # one build per address: if the startup is building it, this follows its progress
+                    cache_updater.build_address(puzzle_hash, callback=show_cache_progress, follow=follow)
                 finally:
                     with address_loaders.lock:
                         address_loaders.cache_progress = None
-                if follow:
-                    cache_updater.follow(puzzle_hash, built_height)
                 logging(debug_logger, "DEBUG", f"DB LOAD ENDED cache fetcher")
 
                 # the loaders were built while the cache was still updating, rebuild them on the fresh cache
@@ -2966,8 +2990,9 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
 load_the_loaders = load_the_loaders_cache_mode
 
 
-def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_value: str):
-
+def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_value: str, follow: bool = True):
+    """The address viewer of an address or puzzle hash (the watchlist, a link): its cache is built
+    if it is not there yet, then followed (follow False: built, not followed, for a link)"""
     if search_value is None:
         return scope
 
@@ -2987,7 +3012,8 @@ def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_va
     remove_self_transactions = False
 
     # load_the_loaders(address_loaders)  # DEBUG
-    loaders_thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders,), daemon=True)
+    loaders_thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders,),
+                                      kwargs={'update_cache': True, 'follow': follow}, daemon=True)
     loaders_thread.start()
     loaders_thread.setName("loading address")
     with screenState.lock:
@@ -4331,8 +4357,10 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     # what is still loading, next to the tabs
     texts = []
     if cache_progress is not None:
-        done, total = cache_progress
-        texts.append("building cache..." if total is None else f"building cache... {done:,} / {total:,} coins")
+        done, total, stage = cache_progress
+        # the coins first (seconds), then their details: parents, hints, children (WDB.FetchMaker.cache_fetcher)
+        what = "building cache" if stage == 'coins' else "adding details"
+        texts.append(f"{what}..." if total is None else f"{what}... {done:,} / {total:,} coins")
     if hinted_progress is not None:
         texts.append(f"classifying {hinted_progress[0]:,} of {hinted_progress[1]:,}")
     if texts:
@@ -4390,7 +4418,7 @@ def open_link(scope: Scope, screenState: ScreenState, link):
     if kind == 'coin':
         return ScopeActions.open_coin_record(scope, screenState, link[1])
     if kind == 'address':
-        return scopeAction_address_loader(scope, screenState, link[1])
+        return scopeAction_address_loader(scope, screenState, link[1], follow=False)
     if kind == 'block':
         return open_block(scope, screenState, *link[1:])
     return scope

@@ -397,6 +397,20 @@ def create_cache_blockchain_db(conn):
             "header_hash BLOB);"
         )
 
+        # the blocks the cache updater processed last (CacheUpdater.HISTORY), to find where a reorg forked
+        cursor.execute(
+            "CREATE TABLE IF NOT EXISTS cached_sync_history ("
+            "height BIGINT PRIMARY KEY, "
+            "header_hash BLOB);"
+        )
+
+        # one-time corrections of caches built by older code (CacheUpdater.fix_once)
+        cursor.execute(
+            "CREATE TABLE IF NOT EXISTS cached_fixes ("
+            "name TEXT PRIMARY KEY, "
+            "done_at REAL);"
+        )
+
         # addresses kept up to date by the cache updater, added once their first build is done
         cursor.execute(
             "CREATE TABLE IF NOT EXISTS cached_followed ("
@@ -2193,180 +2207,139 @@ class FetchMaker:
 
     @staticmethod
     def cache_coin_record(db_cursor, cache_cursor, coin_record_row, puzzle_hash):
-        """Process a coin_record row (8 columns from coin_record table)
-           and cache it along with its children.
-           Looks up parent_puzzle_hash, retrieves child coins, creates PHANTOM/CHILD
-           records, and caches the main coin as NORMAL.
-        coin_record_row: (coin_name, confirmed_index, spent_index, coinbase, puzzle_hash,
-              coin_parent, amount, timestamp)
-        """
-        coin_parent = coin_record_row[5]
-        coinbase = coin_record_row[3]
+        """One coin of puzzle_hash (a coin_record row: coin_name, confirmed_index, spent_index,
+        coinbase, puzzle_hash, coin_parent, amount, timestamp) cached with its details
+        (cache_coins_details). The caller commits"""
+        FetchMaker.cache_coins_details(db_cursor.connection, cache_cursor.connection, puzzle_hash, [coin_record_row])
 
-        if coinbase:
-            parent_puzzle_hash = None
-        else:
-            db_cursor.execute(
-                "SELECT puzzle_hash FROM coin_record WHERE coin_name=? ",
-                (coin_parent,),
-            )
-            items = db_cursor.fetchall()
-            if len(items) > 1:
-                parent_puzzle_hash = items[0][0]
-                raise "one, and only one parent..."
-            elif len(items) == 1:
-                parent_puzzle_hash = items[0][0]
-            else:
-                raise "zero... no way! terminate everything"
+    CACHE_COLUMNS = ("coin_name, confirmed_index, spent_index, coinbase, puzzle_hash, "
+                     "coin_parent, amount, timestamp")
 
-        coin_name = coin_record_row[0]
-        spent_index = coin_record_row[2]
-        amount = coin_record_row[6]
-        child_count = 0
-        if spent_index > 0:
-            db_cursor.execute(
-                "SELECT coin_name, confirmed_index, spent_index, coinbase, puzzle_hash, "
-                "coin_parent, amount, timestamp FROM coin_record WHERE coin_parent=? ",
-                (coin_name,),
-            )
-            items = db_cursor.fetchall()
-            child_count = len(items)
+    @staticmethod
+    def cache_coins_basic(cache_conn, rows: list):
+        """Phase 1 of a build: the coins of an address as they are in the node (coin_record rows),
+        NORMAL, child_count NULL: their details are not there yet (cache_coins_details). A coin
+        already complete keeps its details while its spent state is the same. The caller commits"""
+        cache_conn.executemany(
+            f"INSERT INTO cached_coin_record ({FetchMaker.CACHE_COLUMNS}, record_type) VALUES (?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(coin_name) DO UPDATE SET "
+            "child_count = CASE WHEN cached_coin_record.record_type = excluded.record_type "
+            "    AND cached_coin_record.spent_index = excluded.spent_index THEN cached_coin_record.child_count END, "
+            "spent_index = excluded.spent_index, record_type = excluded.record_type",
+            [tuple(row) + (TYPES.CacheCoinRecordType.NORMAL,) for row in rows])
 
-            if child_count == 0:
-                sub_args = []
-                sub_args.append(UTILS.calc_coin_id(coin_name, puzzle_hash, amount))
-                sub_args.append(spent_index)
-                sub_args.append(spent_index)
-                sub_args.append(0)
-                sub_args.append(bytes(32))
-                sub_args.append(coin_name)
-                sub_args.append(amount)
+    @staticmethod
+    def cache_coins_details(db_conn, cache_conn, puzzle_hash, rows: list):
+        """Phase 2 of a build, and the coins of a new block: the coins (coin_record rows) of
+        puzzle_hash with what needs other coins of the node, read with joins for all of them at
+        once (one query per coin was an hour on a million coins): the parent's puzzle hash, the
+        hint, the children (CHILD rows) and the child count. A coin spent with no child gets a
+        PHANTOM_SPENT row (its value left through another coin of the bundle), at the time of the
+        main chain block of its spend. The caller commits"""
+        if not rows:
+            return
+        db_conn.execute("CREATE TEMP TABLE IF NOT EXISTS t_cache_coins (coin_name BLOB PRIMARY KEY, coin_parent BLOB)")
+        db_conn.execute("DELETE FROM t_cache_coins")
+        db_conn.executemany("INSERT OR IGNORE INTO t_cache_coins VALUES (?, ?)", [(r[0], r[5]) for r in rows])
+        parent_puzzle_hash = dict(db_conn.execute(
+            "SELECT t.coin_parent, p.puzzle_hash FROM t_cache_coins t "
+            "JOIN coin_record p ON p.coin_name = t.coin_parent").fetchall())
+        hints = dict(db_conn.execute(
+            "SELECT h.coin_id, h.hint FROM t_cache_coins t JOIN hints h ON h.coin_id = t.coin_name").fetchall())
+        children = db_conn.execute(
+            f"SELECT {', '.join('ch.' + c for c in FetchMaker.CACHE_COLUMNS.split(', '))} FROM t_cache_coins t "
+            "JOIN coin_record ch ON ch.coin_parent = t.coin_name").fetchall()
+        db_conn.execute("DELETE FROM t_cache_coins")
+        child_count = {}
+        for child in children:
+            child_count[child[5]] = child_count.get(child[5], 0) + 1
 
-                db_cursor.execute(
-                    "SELECT block_record FROM full_blocks WHERE height = ?",
-                    (spent_index,)
-                )
-                items = db_cursor.fetchall()
-                block_record = reconstruct_block_record_from_bytes(items[0][0])
-                sub_args.append(block_record['timestamp'])
-
-                sub_args.append(TYPES.CacheCoinRecordType.PHANTOM_SPENT)
-                sub_args.append(puzzle_hash)
-
-                cache_cursor.execute(
-                    "INSERT OR REPLACE INTO cached_coin_record (coin_name, confirmed_index, spent_index, "
-                    "coinbase, puzzle_hash, coin_parent, amount, timestamp, record_type, parent_puzzle_hash) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?) ",
-                    sub_args
-                )
-
-            else:
-                for sub_args in items:
-                    sub_args = list(sub_args)
-                    sub_args.append(TYPES.CacheCoinRecordType.CHILD)
-                    sub_args.append(puzzle_hash)
-
-                    cache_cursor.execute(
-                        "INSERT INTO cached_coin_record (coin_name, confirmed_index, spent_index, "
-                        "coinbase, puzzle_hash, coin_parent, amount, timestamp, record_type, parent_puzzle_hash) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?) "
-
-                        # the coin data never changes, only the spent state does. A child that is
-                        # also a coin of a followed address stays NORMAL (NORMAL < CHILD)
-                        "ON CONFLICT(coin_name) DO UPDATE SET "
-                        "spent_index = excluded.spent_index, "
-                        "record_type = MIN(cached_coin_record.record_type, excluded.record_type) ",
-                        sub_args
-                    )
-
-        # --- cache main coin record ---
-        args = list(coin_record_row)
-        args.append(TYPES.CacheCoinRecordType.NORMAL)
-        args.append(parent_puzzle_hash)
-        args.append(child_count)
-        args.append(None)  # coin_type
-        args.append(None)  # coin_type_metadata
-        args.append(None)  # full_memo
-
-        # query hint from blockchain hints table
-        db_cursor.execute(
-            "SELECT hint FROM hints WHERE coin_id = ?",
-            (coin_name,),
-        )
-        hint_row = db_cursor.fetchone()
-        args.append(bytes(hint_row[0]) if hint_row else None)  # hint
-
-        cache_cursor.execute(
-            "INSERT INTO cached_coin_record ("
-            "coin_name, confirmed_index, spent_index, coinbase, puzzle_hash, "
-            "coin_parent, amount, timestamp, record_type, parent_puzzle_hash, "
-            "child_count, coin_type, coin_type_metadata, full_memo, hint) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        phantoms = [r for r in rows if r[2] > 0 and not child_count.get(r[0])]
+        spent_time = {height: block_timestamp(db_conn, height) for height in {r[2] for r in phantoms}}
+        cache_conn.executemany(
+            f"INSERT OR REPLACE INTO cached_coin_record ({FetchMaker.CACHE_COLUMNS}, record_type, parent_puzzle_hash) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [(UTILS.calc_coin_id(r[0], puzzle_hash, r[6]), r[2], r[2], 0, bytes(32), r[0], r[6], spent_time[r[2]],
+              TYPES.CacheCoinRecordType.PHANTOM_SPENT, puzzle_hash) for r in phantoms])
+        cache_conn.executemany(
+            f"INSERT INTO cached_coin_record ({FetchMaker.CACHE_COLUMNS}, record_type, parent_puzzle_hash) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?) "
+            # the coin data never changes, only the spent state does. A child that is also a coin
+            # of a followed address stays NORMAL (NORMAL < CHILD)
+            "ON CONFLICT(coin_name) DO UPDATE SET spent_index = excluded.spent_index, "
+            "record_type = MIN(cached_coin_record.record_type, excluded.record_type)",
+            [tuple(child) + (TYPES.CacheCoinRecordType.CHILD, puzzle_hash) for child in children])
+        cache_conn.executemany(
+            f"INSERT INTO cached_coin_record ({FetchMaker.CACHE_COLUMNS}, record_type, parent_puzzle_hash, "
+            "child_count, coin_type, coin_type_metadata, full_memo, hint) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
             # the coin data never changes: update the spent state and what a CHILD row lacks,
             # keep coin_type, coin_type_metadata and full_memo already computed
-            "ON CONFLICT(coin_name) DO UPDATE SET "
-            "spent_index = excluded.spent_index, "
-            "record_type = excluded.record_type, "
-            "parent_puzzle_hash = excluded.parent_puzzle_hash, "
-            "child_count = excluded.child_count, "
-            "hint = COALESCE(excluded.hint, cached_coin_record.hint) ",
-            args
-        )
+            "ON CONFLICT(coin_name) DO UPDATE SET spent_index = excluded.spent_index, "
+            "record_type = excluded.record_type, parent_puzzle_hash = excluded.parent_puzzle_hash, "
+            "child_count = excluded.child_count, hint = COALESCE(excluded.hint, cached_coin_record.hint)",
+            [tuple(r) + (TYPES.CacheCoinRecordType.NORMAL, None if r[3] else parent_puzzle_hash.get(r[5]),
+                         child_count.get(r[0], 0), None, None, None,
+                         bytes(hints[r[0]]) if r[0] in hints else None) for r in rows])
 
     # rename to cache builder / updater
     @staticmethod
     def cache_fetcher(db_conn, cache_conn, puzzle_hash, start_height: uint32 = 0,
                       end_height: uint32 = (2**32 - 1), callback: Callable = None):
-        '''callback(done, total) is called while the cache is still being created, so the
-           caller can show the coins already cached and the progress'''
+        """The first build of an address, newest coins first, in two phases: its coins as they are
+        (cache_coins_basic, seconds even on a million coins), then their details (cache_coins_details:
+        parents, hints, children, phantoms) in chunks. Safe to run again after a stop: a coin whose
+        details are missing has child_count NULL. callback(done, total, stage) while it builds,
+        stage 'coins' then 'details', so the caller can show the rows already cached"""
         CALLBACK_INTERVAL = 2  # seconds
-        # take all coin with puzz hash in batches
+        BASIC_CHUNK = 20_000
+        DETAILS_CHUNK = 5_000
+        started = time.perf_counter()
 
-        db_cursor = db_conn.cursor()
-        cache_cursor = cache_conn.cursor()
-        logging(debug_logger, "DEBUG", f"CACHE UPDATE")
+        last_report = [0.0]
 
-        import time
-        ttime = time.perf_counter()
+        def report(done, total, stage, first=False):
+            # the first chunk at once, so the viewer shows the newest coins, then every few seconds
+            if callback and (first or time.perf_counter() - last_report[0] > CALLBACK_INTERVAL):
+                last_report[0] = time.perf_counter()
+                callback(done, total, stage)
 
         try:
-            # only used for the first build of an address (not followed yet), so it reads all its
-            # coins: the upserts below make a build stopped halfway safe to run again.
-            # newest first, so the coins shown while the cache is building are the latest ones
-            db_cursor.execute(
-                "SELECT coin_name, confirmed_index, spent_index, coinbase, puzzle_hash, "
-                "coin_parent, amount, timestamp FROM coin_record "
-                "WHERE puzzle_hash=? "
-                "ORDER BY confirmed_index DESC",
-                (puzzle_hash,)
-            )
-            all_rows = db_cursor.fetchall()
-            total = len(all_rows)
-            logging(debug_logger, "DEBUG", f"CACHE build {puzzle_hash.hex()}: {total} coins")
-
-            sub_db_cursor = db_conn.cursor()
-            done = 0
-            last_done = 0
-            last_callback = time.perf_counter()
-            chunk_size = 100  # small first chunk, so the first coins show quickly
-            while done < total:
-                rows = all_rows[done:done + chunk_size]
-                for row in rows:
-                    FetchMaker.cache_coin_record(sub_db_cursor, cache_cursor, row, puzzle_hash)
+            total = db_conn.execute("SELECT COUNT(*) FROM coin_record WHERE puzzle_hash = ?",
+                                    (puzzle_hash,)).fetchone()[0]
+            logging(debug_logger, "DEBUG", f"CACHE build {puzzle_hash.hex()}: {total:,} coins")
+            cached = cache_conn.execute(
+                f"SELECT COUNT(*) FROM cached_coin_record WHERE puzzle_hash = ? "
+                f"AND record_type = {TYPES.CacheCoinRecordType.NORMAL}", (puzzle_hash,)).fetchone()[0]
+            # a build resumed after a stop: the coins are there already, only their details are missing
+            cursor = db_conn.execute(f"SELECT {FetchMaker.CACHE_COLUMNS} FROM coin_record WHERE puzzle_hash = ? "
+                                     "ORDER BY confirmed_index DESC", (puzzle_hash,)) if cached < total else None
+            done = 0 if cursor else total
+            while cursor and (rows := cursor.fetchmany(BASIC_CHUNK)):
+                FetchMaker.cache_coins_basic(cache_conn, rows)
                 cache_conn.commit()
                 done += len(rows)
-                chunk_size = 1000
+                report(done, total, 'coins', first=done == len(rows))
+            if callback:
+                callback(done, total, 'coins')
 
-                # after the first chunk, then at most every CALLBACK_INTERVAL seconds
-                if callback and (done == len(rows) or time.perf_counter() - last_callback > CALLBACK_INTERVAL):
-                    callback(done, total)
-                    last_callback = time.perf_counter()
-                    last_done = done
+            pending_query = (f"SELECT {FetchMaker.CACHE_COLUMNS} FROM cached_coin_record "
+                             f"WHERE puzzle_hash = ? AND record_type = {TYPES.CacheCoinRecordType.NORMAL} "
+                             "AND child_count IS NULL ORDER BY confirmed_index DESC LIMIT ?")
+            pending_total = cache_conn.execute(
+                f"SELECT COUNT(*) FROM cached_coin_record WHERE puzzle_hash = ? "
+                f"AND record_type = {TYPES.CacheCoinRecordType.NORMAL} AND child_count IS NULL",
+                (puzzle_hash,)).fetchone()[0]
+            done = 0
+            while rows := cache_conn.execute(pending_query, (puzzle_hash, DETAILS_CHUNK)).fetchall():
+                FetchMaker.cache_coins_details(db_conn, cache_conn, puzzle_hash, rows)
+                cache_conn.commit()
+                done += len(rows)
+                report(done, pending_total, 'details', first=done == len(rows))
+            if callback:
+                callback(done, pending_total, 'details')
 
-            # all the coins are cached, the spent children are checked below
-            if callback and total and last_done != total:
-                callback(total, total)
-
+            db_cursor = db_conn.cursor()
+            cache_cursor = cache_conn.cursor()
             ######
             ### rescan upsent children coins that could have been spended
             ### scan only children that are partial record (CHILD)
@@ -2410,27 +2383,10 @@ class FetchMaker:
 
                 cache_conn.commit()
 
-        except Exception as e:
-            print(e)
-            logging(debug_logger, "DEBUG", f"CACHE TIMO TRHE BIG ONE LOAD OUT exc {e}")
-            logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD edarbello")
-            text = traceback.format_exc()
-            text = text.replace("\n", "")
-            logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD irogram exc {text}")
-            import time
-            time.sleep(2)
-
-
-
-        endtime = time.perf_counter()
-
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
-        logging(debug_logger, "DEBUG", f"CACHE TIMO LOAD for {puzzle_hash} in {endtime - ttime}")
+        except Exception:
+            UTILS.logging_traceback("CACHE BUILD")
+            raise
+        logging(debug_logger, "DEBUG", f"CACHE build {puzzle_hash.hex()}: done in {time.perf_counter() - started:.0f}s")
         # find puzz hash of coin_id_parent
         # secondary
         # find hinted
@@ -2459,14 +2415,19 @@ class FetchMaker:
         touched.update((row[0], row) for row in spent)
 
         deltas = {}
-        # inbound coins. When the coin is spent, cache_coin_record also caches its children
+        # inbound coins. When the coin is spent, cache_coins_details also caches its children
         # (the outbound CHILD rows) or the phantom row, so the outbound side needs nothing else:
         # a child is always created in the same block where its parent is spent
+        by_address = {}
+        for row in touched.values():
+            if row[4] in followed:
+                by_address.setdefault(row[4], []).append(row)
+        for puzzle_hash, rows in by_address.items():
+            FetchMaker.cache_coins_details(db_conn, cache_conn, puzzle_hash, rows)
         for row in touched.values():
             puzzle_hash = row[4]
             if puzzle_hash not in followed:
                 continue
-            FetchMaker.cache_coin_record(db_cursor, cache_cursor, row, puzzle_hash)
 
             # the row is the current state of the node, which can be ahead of to_height:
             # count only what happened inside the range
@@ -3527,6 +3488,35 @@ def full_memo_items(full_memo) -> tuple:
     return [parse(i) for i in items], True
 
 
+def block_timestamp(db_conn, height: int):
+    """The time of the main chain block at height: the one of the coins it created (every
+    transaction block creates the reward coins). A height can also have orphaned blocks, with
+    another time: full_blocks WHERE height = ? alone could return one of them"""
+    row = db_conn.execute("SELECT timestamp FROM coin_record INDEXED BY coin_confirmed_index "
+                          "WHERE confirmed_index = ? LIMIT 1", (height,)).fetchone()
+    if row is not None:
+        return row[0]
+    row = db_conn.execute("SELECT block_record FROM full_blocks WHERE height = ? AND in_main_chain = 1",
+                          (height,)).fetchone()
+    return reconstruct_block_record_from_bytes(row[0])['timestamp'] if row else None
+
+
+def fix_orphan_phantom_timestamps(db_conn, cache_conn) -> int:
+    """The phantom rows of a cache built before block_timestamp could have the time of an orphaned
+    block at their height (full_blocks WHERE height = ? took the first block found): set the main
+    chain one. Run once (CacheUpdater.fix_once). Returns the rows changed"""
+    changed = 0
+    for (height,) in db_conn.execute("SELECT DISTINCT height FROM full_blocks WHERE in_main_chain = 0").fetchall():
+        timestamp = block_timestamp(db_conn, height)
+        if timestamp is None:
+            continue
+        changed += cache_conn.execute(
+            "UPDATE cached_coin_record SET timestamp = ? WHERE spent_index = ? AND record_type = ? AND timestamp != ?",
+            (timestamp, height, TYPES.CacheCoinRecordType.PHANTOM_SPENT, timestamp)).rowcount
+    cache_conn.commit()
+    return changed
+
+
 def memos_from_spend(puzzle, solution, children: list) -> list:
     """[(full_memo, coin name)] of the children (rows: coin_name, confirmed_index, coin_parent,
     puzzle_hash, amount) the spend creates: its CREATE_COIN with their puzzle hash and amount"""
@@ -3701,13 +3691,16 @@ class CacheUpdater:
        over the coins created and spent in the new blocks.
        An address is followed after its first build (FetchMaker.cache_fetcher), see follow()."""
     WINDOW = 100        # blocks per pass, so a long gap is read in pieces
-    REORG_DEPTH = 32    # blocks rolled back when the last synced block is not in the main chain anymore
+    HISTORY = 200       # processed blocks kept (cached_sync_history): a reorg rolls back to the last one still in the main chain
+    REORG_DEPTH = 32    # blocks rolled back after a reorg when none of the history is in the main chain
 
     def __init__(self):
         self.followed: set = set()
         self.lock = threading.Lock()  # one pass at a time
         self.memo_lock = threading.Lock()
         self.after_sync = {}  # name -> callback, called once after the next pass
+        self.building = {}  # puzzle hash -> (done, total, stage) of the first builds running
+        self.building_lock = threading.Lock()
 
     def start(self, puzzle_hashes_to_build=()):
         """Load the followed addresses, bring them to the node peak, then build and follow
@@ -3720,16 +3713,115 @@ class CacheUpdater:
             cache_conn.close()
         logging(debug_logger, "DEBUG", f"CACHE UPDATER following {len(self.followed)} addresses")
 
+        try:
+            self.fix_once('phantom timestamps at orphan heights', fix_orphan_phantom_timestamps)
+        except Exception:
+            UTILS.logging_traceback("CACHE UPDATER FIX")
+
         self.sync()
 
-        for puzzle_hash in puzzle_hashes_to_build:
-            puzzle_hash = bytes(puzzle_hash)
+        # every address built first, then the memos: a huge address does not keep the others waiting
+        built = []
+        for puzzle_hash in dict.fromkeys(bytes(p) for p in puzzle_hashes_to_build):
             if puzzle_hash in self.followed:
                 continue
             try:
-                self.build_and_follow(puzzle_hash)
+                self.build_and_follow(puzzle_hash, memos=False)
+                built.append(puzzle_hash)
             except Exception:
                 UTILS.logging_traceback("CACHE UPDATER BUILD")
+        if built:
+            self.fetch_memos(built)
+
+    def fix_once(self, name: str, fix):
+        """Run fix(db_conn, cache_conn) once on this cache DB (cached_fixes): a correction of rows
+           written by older code"""
+        db_conn = get_connection(CONF.DB_BLOCKCHAIN_RO)
+        cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+        try:
+            if cache_conn.execute("SELECT 1 FROM cached_fixes WHERE name = ?", (name,)).fetchone():
+                return
+            changed = fix(db_conn, cache_conn)
+            cache_conn.execute("INSERT INTO cached_fixes (name, done_at) VALUES (?, ?)", (name, time.time()))
+            cache_conn.commit()
+            logging(debug_logger, "DEBUG", f"CACHE UPDATER fix '{name}': {changed} rows")
+        finally:
+            cache_conn.close()
+            db_conn.close()
+
+    def build_address(self, puzzle_hash, callback: Callable = None, follow: bool = True):
+        """The first build of an address (FetchMaker.cache_fetcher), then follow it. One build at a
+           time per address: a second caller (the viewer while the startup builds the watchlist) gets
+           the progress of the running one, callback(done, total, stage), until it ends"""
+        puzzle_hash = bytes(puzzle_hash)
+        with self.building_lock:
+            running = puzzle_hash in self.building
+            if not running:
+                self.building[puzzle_hash] = (0, None, 'coins')
+        if running:
+            while puzzle_hash in self.building:
+                if callback:
+                    callback(*self.building[puzzle_hash])
+                time.sleep(2)
+            return
+
+        # another process (a second roto) building the same address: both would write the same
+        # rows and wait on each other for the write lock of the cache, minutes for a chunk
+        build_lock = UTILS.OwnerLock(f"cache_build_{puzzle_hash.hex()[:16]}")
+        if not build_lock.take():
+            try:
+                self.wait_other_build(puzzle_hash, build_lock, callback, follow)
+            finally:
+                with self.building_lock:
+                    self.building.pop(puzzle_hash, None)
+            return
+
+        def progress(done, total, stage):
+            self.building[puzzle_hash] = (done, total, stage)
+            if callback:
+                callback(done, total, stage)
+
+        db_conn = get_connection(CONF.DB_BLOCKCHAIN_RO)
+        cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+        try:
+            built_height = self.node_peak(db_conn)[0]
+            FetchMaker.cache_fetcher(db_conn, cache_conn, puzzle_hash, callback=progress)
+            if follow:
+                self.follow(puzzle_hash, built_height)
+        finally:
+            cache_conn.close()
+            db_conn.close()
+            build_lock.release()
+            with self.building_lock:
+                self.building.pop(puzzle_hash, None)
+
+    def wait_other_build(self, puzzle_hash, build_lock, callback: Callable = None, follow: bool = True):
+        """Another process builds the address: its progress read from the cache, callback(done,
+           total, stage), until its lock goes; then this process follows the address too"""
+        logging(debug_logger, "DEBUG", f"CACHE build {puzzle_hash.hex()}: another process is building it")
+        cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+        try:
+            while build_lock.held():
+                coins, pending = cache_conn.execute(
+                    "SELECT COUNT(*), SUM(child_count IS NULL) FROM cached_coin_record WHERE puzzle_hash = ? "
+                    f"AND record_type = {TYPES.CacheCoinRecordType.NORMAL}", (puzzle_hash,)).fetchone()
+                progress = (coins - (pending or 0), coins, 'details') if pending else (coins, None, 'coins')
+                self.building[puzzle_hash] = progress
+                if callback:
+                    callback(*progress)
+                time.sleep(2)
+            followed = cache_conn.execute("SELECT 1 FROM cached_followed WHERE puzzle_hash = ?",
+                                          (puzzle_hash,)).fetchone()
+        finally:
+            cache_conn.close()
+        if follow and followed:
+            # the other process followed it: the sync state of the cache is shared
+            with self.lock:
+                self.followed.add(puzzle_hash)
+
+    def build_progress(self, puzzle_hash):
+        """(done, total, stage) of the first build of an address running, or None"""
+        return self.building.get(bytes(puzzle_hash))
 
     def clear(self):
         """Empty the cache DB and stop following every address. It waits for the running pass
@@ -3763,19 +3855,16 @@ class CacheUpdater:
             "SELECT height, header_hash FROM full_blocks WHERE in_main_chain = 1 "
             "ORDER BY height DESC LIMIT 1").fetchone()
 
-    def build_and_follow(self, puzzle_hash):
-        """First build of an address, then follow it"""
-        db_conn = get_connection(CONF.DB_BLOCKCHAIN_RO)
+    def build_and_follow(self, puzzle_hash, memos: bool = True):
+        """First build of an address, its balance and counts, then follow it; its memos after"""
+        self.build_address(puzzle_hash)
         cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
         try:
-            built_height = self.node_peak(db_conn)[0]
-            FetchMaker.cache_fetcher(db_conn, cache_conn, puzzle_hash)
             refresh_cache_address_info(cache_conn, puzzle_hash)
-            self.follow(puzzle_hash, built_height)
-            FetchMaker.memo_fetcher(cache_conn, puzzle_hash)
+            if memos:
+                FetchMaker.memo_fetcher(cache_conn, puzzle_hash)
         finally:
             cache_conn.close()
-            db_conn.close()
 
     def follow(self, puzzle_hash, built_height: int):
         """Start following an address whose first build read the node up to built_height.
@@ -3833,7 +3922,7 @@ class CacheUpdater:
                     height, header_hash = state
                     reorg = header_hash is not None and not self.in_main_chain(db_conn, header_hash)
                     if reorg:
-                        height = self.rollback(cache_conn, max(height - self.REORG_DEPTH, 0))
+                        height = self.rollback(cache_conn, self.fork_height(db_conn, cache_conn, height))
                     changed = self.advance(db_conn, cache_conn, height)
                     if reorg:
                         # the balances had the deltas of the orphaned blocks
@@ -3913,6 +4002,7 @@ class CacheUpdater:
         """Undo everything above fork_height, the next advance reads it again from the node"""
         logging(debug_logger, "DEBUG", f"CACHE UPDATER reorg, rolling back to {fork_height}")
         cache_conn.execute("DELETE FROM cached_coin_record WHERE confirmed_index > ?", (fork_height,))
+        cache_conn.execute("DELETE FROM cached_sync_history WHERE height > ?", (fork_height,))
         cache_conn.execute("UPDATE cached_coin_record SET spent_index = 0, child_count = 0 "
                            "WHERE spent_index > ?", (fork_height,))
         cache_conn.execute("UPDATE cached_memo_progress SET last_confirmed_index = "
@@ -3921,10 +4011,23 @@ class CacheUpdater:
         cache_conn.commit()
         return fork_height
 
+    def fork_height(self, db_conn, cache_conn, height):
+        """Where a reorg forked: the highest processed block still in the main chain
+           (cached_sync_history), or REORG_DEPTH blocks back when none of them is"""
+        for fork, header_hash in cache_conn.execute(
+                "SELECT height, header_hash FROM cached_sync_history ORDER BY height DESC").fetchall():
+            if self.in_main_chain(db_conn, header_hash):
+                return fork
+        return max(height - self.REORG_DEPTH, 0)
+
     @staticmethod
     def save_state(cache_conn, height, header_hash):
         cache_conn.execute("INSERT OR REPLACE INTO cached_sync_state (id, height, header_hash) "
                            "VALUES (0, ?, ?)", (height, header_hash))
+        if header_hash is not None:
+            cache_conn.execute("INSERT OR REPLACE INTO cached_sync_history (height, header_hash) VALUES (?, ?)",
+                               (height, header_hash))
+            cache_conn.execute("DELETE FROM cached_sync_history WHERE height <= ?", (height - CacheUpdater.HISTORY,))
 
 
 @dataclass
