@@ -2497,7 +2497,6 @@ class AddressLoaders():
         self.total_hinted_coin_count = -1
         self.layered_puzzle_type = 'No data'
         self.layered_puzzle_name = 'No data'
-        self.cache_progress = None  # (coins done, total coins or None, stage) while the cache is building
         # coins hinted to the address, by the puzzle hash they use (load_hinted_groups)
         self.hinted_groups = None  # list of WDB.FetchMaker.get_hinted_groups dicts, None while loading
         self.hinted_types = {}  # puzzle_hash -> (puzzle_type, metadata, layered_name, verified)
@@ -2642,7 +2641,51 @@ def load_the_loaders(address_loaders: AddressLoaders):
 ###################### CACHE MODE #######################################
 ###################### CACHE MODE #######################################
 ###################### CACHE MODE #######################################
-CACHE_RELOAD_DETAILS = 10  # s between two reloads of the viewer while the details of its coins are added
+# s between two reloads of the viewer while the cache queue fills its address, by stage (coins,
+# details, memos); with the queue in another roto (no progress here), every CACHE_RELOAD_OTHER
+CACHE_RELOAD_EVERY = (2, 10, 30)
+CACHE_RELOAD_OTHER = 15
+
+
+def cache_state_text(state) -> str:
+    """The progress of an address in the cache queue (follow_cache_build), for a status: the coins
+    first (seconds), then their details (parents, hints, children), then their memos"""
+    if state is None:
+        return ''
+    stage, done, total = state
+    what = ("building cache", "adding details", "reading memos")[stage]
+    return f"{what}..." if total is None else f"{what}... {done:,} / {total:,} coins"
+
+
+def follow_cache_build(screenState: ScreenState, main_scope: Scope, address_loaders) -> tuple:
+    """The address viewer, each time it draws: its address is on screen (the queue does its chunks
+    first), its progress in the queue (WDB.CacheUpdater.job_state: stage, done, total, or None), and
+    its tables reloaded in a thread when the progress moved, at most every CACHE_RELOAD_EVERY of the
+    stage; once more when it is done, with the PUZZLE tab"""
+    updater = screenState.cache_updater
+    puzzle_hash = address_loaders.puzzle_hash
+    updater.focus_on(puzzle_hash)
+    state = updater.job_state(puzzle_hash)
+    data = main_scope.data
+    now = time.time()
+    previous = data.get('cache_state')
+    running = data.get('cache_reload_thread')
+    if running is not None and running.is_alive():
+        return state
+    uncurry = False
+    if state is not None:
+        due = state != previous and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_EVERY[state[0]]
+    elif previous is not None:
+        due, uncurry = True, True  # it is done
+    else:
+        due = not updater.owner and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_OTHER
+    if due:
+        data['cache_state'], data['cache_reload_at'] = state, now
+        thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders),
+                                  kwargs={'uncurry_puzzle': uncurry}, daemon=True, name="reload address tables")
+        data['cache_reload_thread'] = thread
+        thread.start()
+    return state
 
 
 def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: AddressLoaders, inbound: bool = True,
@@ -2714,99 +2757,9 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
         timo.clocking('init amount type count')
 
 
-        def update_cache_db_for_address(puzzle_hash):
-            aa_timo = UTILS.Timer()
-            aa_timo.start()
-            aa_timo.clocking('start')
-            cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
-            db_conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
-
-            cache_updater = screenState.cache_updater
-            if cache_updater.is_followed(puzzle_hash):
-                # already kept up to date by the cache updater, nothing to build
-                logging(debug_logger, "DEBUG", f"DB LOAD address already followed by the cache updater")
-            else:
-                logging(debug_logger, "DEBUG", f"DB LOAD starting cache fetcher")
-
-                # the tables are reloaded in their own thread: the build never waits for them (a
-                # reload in the build thread paused it, 30 s a reload on a big address)
-                reload_lock = threading.Lock()
-                reload_state = {'running': False, 'again': False, 'last': 0.0}
-
-                def reload_tables():
-                    while True:
-                        load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound,
-                                                    uncurry_puzzle=False)
-                        with reload_lock:
-                            if not reload_state['again']:
-                                reload_state['running'] = False
-                                return
-                            reload_state['again'] = False
-
-                def show_cache_progress(done, total, stage):
-                    with address_loaders.lock:
-                        address_loaders.cache_progress = (done, total, stage)
-                    # the coins show as they come; their details fill in, a reload every few seconds
-                    if stage == 'details' and time.time() - reload_state['last'] < CACHE_RELOAD_DETAILS:
-                        return
-                    with reload_lock:
-                        reload_state['last'] = time.time()
-                        if reload_state['running']:
-                            reload_state['again'] = True  # one more after the running one
-                            return
-                        reload_state['running'] = True
-                    threading.Thread(target=reload_tables, daemon=True, name="reload address tables").start()
-
-                with address_loaders.lock:
-                    address_loaders.cache_progress = (0, None, 'coins')  # total not known yet
-                try:
-                    # one build per address: if the startup is building it, this follows its progress
-                    cache_updater.build_address(puzzle_hash, callback=show_cache_progress, follow=follow)
-                finally:
-                    with address_loaders.lock:
-                        address_loaders.cache_progress = None
-                logging(debug_logger, "DEBUG", f"DB LOAD ENDED cache fetcher")
-
-                # the loaders were built while the cache was still updating, rebuild them on the fresh cache
-                load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle)
-
-            logging(debug_logger, "DEBUG", f"DB LOAD starting memo fetcher")
-            WDB.FetchMaker.memo_fetcher(cache_conn, puzzle_hash)
-            logging(debug_logger, "DEBUG", f"DB LOAD ENDED memo fetcher")
-
-            # reload to show the memos
-            load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle=False)
-
-            aa_timo.clocking('fetch')
-
-            cache_conn.close()
-            db_conn.close()
-            logging(debug_logger, "DEBUG", f"DB LOAD ENDEDE without ERRRORSSS")
-            aa_timo.clocking('end cache')
-
-            aa_timo.clocking('end')
-            aa_timo.end()
-            aa_timo_s = f"{aa_timo}"
-            aa_timo_ss = aa_timo_s.split('\n')
-            logging(debug_logger, "DEBUG", "DB TIMO LOAD fetch: ")
-            for n, i in enumerate(aa_timo_ss):
-                logging(debug_logger, "DEBUG", f"DB TIMO LOAD i{n}-{i}")
-            # logica cache DB
-            # 1 create classe DB with:
-            ## - fun to create the cache DB
-            ## - fun to populate the cache DB from: puzz_hash (others? it could scan for tails or mints and keep track)
-            ## - update puzz_hash -> check for unspent coins, then recheck the DB from last height
-            ## - when running it? -> start up for watchlist, every time you watch an address, and update it every 10 sec while you are watching something?
-            ## - connect to the daemon to now when to update, also for the block part
-
-        timo.clocking('init')
-        # start thread to build the cache
-        update_cache_thread = threading.Thread(target=update_cache_db_for_address, args=(search_value,), daemon=True)
-        update_cache_thread.start()
-        update_cache_thread.setName("updating cache")
-        with screenState.lock:
-            screenState.running_threads.append(update_cache_thread)
-        #update_cache_db_for_address(search_value)
+        # the cache queue builds it (WDB.CacheUpdater, one chunk of each address in turn); the viewer
+        # reads its progress when it draws (job_state) and reloads its tables when it moves
+        screenState.cache_updater.request(search_value, follow=follow)
 
     timo.clocking('cache update')
     logging(debug_logger, "DEBUG", "LOAD updated the cache")
@@ -4340,7 +4293,6 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     pos = pos_tab_title
     with address_loaders.lock:
         layered_puzzle_type = address_loaders.layered_puzzle_type
-        cache_progress = address_loaders.cache_progress
         hinted_progress = address_loaders.hinted_progress
         hinted_loading = address_loaders.hinted_groups is None
     hinted_rows = hinted_rows_by_tab(address_loaders)
@@ -4356,11 +4308,9 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
     # what is still loading, next to the tabs
     texts = []
-    if cache_progress is not None:
-        done, total, stage = cache_progress
-        # the coins first (seconds), then their details: parents, hints, children (WDB.FetchMaker.cache_fetcher)
-        what = "building cache" if stage == 'coins' else "adding details"
-        texts.append(f"{what}..." if total is None else f"{what}... {done:,} / {total:,} coins")
+    cache_text = cache_state_text(follow_cache_build(screenState, main_scope, address_loaders))
+    if cache_text:
+        texts.append(cache_text)
     if hinted_progress is not None:
         texts.append(f"classifying {hinted_progress[0]:,} of {hinted_progress[1]:,}")
     if texts:
@@ -5118,8 +5068,14 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
 
 
     lapper.clocking("pressed enter")
-    if main_scope.data.get('preview_status'):
-        ELEMENTS.create_text(node_data, pos, main_scope.data['preview_status'], P_text, bold=True)
+    # the address searched: its cache fills in the queue, the table follows it (follow_cache_build)
+    status = main_scope.data.get('preview_status') or ''
+    searched = main_scope.data.get('address_loaders')
+    if searched is not None and searched.puzzle_hash is not None and searched.address_loader is not None:
+        cache_text = cache_state_text(follow_cache_build(screenState, main_scope, searched))
+        status = ' | '.join(t for t in (status, cache_text) if t)
+    if status:
+        ELEMENTS.create_text(node_data, pos, status, P_text, bold=True)
         pos += UIgraph.Point(0, 2)
 
     if 'tab_preview' in main_scope.data and main_scope.data['tab_preview'] is not None:

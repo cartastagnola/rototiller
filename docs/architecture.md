@@ -44,14 +44,15 @@ flowchart LR
 3. `interFace()` checks the node with the `healthz` RPC.
 4. It starts the daemon websocket client in a thread (it connects again when the connection
    drops, after a wait that grows up to 60 s) and subscribes callbacks:
-   - `NEW_BLOCK` → `WDB.CacheUpdater.on_new_block`: one pass over the new blocks for every
-     followed address.
+   - `NEW_BLOCK` → `WDB.CacheUpdater.on_new_block`: it marks the block, the cache queue makes
+     one pass over the new blocks for every followed address.
    - `NEW_BLOCK` → `SCAN.wake_on_block`: the live scanners read the new block at once, and
      again 3 s later.
    - `GET_BLOCKCHAIN_STATE` → log sync status and peak.
 5. It creates `db/address_watchlist.csv`, the blockchain cache DB and the spend bundle DB
-   if they are missing, and starts the background jobs: the cache updater (brings the
-   followed addresses to the peak, builds the watchlist ones), the chia log archive
+   if they are missing, and starts the background jobs: the cache queue (brings the
+   followed addresses to the peak, builds the watchlist ones and every address opened, a chunk
+   at a time, see [Data and storage](data.md)), the chia log archive
    (`CHIALOG.start_archive_thread`), the puzzle scanners (`SCAN.start_scanners`: the live
    chain scanner, the mempool scanner, the catalog file watcher), the live CAT trade
    scanner (`PRICE.LIVE_SCANNER`) and the CAT names update (`CATNAME.UPDATER`: it downloads the
@@ -145,7 +146,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Dispatcher workers (2) | `SocketDispatcher` | Run subscribed callbacks; an error is logged, with its traceback |
 | `FullNodeState.update_state` | `interFace()` | Every 10 s: chain state, mempool, blocks (when the band is at peak) |
 | Loader threads | Search, address viewer, coin record | Query the node DB and RPC, fill `AddressLoaders` and the cache |
-| Cache updater | `interFace()` | `WDB.CacheUpdater`: the followed addresses, one pass per new block |
+| Cache queue | `interFace()` | `WDB.CacheUpdater`: the addresses to build, a chunk at a time, and the followed ones, one pass per new block |
 | Splash offer receiver | the service (`SERVICES.SplashJob`) | A managed Splash process posts incoming offers to a localhost-only HTTP hook in the service; the receiver deduplicates them in `DBiller_splash_offers.db`, also while roto is closed |
 | Reorg glitch | `interFace()` | `UI.glitch_on_reorg`: every 2 s reads the new events (`WDB.events_after`); a `reorg` starts the déjà vu effect (`screenState.glitch_start`) |
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
