@@ -68,6 +68,7 @@ def node(tmp_path, monkeypatch):
     fake = FakeNode(tmp_path / 'node.sqlite')
     monkeypatch.setattr(CONF, 'DB_BLOCKCHAIN_RO', f"file:{fake.path}?mode=ro")
     monkeypatch.setattr(CONF, 'DB_CACHED_BLOCKCHAIN', tmp_path / 'cache.db')
+    monkeypatch.setattr(CONF, 'DB_FOLDER', tmp_path)  # the build locks (db/cache_build_*.lock)
     monkeypatch.setattr(W.CacheUpdater, 'fetch_memos', lambda self, puzzle_hashes: None)  # no node RPC here
     cache = W.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
     W.create_cache_blockchain_db(cache)
