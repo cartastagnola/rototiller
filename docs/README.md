@@ -5,7 +5,7 @@ node's own SQLite database (read-only), talks to the node over RPC, and listens 
 Chia daemon's websocket for new blocks.
 
 The project is pre-alpha. The main menu has the **full node** section (block explorer,
-mempool, search, address watchlist, reorgs, log heat map, live log), **storage** (the cache DB, the disk use, the spend bundles), **trading**
+mempool, search, address and coin watchlists, reorgs, log heat map, live log), **storage** (the cache DB, the disk use, the spend bundles), **trading**
 (existing CAT/XCH and CAT/CAT pairs) and **puzzles** (the chain scanners, the puzzles seen on
 chain and their classification, the known CATs). Wallet,
 DEX, harvester and "tabs" screens exist in the code but only show up when `DEBUGGING = True`
@@ -16,7 +16,7 @@ in `src/CONFtiller.py`.
 | Document | What it covers |
 | --- | --- |
 | [Installation](installation.md) | Requirements, Python packages, first run, files created at runtime |
-| [Usage](usage.md) | Screens, navigation, key bindings, the address watchlist |
+| [Usage](usage.md) | Screens, navigation, key bindings, the address and coin watchlists |
 | [Architecture](architecture.md) | Startup sequence, main loop, scopes, threads, module map |
 | [UI rules](ui-rules.md) | How screens are built: titles, tabs, footer shortcuts, focus, confirmations, threads |
 | [Data and storage](data.md) | Data sources, local databases, cache schema, configuration constants |

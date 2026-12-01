@@ -103,6 +103,12 @@ class OwnerLock:
         self.file = f  # kept open: the lock goes with the process
         return True
 
+    def release(self):
+        """Let the job go before the process ends (a lock for one piece of work)"""
+        if self.file is not None:
+            self.file.close()  # closing the file drops the flock
+            self.file = None
+
     def held(self) -> bool:
         """Whether another process holds the lock now (it is tried and let go at once: this
         process does not become the owner)"""
@@ -317,8 +323,9 @@ def human_amount(amount: int) -> str:
     if int_part > 0 and dec_part == 0:
         value = f"{' ' * padding}{int_part}"
     elif int_part > 0 or dec_part >= (CONF.XCH_MOJO // digit_precision):
-        value = f"{' ' * padding}{amount_xch:_.3f}".rstrip('0')
-        if dec_part // digit_precision > 0:
+        value = f"{' ' * padding}{amount_xch:_.3f}".rstrip('0').rstrip('.')
+        # <>: decimals hidden after the 3rd (it was added to every amount with decimals)
+        if dec_part % (CONF.XCH_MOJO // digit_precision):
             value += '<>'
     # mojo case
     else:

@@ -1110,7 +1110,7 @@ def screen_coin_wallet(stdscr, keyboardState, screenState: ScreenState, fullNode
                                 False,
                                 False,
                                 None,  # addresses_table_legend,
-                                data_chunk_loader)
+                                chunk_loader=data_chunk_loader)  # it went in column_widths
 
             # conn creation should be more logic inside the update, so i can be 
             # created only when needed
@@ -1419,11 +1419,13 @@ def screen_wallet(stdscr, keyboardState, screenState: ScreenState, fullNodeState
 
         # chia tab
         pos += UIgraph.Point(0,2)
-        ELEMENTS.create_tab_large(
-            wallet_win, screenState, main_scope,
-            "chia_data", data_table, [XCH_FAKETAIL], data_table_color, False,
-            pos, UIgraph.Point(150,6), keyboardState, "chia_data", 2,
-            open_coin_wallet, False, False, data_table_legend)
+        # rows 2 lines tall (the arguments of the old create_tab_large were shifted: the name in
+        # place of the activation)
+        ELEMENTS.create_table(
+            wallet_win, screenState, main_scope, "chia_data",
+            ELEMENTS.TableSource(data_table, [XCH_FAKETAIL], data_table_color),
+            ELEMENTS.TableLook(data_table_legend, row_height=2),
+            pos, UIgraph.Point(150, 6), keyboardState, ScopeActions.open_coin_wallet)
 
         #if button_graph.bool and False: # never graph
         if False:
@@ -1592,11 +1594,12 @@ def screen_wallet(stdscr, keyboardState, screenState: ScreenState, fullNodeState
                                     data_table_legend)
             else:
                 row_size = 5
-                ELEMENTS.create_tab_large(
-                    wallet_win, screenState, main_scope, "coins_data", dataTable,
-                    data_table_keys, data_table_color, False, pos,
-                    tab_size, keyboardState, "coins_data", row_size, open_coin_wallet,
-                    True, False, data_table_legend, historic_prices_currency_graph)
+                # rows row_size lines tall (create_tab_large took a graph per row, never drawn)
+                ELEMENTS.create_table(
+                    wallet_win, screenState, main_scope, "coins_data",
+                    ELEMENTS.TableSource(dataTable, data_table_keys, data_table_color),
+                    ELEMENTS.TableLook(data_table_legend, row_height=row_size),
+                    pos, tab_size, keyboardState, ScopeActions.open_coin_wallet)
 
             #debug
             #wallet_win.addstr(31, 10, f"cursor: {str(active_scope.cursor)}")
@@ -2265,8 +2268,8 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
 SB_VIEW_TABS = ['PATTERNS', 'BUNDLES', 'WATCH LATER']
 SB_VIEW_RELOAD = 60  # s between two reads of the spend bundle DB
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
-SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee [XCH]', 'first seen', 'last seen']
-SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee [XCH]', 'cost', 'spends', 'pattern', 'bundle hash/tx_id']
+SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
+SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 'pattern', 'bundle hash/tx_id']
 
 
 def _sb_view_load():
@@ -2283,7 +2286,7 @@ def _sb_time(t) -> str:
 
 
 def _sb_fee(fee) -> str:
-    return '-' if fee is None else f"{fee / XCH_MOJO:.6f}"
+    return '-' if fee is None else UTILS.human_amount(int(fee))  # ui rule 18
 
 
 def sb_pattern_rows(patterns: list, groups: list) -> tuple:
@@ -2453,6 +2456,7 @@ def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNode
             ('spend bundles', screen_spend_bundles, ScopeActions.activate_scope, None),  # EXPLORING: spend bundles
             ('search puzzles and addresses', screen_full_node_search, ScopeActions.activate_scope, None),
             ('watchlist', screen_address_watchlist, ScopeActions.activate_scope, None),
+            ('coin watchlist', screen_coin_watchlist, ScopeActions.activate_scope, None),
             ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
             ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
             ('log heat map', screen_log_heatmap, ScopeActions.activate_scope, None),
@@ -2493,7 +2497,6 @@ class AddressLoaders():
         self.total_hinted_coin_count = -1
         self.layered_puzzle_type = 'No data'
         self.layered_puzzle_name = 'No data'
-        self.cache_progress = None  # (coins done, total coins or None) while the cache is building
         # coins hinted to the address, by the puzzle hash they use (load_hinted_groups)
         self.hinted_groups = None  # list of WDB.FetchMaker.get_hinted_groups dicts, None while loading
         self.hinted_types = {}  # puzzle_hash -> (puzzle_type, metadata, layered_name, verified)
@@ -2638,6 +2641,53 @@ def load_the_loaders(address_loaders: AddressLoaders):
 ###################### CACHE MODE #######################################
 ###################### CACHE MODE #######################################
 ###################### CACHE MODE #######################################
+# s between two reloads of the viewer while the cache queue fills its address, by stage (coins,
+# details, memos); with the queue in another roto (no progress here), every CACHE_RELOAD_OTHER
+CACHE_RELOAD_EVERY = (2, 10, 30)
+CACHE_RELOAD_OTHER = 15
+
+
+def cache_state_text(state) -> str:
+    """The progress of an address in the cache queue (follow_cache_build), for a status: the coins
+    first (seconds), then their details (parents, hints, children), then their memos"""
+    if state is None:
+        return ''
+    stage, done, total = state
+    what = ("building cache", "adding details", "reading memos")[stage]
+    return f"{what}..." if total is None else f"{what}... {done:,} / {total:,} coins"
+
+
+def follow_cache_build(screenState: ScreenState, main_scope: Scope, address_loaders) -> tuple:
+    """The address viewer, each time it draws: its address is on screen (the queue does its chunks
+    first), its progress in the queue (WDB.CacheUpdater.job_state: stage, done, total, or None), and
+    its tables reloaded in a thread when the progress moved, at most every CACHE_RELOAD_EVERY of the
+    stage; once more when it is done, with the PUZZLE tab"""
+    updater = screenState.cache_updater
+    puzzle_hash = address_loaders.puzzle_hash
+    updater.focus_on(puzzle_hash)
+    state = updater.job_state(puzzle_hash)
+    data = main_scope.data
+    now = time.time()
+    previous = data.get('cache_state')
+    running = data.get('cache_reload_thread')
+    if running is not None and running.is_alive():
+        return state
+    uncurry = False
+    if state is not None:
+        due = state != previous and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_EVERY[state[0]]
+    elif previous is not None:
+        due, uncurry = True, True  # it is done
+    else:
+        due = not updater.owner and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_OTHER
+    if due:
+        data['cache_state'], data['cache_reload_at'] = state, now
+        thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders),
+                                  kwargs={'uncurry_puzzle': uncurry}, daemon=True, name="reload address tables")
+        data['cache_reload_thread'] = thread
+        thread.start()
+    return state
+
+
 def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: AddressLoaders, inbound: bool = True,
                                 outbound: bool = True, uncurry_puzzle: bool = True, update_cache: bool = False,
                                 follow: bool = True):
@@ -2707,78 +2757,9 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
         timo.clocking('init amount type count')
 
 
-        def update_cache_db_for_address(puzzle_hash):
-            aa_timo = UTILS.Timer()
-            aa_timo.start()
-            aa_timo.clocking('start')
-            cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
-            db_conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
-
-            cache_updater = screenState.cache_updater
-            if cache_updater.is_followed(puzzle_hash):
-                # already kept up to date by the cache updater, nothing to build
-                logging(debug_logger, "DEBUG", f"DB LOAD address already followed by the cache updater")
-            else:
-                logging(debug_logger, "DEBUG", f"DB LOAD starting cache fetcher")
-
-                def show_cache_progress(done, total):
-                    # reload the tables on the coins already cached
-                    with address_loaders.lock:
-                        address_loaders.cache_progress = (done, total)
-                    load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle=False)
-
-                with address_loaders.lock:
-                    address_loaders.cache_progress = (0, None)  # total not known yet
-                built_height = cache_updater.node_peak(db_conn)[0]
-                try:
-                    WDB.FetchMaker.cache_fetcher(db_conn, cache_conn, puzzle_hash, callback=show_cache_progress)
-                finally:
-                    with address_loaders.lock:
-                        address_loaders.cache_progress = None
-                if follow:
-                    cache_updater.follow(puzzle_hash, built_height)
-                logging(debug_logger, "DEBUG", f"DB LOAD ENDED cache fetcher")
-
-                # the loaders were built while the cache was still updating, rebuild them on the fresh cache
-                load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle)
-
-            logging(debug_logger, "DEBUG", f"DB LOAD starting memo fetcher")
-            WDB.FetchMaker.memo_fetcher(cache_conn, puzzle_hash, sleep_between_calls=0.05)
-            logging(debug_logger, "DEBUG", f"DB LOAD ENDED memo fetcher")
-
-            # reload to show the memos
-            load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle=False)
-
-            aa_timo.clocking('fetch')
-
-            cache_conn.close()
-            db_conn.close()
-            logging(debug_logger, "DEBUG", f"DB LOAD ENDEDE without ERRRORSSS")
-            aa_timo.clocking('end cache')
-
-            aa_timo.clocking('end')
-            aa_timo.end()
-            aa_timo_s = f"{aa_timo}"
-            aa_timo_ss = aa_timo_s.split('\n')
-            logging(debug_logger, "DEBUG", "DB TIMO LOAD fetch: ")
-            for n, i in enumerate(aa_timo_ss):
-                logging(debug_logger, "DEBUG", f"DB TIMO LOAD i{n}-{i}")
-            # logica cache DB
-            # 1 create classe DB with:
-            ## - fun to create the cache DB
-            ## - fun to populate the cache DB from: puzz_hash (others? it could scan for tails or mints and keep track)
-            ## - update puzz_hash -> check for unspent coins, then recheck the DB from last height
-            ## - when running it? -> start up for watchlist, every time you watch an address, and update it every 10 sec while you are watching something?
-            ## - connect to the daemon to now when to update, also for the block part
-
-        timo.clocking('init')
-        # start thread to build the cache
-        update_cache_thread = threading.Thread(target=update_cache_db_for_address, args=(search_value,), daemon=True)
-        update_cache_thread.start()
-        update_cache_thread.setName("updating cache")
-        with screenState.lock:
-            screenState.running_threads.append(update_cache_thread)
-        #update_cache_db_for_address(search_value)
+        # the cache queue builds it (WDB.CacheUpdater, one chunk of each address in turn); the viewer
+        # reads its progress when it draws (job_state) and reloads its tables when it moves
+        screenState.cache_updater.request(search_value, follow=follow)
 
     timo.clocking('cache update')
     logging(debug_logger, "DEBUG", "LOAD updated the cache")
@@ -2962,8 +2943,9 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
 load_the_loaders = load_the_loaders_cache_mode
 
 
-def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_value: str):
-
+def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_value: str, follow: bool = True):
+    """The address viewer of an address or puzzle hash (the watchlist, a link): its cache is built
+    if it is not there yet, then followed (follow False: built, not followed, for a link)"""
     if search_value is None:
         return scope
 
@@ -2983,7 +2965,8 @@ def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_va
     remove_self_transactions = False
 
     # load_the_loaders(address_loaders)  # DEBUG
-    loaders_thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders,), daemon=True)
+    loaders_thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders,),
+                                      kwargs={'update_cache': True, 'follow': follow}, daemon=True)
     loaders_thread.start()
     loaders_thread.setName("loading address")
     with screenState.lock:
@@ -3319,6 +3302,77 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
                                     tab_legend,
                                     prepped_scope=tab_scope)
 
+
+
+def coin_watchlist_rows(path) -> tuple:
+    """(rows, keys, colors) of the coin watchlist CSV: name, coin id, notes; key: the coin id with
+    0x (None for a line that is not a coin id, shown in the error color)"""
+    if not path.exists():
+        WDB.save_csv(path, [('#coin id', ' name', " 'some notes'")])
+    rows, keys, colors = [], [], []
+    for line in WDB.load_csv_no_comments(path):
+        if not line:
+            continue
+        coin_id, name, notes = (list(line) + ['', ''])[:3]
+        coin_hex = coin_id.strip().removeprefix('0x')
+        valid = len(coin_hex) == 64 and all(c in '0123456789abcdefABCDEF' for c in coin_hex)
+        rows.append([name, f"0x{coin_hex.lower()}" if valid else f"ERROR: not a coin id - {coin_id}", notes])
+        keys.append(f"0x{coin_hex.lower()}" if valid else None)
+        colors.append([None, None, None] if valid else ['error_white'] * 3)
+    return rows, keys, colors
+
+
+def open_watchlist_coin(scope: Scope, screenState: ScreenState, coin_id: str):
+    """Enter on a row of the coin watchlist: its coin record (nothing on a line in error)"""
+    if coin_id is None:
+        return scope
+    return ScopeActions.open_coin_record(scope, screenState, coin_id)
+
+
+def screen_coin_watchlist(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The coins saved in db/coin_watchlist.csv (w in a coin record): enter opens one"""
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, 'coin watchlist', screenState.colorPairs["xch"],
+                                      screenState.colors["background"], 3, True, inv_color=False)
+    pos += UIgraph.Point(0, 3)
+
+    rows, keys, colors = coin_watchlist_rows(CONF.USER_COIN_WATCHLIST)
+    colors = [[screenState.colorPairs[c] if c else None for c in row] for row in colors]
+
+    # the table takes the keys when the screen opens; esc leaves the screen
+    tab_name = "coin_watchlist"
+    scope_name = f"{main_scope.id}_{tab_name}"
+    if scope_name not in screenState.scopes:
+        tab_scope = Scope(scope_name, main_scope.screen, screenState)
+        tab_scope.parent_scope = main_scope
+        tab_scope.main_scope = main_scope
+        tab_scope.exec = ScopeActions.activate_scope
+        tab_scope.exec_esc = TYPES.ScopeActions.exit_scope_N(2)
+        tab_scope.exec_own = open_watchlist_coin
+        main_scope.sub_scopes[tab_name] = tab_scope
+        tab_scope.visible = True
+    tab_scope = screenState.scopes[scope_name]
+    if screenState.activeScope is main_scope:
+        screenState.activeScope = tab_scope
+
+    screenState.help_notes.append(f"the coins of {CONF.USER_COIN_WATCHLIST}: w in a coin record adds one, the "
+                                  f"file can be edited too (coin id, name, notes)")
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                          ELEMENTS.TableSource(rows, keys, colors),
+                          ELEMENTS.TableLook(['name', 'coin id', 'notes']),
+                          pos, UIgraph.Point(width - 2, height - pos.y - 3), keyboardState,
+                          open_watchlist_coin, prepped_scope=tab_scope)
 
 
 def screen_cache_db(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -4239,7 +4293,6 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     pos = pos_tab_title
     with address_loaders.lock:
         layered_puzzle_type = address_loaders.layered_puzzle_type
-        cache_progress = address_loaders.cache_progress
         hinted_progress = address_loaders.hinted_progress
         hinted_loading = address_loaders.hinted_groups is None
     hinted_rows = hinted_rows_by_tab(address_loaders)
@@ -4255,9 +4308,9 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
     # what is still loading, next to the tabs
     texts = []
-    if cache_progress is not None:
-        done, total = cache_progress
-        texts.append("building cache..." if total is None else f"building cache... {done:,} / {total:,} coins")
+    cache_text = cache_state_text(follow_cache_build(screenState, main_scope, address_loaders))
+    if cache_text:
+        texts.append(cache_text)
     if hinted_progress is not None:
         texts.append(f"classifying {hinted_progress[0]:,} of {hinted_progress[1]:,}")
     if texts:
@@ -4286,6 +4339,137 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     if screenState.activeScope == save_scope or save_scope is not None and screenState.activeScope.name in save_scope.sub_scopes:
         ELEMENTS.create_save_address_banner(add_viewer, screenState, main_scope, address)
 
+
+
+# links (docs/ui-rules.md rule 17): a row of a table that opens something. Its key is the link:
+# ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash), or None
+LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address'}
+
+
+def link_cell_attrs(links: list, column: int = 1) -> dict:
+    """TableLook.cell_attrs of a table with links: the value of a link row underlined"""
+    return {(i, column): curses.A_UNDERLINE for i, link in enumerate(links) if link}
+
+
+def link_footer(screenState: ScreenState, table_name: str, links: list):
+    """The footer names what enter opens, while the selected row of the active table is a link"""
+    table_scope = screenState.scopes.get(table_name)
+    if table_scope is not None and table_scope is screenState.activeScope and 0 <= table_scope.cursor < len(links):
+        link = links[table_scope.cursor]
+        if link:
+            screenState.footer_text += f"| {LINK_ACTIONS[link[0]]}=enter "
+
+
+def open_link(scope: Scope, screenState: ScreenState, link):
+    """Enter on a row of a table with links: open it; a row without a link does nothing"""
+    if not link:
+        return scope
+    kind = link[0]
+    if kind == 'coin':
+        return ScopeActions.open_coin_record(scope, screenState, link[1])
+    if kind == 'address':
+        return scopeAction_address_loader(scope, screenState, link[1], follow=False)
+    if kind == 'block':
+        return open_block(scope, screenState, *link[1:])
+    return scope
+
+
+def open_block(scope: Scope, screenState: ScreenState, height: int, tab: str = None, coin_id: str = None):
+    """A block at its height, on a tab (BLOCK_TABS) with a coin selected in it: in the blocks
+    screen the band moves there; from another screen a blocks screen opens on it (esc comes back)"""
+    main_scope = scope.main_scope
+    if main_scope.screen is screen_blocks:
+        target = main_scope
+    else:
+        target = Scope(f"{scope.parent_scope.name}_block_{height}", screen_blocks, screenState)
+        target.parent_scope = scope
+        target.exec = None
+        target.keyboard_exec = KEYBOARD.block_band_execution
+    target.data['go_to_height'] = height
+    if tab:
+        target.data['block_tab'] = tab
+    if coin_id:
+        target.data['select_coin'] = coin_id
+    screenState.activeScope = target
+    return target
+
+
+def coin_record_links(rows: list, coin_record) -> list:
+    """The link of each row of the COIN tab (rule 17): the heights the block (on the tab of the
+    coin, the coin selected), the parent its coin, the puzzle hashes and addresses the address
+    viewer. Nothing to open, no link: an unspent coin's spent height, a reward coin's parent"""
+    coin_id = f"0x{bytes(coin_record[0]).hex()}"
+    puzzle_hash = f"0x{bytes(coin_record[4]).hex()}"
+    parent_hash = f"0x{bytes(coin_record[9]).hex()}" if coin_record[9] else None
+    by_label = {'Confirmed Index': ('block', coin_record[1], 'block_coins_added', coin_id),
+                'Puzzle Hash': ('address', puzzle_hash), 'Address': ('address', puzzle_hash)}
+    if coin_record[2] is not None and coin_record[2] > 0:
+        by_label['Spent Index'] = ('block', coin_record[2], 'block_coins_removed', coin_id)
+    if not coin_record[3]:  # a reward coin: its parent is not a coin
+        by_label['Parent Coin Info / Coin_id'] = ('coin', f"0x{bytes(coin_record[5]).hex()}")
+    if parent_hash:
+        by_label.update({'Parent Puzzle Hash': ('address', parent_hash), 'Parent Address': ('address', parent_hash)})
+    links = []
+    for row in rows:
+        label = row[0] if isinstance(row[0], str) else None
+        if label in by_label:
+            links.append(by_label[label])
+        elif label in ('Hint', 'owner') and str(row[1]).startswith(CONF.ADD_PREFIX):
+            links.append(('address', str(row[1])))
+        else:
+            links.append(None)
+    return links
+
+
+def block_details_links(block_data: list) -> list:
+    """The link of each row of DETAILS (block_data: [labels, values]): the farmer and pool puzzle
+    hashes the address viewer, the previous transaction block the band"""
+    links = []
+    for label, value in zip(*block_data) if len(block_data) == 2 else []:
+        if label in ('farmer_puzzle_hash', 'pool_puzzle_hash') and value:
+            links.append(('address', str(value) if str(value).startswith('0x') else f"0x{value}"))
+        elif label == 'prev_transaction_block_height' and isinstance(value, int) and value > 0:
+            links.append(('block', value, 'current_bloc'))
+        else:
+            links.append(None)
+    return links
+
+
+def memo_texts(memos: list, is_list: bool = True) -> tuple:
+    """(the memos interpreted, the memos raw) of a coin, for the coin record. A memo is free:
+    the first one of 32 bytes is the hint (an address), a text is shown in quotes, the rest in
+    hex, a memo that is a list in brackets. Raw: each memo in hex. is_list False: the memos are
+    an atom, not a list (chia reads no hint from it)"""
+    if not memos:
+        return "none", "none"
+
+    def text(memo):
+        if isinstance(memo, list):
+            return f"[{', '.join(text(m) for m in memo)}]"
+        if not isinstance(memo, bytes):
+            return str(memo)
+        try:
+            decoded = memo.decode('utf-8')
+        except UnicodeDecodeError:
+            decoded = None
+        if decoded and decoded.isprintable() and len(memo) != 32:
+            return f'"{decoded}"'
+        return f"0x{memo.hex()}"
+
+    def raw(memo):
+        if isinstance(memo, list):
+            return f"[{' '.join(raw(m) for m in memo)}]"
+        return f"0x{memo.hex()}" if isinstance(memo, bytes) else str(memo)
+
+    texts = []
+    for n, memo in enumerate(memos):
+        if is_list and n == 0 and isinstance(memo, bytes) and len(memo) == 32:
+            texts.append(f"hint {encode_puzzle_hash(bytes32(memo), CONF.ADD_PREFIX)}")
+        else:
+            texts.append(text(memo))
+    if not is_list:
+        return f"not a list, no hint: {texts[0]}", raw(memos[0])
+    return ", ".join(texts), " ".join(raw(m) for m in memos)
 
 
 def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -4354,9 +4538,36 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                 with screenState.lock:
                     main_scope.data['coin_puzzle_data'] = puzzle_info
 
+            # the layers of the puzzle and of the solution of a spent coin: they call the node,
+            # once per coin and new block (not on every frame, it made roto slow)
+            if row is not None:
+                puzzle_record, unrolled_solution = None, None
+                try:
+                    coin_record_roto = TYPES.CoinRecordRoto(row[:10])
+                    # None for an unspent coin: no puzzle and no solution on chain yet
+                    puzzle_record = PUZ.unroll_puzzle_from_coin_id(coin_record_roto)
+                    if puzzle_record is not None and puzzle_record.puzzle_and_sol_rpc:
+                        # not unroll_puzzle_to_nodes: a solution is not a puzzle (it saved the
+                        # solutions as unknown puzzles)
+                        # text only: a Program can not go to another thread (chia_rs panics)
+                        solution = PyProgram.fromhex(puzzle_record.puzzle_and_sol_rpc['solution'])
+
+                        def texts(pairs):
+                            return [(label, PUZ.rs_disassemble(bytes(item))) for label, item in pairs]
+
+                        # the split by layer (PUZ.solution_by_layer) is not shown: it can be wrong
+                        # without saying so (PLAN: the solution split by layer)
+                        unrolled_solution = (f"0x{bytes(solution).hex()}", PUZ.rs_disassemble(bytes(solution)),
+                                             texts(PUZ.solution_items(solution)))
+                        del solution
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"unroll puzzle failed: {e}")
+                    UTILS.logging_traceback("unroll puzzle")
+                with screenState.lock:
+                    main_scope.data['coin_puzzle_record'] = (puzzle_record, unrolled_solution)
+
             with screenState.lock:
                 main_scope.data['coin_loading'] = False
-            logging(debug_logger, "DEBUG", f"THREAD FINISHED!!!!!!!!!!!!")
 
         except Exception as e:
             logging(debug_logger, "DEBUG", f"coin cache load failed: {e}")
@@ -4370,7 +4581,6 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     # --- cache logic ---
     def load_coin_cache():
         t = threading.Thread(target=query_db, daemon=True)
-        logging(debug_logger, "DEBUG", f"THREAD START !!!!!!!!!!!!")
         t.start()
 
     # invalidate cache if coin changed
@@ -4379,6 +4589,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             main_scope.data['coin_loading'] = True
             main_scope.data['coin_cache_name'] = coin_name_hex
             main_scope.data['coin_puzzle_data'] = None
+            main_scope.data['coin_puzzle_record'] = None
         load_coin_cache()
         cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
         cache_cursor = cache_conn.cursor()
@@ -4405,9 +4616,18 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     with screenState.lock:
         coin_record = main_scope.data.get('coin_cache')
 
+    # the title: the coin, then the name of its puzzle in the same style (a spent coin: its puzzle
+    # is on chain; read by query_db)
+    with screenState.lock:
+        puzzle_record, unrolled = main_scope.data.get('coin_puzzle_record') or (None, None)
     text = f"coin: {coin_name_hex}"
     ELEMENTS.create_text_double_space(coin_win, screenState, pos, text, P_title_selected, C_background,
                                       3, True, inv_color=False)
+    puzzle_name = puzzle_record.layered_puzzle_name if puzzle_record is not None else None
+    name_x = pos.x + len(text) + 3  # the frame of the title (a space each side), then a space
+    if puzzle_name and name_x + len(puzzle_name) + 2 < width:
+        ELEMENTS.create_text_double_space(coin_win, screenState, UIgraph.Point(name_x, pos.y), puzzle_name,
+                                          P_title_selected, C_background, 3, True, inv_color=False)
     pos += UIgraph.Point(0, 4)
 
     if coin_record is None:
@@ -4417,289 +4637,129 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             ELEMENTS.create_text(coin_win, pos, f"Coin record not found {main_scope.data['coin_loading']}", P_error, bold=False)
         return
 
-    labels = [
-        "Coin_id / coin_name",
-        "Confirmed Index",
-        "Spent Index",
-        "Coinbase",
-        "Puzzle Hash",
-        "Address",
-        "Parent Coin Info / Coin_id",
-        "Parent Puzzle Hash",
-        "Parent Address",
-        "Amount XCH",
-        "Amount mojo",
-        "Timestamp",
-        "Record Type",
-        "Child Count",
-        "Coin Type",
-        "Full Memo",
-        "Raw Hint",
-        "Hint",
-    ]
-
-    # --- Memo from cache ---
-    _memo = coin_record[13]
-    _memo_display = "None"
-    if _memo is not None:
-        try:
-            raw_memo = bytes(_memo).decode('utf-8')
-            if raw_memo.startswith('['):
-                try:
-                    parsed = json.loads(raw_memo)
-                    if isinstance(parsed, list):
-                        _memo_display = ", ".join(parsed)
-                    else:
-                        _memo_display = raw_memo
-                except json.JSONDecodeError:
-                    _memo_display = raw_memo
-            else:
-                _memo_display = raw_memo
-        except UnicodeDecodeError:
-            _memo_display = f"0x{bytes(_memo).hex()}"
-
-    ## only for DEBUG
-    # one RPC per coin, not one per frame
-    if main_scope.data.get('debug_rpc_memo_coin') != coin_name_hex:
-        main_scope.data['debug_rpc_memo'] = WDB.FetchMaker.fetch_rpc_coin_memo(coin_name_hex, coin_record)
-        main_scope.data['debug_rpc_memo_coin'] = coin_name_hex
-    coin_memo = main_scope.data['debug_rpc_memo']
-    coin_memo_de = ''
-    if coin_memo:
-        for i in json.loads(coin_memo):
-            try:
-                parsed = ast.literal_eval(i)
-                if isinstance(parsed, bytes) and len(parsed) == 32:
-                    item = encode_puzzle_hash(bytes32(parsed), CONF.ADD_PREFIX)
-                else:
-                    item = str(parsed)
-            except Exception:
-                item = i
-            coin_memo_de = coin_memo_de + item + ', '
-    coin_memo = coin_memo_de
-
-    # --- Hint from cache (coin_record[14]) ---
+    # --- the COIN tab: the coin, its memo and hint, the data of its puzzle ---
+    memos, memos_is_list = WDB.full_memo_items(coin_record[13])
+    memo_text, memo_raw = memo_texts(memos, memos_is_list) if coin_record[13] is not None else ("None", "None")
     raw_hint = coin_record[14]
     hint = encode_puzzle_hash(bytes32(raw_hint), CONF.ADD_PREFIX) if UTILS.is_bytes32(raw_hint) else None
-
-    values = [
-        str(bytes32(coin_record[0]).hex()),
-        str(coin_record[1]),
-        str(coin_record[2]),
-        str(bool(coin_record[3])),
-        f"0x{bytes32(coin_record[4])}",
-        encode_puzzle_hash(bytes32(coin_record[4]), CONF.ADD_PREFIX),
-        f"0x{bytes32(coin_record[5])}", # parent coin_id
-        f"0x{bytes32(coin_record[9])}",
-        encode_puzzle_hash(bytes32(coin_record[9]), CONF.ADD_PREFIX) if coin_record[9] else "None",
-        UTILS.xch_amount(int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6]),
-        int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6],
-        str(coin_record[7]),
-        TYPES.CacheCoinRecordType(coin_record[8]).name if coin_record[8] is not None else "None",
-        str(coin_record[10]),
-        str(coin_record[11]),
-        _memo_display,
-        raw_hint,
-        hint,
-    ]
-
-    # --- Hint owner and puzzle data (read by query_db) ---
+    amount = int.from_bytes(coin_record[6], 'big') if isinstance(coin_record[6], bytes) else coin_record[6]
     with screenState.lock:
         puzzle_info = main_scope.data.get('coin_puzzle_data')
-    labels.append("Hint Owner")
-    values.append("loading..." if puzzle_info is None else puzzle_info[0])
 
-    if coin_memo is not None:
-        labels.append("RPC Spent debug")
-        values.append(str(coin_memo))
-
+    coin_rows = [
+        ["Coin_id / coin_name", str(bytes32(coin_record[0]).hex())],
+        ["Confirmed Index", str(coin_record[1])],
+        ["Spent Index", str(coin_record[2])],
+        ["Coinbase", str(bool(coin_record[3]))],
+        ["Puzzle Hash", f"0x{bytes32(coin_record[4])}"],
+        ["Address", encode_puzzle_hash(bytes32(coin_record[4]), CONF.ADD_PREFIX)],
+        ["Parent Coin Info / Coin_id", f"0x{bytes32(coin_record[5])}"],
+        # None: a reward coin, its parent is not a coin
+        ["Parent Puzzle Hash", f"0x{bytes32(coin_record[9])}" if coin_record[9] else "None"],
+        ["Parent Address", encode_puzzle_hash(bytes32(coin_record[9]), CONF.ADD_PREFIX) if coin_record[9] else "None"],
+        ["Amount XCH", UTILS.xch_amount(amount)],
+        ["Amount mojo", amount],
+        ["Timestamp", str(coin_record[7])],
+        ["Record Type", TYPES.CacheCoinRecordType(coin_record[8]).name if coin_record[8] is not None else "None"],
+        ["Child Count", str(coin_record[10])],
+        ["Coin Type", str(coin_record[11])],
+        ["Memo", memo_text],
+        ["Raw Memo", memo_raw],
+        ["Hint", hint],
+        ["Raw Hint", f"0x{bytes(raw_hint).hex()}" if raw_hint is not None else "None"],
+        ["Hint Owner", "loading..." if puzzle_info is None else puzzle_info[0]],
+    ]
     if puzzle_info is not None and puzzle_info[1]:
         _, pairs, source = puzzle_info
-        labels.append('')
-        values.append('')
         # an unspent coin is read from its parent's puzzle: the data are the parent's
-        labels.append('PUZZLE_DATA' if source == 'coin' else 'PUZZLE_DATA (parent coin)')
-        values.append('')
-        for key, value in pairs:
-            labels.append(f'-{key}')
-            values.append(value)
+        coin_rows.append([TYPES.TableSection(), ''])
+        coin_rows.append([TYPES.TableSection('puzzle data' if source == 'coin' else 'puzzle data (parent coin)',
+                                             tree=True), ''])
+        coin_rows += [[key, value] for key, value in pairs]
 
-    # --- Unrolled Puzzle ---
-    # Construct a temporary CoinRecordRoto from the cached row so we can reuse the new helper.
-    # The raw cached table already returns columns in the expected order:
-    # coin_name, confirmed_index, spent_index, coinbase, puzzle_hash,
-    # coin_parent, amount, timestamp, record_type, parent_puzzle_hash
-    try:
-        coin_record_roto = TYPES.CoinRecordRoto(coin_record[:10])
-        puzzle_record = PUZ.unroll_puzzle_from_coin_id(coin_record_roto)
-    except Exception as e:
-        logging(debug_logger, "DEBUG", f"unroll puzzle failed: {e}")
-        UTILS.logging_traceback("unroll puzzle")
-        puzzle_record = None
+    # --- the PUZZLE and SOLUTION tabs: their layers, one section each ---
+    def layer_rows(nodes: list) -> list:
+        rows = []
+        for n, node in enumerate(nodes):
+            rows.append([TYPES.TableSection()] + [''])
+            rows.append([TYPES.TableSection(f"({n}) {node['puzz_name']}", tree=True), ''])
+            rows.append(['path', node['path']])
+            rows.append(['puzzle', node['disassembly']])
+            rows += [[f"arg {i}", arg] for i, arg in enumerate(node['args'])]
+        return rows
 
-    if puzzle_record is not None and puzzle_record.unrolled_puzzles is not None:
-        labels.append('')
-        values.append('')
-        labels.append('LAYERED_PUZZLE')
-        values.append('')
+    spent = coin_record[2] is not None and coin_record[2] > 0
+    if not spent:
+        not_yet = [["not on chain yet", "the coin is unspent: its puzzle and solution come when it is spent"]]
+        puzzle_rows = solution_rows = not_yet
+    elif puzzle_record is None or puzzle_record.unrolled_puzzles is None:
+        puzzle_rows = solution_rows = [["loading...", ""]]
+    else:
+        reveal = puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'] if puzzle_record.puzzle_and_sol_rpc else None
+        puzzle_rows = [["puzzle type", puzzle_record.layered_puzzle_type],
+                       ["puzzle name", puzzle_record.layered_puzzle_name],
+                       ["puzzle status", puzzle_record.layered_puzzle_status],
+                       ["layers", ', '.join(f"({n}) {p['puzz_name']}" for n, p in enumerate(puzzle_record.unrolled_puzzles))],
+                       ["clvm", reveal],
+                       ["disassembled clvm", puzzle_record.puzzle_disassembled]]
+        puzzle_rows += layer_rows(puzzle_record.unrolled_puzzles)
+        solution_rows = [["solution", "not read"]]
+        if unrolled is not None:
+            solution_hex, solution_text, items = unrolled
+            # SOLUTION: its items as they are (arg 0, arg 1...)
+            solution_rows = [["clvm", solution_hex], ["disassembled clvm", solution_text],
+                             [TYPES.TableSection(), ''], [TYPES.TableSection('items', tree=True), '']]
+            solution_rows += [[label, text] for label, text in items]
 
-        labels.append('-puzzle_type')
-        values.append(puzzle_record.layered_puzzle_type)
-        labels.append('-puzzle_name')
-        values.append(puzzle_record.layered_puzzle_name)
-        labels.append('-puzzle_status')
-        values.append(puzzle_record.layered_puzzle_status)
+    # the help banner (?): what the memo and hint rows mean (ui rule 3)
+    screenState.help_notes.append("memo: what the parent wrote when it created the coin; a memo is bytes or a list "
+                                  "(in brackets), and that is certain: clvm knows atoms from pairs")
+    screenState.help_notes.append("the hint: the first memo when it is 32 bytes, as chia reads it (the node indexes "
+                                  "it); memos that are one value, not a list, have no hint")
+    screenState.help_notes.append("a text in quotes is a guess: bytes that are printable utf-8 and not 32 long; a "
+                                  "short number can look like text, raw memo has the bytes in hex")
+    screenState.help_notes.append("other memos are in hex: the bytes do not say what they are (a puzzle hash, a coin "
+                                  "id, a launcher or asset id, a number), only the puzzle that reads them knows")
+    screenState.help_notes.append("hint owner: is the hint the puzzle hash of one of the coin's layers? nothing checks "
+                                  "a hint on chain, the sender writes what it wants: yes means the coin really belongs "
+                                  "to the hinted address, no that the hint points somewhere else")
+    if not spent:
+        screenState.help_notes.append("an unspent coin: its puzzle is not on chain yet, only a hint equal to its puzzle "
+                                      "hash can be checked (not checked otherwise)")
+    screenState.help_notes.append("solution: the data given to the puzzle, its items as they are")
 
-        labels.append('-sub_puzzle_list')
-        values.append('')
-        for n, puz in enumerate(puzzle_record.unrolled_puzzles):
-            value = f"({n}) {puz['puzz_name']}"
-            if n == 0:
-                values[-1] = value
-            else:
-                labels.append('')
-                values.append(value)
+    # the tabs (ui rule 2): the table 2 lines under the titles, the titles drawn after it
+    tabs = [(" COIN ", "coin_data_tab", coin_rows),
+            (" PUZZLE ", "coin_puzzle_tab", puzzle_rows),
+            (" SOLUTION ", "coin_solution_tab", solution_rows)]
+    tab = main_scope.cursor_x % len(tabs)
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| tab=←→ "
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 2)
+    _, tab_name, rows = tabs[tab]
 
-        labels.append('-clvm')
-        if puzzle_record.puzzle_and_sol_rpc:
-            values.append(puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'])
-        else:
-            values.append(None)
-        labels.append('-disassembled_clvm')
-        values.append(puzzle_record.puzzle_disassembled)
+    # the rows that open something (rule 17): underlined, enter opens them
+    links = coin_record_links(rows, coin_record) if tab == 0 else [None] * len(rows)
+    link_footer(screenState, f"{main_scope.id}_{tab_name}", links)
+    ELEMENTS.create_table(coin_win, screenState, main_scope, tab_name,
+                          ELEMENTS.TableSource(rows, links),
+                          ELEMENTS.TableLook(['property', 'value'], cell_attrs=link_cell_attrs(links)),
+                          pos, UIgraph.Point(width - pos.x - 1, height - pos.y - 3), keyboardState,
+                          open_link, no_cache=True)
+    ELEMENTS.create_tab_titles(coin_win, screenState, main_scope, pos_tabs, [t for t, _, _ in tabs], tab,
+                               width - pos_tabs.x - 1)
 
-        labels.append('')
-        values.append('')
-        labels.append('UNCURRIED_PUZZLEs')
-        values.append('')
-
-        for puz in puzzle_record.unrolled_puzzles:
-            labels.append('-sub_puzzle_name')
-            values.append(puz['puzz_name'])
-
-            labels.append('--path:')
-            values.append(puz['path'])
-
-            labels.append('--puzzle_disassembled')
-            values.append(puz['disassembly'])
-
-            labels.append('--args:')
-            values.append('')
-            for n, arg in enumerate(puz['args']):
-                value = f"<...>(R, {n}) | {arg} "
-                if n == 0:
-                    values[-1] = value
-                else:
-                    labels.append('')
-                    values.append(value)
-
-            labels.append('')
-            values.append('')
-    # --- end unrolled puzzle ---
-
-
-
-
-
-
-
-
-    # --- unrolled solution ---
-
-
-    # an unspent coin has no solution yet: the node refuses the call and roto stopped
-    unrolled = None
-    if coin_record_roto.spent_block_index > 0:
-        puzzle, solution = WDB.FetchMaker._fetch_puzzle_and_solution(coin_record_roto)
-        unrolled = PUZ.unroll_puzzle_to_nodes(solution)
-
-
-    if puzzle_record is not None and unrolled is not None:
-        labels.append('')
-        values.append('')
-        labels.append('SOLUTION')
-        values.append('')
-
-
-        labels.append('-sub_puzzle_list')
-        values.append('')
-        for n, puz in enumerate(unrolled):
-            value = f"({n}) {puz['puzz_name']}"
-            if n == 0:
-                values[-1] = value
-            else:
-                labels.append('')
-                values.append(value)
-
-
-        labels.append('')
-        values.append('')
-        labels.append('UNCURRIED_PUZZLEs')
-        values.append('')
-
-        for puz in unrolled:
-            labels.append('-sub_puzzle_name')
-            values.append(puz['puzz_name'])
-
-            labels.append('--path:')
-            values.append(puz['path'])
-
-            labels.append('--puzzle_disassembled')
-            values.append(puz['disassembly'])
-
-            labels.append('--args:')
-            values.append('')
-            for n, arg in enumerate(puz['args']):
-                value = f"<...>(R, {n}) | {arg} "
-                if n == 0:
-                    values[-1] = value
-                else:
-                    labels.append('')
-                    values.append(value)
-
-            labels.append('')
-            values.append('')
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    # --- end unrolled solution ---
-
-
-
-    tab_legend = ['property', 'value']
-    tab_data = [labels, values]
-
-    max_y = height - pos.y - 3
-    tab_size = UIgraph.Point(min(120, width - 4), max_y)
-
-    ELEMENTS.create_tab(coin_win,
-                        screenState,
-                        main_scope,
-                        "coin_data_tab",
-                        tab_data,
-                        None,
-                        None,
-                        True,      # transpose
-                        pos,
-                        tab_size,
-                        keyboardState,
-                        ScopeActions.exit_scope,
-                        False,
-                        False,
-                        tab_legend,
-                        no_cache=True)
+    # w: save the coin to the coin watchlist (the banner of the address viewer, for a coin)
+    banner_name = 'save_coin_banner'
+    save_scope = screenState.scopes[banner_name] if banner_name in screenState.scopes else None
+    screenState.footer_text += "| save_to_watchlist=w "
+    if 'w' in keyboardState.keys and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        screenState.activeScope = save_scope  # None the first time: the banner makes its scope
+    if screenState.activeScope == save_scope or (save_scope is not None and
+                                                 screenState.activeScope.name in save_scope.sub_scopes):
+        ELEMENTS.create_save_address_banner(coin_win, screenState, main_scope, coin_name_hex, 'coin',
+                                            ScopeActions.save_coin)
 
 
 def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -5008,8 +5068,14 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
 
 
     lapper.clocking("pressed enter")
-    if main_scope.data.get('preview_status'):
-        ELEMENTS.create_text(node_data, pos, main_scope.data['preview_status'], P_text, bold=True)
+    # the address searched: its cache fills in the queue, the table follows it (follow_cache_build)
+    status = main_scope.data.get('preview_status') or ''
+    searched = main_scope.data.get('address_loaders')
+    if searched is not None and searched.puzzle_hash is not None and searched.address_loader is not None:
+        cache_text = cache_state_text(follow_cache_build(screenState, main_scope, searched))
+        status = ' | '.join(t for t in (status, cache_text) if t)
+    if status:
+        ELEMENTS.create_text(node_data, pos, status, P_text, bold=True)
         pos += UIgraph.Point(0, 2)
 
     if 'tab_preview' in main_scope.data and main_scope.data['tab_preview'] is not None:
@@ -5128,7 +5194,7 @@ BLOCK_TABS = [('DETAILS', 'current_bloc'),
 BLOCK_TABS_WITH_COUNT = ('block_coins_added', 'block_coins_removed', 'block_spend_bundles')
 BLOCK_COINS_LEGEND = {'block_coins_added': ['coin id', 'amount [mojo]', 'origin', 'spent at', 'puzzle hash'],
                       'block_coins_removed': ['coin id', 'amount [mojo]', 'puzzle type', 'created at', 'puzzle hash']}
-BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'coins', 'cost', 'fee [XCH]', 'seen in']
+BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'coins', 'cost', 'fee', 'seen in']
 BLOCK_PUZZLE_TYPES_LEGEND = ['puzzle type', 'coins', 'execution cost', 'condition cost', 'byte cost (estimate)', 'total cost', 'of the block']
 MEMPOOL_BLOCK_TXS_TAB = 'mempool_block_txs'
 # the columns of a mempool block (MEMPOOL_TX_LEGEND with % of block after the cost): the pattern
@@ -5192,12 +5258,9 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
                    number(total_cost(k)) if k[2] is not None else '-',
                    share(total_cost(k)) if k[2] is not None else '-']
                   for k in sorted(kinds, key=lambda k: (-total_cost(k), -k[1]))]
-    if kinds_rows:
-        kinds_rows.append(['total', sum(k[1] for k in kinds), number(sum(k[2] or 0 for k in kinds)),
-                           number(sum(k[3] or 0 for k in kinds)), number(sum(k[4] or 0 for k in kinds)),
-                           number(sum(total_cost(k) for k in kinds)), share(sum(total_cost(k) for k in kinds))])
+    # no total row: the split byte cost is rounded, so its sum is a few units off the block cost in DETAILS
 
-    bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), f"{b[3] / XCH_MOJO:.6f}" if b[3] is not None else '-', b[4]]
+    bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), UTILS.human_amount(b[3]) if b[3] is not None else '-', b[4]]
                     for b in bundles]
 
     # a last row says what is missing: the block spends nothing, or some of its spends are in no
@@ -5395,17 +5458,23 @@ def go_to_block(scope_go_to: Scope, main_scope: Scope, block_band_scope: Scope, 
     if height or height == 0:
         scope_go_to.data['prompt'] = ''
         scope_go_to.data['cursor'] = 0
-        main_scope.cursor_x = height
-        if block_band_scope is not None:
-            blocks_loader.update_offset(height)
-            blocks_loader.start_updater_thread()
-
-            # offset selected block on the right if possible
-            right_block_offset = 2
-            if height_last_block - height < right_block_offset:
-                right_block_offset = 0
-            block_band_scope.data["idx_last_item"] = height + right_block_offset
+        select_block_height(main_scope, block_band_scope, blocks_loader, height, height_last_block)
         ScopeActions.select_next_scope(scope_go_to, screenState)
+
+
+def select_block_height(main_scope: Scope, block_band_scope: Scope, blocks_loader: WDB.DataChunkLoader,
+                        height: int, height_last_block: int):
+    """Select the block at height (main_scope.cursor_x), and move the block band there if there is
+    one (block_band_scope)"""
+    main_scope.cursor_x = height
+    if block_band_scope is not None:
+        blocks_loader.update_offset(height)
+        blocks_loader.start_updater_thread()
+        # offset selected block on the right if possible
+        right_block_offset = 2
+        if height_last_block - height < right_block_offset:
+            right_block_offset = 0
+        block_band_scope.data["idx_last_item"] = height + right_block_offset
 
 
 # EXPLORING: UI tests (internal/ui-tests.md)
@@ -5589,6 +5658,10 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                                       blocks_loader, height_last_block, synced)
 
         go_to_block(scope_go_to, main_scope, block_band_scope, blocks_loader, height_last_block, screenState)
+        # a link to a block (rule 17, open_block): the band goes there
+        go_height = main_scope.data.pop('go_to_height', None)
+        if go_height is not None and 0 <= go_height <= height_last_block:
+            select_block_height(main_scope, block_band_scope, blocks_loader, go_height, height_last_block)
 
 
     pos += UIgraph.Point(0, block_band_size.y + 0)
@@ -5799,9 +5872,6 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
             block_data = current_block.b_block_to_2d_list()
         else:
             block_data = current_block.block_state_to_2d_list()
-        # the title of a section (the reward chain block) in white, its value empty
-        block_colors = [[screenState.colors['white'] if key == WDB.BLOCK_RCB_TITLE else None for key in block_data[0]],
-                        [None] * len(block_data[1])]
 
         # the block before the first has no coins (cursor -1)
         coins_block = current_block if main_scope.cursor_x != -1 else None
@@ -5833,21 +5903,13 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
         if max_y <= 4:
             pass  # no room for a table
         elif table_name == 'current_bloc':
-            tab_scope = ELEMENTS.create_tab(node_data,
-                                            screenState,
-                                            main_scope,
-                                            "current_bloc",
-                                            block_data,
-                                            None,
-                                            block_colors,
-                                            True,
-                                            pos,
-                                            tab_size,
-                                            keyboardState,
-                                            ScopeActions.exit_scope,
-                                            False,
-                                            False,
-                                            block_legend)
+            # the rows that open something (rule 17): underlined, enter opens them
+            links = block_details_links(block_data)
+            link_footer(screenState, f"{main_scope.id}_current_bloc", links)
+            tab_scope = ELEMENTS.create_table(node_data, screenState, main_scope, "current_bloc",
+                                              ELEMENTS.TableSource(block_data, links or None, transpose=True),
+                                              ELEMENTS.TableLook(block_legend, cell_attrs=link_cell_attrs(links)),
+                                              pos, tab_size, keyboardState, open_link)
         else:
             legend = BLOCK_BUNDLES_LEGEND if table_name == 'block_spend_bundles' else BLOCK_COINS_LEGEND.get(table_name, BLOCK_PUZZLE_TYPES_LEGEND)
             keys = None
@@ -5878,6 +5940,16 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                             True,
                                             False,
                                             list(legend))
+
+        # a link to a coin of this block (rule 17, open_block): its row selected, the table active
+        coin_to_select = main_scope.data.get('select_coin')
+        if coin_to_select and tab_scope is not None and table_name in ('block_coins_added', 'block_coins_removed'):
+            row_keys = (tab_rows or {}).get(table_name, ([], None))[1] or []
+            if coin_to_select in row_keys:
+                tab_scope.cursor = row_keys.index(coin_to_select)
+                screenState.activeScope = tab_scope
+                main_scope.sub_scope_selected = tab_scope
+                main_scope.data.pop('select_coin')
 
         if tab_scope is not None:
             # esc keeps the table selected, so ←→ go on switching the tabs
@@ -7076,22 +7148,36 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
             put_text(win, banner + UIgraph.Point(0, n), line.ljust(banner_w), screenState.colorPairs["copy_banner"],
                      bold=(n == 1))
 
-    # a table under them all: alternating rows, a gray row, a yellow row (its selected row shows
-    # only while it is active: it is the label above)
+    # a table under them all: alternating rows, a gray row, a yellow row, a section with its rows
+    # as a tree (its selected row shows only while it is active: it is the label above); beside
+    # it, a table with rows 3 lines tall
     p = UIgraph.Point(pos.x, max(p.y, banner.y + len(lines)) + 2)
-    table_w = width
+    tall_w = 30 if width >= 100 else 0
+    table_w = width - tall_w
     rows = [['row 1', 'light', '1.00'], ['row 2', 'dark', '2.00'], ['row 3', 'light', '3.00'],
-            ['row 4', 'not available', '4.00'], ['row 5', 'warning', '5.00'], ['row 6', 'dark', '6.00']]
+            ['row 4', 'not available', '4.00'], ['row 5', 'warning', '5.00'],
+            [TYPES.TableSection('a section', tree=True), '', ''], ['row 7', 'in the section', '7.00'],
+            ['row 8', 'its last row', '8.00']]
     colors = fresh_table_colors(rows)
     colors[3] = [C["gray"]] * 3
     colors[4] = [C["yellow_bee"]] * 3
-    tab_name = f"{showcase.id}_colors_table"
     room = max(bottom - p.y, 0)
     if room >= 5:
-        ELEMENTS.create_tab(win, screenState, showcase, tab_name, rows, [r[0] for r in rows], colors,
-                                        False, p, UIgraph.Point(table_w, min(room, len(rows) + 4)), keyboardState,
-                                        scopeAction_nothing, True, False, ['name', 'kind', 'value'],
-                                        column_widths=[8, 14, None])
+        # create_table is as wide as its window from its x: each table in a window of its own
+        table_h = min(room, len(rows) + 4)
+        table_win = win.derwin(table_h + 1, table_w, p.y, p.x) if tall_w else win
+        ELEMENTS.create_table(table_win, screenState, showcase, f"{showcase.id}_colors_table",
+                              ELEMENTS.TableSource(rows, [str(r[0]) for r in rows], colors),
+                              ELEMENTS.TableLook(['name', 'kind', 'value'], widths=[8, 14, None]),
+                              UIgraph.Point(0, 0) if tall_w else p, UIgraph.Point(table_w, table_h), keyboardState,
+                              scopeAction_nothing)
+    if room >= 8 and tall_w:
+        tall_win = win.derwin(min(room, 11), tall_w, p.y, p.x + table_w)
+        ELEMENTS.create_table(tall_win, screenState, showcase, f"{showcase.id}_colors_tall",
+                              ELEMENTS.TableSource([['tall', '3 lines'], ['rows', 'text in the middle']]),
+                              ELEMENTS.TableLook(['rows', ''], row_height=3),
+                              UIgraph.Point(1, 0), UIgraph.Point(tall_w - 1, min(room, 11)), keyboardState,
+                              scopeAction_nothing)
 
 
 def colors_view_data(win, screenState, pos, width, bottom, swatch, pair):

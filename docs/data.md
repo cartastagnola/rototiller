@@ -36,6 +36,7 @@ To use a new RPC method, add it to the right dict first.
 | File | Purpose |
 | --- | --- |
 | `db/address_watchlist.csv` | Saved addresses: address, name, notes |
+| `db/coin_watchlist.csv` | Saved coins: coin id, name, notes |
 | `db/settings.json` | The choices made in the screens (see Configuration constants) |
 | `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
 | `db/DBiller_spend_bundles.db` | Every bundle the mempool recorder sees, and the lists such as "watch later" (see below) |
@@ -66,29 +67,70 @@ Schema version 0, created by `WDB.create_cache_blockchain_db()`.
 | `cached_coin_record` | `coin_name` | Coin fields from the node (`confirmed_index`, `spent_index`, `coinbase`, `puzzle_hash`, `coin_parent`, `amount`, `timestamp`) plus `parent_puzzle_hash`, `child_count`, `coin_type`, `coin_type_metadata` (for example a CAT tail), `full_memo`, `hint`, `record_type` |
 | `cached_memo_progress` | `puzzle_hash` | `last_confirmed_index` reached by the memo fetcher |
 | `cached_followed` | `puzzle_hash` | The addresses kept up to date by `WDB.CacheUpdater` |
+| `cached_sync_state` | `id` (one row) | The last block the updater processed (height, header hash) |
+| `cached_sync_history` | `height` | The last 200 processed blocks, to find where a reorg forked |
+| `cached_fixes` | `name` | The one-time corrections already run on this cache (`CacheUpdater.fix_once`) |
+| `cached_build_requests` | `puzzle_hash` | Addresses another roto asked the cache queue for, taken by the process that runs it |
+
+`record_type`: 0 a coin of a cached address (`NORMAL`), 1 a coin it created (`CHILD`, for
+OUTBOUND), 2 a **phantom** (`PHANTOM_SPENT`): a coin of the address spent without creating
+any coin itself (its value left through another coin of the same bundle, or as a fee), so
+OUTBOUND shows it too (`i`, "sibling coins"). Its id is made up, its timestamp is the time of
+the main chain block where it was spent. A `NORMAL` row with `child_count` empty is still
+waiting for its details.
 
 Indexes cover `puzzle_hash`, `parent_puzzle_hash`, `confirmed_index`, `spent_index`,
 `coin_type`, `coin_type_metadata` and `coin_parent`.
 
 ### How the cache fills
 
-The first time an address is searched (or added to the watchlist), its cache is built:
+The first time an address is opened (search, the watchlist, a link), it joins the **cache
+queue** (`WDB.CacheUpdater`). The queue is one table of addresses (`AddressJob`: the stage, where
+it is, how far) and one worker that does one chunk at a time, of the next address:
 
-1. `FetchMaker.cache_fetcher()` finds the highest cached `confirmed_index` for the
-   puzzle hash, then copies every node `coin_record` row confirmed or spent at or above
-   it, 1000 rows at a time.
-2. `FetchMaker.memo_fetcher()` runs each coin's parent spend over RPC to extract memos,
-   stores them as a JSON list of hex strings in `full_memo`, and records progress in
-   `cached_memo_progress`. It sleeps 50 ms between calls and resumes where it stopped.
-3. `insert_cache_address_info()` stores the balance and coin counts at the peak height.
+- the address on screen first (the viewer calls `focus_on` while it draws it), then by stage:
+  every address gets its coins before any gets its details, and the details before the memos;
+  in turns between the addresses of a stage (the one served least recently). A big address
+  never keeps the others waiting: each one moves a chunk at a time.
+- a new block first of all: the daemon callback only marks it, the worker makes the pass.
 
-The address is then **followed** (`cached_followed`). On every new block, `WDB.CacheUpdater`
-makes one pass over the coins created and spent in the new blocks for all the followed
-addresses at once (at most 100 blocks a pass), and rolls back 32 blocks after a reorg. At
-startup it brings the followed addresses to the peak and builds the watchlist addresses that
-are not followed yet.
+An address goes through three stages (`CacheStage`), newest coins first:
 
-The first build of a busy address can take minutes. After it, only new blocks are read.
+1. **Coins** (`FetchMaker.coins_chunk`, 20,000 a chunk): its `coin_record` rows as they are,
+   read by the node's `rowid` (in the order of the heights), so the viewer shows them after
+   seconds even on an address with a million coins.
+2. **Details** (`FetchMaker.details_chunk`, 5,000 a chunk, `cache_coins_details`): the parent's
+   puzzle hash, the hint, the children and the phantoms, read with joins for the whole chunk
+   (one query per coin took an hour on a million coins; this takes minutes). A coin without
+   details has `child_count` empty. Then the children it sent are read again
+   (`rescan_children`), the address is **followed** (`cached_followed`, not for a link) and its
+   balance and counts are stored (`refresh_cache_address_info`).
+3. **Memos** (`FetchMaker.memo_chunk`, about 2,000 coins a chunk, whole heights): each coin's
+   memos come from its parent's spend (the `CREATE_COIN` with its puzzle hash and amount,
+   `WDB.memos_from_spend`). The spends come from the node DB (`WDB.block_spends`: each block
+   read once, with the generators it refers to); a block that can not be read goes through the
+   node RPC (`get_puzzle_and_solution`, three times slower). They are stored as a JSON list of
+   hex strings (`0x...`, `WDB.memo_to_text`) in `full_memo` (older rows have the Python text of
+   the bytes, `b'...'`: `WDB.full_memo_items` reads both); no memos is `[]`.
+   `cached_memo_progress` is the height up to which every coin was tried: it moves when the
+   pass ends, so a coin whose memos were not found is not tried again.
+
+The viewer reads the progress of its address when it draws (`job_state`, shown next to the tabs:
+"building cache", "adding details", "reading memos") and reloads its tables when it moves
+(`follow_cache_build`). Nothing about the queue is saved: at startup it is rebuilt from the
+cache (the watchlist addresses not followed, the followed ones whose memos are not all tried); a
+stopped build goes on where it was.
+
+One process runs the queue (`db/cache_queue.lock`); another roto writes the addresses it opens
+in `cached_build_requests` for it, and reloads its tables every 15 s. When the owner quits, the
+next process takes the queue.
+
+On every new block, the pass reads the coins created and spent in the new blocks for all the
+followed addresses at once (at most 100 blocks a pass, `cache_coins_details` per address), then
+the memos of their new coins. After a reorg it rolls back to the last processed block still in
+the main chain (`cached_sync_history`, 32 blocks when none is), reads the new chain and
+recomputes the balances. The one-time corrections of caches built by older code run when a
+process takes the queue (`cached_fixes`).
 
 To reset the cache, quit rototiller and delete `db/DBiller_cached_blockchain.db`.
 

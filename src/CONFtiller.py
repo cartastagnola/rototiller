@@ -75,6 +75,7 @@ def save_setting(name: str, value):
     os.replace(tmp, SETTINGS_FILE)
 # user DB path
 USER_ADDX_WATCHLIST = Path('db/address_watchlist.csv')
+USER_COIN_WATCHLIST = Path('db/coin_watchlist.csv')  # coin id, name, notes
 # DB_WDB = 'walletiller.db'
 DB_WDB = 'DBiller_wallets.db'  # TODO: rename to DB_CACHED_WALLET
 DB_CACHED_BLOCKCHAIN = DB_FOLDER / 'DBiller_cached_blockchain.db'

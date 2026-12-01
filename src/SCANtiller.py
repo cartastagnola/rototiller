@@ -1955,6 +1955,9 @@ def mempool_blocks(txs: list):
     return blocks
 
 
+BLOCK_SPENDS_MAX_COST = WDB.DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM * 10  # the cap to run a block's spends again
+
+
 def block_spends_by_puzzle(catalog: PuzzleCatalog, header_hash: str, height: int, block_cost: int):
     """The coins spent in a block by puzzle type, it does not change the catalog. Returns (types,
     coin_types, coin_solutions): types is a list of (name, coins, execution cost, condition
@@ -1968,7 +1971,9 @@ def block_spends_by_puzzle(catalog: PuzzleCatalog, header_hash: str, height: int
     costs = None
     try:
         bundle = SpendBundle([CoinSpend.from_json_dict(spend) for spend in spends], G2Element())
-        conditions = get_conditions_from_spendbundle(bundle, WDB.DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM,
+        # the bundle is uncompressed: its byte cost is higher than the block's, and a nearly full
+        # block goes over the max (BLOCK_COST_EXCEEDS_MAX). The node checked the block already
+        conditions = get_conditions_from_spendbundle(bundle, BLOCK_SPENDS_MAX_COST,
                                                       WDB.DEFAULT_CONSTANTS, height)
         costs = {bytes(spend.coin_id).hex(): (spend.execution_cost, spend.condition_cost)
                  for spend in conditions.spends}
@@ -2015,7 +2020,7 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
     """The bundles known to be in a block: a block keeps the spends but not their bundles, a
     bundle is in the block if the block spends all its coins with the same solutions. Known are
     the ones in memory (scanner) and the ones saved in the spend bundle DB. Returns a list of
-    (bundle hash, coins, cost, fee, source, coin ids), cost and fee None for the saved ones."""
+    (bundle hash, coins, cost, fee, source, coin ids), cost and fee None when not known."""
     def in_block(solutions: dict):
         # a trimmed bundle has no solutions (None): it was checked against its block when trimmed
         return solutions and all(coin_id in coin_solutions and (solution is None or coin_solutions[coin_id] == solution)
@@ -2033,9 +2038,9 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
         if in_block(solutions):
             bundles[tx.tx_id] = (tx.tx_id, len(solutions), tx.cost, tx.fee, 'mempool', set(solutions))
 
-    for bundle_hash, solutions in WDB.saved_bundles_spending_coins(CONF.DB_SB, list(coin_solutions)):
+    for bundle_hash, solutions, fee, cost in WDB.saved_bundles_spending_coins(CONF.DB_SB, list(coin_solutions)):
         if bundle_hash not in bundles and in_block(solutions):
-            bundles[bundle_hash] = (bundle_hash, len(solutions), None, None, 'saved', set(solutions))
+            bundles[bundle_hash] = (bundle_hash, len(solutions), cost, fee, 'saved', set(solutions))
     return list(bundles.values())
 
 
