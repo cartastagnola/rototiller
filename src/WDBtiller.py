@@ -2485,147 +2485,78 @@ class FetchMaker:
 
         return deltas
 
+    MEMO_COMMIT_PARENTS = 500  # parents between two commits of the memos found
+
     @staticmethod
-    def memo_fetcher(cache_conn, puzzle_hash, sleep_between_calls: float = 0.05):
-        """Fetch memos for cached coins by running parent puzzle+solution via RPC.
-           Stores all memos as a JSON-encoded list of hex strings in full_memo.
-           Retries RPC calls indefinitely on failure. Resumes from last_confirmed_index."""
-        cache_cursor = cache_conn.cursor()
-
-        # --- 1. read progress ---
-        cache_cursor.execute(
-            "SELECT last_confirmed_index FROM cached_memo_progress WHERE puzzle_hash = ?",
-            (puzzle_hash,)
-        )
-        row = cache_cursor.fetchone()
-        last_confirmed_index = row[0] if row else 0
-
-        # --- 2. fetch coins needing memos ---
-        cache_cursor.execute(
-            "SELECT coin_name, confirmed_index, spent_index, coinbase, puzzle_hash, "
-            "       coin_parent, amount, timestamp, record_type, parent_puzzle_hash, "
-            "       child_count, coin_type, full_memo "
-            "FROM cached_coin_record "
-            "WHERE puzzle_hash = ? AND coinbase = 0 AND confirmed_index >= ? AND full_memo IS NULL "
-            "ORDER BY confirmed_index ASC",
-            (puzzle_hash, last_confirmed_index)
-        )
-
-        # --- 3. group by coin_parent ---
-        coins_by_parent = {}
-        for coin_row in cache_cursor.fetchall():
-            parent = coin_row[5]
-            coins_by_parent.setdefault(parent, []).append(coin_row)
-
-        if not coins_by_parent:
-            logging(debug_logger, "DEBUG", "MEMO FETCHER: nothing to do")
+    def memo_fetcher(cache_conn, puzzle_hash, sleep_between_calls: float = 0):
+        """The memos of the coins of an address, saved in full_memo (memos_to_json): each coin's
+           memos are in the CREATE_COIN of its parent's spend, at the height the coin was created.
+           Newest first, the coins the viewer shows first. cached_memo_progress is the height up
+           to which every coin was tried: it moves when a pass ends, so a pass stopped halfway
+           starts again from the newest coins without a memo (the ones done are skipped)"""
+        row = cache_conn.execute("SELECT last_confirmed_index FROM cached_memo_progress WHERE puzzle_hash = ?",
+                                 (puzzle_hash,)).fetchone()
+        tried_up_to = row[0] if row else 0
+        coins = cache_conn.execute(
+            "SELECT coin_name, confirmed_index, coin_parent, puzzle_hash, amount FROM cached_coin_record "
+            "WHERE puzzle_hash = ? AND coinbase = 0 AND full_memo IS NULL AND confirmed_index > ? "
+            "ORDER BY confirmed_index DESC", (puzzle_hash, tried_up_to)).fetchall()
+        if not coins:
             return
+        newest = coins[0][1]
+        coins_by_parent = {}  # in the order of the coins: the newest parents first
+        for coin in coins:
+            coins_by_parent.setdefault(bytes(coin[2]), []).append(coin)
+        total = len(coins_by_parent)
+        address = encode_puzzle_hash(bytes32(puzzle_hash), CONF.ADD_PREFIX)
+        logging(debug_logger, "DEBUG", f"MEMO FETCHER {address}: {len(coins):,} coins, {total:,} parents")
 
-        total_parents = len(coins_by_parent)
-        logging(debug_logger, "DEBUG", f"MEMO FETCHER: {total_parents} parents to process")
-
-        # --- 4. process each parent ---
-        processed_count = 0
-        total_key_matches = 0
-        total_key_mismatches = 0
-        for parent, child_coins in coins_by_parent.items():
-            processed_count += 1
-            parent_hex = parent.hex()
-            spent_height = child_coins[0][1]  # confirmed_index of any child
-
-            # retry-loop RPC
-            for i in range(15):
-                try:
-                    out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=parent_hex, height=spent_height)
-                    logging(debug_logger, "DEBUG", f"MEMO FETCHER RPC solution out: {out}")
-                    break
-                except Exception as e:
-                    logging(debug_logger, "DEBUG", f"MEMO FETCHER RPC error for parent {parent_hex} at height {spent_height}: {e}, retrying...")
-                    print(traceback.format_exc())
-                    time.sleep(sleep_between_calls)
-
-            puzzle_program = PyProgram.fromhex(out['puzzle_reveal'])
-            solution_program = PyProgram.fromhex(out['solution'])
-
-            # run puzzle
-            max_cost = CONF.BLOCK_MAX_COST
-            try:
-                cost, result = puzzle_program.run_with_cost(max_cost, solution_program)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"MEMO FETCHER run_with_cost failed for {parent_hex}: {e}")
-                continue
-
-            # build lookup: (target_puzzle_hash, amount) -> list of coin_names
-            child_lookup = {}
-            for c in child_coins:
-                child_name = bytes(c[0])
-                child_puzzle = bytes(c[4])
-                child_amount_raw = c[6]
-                if isinstance(child_amount_raw, bytes):
-                    child_amount = int.from_bytes(child_amount_raw, 'big')
-                else:
-                    child_amount = int(child_amount_raw)
-                key = (child_puzzle, child_amount)
-                child_lookup.setdefault(key, []).append(child_name)
-
-            logging(debug_logger, "DEBUG", f"MEMO FETCHER ___________________________________")
-            logging(debug_logger, "DEBUG", f"MEMO FETCHER child_coins {child_coins}")
-            logging(debug_logger, "DEBUG", f"MEMO FETCHER coin parent {parent_hex}")
-
-            # scan conditions
-            for condition in result.as_iter():
-                cond_list = condition.as_python()
-                if cond_list[0] != ConditionOpcode.CREATE_COIN:
-                    continue
-
-                target_puzzle = bytes(cond_list[1])
-                target_amount_raw = cond_list[2]
-                target_amount = int.from_bytes(target_amount_raw, 'big') if isinstance(target_amount_raw, bytes) else int(target_amount_raw)
-                key = (target_puzzle, target_amount)
-
-                logging(debug_logger, "DEBUG", f"MEMO FETCHER key {key}")
-                if key not in child_lookup:
-                    continue
-
-                # extract memos
-                memos = cond_list[3] if len(cond_list) > 3 else []
-                if memos:
-                    memo_json = memos_to_json(memos)
-                    logging(debug_logger, "DEBUG", f"MEMO FETCHER MEMOS JSON {memo_json}!!!")
-                else:
-                    memo_json = b'[]'
-                    logging(debug_logger, "DEBUG", f"MEMO FETCHER NO MEMOS !!!")
-
-                # update all matching children
-                for child_name in child_lookup[key]:
-                    cache_cursor.execute(
-                        "UPDATE cached_coin_record SET full_memo = ? WHERE coin_name = ?",
-                        (memo_json, child_name)
-                    )
-                    if cache_cursor.rowcount == 0:
-                        logging(debug_logger, "DEBUG", f"MEMO FETCHER WARNING: UPDATE affected 0 rows for {child_name.hex()}")
-                del child_lookup[key]
-
-            # raise if unmatched children 
-            if len(child_lookup) > 0:
-                raise "memo fetching: child with no parent?"
-
-            # update progress
-            highest_confirmed = max(c[1] for c in child_coins)
-            cache_cursor.execute(
-                "INSERT OR REPLACE INTO cached_memo_progress (puzzle_hash, last_confirmed_index) VALUES (?, ?)",
-                (puzzle_hash, highest_confirmed)
-            )
-            cache_conn.commit()
-
+        updates, failed, unmatched, done = [], 0, 0, 0
+        for parent, children in coins_by_parent.items():
+            spent_height = children[0][1]  # a child is created where its parent is spent
+            found = FetchMaker.memos_of_children(parent, spent_height, children)
+            if found is None:
+                failed += 1
+            else:
+                updates += found
+                unmatched += len(children) - len(found)
+            done += 1
+            if done % FetchMaker.MEMO_COMMIT_PARENTS == 0 or done == total:
+                cache_conn.executemany("UPDATE cached_coin_record SET full_memo = ? WHERE coin_name = ?", updates)
+                cache_conn.commit()
+                updates = []
+                logging(debug_logger, "DEBUG", f"MEMO FETCHER {address}: {done:,}/{total:,} parents")
             if sleep_between_calls:
                 time.sleep(sleep_between_calls)
 
-            if processed_count % 10 == 0 or processed_count == total_parents:
-                address = encode_puzzle_hash(bytes32(puzzle_hash), CONF.ADD_PREFIX)
-                logging(debug_logger, "DEBUG", f"MEMO FETCHER progress: {processed_count}/{total_parents} parents processed for {address}")
+        cache_conn.execute("INSERT OR REPLACE INTO cached_memo_progress (puzzle_hash, last_confirmed_index) "
+                           "VALUES (?, ?)", (puzzle_hash, max(newest, tried_up_to)))
+        cache_conn.commit()
+        logging(debug_logger, "DEBUG", f"MEMO FETCHER {address}: done, {total:,} parents, {failed:,} not read, "
+                                       f"{unmatched:,} coins not in their parent's CREATE_COIN")
 
-        logging(debug_logger, "DEBUG", f"MEMO FETCHER: done ({processed_count}/{total_parents} processed)")
+    @staticmethod
+    def memos_of_children(parent: bytes, spent_height: int, children: list):
+        """[(full_memo, coin name)] of the children (rows: coin_name, confirmed_index, coin_parent,
+           puzzle_hash, amount) from the CREATE_COIN of their parent's spend; None when the spend
+           can not be read or run"""
+        out = None
+        for _ in range(3):
+            try:
+                out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=parent.hex(), height=spent_height)
+                break
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"MEMO FETCHER node call failed for {parent.hex()}: {e}")
+                time.sleep(1)
+        if not out:
+            return None
+        try:
+            puzzle = PyProgram.fromhex(out['puzzle_reveal'].removeprefix('0x'))
+            solution = PyProgram.fromhex(out['solution'].removeprefix('0x'))
+            return memos_from_spend(puzzle, solution, children)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"MEMO FETCHER spend of {parent.hex()} not run: {e}")
+            return None
 
     @staticmethod
     def CACHE_puzzle_hash_fetcher(puzzle_hash: bytes, sorting_column: str,
@@ -3559,6 +3490,8 @@ def memos_to_json(memos) -> bytes:
     memos are meant to be a list; when they are an atom, it is saved as itself (a JSON string):
     chia reads no hint from it"""
     if isinstance(memos, (bytes, bytearray)):
+        if not memos:  # nil: no memos
+            return b'[]'
         return json.dumps(memo_to_text(memos)).encode()
     return json.dumps([memo_to_text(m) for m in memos]).encode()
 
@@ -3592,6 +3525,27 @@ def full_memo_items(full_memo) -> tuple:
     if not isinstance(items, list):
         return [parse(items)], False
     return [parse(i) for i in items], True
+
+
+def memos_from_spend(puzzle, solution, children: list) -> list:
+    """[(full_memo, coin name)] of the children (rows: coin_name, confirmed_index, coin_parent,
+    puzzle_hash, amount) the spend creates: its CREATE_COIN with their puzzle hash and amount"""
+    want = {}
+    for child in children:
+        amount = child[4]
+        amount = int.from_bytes(amount, 'big') if isinstance(amount, (bytes, bytearray)) else int(amount)
+        want.setdefault((bytes(child[3]), amount), []).append(bytes(child[0]))
+    found = []
+    for condition in puzzle.run(solution).as_iter():
+        cond = condition.as_python()
+        if cond[0] != ConditionOpcode.CREATE_COIN:
+            continue
+        key = (bytes(cond[1]), int.from_bytes(cond[2], 'big') if isinstance(cond[2], bytes) else int(cond[2]))
+        names = want.pop(key, None)
+        if names:
+            memo = memos_to_json(cond[3]) if len(cond) > 3 else b'[]'
+            found += [(memo, name) for name in names]
+    return found
 
 
 def make_sql_fetcher(table, sorting_column=None):
@@ -3818,7 +3772,7 @@ class CacheUpdater:
             FetchMaker.cache_fetcher(db_conn, cache_conn, puzzle_hash)
             refresh_cache_address_info(cache_conn, puzzle_hash)
             self.follow(puzzle_hash, built_height)
-            FetchMaker.memo_fetcher(cache_conn, puzzle_hash, sleep_between_calls=0.05)
+            FetchMaker.memo_fetcher(cache_conn, puzzle_hash)
         finally:
             cache_conn.close()
             db_conn.close()
@@ -3942,7 +3896,7 @@ class CacheUpdater:
         cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
         try:
             for puzzle_hash in puzzle_hashes:
-                FetchMaker.memo_fetcher(cache_conn, puzzle_hash, sleep_between_calls=0.05)
+                FetchMaker.memo_fetcher(cache_conn, puzzle_hash)
         except Exception:
             UTILS.logging_traceback("CACHE UPDATER MEMO")
         finally:

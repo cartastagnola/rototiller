@@ -2747,7 +2747,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                 load_the_loaders_cache_mode(screenState, address_loaders, inbound, outbound, uncurry_puzzle)
 
             logging(debug_logger, "DEBUG", f"DB LOAD starting memo fetcher")
-            WDB.FetchMaker.memo_fetcher(cache_conn, puzzle_hash, sleep_between_calls=0.05)
+            WDB.FetchMaker.memo_fetcher(cache_conn, puzzle_hash)
             logging(debug_logger, "DEBUG", f"DB LOAD ENDED memo fetcher")
 
             # reload to show the memos
