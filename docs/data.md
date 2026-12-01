@@ -95,7 +95,10 @@ The first time an address is opened (search, the watchlist, a link), its cache i
    One build at a time per address, also across processes (`CacheUpdater.build_address`, a
    lock `db/cache_build_<hash>.lock`): a second roto shows the progress of the running one.
 2. `FetchMaker.memo_fetcher()` reads each coin's memos from its parent's spend (the
-   `CREATE_COIN` with its puzzle hash and amount), newest coins first, and stores them as a
+   `CREATE_COIN` with its puzzle hash and amount, `WDB.memos_from_spend`), newest coins first.
+   The spends come from the node DB (`WDB.block_spends`: each block read once, with the
+   generators it refers to); a block that can not be read goes through the node RPC
+   (`get_puzzle_and_solution`), as all of them did before (three times slower). It stores them as a
    JSON list of hex strings (`0x...`, `WDB.memo_to_text`) in `full_memo` (older rows have the
    Python text of the bytes, `b'...'`: `WDB.full_memo_items` reads both); no memos is `[]`.
    It commits every 500 parents. `cached_memo_progress` is the height up to which every coin

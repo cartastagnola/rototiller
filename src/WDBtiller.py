@@ -2473,9 +2473,27 @@ class FetchMaker:
         logging(debug_logger, "DEBUG", f"MEMO FETCHER {address}: {len(coins):,} coins, {total:,} parents")
 
         updates, failed, unmatched, done = [], 0, 0, 0
+        db_conn = get_connection(CONF.DB_BLOCKCHAIN_RO)
+        spends_height, spends = None, None  # the block read last: the parents come by height
         for parent, children in coins_by_parent.items():
             spent_height = children[0][1]  # a child is created where its parent is spent
-            found = FetchMaker.memos_of_children(parent, spent_height, children)
+            if spent_height != spends_height:
+                spends_height = spent_height
+                try:
+                    spends = block_spends(db_conn, spent_height)
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"MEMO FETCHER block {spent_height} not read: {e}")
+                    spends = None
+            found = None
+            spend = spends.get(parent) if spends else None
+            if spend is not None:
+                try:
+                    found = memos_from_spend(PyProgram.from_bytes(bytes(spend.puzzle_reveal)),
+                                             PyProgram.from_bytes(bytes(spend.solution)), children)
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"MEMO FETCHER spend of {parent.hex()} not run: {e}")
+            if found is None:  # the node, as before
+                found = FetchMaker.memos_of_children(parent, spent_height, children)
             if found is None:
                 failed += 1
             else:
@@ -2490,6 +2508,7 @@ class FetchMaker:
             if sleep_between_calls:
                 time.sleep(sleep_between_calls)
 
+        db_conn.close()
         cache_conn.execute("INSERT OR REPLACE INTO cached_memo_progress (puzzle_hash, last_confirmed_index) "
                            "VALUES (?, ?)", (puzzle_hash, max(newest, tried_up_to)))
         cache_conn.commit()
@@ -2498,7 +2517,7 @@ class FetchMaker:
 
     @staticmethod
     def memos_of_children(parent: bytes, spent_height: int, children: list):
-        """[(full_memo, coin name)] of the children (rows: coin_name, confirmed_index, coin_parent,
+        """Through the node (when the block can not be read from its DB): [(full_memo, coin name)] of the children (rows: coin_name, confirmed_index, coin_parent,
            puzzle_hash, amount) from the CREATE_COIN of their parent's spend; None when the spend
            can not be read or run"""
         out = None
@@ -3515,6 +3534,27 @@ def fix_orphan_phantom_timestamps(db_conn, cache_conn) -> int:
             (timestamp, height, TYPES.CacheCoinRecordType.PHANTOM_SPENT, timestamp)).rowcount
     cache_conn.commit()
     return changed
+
+
+def block_spends(db_conn, height: int) -> dict:
+    """The spends of the main chain block at height, read from the node DB (its generator, run
+    once with the generators it refers to): coin id -> CoinSpend. {} for a block without
+    transactions. One node call per coin was the slow part of the memos"""
+    from chia_rs import FullBlock as RsFullBlock, get_spends_for_trusted_block, get_flags_for_height_and_constants
+
+    def full_block(h):
+        row = db_conn.execute("SELECT block FROM full_blocks WHERE height = ? AND in_main_chain = 1", (h,)).fetchone()
+        if row is None:
+            raise ValueError(f"no main chain block at {h}")
+        return RsFullBlock.from_bytes(zstd.decompress(row[0]))
+
+    block = full_block(height)
+    if block.transactions_generator is None:
+        return {}
+    refs = [bytes(full_block(h).transactions_generator) for h in block.transactions_generator_ref_list]
+    spends = get_spends_for_trusted_block(DEFAULT_CONSTANTS, block.transactions_generator, refs,
+                                          get_flags_for_height_and_constants(height, DEFAULT_CONSTANTS))
+    return {bytes(spend.coin.name()): spend for spend in spends['block_spends']}
 
 
 def memos_from_spend(puzzle, solution, children: list) -> list:
