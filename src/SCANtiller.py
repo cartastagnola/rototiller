@@ -707,22 +707,27 @@ def refingerprint(conn, write: bool, log=print) -> dict:
     return out
 
 
-_refingerprint_seen = {}  # db path -> updated_at of the last refingerprint this process saw
+_jobs_seen = {}  # (db path, job) -> updated_at of its row of scan_state, when this process last looked
 
 
 def follow_refingerprint(catalog: 'PuzzleCatalog'):
     """Called by the live scanner loop: load the puzzles again when a refingerprint (another
-    process) merged rows, the ones in memory have the old fingerprints"""
+    process) merged rows, the ones in memory have the old fingerprints; the code guesses of the
+    labels when tree_index made the index again"""
     conn = catalog.connection()
     try:
-        row = conn.execute("SELECT updated_at FROM scan_state WHERE job = ?", (REFINGERPRINT_JOB,)).fetchone()
+        done = dict(conn.execute("SELECT job, updated_at FROM scan_state WHERE job IN (?, ?)",
+                                 (REFINGERPRINT_JOB, TREE_INDEX_JOB)))
+        for job in (REFINGERPRINT_JOB, TREE_INDEX_JOB):
+            key = (str(catalog.db_path), job)
+            if key in _jobs_seen and _jobs_seen[key] != done.get(job):
+                if job == REFINGERPRINT_JOB:
+                    catalog.load()  # the guesses too
+                else:
+                    load_code_guesses(conn)
+            _jobs_seen[key] = done.get(job)
     finally:
         conn.close()
-    done = row[0] if row else None
-    key = str(catalog.db_path)
-    if key in _refingerprint_seen and _refingerprint_seen[key] != done:
-        catalog.load()
-    _refingerprint_seen[key] = done
 
 
 def build_tree_index(conn, log=print):
@@ -818,6 +823,33 @@ def mod_subtree_counts(conn) -> dict:
     if not sizes and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'mod_subtrees'").fetchone():
         sizes = dict(conn.execute("SELECT mod_hash, count(*) FROM mod_subtrees WHERE kind = 1 GROUP BY mod_hash"))
     return sizes
+
+
+def load_code_guesses(conn) -> bool:
+    """The catalog puzzle each unknown mod is guessed to be (PUZ.code_guess), from the code index
+    of the puzzles DB, into PUZ.CODE_GUESSES: the labels name those layers (~slot). True when
+    they changed"""
+    sizes, matches = mod_subtree_counts(conn), {}
+    for mod_hash, other, share, jaccard in conn.execute(
+            "SELECT mod_hash, other_hash, share, jaccard FROM unknown_mod_matches ORDER BY mod_hash, rank"):
+        matches.setdefault(mod_hash, []).append((other, share, jaccard))
+    guesses = {h: g for h, g in ((h, PUZ.code_guess(ms, sizes.get(h, 0))) for h, ms in matches.items()) if g}
+    # a compiled mod is two layers in the fingerprint, the mod and its body (the walk cuts it):
+    # a body with no guess of its own takes its mod's, when every guessed mod of that body agrees
+    # (a body can be compiled again: followed down); only next to its guessed mod (the label)
+    code = dict(conn.execute(f"SELECT mod_hash, code FROM {unknown_mods_table(conn)}"))
+    inherited, todo = {}, list(guesses)
+    while todo:
+        bodies = {}
+        for h in todo:
+            if h in code:
+                mod = PyProgram.from_bytes(bytes(code[h]))
+                body = mod.uncurry()[0]
+                if body != mod:
+                    bodies.setdefault(body.get_tree_hash().hex(), set()).add(guesses.get(h) or inherited[h])
+        todo = [b for b, gs in bodies.items() if len(gs) == 1 and b not in guesses and b not in inherited]
+        inherited.update({b: next(iter(bodies[b])) for b in todo})
+    return PUZ.set_code_guesses(guesses, inherited)
 
 
 def compiled_mods_of(conn) -> tuple:
@@ -1320,6 +1352,7 @@ class PuzzleCatalog:
         try:
             create_puzzles_db(conn)
             rows = conn.execute(f"SELECT {self.COLUMNS} FROM puzzles").fetchall()
+            load_code_guesses(conn)
         finally:
             conn.close()
         entries = {row[0]: PuzzleEntry.from_row(row) for row in rows}

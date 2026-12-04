@@ -37,6 +37,8 @@ def puzzles(db: str) -> dict:
     """fingerprint -> (spends, layers, example reveal), the rows that get the same fingerprint
     with the current catalog merged"""
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'unknown_mod_matches'").fetchone():
+        SCAN.load_code_guesses(conn)  # the unknown layers the code match names (~slot), as roto does
     out = {}
     for reveal, count in conn.execute("SELECT example_puzzle_reveal, seen_count FROM puzzles"):
         if reveal is None:

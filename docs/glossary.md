@@ -72,7 +72,10 @@ name, the entry says so.
   made from its classification, `cni/CAT offer (auto)` (see `docs/classification.md`, "The
   label"). Several puzzles can share a label.
 - **trust tag**: the end of a label that says how sure it is: `(auto)` (recognized, nobody
-  checked it) or `(guess)` (it shows a custody inferred from code); none for a verified puzzle.
+  checked it) or `(guess)` (it shows a custody inferred from code, or an unknown layer named by
+  its code match); none for a verified puzzle.
+- **code guess** (`~name` in a label, `PUZ.CODE_GUESSES`): an unknown puzzle mod named after the
+  catalog puzzle of its code match, when the match kind is match and the share 0.5 or more.
 - **subtype** (hand field of a catalog puzzle): a word shown after a label to tell apart puzzles
   of the same type and custody, `plot NFT contract · pool member`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen

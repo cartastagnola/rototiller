@@ -634,8 +634,36 @@ PROJECT_SEPARATOR = '/'  # after the project in front of a label: project ids ho
 SUBTYPE_SEPARATOR = ' · '  # before the subtype of a layer (its hand field "subtype"): plot NFT contract · pool member
 UNKNOWN_SEPARATOR = ' + '  # before the unknown layers: NFT offer + ?30b4e407 ?0964de17
 TAG_AUTO = '(auto)'  # every layer known, nothing set by a person
-TAG_GUESS = '(guess)'  # a value guessed: a custody inferred from the code of an unknown puzzle
+TAG_GUESS = '(guess)'  # a value guessed: a custody inferred from the code of an unknown puzzle, an unknown layer named by its code
 GUESSED_ORIGINS = ('inferred', 'guessed')  # the origins of a custody that is a guess (walk_custody)
+GUESS_PREFIX = '~'  # an unknown layer named by the code match: NFT offer + ~slot (guess)
+
+# EXPLORING: tree system (internal/tree-system.md, T4): the code match names an unknown layer
+# when it is a build of a catalog puzzle (code_match_kind 'match': not too small, not code found
+# inside a much bigger puzzle) with at least half of its code found there (decided 2026-12-04)
+CODE_GUESS_MIN_SHARE = 0.5
+CODE_GUESSES = {}  # unknown mod hash -> the catalog puzzle it is guessed to be (SCAN.load_code_guesses)
+CODE_GUESS_BODIES = {}  # the body of a guessed compiled mod -> its mod's guess: named only right after that mod
+
+
+def code_guess(matches, subtrees: int):
+    """The catalog puzzle an unknown mod is guessed to be, from its code matches [(other, share,
+    jaccard)] and its size; None when no match is good enough"""
+    best = [m for m in matches if code_match_kind(m[1], m[2], subtrees) == 'match' and m[1] >= CODE_GUESS_MIN_SHARE]
+    return max(best, key=lambda m: m[1])[0] if best else None
+
+
+def set_code_guesses(guesses: dict, bodies: dict = None) -> bool:
+    """Replace the guesses and the bodies' guesses (in place); the labels are made again when
+    they changed"""
+    bodies = bodies or {}
+    if guesses == CODE_GUESSES and bodies == CODE_GUESS_BODIES:
+        return False
+    for target, new in ((CODE_GUESSES, guesses), (CODE_GUESS_BODIES, bodies)):
+        target.clear()
+        target.update(new)
+    bump_catalog_generation()
+    return True
 
 
 def without_auto_tag(label: str) -> str:
@@ -652,13 +680,19 @@ def build_date(puzzle_hash: str) -> str:
 
 def unknown_layer_names(layered_puzzle_fingerprint: str) -> list:
     """The layers that are not in the catalog, as the start of their hash: ?30b4e407; code that
-    is not curried by its shape: ?d5791a20"""
-    out = []
+    is not curried by its shape: ?d5791a20; one the code match names (CODE_GUESSES): ~slot. A
+    name once (a compiled mod is two layers, the mod and its body: the body takes the mod's guess
+    right after it, CODE_GUESS_BODIES, else it keeps its ?hash)"""
+    out, last = [], None
     for h in layer_hashes(layered_puzzle_fingerprint):
         if h in CONF.KNOWN_PUZZLES or h == QUOTED_CONDITIONS_FINGERPRINT:
+            last = None
             continue
-        out.append(f"?{h.removeprefix(SHAPE_FINGERPRINT_PREFIX)[:8]}")
-    return out
+        guess = CODE_GUESSES.get(h) or (CODE_GUESS_BODIES.get(h) if CODE_GUESS_BODIES.get(h) == last else None)
+        out.append(f"{GUESS_PREFIX}{catalog_short_name(guess, ' ')}" if guess in CONF.KNOWN_PUZZLES
+                   else f"?{h.removeprefix(SHAPE_FINGERPRINT_PREFIX)[:8]}")
+        last = guess
+    return list(dict.fromkeys(out))
 
 
 def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
@@ -668,11 +702,12 @@ def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
       inside the family layer (atom_announcer), or with nothing known the family (CAT); the
       subtype of its layers (hand field) after a dot, the date of an old build;
     - the project in front (cni/CAT offer), not when a layer is unknown (it may be an app's);
-    - the unknown layers after a +: NFT offer + ?30b4e407 ?0964de17;
+    - the unknown layers after a +: NFT offer + ?30b4e407 ?0964de17, the one the code match
+      names by the catalog puzzle it is guessed to be: NFT offer + ~slot;
     - a tag: (guess) when the label shows a custody that was guessed (inferred from the code of
-      an unknown puzzle), (auto) when every layer is known and nobody checked it; none for a
-      combination a person saved (VERIFIED), nor for unknown layers with nothing guessed (their
-      ?hash says it)."""
+      an unknown puzzle) or a layer named by the code match, (auto) when every layer is known
+      and nobody checked it; none for a combination a person saved (VERIFIED), nor for unknown
+      layers with nothing guessed (their ?hash says it)."""
     if c.get('name'):
         return c['name']
     fp = layered_puzzle_fingerprint
@@ -705,7 +740,8 @@ def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
         label = f"{project_label(project)}{PROJECT_SEPARATOR}{label}"
     if unknown:
         label = f"{label}{UNKNOWN_SEPARATOR}{' '.join(unknown)}" if label else ' '.join(unknown)
-    if puzzle_type and custody and c['custody'][1] in GUESSED_ORIGINS:  # the custody is in the label
+    if ((puzzle_type and custody and c['custody'][1] in GUESSED_ORIGINS)  # the custody is in the label
+            or any(name.startswith(GUESS_PREFIX) for name in unknown)):
         label += f" {TAG_GUESS}"
     elif not unknown and fp not in CONF.KNOWN_LAYERED_PUZZLES:
         label += f" {TAG_AUTO}"

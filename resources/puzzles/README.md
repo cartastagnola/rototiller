@@ -176,7 +176,10 @@ that holds it.
 A combination without a name is labelled from its classification (`PUZ.classification_label`,
 the rules in [How puzzles are classified](../../docs/classification.md), "The label"):
 `cni/CAT offer (auto)`, `circuit/atom_announcer (auto)`, `slot_machine/slot 2025-07-26 (auto)`,
-`cni/plot NFT contract · pool member (auto)`, `NFT offer + ?30b4e407 ?0964de17 (guess)`.
+`cni/plot NFT contract · pool member (auto)`, `NFT offer + ?30b4e407 ?0964de17 (guess)`,
+`singleton + ~julia_did (guess)` (an unknown layer named by its code match: the code guesses,
+`SCAN.load_code_guesses` from the code index, at each load of the puzzles and when `tree_index`
+made the index again, `SCAN.follow_refingerprint`).
 
 The status of a combination (`TYPES.PuzzleStatus`, `PUZ.layered_puzzle_status`):
 

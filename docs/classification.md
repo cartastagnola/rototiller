@@ -92,7 +92,7 @@ when; the sections below explain the values (steps 1 to 4).
         │
         ▼
  ┌──────────────────────────────────────────────────────────────────────────┐
- │ 6. A PERSON CHECKS              by hand: the hand files, `checked`        │
+ │ 6. A PERSON OR LLM CHECKS              by hand: the hand files, `checked`        │
  │    → status verified, no tag                                              │
  └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -175,9 +175,17 @@ matters.
    layer is unknown: the unknown layer may be an app's.
 4. **The unknown layers** after a `+`, by the start of their hash:
    `NFT offer + ?30b4e407 ?0964de17`; with nothing known, only them: `?1b08dc6c ?f992d595`.
+   An unknown layer whose code is a build of a catalog puzzle is named after it with a `~`:
+   `singleton + ~julia_did`. Only for the match kind **match** (not too small, not code found
+   inside a much bigger puzzle) with at least half of its code found in that puzzle (share
+   0.5, `PUZ.CODE_GUESS_MIN_SHARE`); the closer matches are on the TREE page and in the unknown
+   puzzle mods view. A compiled mod is two layers (the mod and its body): its body takes the
+   same name right after it, so it shows once (`~prelauncher`). The guesses come from the code
+   index of the puzzles DB (`tree_index`), loaded again when it is made again.
 5. **A trust tag**: `(auto)` when every layer is known and nobody checked it (recognized);
-   `(guess)` when the label shows a custody inferred from the code of an unknown puzzle; none
-   for a verified puzzle, nor for unknown layers with nothing guessed (their `?hash` says it).
+   `(guess)` when the label shows a custody inferred from the code of an unknown puzzle or a
+   layer named by its code (`~`); none for a verified puzzle, nor for unknown layers with
+   nothing guessed (their `?hash` says it).
 
 The custody needs an example of the puzzle: when a caller has none, the catalog's example is
 used, so a puzzle has the same label everywhere. `resources/puzzles/chain_scan/name_check.py`
