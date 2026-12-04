@@ -2311,13 +2311,13 @@ def sb_bundle_rows(bundles: list, groups: list, pattern: str = None, watched: bo
     for b in bundles:
         if (watched and not b['keep']) or (pattern is not None and b['pattern'] != pattern):
             continue
-        if not ELEMENTS.filter_match(groups, [b['status'], b['pattern'], b['hash']]):
+        if not ELEMENTS.filter_match(groups, [b['status'], b['spends_text'], b['hash']]):
             continue
         found += 1
         if len(rows) < limit:
             rows.append([_sb_time(b['first_seen']), b['status'],
                          f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
-                         f"{b['cost']:,}" if b['cost'] else '-', len(b['fingerprints']), b['pattern'],
+                         f"{b['cost']:,}" if b['cost'] else '-', len(b['fingerprints']), b['spends_text'],
                          f"0x{b['hash']}"])
             keys.append(f"0x{b['hash']}")
     return rows, keys, found
@@ -2497,6 +2497,7 @@ class AddressLoaders():
         self.total_hinted_coin_count = -1
         self.layered_puzzle_type = 'No data'
         self.layered_puzzle_name = 'No data'
+        self.layered_puzzle_fingerprint = None  # of the puzzle of a spent coin: opens the puzzle view
         # coins hinted to the address, by the puzzle hash they use (load_hinted_groups)
         self.hinted_groups = None  # list of WDB.FetchMaker.get_hinted_groups dicts, None while loading
         self.hinted_types = {}  # puzzle_hash -> (puzzle_type, metadata, layered_name, verified)
@@ -2605,7 +2606,7 @@ def load_the_loaders(address_loaders: AddressLoaders):
             puzzle_disassembled = disassemble(program)
             logging(debug_logger, "DEBUG", f"LOAD i fetcher program: {program}")
             unroll_puzzles = PUZ.unroll_puzzle_to_nodes(program)
-            puz_names, puz_hashes = PUZ.unroll_puzzle_to_names(program)
+            puz_names, puz_hashes = PUZ.puzzle_layers(program)
             layered_puzzle_type, layered_puzzle_name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
             logging(debug_logger, "DEBUG", f"LOAD puz_hashes: {puz_hashes}")
 
@@ -2615,6 +2616,7 @@ def load_the_loaders(address_loaders: AddressLoaders):
                 address_loaders.unrolled_puzzles = unroll_puzzles
                 address_loaders.layered_puzzle_type = layered_puzzle_type
                 address_loaders.layered_puzzle_name = layered_puzzle_name
+                address_loaders.layered_puzzle_fingerprint = '|'.join(puz_hashes)
 
             logging(debug_logger, "DEBUG", f"LOAD loaders ENDED")
 
@@ -2892,7 +2894,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                 puzzle_disassembled = disassemble(program)
                 logging(debug_logger, "DEBUG", f"LOAD i fetcher program: {program}")
                 unroll_puzzles = PUZ.unroll_puzzle_to_nodes(program)
-                puz_names, puz_hashes = PUZ.unroll_puzzle_to_names(program)
+                puz_names, puz_hashes = PUZ.puzzle_layers(program)
                 layered_puzzle_type, layered_puzzle_name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
                 logging(debug_logger, "DEBUG", f"LOAD puz_hashes: {puz_hashes}")
 
@@ -2902,6 +2904,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                     address_loaders.unrolled_puzzles = unroll_puzzles
                     address_loaders.layered_puzzle_type = layered_puzzle_type
                     address_loaders.layered_puzzle_name = layered_puzzle_name
+                    address_loaders.layered_puzzle_fingerprint = '|'.join(puz_hashes)
 
                 logging(debug_logger, "DEBUG", f"LOAD loaders ENDED")
 
@@ -4063,7 +4066,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     elif hinted_from is not None and hinted_tab_of(hinted_from['puzzle_type']) == 'CAT':
         balance = f"{address_loaders.balance / 1000:,.3f} CAT"  # 1 CAT = 1000 mojos
     else:
-        balance = f"{address_loaders.balance / XCH_MOJO:,.4f} XCH"
+        balance = f"{UTILS.xch_cut(address_loaders.balance, 4, ',')} XCH"
     # the hinted counts from the hinted groups, so they match the tabs (the cached ones are
     # from the cache build, and count also the coins the address hints to itself)
     with address_loaders.lock:
@@ -4183,6 +4186,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 unrolled_puzzles = address_loaders.unrolled_puzzles
                 layered_puzzle_type = address_loaders.layered_puzzle_type
                 layered_puzzle_name = address_loaders.layered_puzzle_name
+                layered_puzzle_fingerprint = address_loaders.layered_puzzle_fingerprint
 
             if unrolled_puzzles is None:
                 # no spent coins
@@ -4254,29 +4258,20 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 
-                tab_legend = ['property', 'value']
-                tab_data = [labels, data]
+                # the type and the name open the puzzle view, when the puzzle is in the catalog (rule 17)
+                puzzle_link = None
+                if layered_puzzle_fingerprint and SCAN.CATALOG.get(layered_puzzle_fingerprint) is not None:
+                    puzzle_link = ('puzzle', layered_puzzle_fingerprint)
+                links = [puzzle_link if label in ('-puzzle_type', '-puzzle_name') else None for label in labels]
 
                 max_y = main_win_size.y - pos.y - 3
-                min_y = max(15, len(data) + 1)
-                tab_size = UIgraph.Point(80, min_y)
                 tab_size = UIgraph.Point(80, max_y)
 
-                ELEMENTS.create_tab(add_viewer,
-                                    screenState,
-                                    main_scope,
-                                    "puzzle_data",
-                                    tab_data,
-                                    None,
-                                    None,
-                                    True,
-                                    pos,
-                                    tab_size,
-                                    keyboardState,
-                                    ScopeActions.exit_scope,
-                                    False,
-                                    False,
-                                    tab_legend)
+                link_footer(screenState, f"{main_scope.id}_puzzle_data", links)
+                ELEMENTS.create_table(add_viewer, screenState, main_scope, "puzzle_data",
+                                      ELEMENTS.TableSource([labels, data], links, transpose=True),
+                                      ELEMENTS.TableLook(['property', 'value'], cell_attrs=link_cell_attrs(links)),
+                                      pos, tab_size, keyboardState, open_link)
 
         ### the coins hinted to the address: one row per puzzle hash they use ###
         case 3 | 4 | 5:
@@ -4342,8 +4337,10 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 # links (docs/ui-rules.md rule 17): a row of a table that opens something. Its key is the link:
-# ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash), or None
-LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address'}
+# ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash),
+# ('puzzle', layered puzzle fingerprint), ('puzzle_coins', name, height, coins) or None
+LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address', 'puzzle': 'open puzzle',
+                'puzzle_coins': 'choose puzzle'}
 
 
 def link_cell_attrs(links: list, column: int = 1) -> dict:
@@ -4371,6 +4368,10 @@ def open_link(scope: Scope, screenState: ScreenState, link):
         return scopeAction_address_loader(scope, screenState, link[1], follow=False)
     if kind == 'block':
         return open_block(scope, screenState, *link[1:])
+    if kind == 'puzzle':
+        return scopeAction_open_puzzle(scope, screenState, link[1])
+    if kind == 'puzzle_coins':
+        return open_block_puzzle_coins(scope, screenState, *link[1:])
     return scope
 
 
@@ -5246,7 +5247,22 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
                     for c in removed]
 
     def total_cost(kind):
-        return sum(kind[2:]) if kind[2] is not None else 0
+        return sum(kind[2:5]) if kind[2] is not None else 0
+
+    amounts = {c[0]: c[1] for c in removed}
+
+    def puzzle_link(kind):
+        # rule 17: one puzzle of the catalog opens the puzzle view; several puzzles under one
+        # name open the list of their coins, to choose the puzzle (screen_block_puzzle_coins)
+        coins_by_puzzle = kind[5]
+        if len(coins_by_puzzle) == 1:
+            fingerprint = next(iter(coins_by_puzzle))
+            if fingerprint and SCAN.CATALOG.get(fingerprint) is not None:
+                return ('puzzle', fingerprint)
+            return None
+        coins = tuple((coin_id, amounts.get(coin_id), fingerprint)
+                      for fingerprint, coin_ids in coins_by_puzzle.items() for coin_id in coin_ids)
+        return ('puzzle_coins', kind[0], block.height, coins)
 
     def number(value):
         return f"{value:,}" if value is not None else '-'
@@ -5254,10 +5270,12 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
     def share(cost):
         return f"{cost / block.cost * 100:.1f}%" if block.cost else '-'
 
+    kinds = sorted(kinds, key=lambda k: (-total_cost(k), -k[1]))
     kinds_rows = [[k[0], k[1], number(k[2]), number(k[3]), number(k[4]),
                    number(total_cost(k)) if k[2] is not None else '-',
                    share(total_cost(k)) if k[2] is not None else '-']
-                  for k in sorted(kinds, key=lambda k: (-total_cost(k), -k[1]))]
+                  for k in kinds]
+    kinds_links = [puzzle_link(k) for k in kinds]
     # no total row: the split byte cost is rounded, so its sum is a few units off the block cost in DETAILS
 
     bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), UTILS.human_amount(b[3]) if b[3] is not None else '-', b[4]]
@@ -5283,7 +5301,7 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
             'block_spend_bundles_count': len(bundles),  # the note row is not a bundle
             'block_coins_added': (added_rows, [row[0] for row in added_rows]),
             'block_coins_removed': (removed_rows, [row[0] for row in removed_rows]),
-            'block_puzzle_types': (kinds_rows, None)}
+            'block_puzzle_types': (kinds_rows, kinds_links)}
 
 
 def selected_block_tab_rows(main_scope: Scope, screenState: ScreenState, block: WDB.BlockState,
@@ -5375,6 +5393,80 @@ def open_block_coin(scope: Scope, screenState: ScreenState, coin_name: str = Non
 def open_spend_bundle(scope: Scope, screenState: ScreenState, tx_id: str = None):
     if tx_id:
         ScopeActions.open_transaction(scope, screenState, tx_id)
+
+
+def open_block_puzzle_coins(scope: Scope, screenState: ScreenState, name: str, height: int, coins: list):
+    """Enter on a row of the PUZZLE TYPES tab of a block that is several puzzles with one name:
+    the list of its coins, to choose the puzzle to open. coins: (coin id, amount, fingerprint)"""
+    new_scope = Scope(f"{scope.main_scope.name}_puzzle_coins", screen_block_puzzle_coins, screenState)
+    new_scope.parent_scope = scope
+    new_scope.exec = None
+    new_scope.data.update(name=name, height=height, coins=coins)
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+BLOCK_PUZZLE_COINS_LEGEND = ['puzzle', 'amount', 'coin id', 'layers']
+BLOCK_PUZZLE_COINS_WIDTHS = [None, None, 15, None]
+
+
+def screen_block_puzzle_coins(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The coins a block spent with one puzzle type that is several puzzles (layered puzzle
+    fingerprints): a row per coin, its puzzle numbered. Enter opens the puzzle view of the coin's
+    puzzle, when the puzzle is in the catalog"""
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
+
+    C_background = screenState.colors["background"]
+    P_text = screenState.colorPairs["body"]
+    P_title = screenState.colorPairs["xch"]
+
+    name, block_height, coins = (main_scope.data[k] for k in ('name', 'height', 'coins'))
+    title = 'puzzle type'
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, title, P_title, C_background, 3, True)
+    put_text(win, pos + UIgraph.Point(len(title) + 6, 1), name, P_text, True)
+    pos += UIgraph.Point(0, 3)
+
+    # the puzzles numbered in the order of their first coin, the biggest coins first
+    coins = sorted(coins, key=lambda c: -(c[1] or 0))
+    numbers = {}
+    for _, _, fingerprint in coins:
+        numbers.setdefault(fingerprint, len(numbers) + 1)
+    coins.sort(key=lambda c: numbers[c[2]])
+    put_text(win, pos, f"block {block_height:,} | {len(coins):,} coins | {len(numbers)} puzzles with this name", P_text)
+    pos += UIgraph.Point(0, 2)
+
+    rows, links = [], []
+    for coin_id, amount, fingerprint in coins:
+        in_catalog = fingerprint and SCAN.CATALOG.get(fingerprint) is not None
+        layers = ' '.join(h[:8] for h in fingerprint.split('|')) if fingerprint else '-'
+        rows.append([str(numbers[fingerprint]), UTILS.human_amount(amount) if amount is not None else '-',
+                     f"0x{coin_id}", layers])
+        links.append(('puzzle', fingerprint) if in_catalog else None)
+    if not all(links):
+        screenState.help_notes.append("an underlined puzzle is in the catalog: enter opens it")
+
+    tab_name = 'block_puzzle_coins'
+    # esc goes back to the block
+    tab_scope = list_tab_scope(screenState, main_scope, tab_name, open_link)
+    link_footer(screenState, f"{main_scope.id}_{tab_name}", links)
+    # every row a link: no underline (rule 17)
+    attrs = None if all(links) else link_cell_attrs(links, column=0)
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, links),
+                          ELEMENTS.TableLook(list(BLOCK_PUZZLE_COINS_LEGEND), list(BLOCK_PUZZLE_COINS_WIDTHS),
+                                             cell_attrs=attrs),
+                          pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                          keyboardState, open_link, prepped_scope=tab_scope)
 
 
 # how far ctrl-←→ looks for a transaction block in the loaded chunks (one in ~3 blocks is one)
@@ -5924,22 +6016,20 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                 # the rows are read again from time to time, a coin can be spent later
                 signature = (coins_block.header_hash, id(rows)) if coins_block else 'no coins'
             table = table_for_tab(main_scope, screenState, table_name, signature, rows)
-            tab_scope = ELEMENTS.create_tab(node_data,
-                                            screenState,
-                                            main_scope,
-                                            table_name,
-                                            table,
-                                            keys or None,
-                                            None,
-                                            False,
-                                            pos,
-                                            tab_size,
-                                            keyboardState,
-                                            {'block_puzzle_types': ScopeActions.exit_scope,
-                                             'block_spend_bundles': open_spend_bundle}.get(table_name, open_block_coin),
-                                            True,
-                                            False,
-                                            list(legend))
+            if table_name == 'block_puzzle_types':
+                # a puzzle type that is one puzzle of the catalog opens its puzzle view (rule 17)
+                links = list(keys) if keys else [None] * len(table)
+                link_footer(screenState, f"{main_scope.id}_{table_name}", links)
+                tab_scope = ELEMENTS.create_table(node_data, screenState, main_scope, table_name,
+                                                  ELEMENTS.TableSource(table, links),
+                                                  ELEMENTS.TableLook(list(legend),
+                                                                     cell_attrs=link_cell_attrs(links, column=0)),
+                                                  pos, tab_size, keyboardState, open_link)
+            else:
+                activation = open_spend_bundle if table_name == 'block_spend_bundles' else open_block_coin
+                tab_scope = ELEMENTS.create_tab(node_data, screenState, main_scope, table_name, table, keys or None,
+                                                None, False, pos, tab_size, keyboardState, activation, True, False,
+                                                list(legend))
 
         # a link to a coin of this block (rule 17, open_block): its row selected, the table active
         coin_to_select = main_scope.data.get('select_coin')
@@ -6451,7 +6541,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         where = 'left the mempool'
     else:
         where = f'in the mempool for {human_age(time.time() - mempool_tx.added_at)}'
-    put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {tx.fee / XCH_MOJO:.6f} XCH | "
+    put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {UTILS.xch_cut(tx.fee, 6)} XCH | "
              f"cost: {tx.cost:,} | coins in/out: {tx.removed_coins_count} / {tx.added_coins_count}", P_body)
     pos += UIgraph.Point(0,1)
     put_text(tx_win, pos, 'in watch later' if main_scope.data['watch_later'] else 'not in watch later', P_text)
@@ -6547,7 +6637,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
             # the text below is the old debug layout (see PLAN.md): it can be longer than the screen
             try:
                 # unroll puzzle
-                c_puzzle_names, _ = PUZ.unroll_puzzle_to_names(c_puzzle)
+                c_puzzle_names, _ = PUZ.puzzle_layers(c_puzzle)
 
 
                 ELEMENTS.create_text(tx_win, pos, str(c_puzzle)[:150], P_text, bold=False)
@@ -6773,7 +6863,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     total_cost = sum(tx.cost for tx in pending_txs)
     total_fee = sum(tx.fee for tx in pending_txs)
     info = (f"transactions: {len(pending_txs):,} | total cost: {total_cost:,} ({total_cost / BLOCK_MAX_COST:.2f} blocks) | "
-            f"total fees: {total_fee / XCH_MOJO:.6f} XCH | just validated: {len(txs) - len(pending_txs)} | "
+            f"total fees: {UTILS.xch_cut(total_fee, 6)} XCH | just validated: {len(txs) - len(pending_txs)} | "
             f"scanner: {scanner.status}")
     put_text(win, pos, info, P_text)
     pos += UIgraph.Point(0,1)
@@ -6828,9 +6918,9 @@ def mempool_tx_row(tx, now: float) -> list:
     """Row of a mempool transaction (SCAN.MempoolTx), with the columns of MEMPOOL_TX_LEGEND"""
     return [
         f"0x{tx.tx_id[:16]}...",
-        SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints),
+        SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints, counts=True),
         f"{tx.cost:,}",
-        f"{tx.fee / XCH_MOJO:.6f}",
+        UTILS.xch_cut(tx.fee, 6),
         f"{tx.fee_per_cost:.2f}",
         tx.coins_in,
         tx.coins_out,
@@ -9092,9 +9182,9 @@ def scopeAction_open_unknown_mod(scope: Scope, screenState: ScreenState, mod_has
 
 def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The puzzle mods the tree scan met that are not in the catalog, one row each, the most
-    spent first: the catalog puzzle with the most code in common (the index of the trees DB,
+    spent first: the catalog puzzle with the most code in common (the code index in the puzzles DB,
     SCAN.unknown_mods), the layered puzzles it is in and their spends. The mods with values
-    curried in are hidden unless the all mods button is on. Enter opens one; r reads the trees DB
+    curried in are hidden unless the all mods button is on. Enter opens one; r reads the index
     again"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
@@ -9108,7 +9198,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     P_error = screenState.colorPairs["error"]
     status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
 
-    # the trees DB, in a thread, once, again with r (rule 6)
+    # the index (puzzles DB), in a thread, once, again with r (rule 6)
     if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
             and data.get('mods') is not None):
         data.pop('mods')
@@ -9182,7 +9272,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
         status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends",
                             f"heights {heights}"], main_win_size.x - status_pos.x - 2)
     elif loaded is None:
-        status = "reading the trees DB..."
+        status = "reading the trees..."
     else:
         status = ''
     put_text(win, status_pos, status, P_text, bold=True)

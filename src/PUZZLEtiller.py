@@ -330,6 +330,23 @@ def source_projects(puzzle_hash: str) -> set:
     return {project_of.get(source.get('source'), source.get('source')) for source in entry.get('sources', [])}
 
 
+def owner_projects(puzzle_hash: str) -> set:
+    """The project of a base puzzle for its classification: its project field (set by hand),
+    else the project of the source that names it in the catalog (the builder's rule:
+    name_priority, then the source where it appeared first), not the sources that copied it
+    (CAT v2 is chia's, also built by crypto_utils and wallet_lib); source_projects without a
+    naming source"""
+    entry = CONF.KNOWN_PUZZLES.get(puzzle_hash, {})
+    if entry.get('project'):
+        return {entry['project']}
+    owner = next((s.get('source') for s in entry.get('sources', []) if s.get('name') == entry.get('name')), None)
+    if owner is None:
+        return source_projects(puzzle_hash)
+    project_of = {source: project for project, p in CONF.PUZZLE_TYPES.get('projects', {}).items()
+                  for source in p.get('sources', [])}
+    return {project_of.get(owner, owner)}
+
+
 def known_projects() -> list:
     """Every project id of the catalog: the projects of puzzle_types.json and the projects of
     the sources and of the project fields set by hand (catalog/puzzle_hand_fields.json)"""
@@ -583,18 +600,18 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
         else:
             out['puzzle_type'] = (None, 'app contract' if out['custody'][0] == 'CONTRACT' else 'not known')
 
-    # project: the lead, the projects of the layers with the strongest role (app > framework >
-    # base); the other ones, without the base, are its dependencies
+    # project: the lead, the projects of the layers (owner_projects) with the strongest role
+    # (app > framework > base); the other ones, without the base, are its dependencies
     projects = set()
     for h in layers:
-        projects |= source_projects(h)
+        projects |= owner_projects(h)
     projects.discard(None)
     if 'project' in entry:
         out['project'] = (entry['project'], 'set')
     else:
         rank = max((PROJECT_ROLE_RANK.get(project_role(p), 2) for p in projects), default=0)
         lead = {p for p in projects if PROJECT_ROLE_RANK.get(project_role(p), 2) == rank}
-        if rank == 0 and any(h not in CONF.KNOWN_PUZZLES for h in layers):
+        if rank == 0 and not all_layers_known(layered_puzzle_fingerprint):
             # only the base is known: the unknown layer may be an app's
             out['project'] = ('unknown', 'unknown layer')
         elif len(lead) == 1:
@@ -611,28 +628,85 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
 
 LABEL_SEPARATOR = ' '  # between the parts of a label made from the classification: XCH singleton
 PROJECT_SEPARATOR = '/'  # after the project in front of a label: project ids hold '_', never '/'
+SUBTYPE_SEPARATOR = ' · '  # before the subtype of a layer (its hand field "subtype"): plot NFT contract · pool member
+UNKNOWN_SEPARATOR = ' + '  # before the unknown layers: NFT offer + ?30b4e407 ?0964de17
+TAG_AUTO = '(auto)'  # every layer known, nothing set by a person
+TAG_GUESS = '(guess)'  # a value guessed: a custody inferred from the code of an unknown puzzle
+GUESSED_ORIGINS = ('inferred', 'guessed')  # the origins of a custody that is a guess (walk_custody)
+
+
+def without_auto_tag(label: str) -> str:
+    """A label without the (auto) trust tag, the (guess) one kept: cni/CAT offer (auto) ->
+    cni/CAT offer"""
+    return label[:-len(TAG_AUTO) - 1] if label.endswith(f" {TAG_AUTO}") else label
+
+
+def build_date(puzzle_hash: str) -> str:
+    """The date of an old build of its lineage (not in the lineage's last commit), else ''"""
+    build = CONF.KNOWN_PUZZLES.get(puzzle_hash, {}).get('build')
+    return build['date'] if build and not build.get('current', True) else ''
+
+
+def unknown_layer_names(layered_puzzle_fingerprint: str) -> list:
+    """The layers that are not in the catalog, as the start of their hash: ?30b4e407; code that
+    is not curried by its shape: ?d5791a20"""
+    out = []
+    for h in layer_hashes(layered_puzzle_fingerprint):
+        if h in CONF.KNOWN_PUZZLES or h == QUOTED_CONDITIONS_FINGERPRINT:
+            continue
+        out.append(f"?{h.removeprefix(SHAPE_FINGERPRINT_PREFIX)[:8]}")
+    return out
 
 
 def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
-    """The name of a combination, or a label made from its classification: type and custody
-    (XCH singleton), with the project in front for a coin held for an app (tibet/XCH singleton:
-    a TibetSwap reserve), or project and first known layer (circuit/atom_announcer)"""
+    """The label of a combination (docs/classification.md, "The label"):
+    - a name set by a person: the name as it is;
+    - else what it is: type and custody (XCH singleton), or with no type the first known layer
+      inside the family layer (atom_announcer), or with nothing known the family (CAT); the
+      subtype of its layers (hand field) after a dot, the date of an old build;
+    - the project in front (cni/CAT offer), not when a layer is unknown (it may be an app's);
+    - the unknown layers after a +: NFT offer + ?30b4e407 ?0964de17;
+    - a tag: (guess) when the label shows a custody that was guessed (inferred from the code of
+      an unknown puzzle), (auto) when every layer is known and nobody checked it; none for a
+      combination a person saved (VERIFIED), nor for unknown layers with nothing guessed (their
+      ?hash says it)."""
     if c.get('name'):
         return c['name']
+    fp = layered_puzzle_fingerprint
+    layers = layer_hashes(fp)
+    known = [h for h in layers if h in CONF.KNOWN_PUZZLES]
+    unknown = unknown_layer_names(fp)
+    fields = [CONF.KNOWN_PUZZLES.get(h, {}) for h in layers]
     puzzle_type, custody = value_label('puzzle_type', c['puzzle_type'][0]), value_label('custody', c['custody'][0])
+    dates = []
     if puzzle_type:
         label = LABEL_SEPARATOR.join(p for p in (puzzle_type, custody) if p)
-        project = c['project'][0]
-        if (c['puzzle_type'][1] == 'held' and project and project != 'unknown'
-                and all(project_role(p) != 'base' for p in project.split(' + '))):
-            label = f"{project_label(project)}{PROJECT_SEPARATOR}{label}"
-        return label
-    inside = layer_hashes(layered_puzzle_fingerprint)[1 if c['family'][1] == 'layer 1' else 0:]
-    core = next((catalog_short_name(h, LABEL_SEPARATOR) for h in inside if h in CONF.KNOWN_PUZZLES), None)
-    if core:
-        return f"{project_label(c['project'][0])}{PROJECT_SEPARATOR}{core}"
-    # nothing known inside: the name it has in puzzle_harvesting/, if any
-    return CONF.UNKNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint, {}).get('name')
+        # the build of the layer that gives the type, and of the innermost known layer (the center)
+        origin = c['puzzle_type'][1]
+        said = [layers[int(origin.split()[1]) - 1]] if origin.startswith('layer ') else []
+        dates = [build_date(h) for h in dict.fromkeys(said + known[-1:])]
+    else:
+        start = 1 if fields and 'family' in fields[0] and 'inner_arg' in fields[0] else 0
+        core = next((h for h in layers[start:] if h in CONF.KNOWN_PUZZLES), None)
+        if core:
+            label = CONF.KNOWN_PUZZLES[core]['name'].lstrip('-').split('-')[-1]
+            dates = [build_date(core)]
+        else:
+            family = c['family'][0]
+            label = value_label('family', family) if family and family != 'UNKNOWN' else ''
+    subtypes = [CONF.KNOWN_PUZZLES[h]['subtype'] for h in known if CONF.KNOWN_PUZZLES[h].get('subtype')]
+    label = LABEL_SEPARATOR.join(p for p in [label] + [d for d in dates if d] if p)
+    label += ''.join(f"{SUBTYPE_SEPARATOR}{v}" for v in subtypes)
+    project = c['project'][0]
+    if not unknown and project and project != 'unknown' and label:
+        label = f"{project_label(project)}{PROJECT_SEPARATOR}{label}"
+    if unknown:
+        label = f"{label}{UNKNOWN_SEPARATOR}{' '.join(unknown)}" if label else ' '.join(unknown)
+    if puzzle_type and custody and c['custody'][1] in GUESSED_ORIGINS:  # the custody is in the label
+        label += f" {TAG_GUESS}"
+    elif not unknown and fp not in CONF.KNOWN_LAYERED_PUZZLES:
+        label += f" {TAG_AUTO}"
+    return label
 
 
 def compare_to_known_puzzles(puzzle_hash):
@@ -813,16 +887,15 @@ def harvest_unknown(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, pu
 
 def compare_unrolled_puzzle_to_known_layered_puzzles(sub_puzzle_hashes: list, puzzle: PyProgram = None):
     """(puzzle type, label) of a layer combination: its derived type ('-' when it has none) and
-    its name, or a label made from its classification. A combination with an unknown layer that
-    is not in the catalog is saved in puzzle_harvesting/layered_puzzles.json.
+    its label (classification_label). A combination with an unknown layer that is not in the
+    catalog is saved in puzzle_harvesting/layered_puzzles.json (its local name is not the label).
     puzzle: the puzzle reveal, for the custody."""
     layered_puzzle_fingerprint = '|'.join(sub_puzzle_hashes)
     named = layered_puzzle_fingerprint in CONF.KNOWN_LAYERED_PUZZLES and CONF.KNOWN_LAYERED_PUZZLES[layered_puzzle_fingerprint].get('name')
-    if not named and unknown_layer_hashes(layered_puzzle_fingerprint):
-        harvest_name = CONF.UNKNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint, {}).get('name') or save_layered_puzzle(
-            layered_puzzle_fingerprint, sub_puzzle_hashes, [compare_to_known_puzzles(h) for h in sub_puzzle_hashes])
-        c = classify_fingerprint(layered_puzzle_fingerprint, puzzle)
-        return value_label('puzzle_type', c['puzzle_type'][0]) or '-', harvest_name
+    if not named and unknown_layer_hashes(layered_puzzle_fingerprint) \
+            and layered_puzzle_fingerprint not in CONF.UNKNOWN_LAYERED_PUZZLES:
+        save_layered_puzzle(layered_puzzle_fingerprint, sub_puzzle_hashes,
+                            [compare_to_known_puzzles(h) for h in sub_puzzle_hashes])
     c = classify_fingerprint(layered_puzzle_fingerprint, puzzle)
     return value_label('puzzle_type', c['puzzle_type'][0]) or '-', classification_label(c, layered_puzzle_fingerprint)
 
@@ -1460,6 +1533,16 @@ def flat(tree) -> list:
     return [tree[0]] + [label for _, child in tree[1] for label in flat(child)]
 
 
+def puzzle_layers(puzzle: PyProgram, mods: dict = None) -> tuple:
+    """(names, hashes) of the layers of a puzzle, from its layer tree in pre-order (the tree
+    replaces the walk of unroll_puzzle_to_names, the same layers: EXPLORING: tree system,
+    internal/tree-system.md, T2). '|'.join(hashes) is its layered puzzle fingerprint. A puzzle
+    not curried and not known is one layer, its uncurried code fingerprint. mods: as layer_tree"""
+    hashes = flat(tree_of_puzzle(puzzle, mods))
+    names = [code_fingerprint_name(h) or compare_to_known_puzzles(h) for h in hashes]
+    return names, hashes
+
+
 def nodes(tree):
     yield tree
     for _, child in tree[1]:
@@ -1503,10 +1586,10 @@ def catalog_short_name(puzzle_hash: str, separator: str = None) -> str:
     builds share the name (catalog field "build")"""
     entry = CONF.KNOWN_PUZZLES[puzzle_hash]
     name = entry['name'].lstrip('-').split('-')[-1]
-    build = entry.get('build')
-    if build and not build.get('current', True):
-        return f"{name}{separator}{build['date']}" if separator else f"{name} ({build['date']})"
-    return name
+    date = build_date(puzzle_hash)
+    if date and separator is not None:
+        return f"{name}{separator}{date}"
+    return f"{name} ({date})" if date else name
 
 
 def label_name(label: str) -> str:
@@ -1863,7 +1946,9 @@ class CodeIndex:
         mine = self.mods[mod_id][kind]
         if not mine:
             return []
-        weights = {h: self.weight(kind, h) for h in mine}
+        # the sums in a fixed order (a set's order changes between processes, and the last digits
+        # of a float sum with it) and the ties by the other mod: a rebuild gives the same matches
+        weights = {h: self.weight(kind, h) for h in sorted(mine)}
         total = sum(weights.values())
         shared = {}
         for h, w in weights.items():
@@ -1872,9 +1957,9 @@ class CodeIndex:
                     shared[other] = shared.get(other, 0.0) + w
         out = []
         for other, w in shared.items():
-            other_total = sum(self.weight(kind, h) for h in self.mods[other][kind])
+            other_total = sum(self.weight(kind, h) for h in sorted(self.mods[other][kind]))
             out.append((other, w / (total + other_total - w), w / total))
-        return sorted(out, key=lambda x: -x[2])[:top]
+        return sorted(out, key=lambda x: (-x[2], x[0]))[:top]
 
 
 # what a code match (CodeIndex.similar, shapes) says. share is one way: a small mod scores 100% in
@@ -1939,7 +2024,7 @@ def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):
             program = PyProgram.fromhex(out['puzzle_reveal'])
             puzzle_disassembled = py_disassemble(program)
             unroll_puzzles = unroll_puzzle_to_nodes(program)
-            puz_names, puz_hashes = unroll_puzzle_to_names(program)
+            puz_names, puz_hashes = puzzle_layers(program)
             layered_puzzle_type, layered_puzzle_name = compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
 
             puz = TYPES.PuzzleRecord(out, puzzle_disassembled, unroll_puzzles, layered_puzzle_type, layered_puzzle_name,
@@ -1968,7 +2053,7 @@ def get_coin_type_from_parent(parent_coin_id, confirmed_height):
         height=confirmed_height
     )
     program = PyProgram.fromhex(out['puzzle_reveal'])
-    puz_names, puz_hashes = unroll_puzzle_to_names(program)
+    puz_names, puz_hashes = puzzle_layers(program)
     layered_puzzle_type_str, _ = compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes)
 
     # when this is written: decide from the mod hashes of the layers (eg: the CAT layer), not
@@ -2022,7 +2107,7 @@ def get_type_unspent_coin(coin_record: TYPES.CoinRecordRoto):
                 height=confirmed_height
             )
             program = PyProgram.fromhex(out['puzzle_reveal'])
-            puz_names, puz_hashes = unroll_puzzle_to_names(program)
+            puz_names, puz_hashes = puzzle_layers(program)
             layered_puzzle_type_str, _ = compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes)
 
             is_parent_same_type_child(layered_puzzle_type_str, out)

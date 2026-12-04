@@ -123,7 +123,7 @@ for h in CONF.KNOWN_PUZZLES:
     if program is not None:
         index.add(h, program)
         catalog.add(h)
-mods = conn.execute("SELECT mod_hash, code FROM mods").fetchall()
+mods = conn.execute(f"SELECT mod_hash, code FROM {SCAN.unknown_mods_table(conn)}").fetchall()
 for h, code in mods:
     index.add(h, PyProgram.from_bytes(bytes(code)))
 scanned = [h for h, _ in mods if h not in catalog]

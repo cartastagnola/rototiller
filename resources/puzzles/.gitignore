@@ -6,3 +6,5 @@ build/
 repo_sources
 # written by chain_scan/export.py
 chain_scan/all_puzzles.json
+# written by chain_scan/name_check.py --save
+chain_scan/name_check.json

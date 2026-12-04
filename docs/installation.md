@@ -11,7 +11,7 @@ its own works; Chia's venv works too. It talks to a Chia node that runs on the s
 | Chia full node, running and synced | Tested with Chia 2.5.4 and 2.5.7. Other versions may lack modules it imports. |
 | Python 3.12 with curses | With the packages of `requirements.txt` (`chia-blockchain`, `requests`, `websockets`, `chialisp`, ...). |
 | ncurses dev libraries | Ubuntu: `sudo apt-get install libncurses5-dev libncursesw5-dev` |
-| Clipboard tool (Linux) | One of `wl-clipboard` (Wayland, used when `WAYLAND_DISPLAY` is set), `xclip` or `xsel` (X11). Used for copy (`y`) and paste (`ctrl-v` / `p`). Arch: `sudo pacman -S wl-clipboard`; Ubuntu: `sudo apt install wl-clipboard xclip`. |
+| Clipboard tool (Linux) | One of `wl-clipboard` (Wayland, used when `WAYLAND_DISPLAY` is set), `xclip` or `xsel` (X11). Used for paste (`ctrl-v` / `p`) and for copy (`y`). The copy is also sent to the terminal (OSC 52), which reaches the clipboard of the machine the terminal runs on, also through SSH; in tmux it needs `set -s set-clipboard on`. Arch: `sudo pacman -S wl-clipboard`; Ubuntu: `sudo apt install wl-clipboard xclip`. |
 | Terminal that can redefine colors | Colors are created with `curses.init_color`. Size at least 80x24 (below it a "dinky puppy terminal" screen); below 32x4 the app exits. |
 
 Terminals: tmux works (rototiller sets its `escape-time` to 25 ms). With `xterm` on high-resolution

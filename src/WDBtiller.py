@@ -678,7 +678,7 @@ def classify_hinted_group(hint, group: dict):
         coin_id, height = group['coin']
     out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=coin_id.hex(), height=height)
     program = PyProgram.fromhex(out['puzzle_reveal'])
-    names, hashes = PUZ.unroll_puzzle_to_names(program)
+    names, hashes = PUZ.puzzle_layers(program)
     puzzle_type = PUZ.classify_fingerprint('|'.join(hashes), program)['puzzle_type'][0] or None
     layered_name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(hashes, program)[1]
 
@@ -3111,7 +3111,7 @@ class FetchMaker:
             solution_program = PyProgram.fromhex(out['solution'])
 
             # find the puzzle type
-            names, hashes = PUZ.unroll_puzzle_to_names(puzzle_program)
+            names, hashes = PUZ.puzzle_layers(puzzle_program)
 
             for n, h in zip(names, hashes):
                 print(f"{n.upper()} with hash; {h}")
@@ -4693,7 +4693,7 @@ if __name__ == "__main__":
         UTILS.print_json(unroll_puzzles)
         print("####LEVELLL'#####")
         print("####LEVELLL'#####")
-        names, hashes = PUZ.unroll_puzzle_to_names(puzzle)
+        names, hashes = PUZ.puzzle_layers(puzzle)
 
         for n, h in zip(names, hashes):
             print(f"{n.upper()} with hash; {h}")
@@ -4871,7 +4871,7 @@ if __name__ == "__main__":
             solution_program = PyProgram.fromhex(out['solution'])
 
             # find the puzzle type
-            names, hashes = PUZ.unroll_puzzle_to_names(puzzle_program)
+            names, hashes = PUZ.puzzle_layers(puzzle_program)
 
             for n, h in zip(names, hashes):
                 print(f"{n.upper()} with hash; {h}")

@@ -41,7 +41,7 @@
         "UNKNOWN": {"label": "unknown", "description": "the TAIL is not in the catalog, or nobody set its issuance yet"}
     },
     "projects": {
-        "chia": {"label": "chia", "role": "base", "sources": ["cni", "chia_internal_custody", "chia_blockchain", "chia_blockchain_custody", "clvm", "sdk"]},
+        "chia": {"label": "cni", "role": "base", "sources": ["cni", "chia_internal_custody", "chia_blockchain", "chia_blockchain_custody", "clvm", "sdk"]},
         "chia_gaming": {"label": "chia_gaming"},
         "chip_0037": {"label": "chip_0037"},
         "chip_0045": {"label": "chip_0045"},

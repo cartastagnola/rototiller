@@ -19,7 +19,7 @@ name, the entry says so.
     lineage (field `build`: date, commit, number). The **current build** is the one in the
     lineage's last commit; the screens show an old build with its date, `slot (2025-07-26)`.
   - **unknown puzzle mod**: a puzzle mod the scan found on chain that is not in the catalog
-    (table `mods` of the trees DB; the view `unknown puzzle mods`). On the screens it shows as
+    (table `unknown_mods` of the puzzles DB; the view `unknown puzzle mods`). On the screens it shows as
     `?` and the first 8 characters of its hash, e.g. `?58006121`.
 - **curried**: values put into a puzzle mod to make one coin's puzzle (`(mod, args)`). A
   puzzle mod curried again with more values is written `+` in front of it.
@@ -68,6 +68,13 @@ name, the entry says so.
   catalog (`RECOGNIZEtiller.infer_custody`): its spend paths, and what each one needs. Not
   "recognized", which is a status (every layer in the catalog).
 - **override**: a value set by hand in `catalog/layered_puzzle_hand_fields.json`.
+- **label** (of a layered puzzle): what the screens show for it: its name set by a person, or
+  made from its classification, `cni/CAT offer (auto)` (see `docs/classification.md`, "The
+  label"). Several puzzles can share a label.
+- **trust tag**: the end of a label that says how sure it is: `(auto)` (recognized, nobody
+  checked it) or `(guess)` (it shows a custody inferred from code); none for a verified puzzle.
+- **subtype** (hand field of a catalog puzzle): a word shown after a label to tell apart puzzles
+  of the same type and custody, `plot NFT contract · pool member`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
   once (written `*`).
 
@@ -98,9 +105,10 @@ Being explored (the TAIL scan): these words can still change.
 - **template**: all the solution fingerprints of a puzzle merged: modes, each with a core and
   optional kinds.
 - **stamp**: the conditions a family layer adds to every spend.
-- **pattern** (of a spend bundle): the names of the puzzles it spends (their catalog labels),
-  sorted, a name spent more than once with `+` (one or more: fee and change coins vary), e.g.
-  `CAT standard transaction + standard transaction+` (`SCAN.bundle_pattern`). It groups the bundles
+- **pattern** (of a spend bundle): the names of the puzzles it spends (their labels without the
+  `(auto)` trust tag), sorted, joined by `&`, a name spent more than once with `xN` (the count
+  varies: fee and change coins), e.g. `CAT standard transaction & standard transaction xN`
+  (`SCAN.bundle_pattern`). A single bundle shows its real counts (`standard transaction x12`). It groups the bundles
   that spend the same puzzles; it is not the name of what they do. Being explored.
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the
   screens label it; not "tx id", "transaction id" or "bundle id".
@@ -171,7 +179,7 @@ Built beside the current system, to compare the two; still being explored.
   data atoms blanked (shapes). A subtree that many puzzle mods have (library code) weighs
   little.
 - **code match**: the catalog puzzle that shares the most code with an unknown puzzle mod, by
-  its code tree (`mod_matches`, the 3 best).
+  its code tree (`unknown_mod_matches`, the 3 best).
   - **share**: how much of the unknown puzzle mod's code is in the catalog puzzle, weighted.
     One way only: a small mod has a share of 100% in any bigger puzzle that holds its few
     pieces. Under 5% it is code most puzzles have: no match.

@@ -27,16 +27,17 @@ jobs:
   unroll changes the layers); rows that get the same fingerprint are merged. Run it with roto
   closed: roto keeps its own copy of the DB in memory.
   python -m src.LAUNCHtiller refingerprint DB_PUZZLES [--write]
-- tree_scan: the scan with trees, built beside the current one to compare with it (PUZZLEtiller "Trees", SCANtiller):
-  every spend of the heights [START, END) counted by layer tree, the current fingerprint beside
-  it, and the code of the puzzle mods met. It writes its own DB (db/DBiller_trees.db), in chunks,
-  and can be resumed. Then: resources/puzzles/chain_scan/tree_compare.py
-  python -m src.LAUNCHtiller tree_scan --to END [--from START] [--workers N] [--chunk N] [--db DB_TREES]
-- tree_index: after a tree scan (tree_scan runs it at its end) or a change of the catalog: the mods
-  made again from the example reveals of the trees, the code tree of every puzzle mod (its
-  fingerprint: the hashes of its subtrees), the catalog puzzles each unknown mod shares code with,
-  the known tree nearest to each tree with an unknown layer.
-  python -m src.LAUNCHtiller tree_index [--db DB_TREES]
+- tree_scan: the scan with trees, for the compare trees (debug) view only (PUZZLEtiller "Trees",
+  SCANtiller): every spend of the heights [START, END) counted by layer tree, the current
+  fingerprint beside it, and the code of the puzzle mods met, into a trees DB of its own (in
+  chunks, resumable). The puzzles DB has the trees of its own puzzles (tree_index).
+  python -m src.LAUNCHtiller tree_scan --to END --db TREES_DB [--from START] [--workers N] [--chunk N]
+- tree_index: when the puzzles have new unknown mods, or after a change of the catalog: the tree
+  of every puzzle that has none (from its example), the mods made again from the example
+  reveals, the code index of every puzzle mod built in memory (1.9 GB, 20 s for the catalog:
+  its own process), the catalog puzzles each unknown mod shares code with, the known tree
+  nearest to each tree with an unknown layer. It writes them into the puzzles DB.
+  python -m src.LAUNCHtiller tree_index [--db DB_PUZZLES]
 - services (EXPLORING: services, internal/services.md): the headless process that follows the
   chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
@@ -67,6 +68,7 @@ from pathlib import Path
 
 from chia.types.blockchain_format.program import Program as PyProgram
 
+import src.CONFtiller as CONF
 import src.SCANtiller as SCAN
 
 
@@ -106,7 +108,9 @@ def tail_scan(a):
 
 
 def tree_scan(a):
-    conn = SCAN.PuzzleCatalog(a.db or SCAN.DB_TREES).connection()
+    if os.path.abspath(a.db) == os.path.abspath(CONF.DB_PUZZLES):
+        sys.exit("tree_scan writes a trees DB of its own (--db): the puzzles DB has its trees (tree_index)")
+    conn = SCAN.PuzzleCatalog(a.db).connection()
     SCAN.create_trees_db(conn)
     done = {row[0] for row in conn.execute("SELECT start FROM scan_chunks")}
     first = a.start - a.start % a.chunk
@@ -130,7 +134,7 @@ def tree_scan(a):
 
 
 def tree_index(a):
-    conn = SCAN.PuzzleCatalog(a.db or SCAN.DB_TREES).connection()
+    conn = SCAN.PuzzleCatalog(a.db or CONF.DB_PUZZLES).connection()
     SCAN.build_tree_index(conn)
     conn.close()
     print("done", flush=True)
@@ -417,16 +421,16 @@ def main():
     p.add_argument('--write', action='store_true', help='save; without it, only print what would change')
     p.set_defaults(run=refingerprint)
 
-    p = jobs.add_parser('tree_scan', help='count every spend by layer tree, in its own DB')
-    p.add_argument('--db', help='default: db/DBiller_trees.db')
+    p = jobs.add_parser('tree_scan', help='count every spend by layer tree, in its own DB (the compare view)')
+    p.add_argument('--db', required=True, help='a trees DB of its own, e.g. db/DBiller_compare_trees.db')
     p.add_argument('--from', dest='start', type=int, default=0)
     p.add_argument('--to', dest='end', type=int, required=True, help='scan the heights [START, END)')
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--chunk', type=int, default=SCAN.FULL_SCAN_CHUNK)
     p.set_defaults(run=tree_scan)
 
-    p = jobs.add_parser('tree_index', help='the code tree of every mod and the matches, from the trees DB')
-    p.add_argument('--db', help='default: db/DBiller_trees.db')
+    p = jobs.add_parser('tree_index', help='the trees, the code index and the matches, in the puzzles DB')
+    p.add_argument('--db', help='default: db/DBiller_puzzles.db (or a trees DB of tree_scan)')
     p.set_defaults(run=tree_index)
 
     p = jobs.add_parser('recount_live', help='count the heights of the live scanner again from the node')

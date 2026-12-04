@@ -1,5 +1,5 @@
 """The patterns of the spend bundles (SCAN.bundle_pattern): the puzzle names sorted, a repeated one
-with '+'; the grouping, the summaries from the DB and the rows of the spend bundles view"""
+with 'xN'; the grouping, the summaries from the DB and the rows of the spend bundles view"""
 import sqlite3
 import time
 
@@ -22,11 +22,12 @@ class Catalog:
 def test_a_pattern_is_sorted_and_counts_a_repeated_name_as_one_or_more():
     c = Catalog()
     assert SCAN.bundle_pattern(c, ['std']) == 'standard transaction'
-    assert SCAN.bundle_pattern(c, ['std', 'cat']) == 'CAT standard transaction + standard transaction'
+    assert SCAN.bundle_pattern(c, ['std', 'cat']) == 'CAT standard transaction & standard transaction'
     assert SCAN.bundle_pattern(c, ['cat', 'std']) == SCAN.bundle_pattern(c, ['std', 'cat'])  # the order
     assert SCAN.bundle_pattern(c, ['std', 'std', 'cat']) == SCAN.bundle_pattern(c, ['std'] * 5 + ['cat'])
-    assert SCAN.bundle_pattern(c, ['std', 'std']) == 'standard transaction+'
-    assert SCAN.bundle_pattern(c, ['new', None]) == 'unknown+'  # not in the catalog, no fingerprint
+    assert SCAN.bundle_pattern(c, ['std', 'std']) == 'standard transaction xN'
+    assert SCAN.bundle_pattern(c, ['new', None]) == 'unknown xN'  # not in the catalog, no fingerprint
+    assert SCAN.bundle_pattern(c, ['std'] * 12 + ['cat'], counts=True) == 'CAT standard transaction & standard transaction x12'
 
 
 def test_the_labels_cache_asks_the_catalog_once_per_fingerprint():
@@ -46,13 +47,13 @@ def test_bundles_are_grouped_by_pattern_biggest_first():
                _b(['std'], fee=20, first_seen=3), _b(['offer', 'cat'], 'replaced', first_seen=4)]
     patterns = SCAN.bundle_patterns(Catalog(), bundles)
     assert [(p['pattern'], p['bundles']) for p in patterns] == [
-        ('standard transaction', 3), ('CAT standard transaction + settlement_payments', 1),
-        ('standard transaction+', 1)]
+        ('standard transaction', 3), ('CAT standard transaction & settlement_payments', 1),
+        ('standard transaction xN', 1)]
     std = patterns[0]
     assert std['share'] == 3 / 5 and std['never_confirmed'] == 1 and std['median_fee'] == 20
     assert (std['first_seen'], std['last_seen']) == (1, 5)
     assert patterns[2]['median_fee'] is None
-    assert bundles[4]['pattern'] == 'CAT standard transaction + settlement_payments'
+    assert bundles[4]['pattern'] == 'CAT standard transaction & settlement_payments'
 
 
 def test_the_summaries_have_the_fingerprints_in_order_newest_first(tmp_path):
@@ -78,7 +79,7 @@ def test_the_rows_of_the_view_follow_the_tab_the_pattern_and_the_filter():
     bundles = [_b(['std'], h='aa', keep=1), _b(['std', 'cat'], 'expired', h='bb'), _b(['std'], h='cc')]
     patterns = SCAN.bundle_patterns(Catalog(), bundles)
     rows, keys = SCREENS.sb_pattern_rows(patterns, ELEMENTS.parse_filter('cat'))
-    assert keys == ['CAT standard transaction + standard transaction']
+    assert keys == ['CAT standard transaction & standard transaction']
     rows, keys, found = SCREENS.sb_bundle_rows(bundles, [], 'standard transaction')
     assert keys == ['0xaa', '0xcc'] and found == 2
     rows, keys, found = SCREENS.sb_bundle_rows(bundles, [], watched=True)

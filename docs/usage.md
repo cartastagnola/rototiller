@@ -141,6 +141,9 @@ Below it:
   switch them), `Enter` again goes into the table; `Esc` goes back to the tabs, then to the
   previous menu. In DETAILS the underlined values open something with `Enter`: the farmer
   and pool puzzle hashes the address viewer, the previous transaction block height that block.
+  In PUZZLE TYPES, `Enter` on an underlined type opens its puzzle; a type that is several
+  puzzles with the same name opens the list of its coins, the puzzles numbered, where `Enter` on
+  a coin opens its puzzle (when it is in the catalog).
   SPEND BUNDLES shows the cost and fee of a bundle seen in the mempool, also when it comes from
   the spend bundle DB (`saved`).
 - **Mempool block**: its transactions, the highest fee per cost first, each with its cost and

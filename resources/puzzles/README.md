@@ -30,7 +30,7 @@ All files live in `resources/puzzles/`:
 | `catalog/puzzle_hand_fields.json` | yes | puzzle hash | The fields set by hand on the puzzles that decide them (family, puzzle type, custody, project, inner puzzle argument), merged into the catalog when roto loads it |
 | `catalog/layered_puzzle_hand_fields.json` | yes | the layered puzzle fingerprint | Names and overrides of layer combinations (rebuilt from scratch on 2026-11-03: only overrides so far) |
 | `catalog/puzzle_types.json` | yes | — | The lists: families, types, custodies, issuances, projects (with the sources each project groups) |
-| `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `mods` of the trees DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
+| `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `unknown_mods` of the puzzles DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
 | `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack`: `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
 | `puzzle_harvesting/puzzles.json` | no, generated | puzzle hash | Puzzles seen on chain that are not in the catalog |
 | `puzzle_harvesting/layered_puzzles.json` | no, generated | the layered puzzle fingerprint | Combinations with an unknown layer (`unknown_layered_NN`) |
@@ -64,7 +64,10 @@ compile is not reproducible (the dialect's optimizer tries the functions in a ra
 runs can give two programs), so with a committed `.hex` only that one is a build.
 `source` is the source that builds it; its project is the source's own name, unless a project
 of `puzzle_types.json` lists the source in its `sources` (`cni`, `chia_blockchain`, … are
-`chia`), or the puzzle has a `project` set by hand (`PUZ.source_projects`).
+`chia`), or the puzzle has a `project` set by hand (`PUZ.source_projects`). For the
+classification a puzzle has one project: the one of the source that names it (`name` of the
+entry, chosen by the builder: `name_priority`, then the source where it appeared first), not
+the sources that copied it (`PUZ.owner_projects`).
 
 ### `puzzle_hand_fields.json` entry
 
@@ -97,6 +100,17 @@ removes `checked`, a person sets it. The end-of-run list counts the entries with
 | `custody` | the p2 puzzles | KEY, KEYS, OFFER, SINGLETON, ANYONE |
 | `inner_arg`, `inner_arg_from` | the layers that wrap an inner puzzle | which curried argument it is (from 1), and where the position comes from |
 | `project` | puzzles whose sources give more than one project | e.g. `slot_machine` for the slot machine puzzles vendored by Forge |
+| `subtype` | layers that tell apart puzzles of the same type and custody | shown after the label: `pool member`, `waiting room` (the plot NFT inner puzzles) |
+
+**When to set a `subtype`.** Two puzzles get the same label (same type, custody and project)
+but differ in one known layer, and a person calls them two things: a state (plot NFT `pool
+member` / `waiting room`), a version that is its own file (tibet `v1` / `v2r`, Forge `v14` /
+`v18`), a role (`finalizer` / `reserve finalizer`, `direct delegate` / `offer delegate`), a
+rule (`1 of n` / `m of n`). Set it on the layer that differs, on every build of its file (a
+hand field is per build), on both sides; short, lowercase, the words of the source's file or
+folder names. Not for what the label already says (the custody, the project, an old build's
+date), nor for puzzles that are the same thing for a person (`XCH key`: three key puzzles).
+Check the change with `chain_scan/name_check.py` (no merge).
 
 ### `layered_puzzle_hand_fields.json` entry
 
@@ -152,18 +166,17 @@ that holds it.
 - **puzzle type**: the outermost layer inside the family layer with a `puzzle_type`; else,
   for a coin held by someone (KEY, KEYS, OFFER, SINGLETON, ANYONE), its family's asset (XCH,
   CAT, SINGLETON); else none (an app contract);
-- **project**: the lead, of the projects of the layers the ones with the strongest role (app >
+- **project**: the lead, of the projects of the layers (`PUZ.owner_projects`) the ones with the strongest role (app >
   framework > base): one, that one; more, undecided (set it by hand); only the base and an
   unknown layer, unknown;
 - **project_dependencies**: the other projects of the layers, without the base (e.g. Forge's
   reserve puzzles depend on `slot_machine`); derived only, not an override;
 - an entry of `layered_puzzle_hand_fields.json` overrides any of them (origin `set`).
 
-A combination without a name is labelled from its classification: `NFT offer`, `CAT key`
-(the labels of the puzzle type and the custody), with the project in front for a coin held for
-an app (`tibet/XCH singleton`, a TibetSwap reserve; not for the base project `chia`), or
-`<project>/<first known layer>` for an app contract (`circuit/atom_announcer`). An old build of
-the layer gets its date (`slot_machine/slot 2025-07-26`).
+A combination without a name is labelled from its classification (`PUZ.classification_label`,
+the rules in [How puzzles are classified](../../docs/classification.md), "The label"):
+`cni/CAT offer (auto)`, `circuit/atom_announcer (auto)`, `slot_machine/slot 2025-07-26 (auto)`,
+`cni/plot NFT contract · pool member (auto)`, `NFT offer + ?30b4e407 ?0964de17 (guess)`.
 
 The status of a combination (`TYPES.PuzzleStatus`, `PUZ.layered_puzzle_status`):
 
@@ -174,8 +187,10 @@ The status of a combination (`TYPES.PuzzleStatus`, `PUZ.layered_puzzle_status`):
 
 ## Unrolling a puzzle into layers
 
-`PUZZLEtiller.unroll_puzzle_to_names(program)` walks a puzzle reveal and returns two
-parallel lists, layer names and layer hashes:
+`PUZZLEtiller.puzzle_layers(program)` gives two parallel lists, layer names and layer hashes:
+the labels of the puzzle's **layer tree** (`layer_tree`, `tree_of_puzzle`) in pre-order. The
+tree is built by these steps (the walk of `unroll_puzzle_to_names`, which made the layers until
+2026-12-04: the same layers on every puzzle seen on chain):
 
 1. If the whole puzzle hash is known, it is one layer. Stop.
 2. Otherwise uncurry it. Record the module (`mod`) as a layer, except when the module is a
@@ -197,7 +212,10 @@ parallel lists, layer names and layer hashes:
 
 Only the catalog (`catalog/puzzles/`) decides what is known, so a fingerprint is the same on every machine.
 `SCAN.classify_puzzle` joins the hashes with `|`; a whole puzzle that is not curried and not
-known gets the same fingerprints, `quoted_conditions` or `shape_<hash of its code shape>`.
+known is one layer, `quoted_conditions` or `shape_<hash of its code shape>`. The tree itself is
+saved with each puzzle (`tree_fingerprint`); an unknown compiled mod that the steps above cut
+in two (body and table) stays in two in the fingerprint, and is folded only when read
+(`tree_folds`, the TREE page).
 
 A change of the unroll or of the catalog changes the fingerprints of the puzzles already in
 `db/DBiller_puzzles.db`: `python -m src.LAUNCHtiller refingerprint db/DBiller_puzzles.db --write`
@@ -229,11 +247,25 @@ the [Glossary](../../docs/glossary.md), "The tree system":
   its code found in them and by the jaccard; `code_match_kind` tells from both, and from the
   size of the mod, whether a match is a build of the other puzzle, code inside it, the same
   shape, or a mod too small to tell (the match kinds of the [Glossary](../../docs/glossary.md));
-- **the scan**: `python -m src.LAUNCHtiller tree_scan --to END` counts every spend by tree in
-  `db/DBiller_trees.db` (resumable), then `tree_index` makes the mods again from the trees'
-  example reveals (every unknown mod, also a compiled one the walk cuts in two, whole) and saves
-  the code tree of every mod, the catalog puzzles each unknown mod shares code with and the
-  known tree nearest to each tree with an unknown layer;
+- **the trees and the index, in the puzzles DB**: `python -m src.LAUNCHtiller tree_index`
+  gives every puzzle of `db/DBiller_puzzles.db` its tree (column `tree_fingerprint`, from its
+  example; the view `trees` has one row per tree), makes the unknown mods again from the examples (table `unknown_mods`)
+  (every unknown mod, also a compiled one the walk cuts in two, whole), builds the code index
+  in memory (its subtrees are not stored: 20 s and 1.9 GB for the catalog, so in its own
+  process) and saves the size of every mod's code, the catalog puzzles each unknown mod shares
+  code with and the known tree nearest to each tree with an unknown layer. Run it when the
+  puzzles have new unknown mods or the catalog changed; from the same puzzles and catalog it
+  gives the same result. `tree_scan --db` (a trees DB of its own) is only for the compare trees
+  view. The tables (`SCAN.create_tree_index_tables`), all made again by `tree_index`:
+
+  | Table | Key | Holds |
+  | --- | --- | --- |
+  | `unknown_mods` | mod hash | the code of each puzzle mod not in the catalog |
+  | `unknown_mod_matches` | mod hash, rank | its 3 closest catalog puzzles: share, jaccard |
+  | `tree_folds` | tree | every tree folded, and whether all its layers are known |
+  | `unknown_tree_matches` | folded tree | a folded tree with an unknown layer: the known one 1 or 2 edits away |
+  | `mod_sizes` | mod hash | how many shape subtrees the code of each mod has (too small to tell under 10) |
+
 - **where it shows**: the TREE page of the puzzle detail screen, next to STRUCTURE; the
   puzzles menu views `unknown puzzle mods` (each unknown puzzle mod, its closest catalog
   puzzle and the layered puzzles it is in; enter shows its code over the code of the catalog
