@@ -149,13 +149,24 @@ the spends but not their bundles: only the mempool says which spends went togeth
 | `spend_bundle_groups` | Group membership of bundles |
 | `bundle_patterns` | The patterns of the bundles, stored once: the fingerprints of a pattern (`SCAN.pattern_key`), not its labels, which can be renamed |
 | `bundle_solution_actions` | The solution actions of each bundle (a solution action id per row), for the SOLUTION ACTIONS tab |
-| `sb_meta` | `solution_action_rules`: the stamp of the rules the bundles were classified with |
+| `sb_meta` | `solution_action_rules`: the stamp of the rules (the hand file) the bundles were classified with; `fingerprint_stamp`: the catalog and unroll the saved fingerprints come from; `recorder_stamp`: the one of the process that records; `refingerprint_run`: the one of an `sb_refingerprint` run not finished |
+| `sb_refingerprint_hashes` | While `sb_refingerprint` runs: the puzzle hashes it has worked out (so a stopped run goes on); empty after it |
 
 What a bundle is (its pattern, its spends, its solution actions) is computed once and stored
 (`SCAN.classify_saved_bundles`): the spend bundles view classifies the new bundles when it
 reads, then reads groups (`GROUP BY`, `WDB.bundle_group_stats`) and a page of the newest
 bundles (`WDB.bundle_page`), not every spend. A bundle is classified again when it gets its
-solutions back, and every bundle when the rules change (another stamp).
+solutions back, and every bundle when the rules change (another stamp). The patterns no bundle
+has any more are deleted after a classification.
+
+The fingerprint of each spend is the one the recorder had. After a new catalog or unroll the
+`sb_refingerprint` job fingerprints every saved spend again (`SCAN.sb_refingerprint`), as
+`refingerprint` does for the puzzles DB: a puzzle hash is one puzzle, so it works out one
+fingerprint per puzzle hash, from a full spend or from a block of the node DB for a trimmed one
+(about 3 minutes for 415,000 spends), changes only the spends that differ and classifies their
+bundles again. The service starts it when `fingerprint_stamp` is not the catalog's
+(`logs/sb_refingerprint.log`); it waits while another process records with another catalog
+(`SCAN.sb_refingerprint_blocker`).
 
 A **full** row keeps the puzzles, the solutions and the created coins. Once a bundle is confirmed
 more than 32 blocks deep (`WDB.SB_TRIM_DEPTH`), the scanner checks it against its block (same

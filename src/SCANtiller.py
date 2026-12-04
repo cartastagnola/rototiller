@@ -1889,6 +1889,12 @@ class MempoolPuzzleScanner:
                 import sqlite3
                 self.sb_conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
                 self.sb_codec = WDB.PuzzleModCodec(self.sb_conn)
+                # the catalog its fingerprints come from: sb_refingerprint waits for a recorder with another
+                try:
+                    WDB.set_sb_meta(self.sb_conn, SB_RECORDER_STAMP, LOADED_FINGERPRINT_STAMP)
+                    self.sb_conn.commit()
+                except sqlite3.Error as e:  # a DB older than sb_meta: the recorder saves all the same
+                    logging(debug_logger, "DEBUG", f"SPEND BUNDLE DB recorder stamp not written: {e}")
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"SPEND BUNDLE DB not opened: {e}")
                 self.sb_conn = None
@@ -2193,26 +2199,24 @@ def saved_bundle_groups(conn, catalog: PuzzleCatalog) -> dict:
 # the hashes of its layers and of the programs its solution reveals, by the rules of
 # catalog/spend_bundle_hand_fields.json (its format: resources/puzzles/README.md). The solution actions of a
 # bundle are those of its spends, so a bundle that mixes two apps gets both.
-SOLUTION_PUZZLE_MIN = 32  # bytes: a smaller catalog program is common code and matches by chance
+# bytes: a smaller program (nil, identity, p2_conditions) is common code, a node of almost every
+# solution, and would match by chance. Checked on the hand file by tests/test_solution_actions.py,
+# not here: the rules are what the hand file says
+SOLUTION_PUZZLE_MIN = 32
 _solution_action_rules = (None, [])  # (catalog generation, rules)
 
 
 def solution_action_rules() -> list:
     """The rules of CONF.SPEND_BUNDLE_HAND_FIELDS: (solution action id, layer groups, solution groups),
     a group a set of hashes (layers hex, solution puzzles bytes). Built again when the catalog files
-    are reloaded (PUZ.catalog_generation). A solution puzzle smaller than SOLUTION_PUZZLE_MIN in
-    the catalog is left out"""
+    are reloaded (PUZ.catalog_generation)"""
     global _solution_action_rules
     generation = PUZ.catalog_generation()
     if _solution_action_rules[0] != generation:
         rules = []
         for action_id, entry in sorted(CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}).items()):
-            solution_groups = []
-            for group in entry.get('solution_puzzles', []):
-                solution_groups.append({bytes.fromhex(h) for h in group
-                                        if (len(CONF.KNOWN_PUZZLES.get(h, {}).get('bytecode', '0x' + '00' * 99)) - 2) // 2
-                                        >= SOLUTION_PUZZLE_MIN})
-            rules.append((action_id, [set(g) for g in entry.get('layers', [])], solution_groups))
+            rules.append((action_id, [set(g) for g in entry.get('layers', [])],
+                          [{bytes.fromhex(h) for h in g} for g in entry.get('solution_puzzles', [])]))
         _solution_action_rules = (generation, rules)
     return _solution_action_rules[1]
 
@@ -2224,8 +2228,9 @@ def solution_action_names() -> dict:
 
 
 def solution_action_rules_stamp() -> str:
-    """Changes when the rules change: the bundles are then classified again (classify_saved_bundles)"""
-    rules = json.dumps([CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}), SOLUTION_PUZZLE_MIN], sort_keys=True)
+    """Changes when the rules (the hand file) change: the bundles are then classified again
+    (classify_saved_bundles)"""
+    rules = json.dumps(CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}), sort_keys=True)
     return hashlib.sha256(rules.encode()).hexdigest()
 
 
@@ -2305,6 +2310,9 @@ def classify_saved_bundles(conn, chunk: int = 5_000, progress=None) -> int:
     while True:
         bundle_ids = WDB.unclassified_bundles(conn, chunk)
         if not bundle_ids:
+            if done:  # the patterns no bundle has any more (e.g. after sb_refingerprint)
+                WDB.delete_unused_bundle_patterns(conn)
+                conn.commit()
             return done
         spends = WDB.bundle_spends(conn, bundle_ids)
         for fingerprint in {fp for rows in spends.values() for _, fp in rows} - set(candidates):
@@ -2368,6 +2376,128 @@ def backfill_trimmed_solutions(db_path: str = None, log=print, log_every: int = 
     finally:
         conn.close()
         node_conn.close()
+    return counts
+
+
+# EXPLORING: spend bundles (internal/spend-bundles.md): the fingerprints of the saved spends follow the
+# catalog. coin_spends keeps the layered puzzle fingerprint of each spend, as the recorder had it;
+# refingerprint changes only the puzzles DB, so after a new catalog or unroll the saved spends are
+# fingerprinted again here. A puzzle hash is one puzzle, so one fingerprint: a full spend gives its
+# puzzle, a trimmed one is read back from its block (one spend per puzzle hash, the others follow).
+SB_REFINGERPRINT_JOB = 'sb_refingerprint'  # its OwnerLock
+SB_FINGERPRINT_STAMP = 'fingerprint_stamp'  # sb_meta: the fingerprint_stamp the saved spends have
+SB_RECORDER_STAMP = 'recorder_stamp'  # sb_meta: the fingerprint_stamp of the process that records
+
+
+def sb_refingerprint_reason(conn, stamp: str = None) -> str:
+    """Why the saved spends are to fingerprint again, or None"""
+    done = WDB.sb_meta(conn, SB_FINGERPRINT_STAMP)
+    if done == (stamp or LOADED_FINGERPRINT_STAMP):
+        return None
+    return 'never made' if done is None else 'the catalog or the unroll changed'
+
+
+def sb_refingerprint_blocker(conn, stamp: str = None) -> str:
+    """Why it must wait, or None: another process records with another catalog (it would save the
+    old fingerprints again). A recorder of an older roto writes no stamp: it waits too"""
+    lock = UTILS.OwnerLock('mempool_record')
+    if not lock.held() or lock.owner_pid() == os.getpid():
+        return None
+    if WDB.sb_meta(conn, SB_RECORDER_STAMP) != (stamp or LOADED_FINGERPRINT_STAMP):
+        return f"the mempool recorder ({lock.owner_status()}) has another catalog: restart it"
+    return None
+
+
+def sb_refingerprint(db_path: str = None, log=print, log_every: int = 200, commit_rows: int = 5_000) -> dict:
+    """Fingerprint every saved spend again with the catalog and unroll of this process
+    (LOADED_FINGERPRINT_STAMP), then classify again the bundles that changed. The puzzle hashes
+    worked out are kept in sb_refingerprint_hashes until the end, so a run that stops goes on from
+    there; the block reads commit block by block, the writes in parts: the recorder never waits
+    long. A puzzle hash whose spend is not in its block (a reorg) keeps its fingerprint
+    ('missing'). Returns the counts"""
+    stamp = LOADED_FINGERPRINT_STAMP
+    conn = sqlite3.connect(db_path or CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+    counts = {'spends': 0, 'puzzle_hashes': 0, 'blocks': 0, 'missing': 0, 'changed': 0, 'bundles': 0}
+    try:
+        WDB.create_spend_bundle_db(conn)
+        conn.execute("CREATE TABLE IF NOT EXISTS sb_refingerprint_hashes "
+                     "(puzzle_hash BLOB PRIMARY KEY, fingerprint TEXT) WITHOUT ROWID;")
+        if WDB.sb_meta(conn, 'refingerprint_run') != stamp:  # a run for another catalog: from the start
+            conn.execute("DELETE FROM sb_refingerprint_hashes;")
+            WDB.set_sb_meta(conn, 'refingerprint_run', stamp)
+        conn.commit()
+        known = {bytes(h): fp for h, fp in conn.execute("SELECT puzzle_hash, fingerprint FROM sb_refingerprint_hashes;")}
+        spends = conn.execute(
+            "SELECT s.id, s.spend_bundle_id, s.puzzle_hash, s.fingerprint, "
+            "s.puzzle_tree IS NOT NULL OR s.puzzle_full IS NOT NULL, b.block_height "
+            "FROM coin_spends s JOIN spend_bundles b ON b.id = s.spend_bundle_id;").fetchall()
+        counts['spends'] = len(spends)
+        hashes = {bytes(r[2]) for r in spends}
+        counts['puzzle_hashes'] = len(hashes)
+        log(f"sb_refingerprint: {len(spends):,} spends, {len(hashes):,} puzzle hashes, {len(known):,} done before")
+
+        def remember(found: dict):
+            known.update(found)
+            conn.executemany("INSERT OR REPLACE INTO sb_refingerprint_hashes VALUES (?, ?);", found.items())
+            conn.commit()
+
+        # the full spends: the puzzle is in the row
+        codec, found = WDB.PuzzleModCodec(conn), {}
+        for spend_id, puzzle_hash in [(r[0], bytes(r[2])) for r in spends if r[4]]:
+            if puzzle_hash in known or puzzle_hash in found:
+                continue
+            tree, full = conn.execute("SELECT puzzle_tree, puzzle_full FROM coin_spends WHERE id = ?;", (spend_id,)).fetchone()
+            puzzle = PyProgram.from_bytes(full) if full is not None else codec.decode(tree)
+            found[puzzle_hash] = classify_puzzle(PyProgram.from_bytes(bytes(puzzle)))[0]
+        remember(found)
+        log(f"sb_refingerprint: {len(found):,} puzzle hashes from the full spends")
+
+        # the others: one spend each, read from its block (the lowest height that has one)
+        first = {}  # puzzle hash -> the lowest height of a spend of it
+        for r in spends:
+            puzzle_hash = bytes(r[2])
+            if puzzle_hash not in known and r[5] is not None and (puzzle_hash not in first or r[5] < first[puzzle_hash]):
+                first[puzzle_hash] = r[5]
+        by_height = {}
+        for puzzle_hash, height in first.items():
+            by_height.setdefault(height, []).append(puzzle_hash)
+        log(f"sb_refingerprint: {len(first):,} puzzle hashes to read from {len(by_height):,} blocks")
+        node_conn, ref_cache, started = node_connection(), {}, time.time()
+        try:
+            for height in sorted(by_height):
+                found = {}
+                for spend in spends_at_height(node_conn, height, ref_cache).values():
+                    puzzle_hash = bytes(spend.coin.puzzle_hash)
+                    if puzzle_hash in first and puzzle_hash not in known and puzzle_hash not in found:
+                        found[puzzle_hash] = classify_puzzle(PyProgram.from_bytes(bytes(spend.puzzle_reveal)))[0]
+                counts['missing'] += sum(1 for h in by_height[height] if h not in found and h not in known)
+                remember(found)
+                counts['blocks'] += 1
+                if counts['blocks'] % log_every == 0:
+                    log(f"sb_refingerprint: {counts['blocks']:,} of {len(by_height):,} blocks, "
+                        f"{len(known):,} puzzle hashes, {time.time() - started:.0f}s")
+        finally:
+            node_conn.close()
+
+        # the writes: only the spends whose fingerprint changes, in parts
+        changes = [(known[bytes(r[2])], r[0], r[1]) for r in spends
+                   if bytes(r[2]) in known and known[bytes(r[2])] != r[3]]
+        bundles = sorted({c[2] for c in changes})
+        for i in range(0, len(changes), commit_rows):
+            conn.executemany("UPDATE coin_spends SET fingerprint = ? WHERE id = ?;", [c[:2] for c in changes[i:i + commit_rows]])
+            conn.commit()
+        for i in range(0, len(bundles), commit_rows):
+            part = bundles[i:i + commit_rows]
+            conn.execute(f"UPDATE spend_bundles SET classified = 0 WHERE id IN ({','.join('?' * len(part))});", part)
+            conn.commit()
+        counts['changed'], counts['bundles'] = len(changes), len(bundles)
+        WDB.set_sb_meta(conn, SB_FINGERPRINT_STAMP, stamp)
+        conn.execute("DELETE FROM sb_refingerprint_hashes;")
+        conn.commit()
+        log(f"sb_refingerprint: done, {counts['changed']:,} spends with a new fingerprint in {counts['bundles']:,} "
+            f"bundles (classified again when the view opens), {counts['missing']:,} puzzle hashes not found")
+    finally:
+        conn.close()
     return counts
 
 

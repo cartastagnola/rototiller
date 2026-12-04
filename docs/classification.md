@@ -99,7 +99,9 @@ when; the sections below explain the values (steps 1 to 4).
 
 Step 3 waits while a scanner would write the old fingerprints back: while a full scan runs,
 or while the live scanner (in roto or in the service) still has the catalog it started with.
-Restart roto or the service after a new catalog and it goes on by itself. Where the code
+Restart roto or the service after a new catalog and it goes on by itself. The spend bundle
+DB keeps its own copy of the fingerprints (one per saved spend): the service computes them
+again too (`sb_refingerprint`, [Data and storage](data.md)). Where the code
 is: [Puzzle recognition](../resources/puzzles/README.md), "Unrolling a puzzle into layers"
 (2, 3) and "Trees" (4).
 

@@ -190,7 +190,10 @@ catalog changed: they go first, when no scanner would write the old ones back) a
 `SCAN.tree_index_reason` whether the code index of the trees is to be made again (new puzzles
 with an unknown mod, the catalog changed, never made) and then starts the `tree_index` job in
 a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
-`logs/tree_index.log`, one at a time: `db/tree_index.lock`). One service runs at a time
+`logs/tree_index.log`, one at a time: `db/tree_index.lock`). It also asks
+`SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
+compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
+`logs/sb_refingerprint.log`). One service runs at a time
 (`db/services.lock`). When roto opens and none runs, it starts one in the background
 (`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
 an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its

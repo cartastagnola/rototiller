@@ -1524,6 +1524,12 @@ def bundle_pattern_id(conn, key: str, cache: dict) -> int:
     return pattern_id
 
 
+def delete_unused_bundle_patterns(conn) -> int:
+    """Delete the patterns no bundle has. Does not commit"""
+    return conn.execute("DELETE FROM bundle_patterns WHERE id NOT IN "
+                        "(SELECT DISTINCT pattern_id FROM spend_bundles WHERE pattern_id IS NOT NULL);").rowcount
+
+
 def bundle_pattern_keys(conn) -> dict:
     """pattern id -> its key (SCAN.pattern_key)"""
     return dict(conn.execute("SELECT id, fingerprints FROM bundle_patterns;"))

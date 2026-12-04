@@ -40,6 +40,13 @@ jobs:
   block in the node DB. Committed block by block: it can be stopped and run again, and it can
   run while the service writes the DB.
   python -m src.LAUNCHtiller sb_solutions [--db DB_SB]
+- sb_refingerprint (EXPLORING: spend bundles): the saved spends fingerprinted again with this
+  catalog and unroll, as refingerprint does for the puzzles DB; the bundles that change are
+  classified again when the spend bundles view opens. The puzzle of a trimmed spend is read
+  from its block (one per puzzle hash). It can be stopped and run again; it waits while
+  another process records the mempool with another catalog. The service runs it when the
+  catalog or the unroll changed (logs/sb_refingerprint.log).
+  python -m src.LAUNCHtiller sb_refingerprint [--db DB_SB]
 - services (EXPLORING: services, internal/services.md): the headless process that follows the
   chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
@@ -144,6 +151,37 @@ def sb_solutions(a):
     SCAN.backfill_trimmed_solutions(a.db, log=lambda text: print(text, flush=True))
 
 
+def run_sb_refingerprint(db_path: str = None, log=print) -> bool:
+    """SCAN.sb_refingerprint with its lock, when no recorder with another catalog is in the way.
+    False when it did not run"""
+    import sqlite3
+    lock = UTILS.OwnerLock(SCAN.SB_REFINGERPRINT_JOB)
+    if not lock.take():
+        log(f"sb_refingerprint already runs (pid {lock.owner_pid()})")
+        return False
+    try:
+        conn = sqlite3.connect(db_path or CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+        try:
+            blocker = SCAN.sb_refingerprint_blocker(conn)
+        finally:
+            conn.close()
+        if blocker:
+            log(f"sb_refingerprint waits: {blocker}")
+            return False
+        SCAN.sb_refingerprint(db_path, log)
+        return True
+    finally:
+        lock.release()
+
+
+SB_REFINGERPRINT_WAITED = 3  # the exit code of a job that did not run (already running, or blocked)
+
+
+def sb_refingerprint(a):
+    if not run_sb_refingerprint(a.db, log=lambda text: print(text, flush=True)):
+        sys.exit(SB_REFINGERPRINT_WAITED)
+
+
 def refingerprint(a):
     conn = SCAN.PuzzleCatalog(a.db).connection()
     done = run_refingerprint(conn, a.write, log=lambda text: print(text, flush=True))
@@ -206,6 +244,7 @@ SERVICES_LOG_EVERY = 600  # s: a status line is printed when it changes kind, an
 TREE_INDEX_CHECK_EVERY = 600  # s between two checks of the service: is the code index to make again (SCAN.tree_index_reason)
 TREE_INDEX_MIN_GAP = 3600  # s from one start of tree_index to the next (1.9 GB, about 6 min)
 TREE_INDEX_LOG = Path('logs') / 'tree_index.log'  # the output of the tree_index jobs the service starts
+SB_REFINGERPRINT_LOG = Path('logs') / 'sb_refingerprint.log'  # the output of the sb_refingerprint jobs it starts
 
 SERVICES_UNIT = """[Unit]
 Description=rototiller services: the chain scanners, the mempool recorder and the chia log archive, without the UI
@@ -307,6 +346,7 @@ def services(a):
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
         jobs['maintenance'] = maintenance_state['status']
         jobs['tree_index'] = tree_index_state['status']
+        jobs['sb_refingerprint'] = sb_refingerprint_state['status']
         return jobs
 
     # EXPLORING: tree system (internal/tree-system.md, T3): the code index made again when the
@@ -364,6 +404,55 @@ def services(a):
         st['status'] = f"running since {time.strftime('%H:%M')} ({reason})"
         print(f"tree_index started: {reason}", flush=True)
 
+    # EXPLORING: spend bundles (internal/spend-bundles.md): the saved spends fingerprinted again after
+    # a new catalog or unroll, by the sb_refingerprint job in its own process
+    sb_refingerprint_state = {'status': 'waiting for its first check', 'process': None, 'reason': None,
+                              'checked_at': 0}
+
+    def sb_refingerprint_round():
+        st = sb_refingerprint_state
+        if st['process'] is not None:
+            code = st['process'].poll()
+            if code is None:
+                st['status'] = f"running ({st['reason']}), see {SB_REFINGERPRINT_LOG}"
+                return
+            st['status'] = (f"done at {time.strftime('%H:%M')} ({st['reason']})" if code == 0 else
+                            f"did not run, see {SB_REFINGERPRINT_LOG}" if code == SB_REFINGERPRINT_WAITED else
+                            f"error: exit {code}, see {SB_REFINGERPRINT_LOG}")
+            st['process'] = None
+        if time.time() - st['checked_at'] < TREE_INDEX_CHECK_EVERY:
+            return
+        st['checked_at'] = time.time()
+        import sqlite3
+        try:
+            conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+            try:
+                stamp = SCAN.fingerprint_stamp()  # the catalog on disk: the one the job will load
+                reason = SCAN.sb_refingerprint_reason(conn, stamp)
+                blocker = reason and SCAN.sb_refingerprint_blocker(conn, stamp)
+            finally:
+                conn.close()
+        except Exception as e:
+            st['status'] = f"error: {e}"
+            return
+        if reason is None:
+            if not st['status'].startswith(('done', 'error')):
+                st['status'] = f"up to date, checked at {time.strftime('%H:%M')}"
+            return
+        if blocker:
+            st['status'] = f"waiting ({reason}): {blocker}"
+            return
+        SB_REFINGERPRINT_LOG.parent.mkdir(exist_ok=True)
+        with open(SB_REFINGERPRINT_LOG, 'a') as out:
+            out.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} started by the service: {reason}\n")
+            out.flush()
+            st['process'] = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'sb_refingerprint'],
+                                             stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                             preexec_fn=lambda: os.nice(10))
+        st['reason'] = reason
+        st['status'] = f"running ({reason}), see {SB_REFINGERPRINT_LOG}"
+        print(f"sb_refingerprint started: {reason}", flush=True)
+
     # EXPLORING: storage (internal/storage.md): once a day, in a thread (a VACUUM can take a while)
     maintenance_state = {'status': 'waiting for its first run', 'thread': None}
 
@@ -390,6 +479,7 @@ def services(a):
         except Exception as e:
             splash.status = f"error: {e}"
         tree_index_round()
+        sb_refingerprint_round()
         jobs = statuses()
         try:
             UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs,
@@ -455,6 +545,10 @@ def main():
     p = jobs.add_parser('sb_solutions', help='the solutions of the trimmed spend bundles, back from the node')
     p.add_argument('--db', help='default: db/DBiller_spend_bundles.db')
     p.set_defaults(run=sb_solutions)
+
+    p = jobs.add_parser('sb_refingerprint', help='the saved spend bundles fingerprinted again with this catalog')
+    p.add_argument('--db', help='default: db/DBiller_spend_bundles.db')
+    p.set_defaults(run=sb_refingerprint)
 
     p = jobs.add_parser('recount_live', help='count the heights of the live scanner again from the node')
     p.add_argument('db')

@@ -166,9 +166,10 @@ performs a solution action when both lists match:
   solution, so every Forge action spends the same reserve puzzle).
 
 A missing list matches every spend: `solution_puzzles` can be left out when the layers are
-enough (Warp has one puzzle per action, and its solutions reveal no Warp program). A solution puzzle is at least 32 bytes: smaller catalog
+enough (Warp has one puzzle per action, and its solutions reveal no Warp program). A solution puzzle is at least 32 bytes (`SCAN.SOLUTION_PUZZLE_MIN`): smaller catalog
 programs (`nil`, `identity`, `fail`, `p2_conditions`: 1 to 21 bytes) are common fragments of
-code and match by chance. A group lists every build of a lineage, so a new build is
+code, a node of almost every solution, and match by chance. `tests/test_solution_actions.py`
+checks it on this file, with every hash in the catalog; roto uses the rules as written. A group lists every build of a lineage, so a new build is
 one more hash in the group. The rules use hashes only; `layer_names` and
 `solution_puzzle_names` are a readable copy, the code never reads them. A spend can perform
 more than one solution action, and the solution actions of a bundle are those of its spends, so a bundle
@@ -274,7 +275,9 @@ of its process; restart roto or the service after a new catalog). A full scan do
 while it runs (`db/refingerprint.lock`). Every process that keeps the puzzles in memory loads
 them again after it (`SCAN.follow_refingerprint`, in the live scanner loop). By hand, with the
 same checks: `python -m src.LAUNCHtiller refingerprint db/DBiller_puzzles.db [--write]`.
-`chain_scan/export.py` does the same for its own output.
+`chain_scan/export.py` does the same for its own output. The spend bundle DB keeps a
+fingerprint on every saved spend: the `sb_refingerprint` job computes them again (`docs/data.md`,
+"Spend bundle DB").
 
 `compare_unrolled_puzzle_to_known_layered_puzzles(hashes, puzzle)` returns the derived
 puzzle type and the name (or the label). A combination with an unknown layer that is not in
