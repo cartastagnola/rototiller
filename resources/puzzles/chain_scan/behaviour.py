@@ -3,8 +3,9 @@ solution, and write behaviour.json: what each one outputs, a custody hint from i
 puzzles it behaves like, and where the known ones disagree with the catalog.
 EXPLORING: classification (internal/classification.md, "New ways to classify puzzles", point 3). Hints only: nothing here sets a name or a value.
 
-Run from the repo root (the node DB and db/DBiller_puzzles.db are read, nothing is written there):
-  .venv/bin/python resources/puzzles/chain_scan/behaviour.py resources/puzzles/chain_scan [--collect [BLOCKS]]
+Run from the repo root (the node DB and db/DBiller_puzzles.db are read, nothing is written there;
+the files are read and written in FOLDER, default db/puzzles/chain_scan):
+  .venv/bin/python resources/puzzles/chain_scan/behaviour.py [FOLDER] [--collect [BLOCKS]]
 --collect reads the blocks again (BLOCKS random ones, default 30,000, plus the heights where
 DBiller_puzzles.db saw each fingerprint) and saves the runs in behaviour_runs.json; without it the
 saved runs are analysed again (after a catalog change: run export.py first, it gives the labels).
@@ -341,7 +342,8 @@ def report(res: dict):
 
 
 def main():
-    D = sys.argv[1]
+    args = [a for a in sys.argv[1:] if not a.startswith('--') and not a.isdigit()]
+    D = args[0] if args else str(CONF.CHAIN_SCAN_DIR)
     if '--collect' in sys.argv:
         i = sys.argv.index('--collect')
         n = int(sys.argv[i + 1]) if len(sys.argv) > i + 1 and sys.argv[i + 1].isdigit() else 30000

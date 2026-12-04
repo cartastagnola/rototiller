@@ -108,11 +108,25 @@ HARDCODED_PUZZLES = _SOURCES_JSON["hardcoded"]
 # FORCE_SINGLETON_RECREATION_HASH is a hash, not a program.
 
 
-# Local directory where shallow clones are cached between runs.
-# Located next to this script so everything stays inside the repo tree.
-# Delete this directory if you want to force a fresh download.
 SCRIPT_DIR = pathlib.Path(__file__).parent.resolve()
-CACHE_DIR = SCRIPT_DIR / "repo_sources"
+
+
+def data_dir() -> pathlib.Path:
+    """Where the local data goes (the clones, the builds: git-ignored, one place only): the
+    folder of ROTO_PUZZLE_DATA when it is set; inside a roto checkout <repo>/db/puzzles, whoever
+    runs the script (roto or a person); else the folder of this script"""
+    if os.environ.get("ROTO_PUZZLE_DATA"):
+        return pathlib.Path(os.environ["ROTO_PUZZLE_DATA"]).resolve()
+    repo = SCRIPT_DIR.parents[1]
+    if (repo / "src" / "CONFtiller.py").exists():
+        return repo / "db" / "puzzles"
+    return SCRIPT_DIR
+
+
+DATA_DIR = data_dir()
+# Local directory where shallow clones are cached between runs.
+# Delete this directory if you want to force a fresh download.
+CACHE_DIR = DATA_DIR / "repo_sources"
 
 
 def load_clvm_from_file(clvm_path, search_paths=None):
@@ -329,7 +343,7 @@ CATALOG_DIR = SCRIPT_DIR / "catalog" / "puzzles"
 
 
 # the builds of each source and the compile caches, written on every run (git-ignored)
-BUILD_DIR = SCRIPT_DIR / "build"
+BUILD_DIR = DATA_DIR / "build"
 
 
 # the code of a puzzle in a catalog entry: a "hashes_only" source (see SOURCES) does not store it
@@ -1298,7 +1312,7 @@ def source_history(src: dict, pool=None) -> dict:
              "compiled and committed hex differ": differ}
     print("  " + ", ".join(f"{k} {v}" for k, v in stats.items()))
     result = {"refs": refs, "key": key, "lineages": lineages, "programs": programs, "texts": texts, "stats": stats}
-    BUILD_DIR.mkdir(exist_ok=True)
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
     tmp_file = result_file.with_name(result_file.name + ".tmp")
     with open(tmp_file, "w") as f:
         json.dump(result, f)

@@ -2688,7 +2688,7 @@ def sb_refingerprint(db_path: str = None, log=print, log_every: int = 200, commi
 
 
 # --- behaviour hints: what the spends of each fingerprint output once run ------------------------
-# resources/puzzles/chain_scan/behaviour.json (made by behaviour.py). Only shown, never saved as a
+# db/puzzles/chain_scan/behaviour.json (made by resources/puzzles/chain_scan/behaviour.py). Only shown, never saved as a
 # value. Loaded and reloaded by CatalogFileWatcher (a thread): the dict is replaced whole, the
 # screens read it without a lock; BEHAVIOUR_GENERATION changes with it (for the screens' caches).
 BEHAVIOUR_HINTS = {}

@@ -124,11 +124,16 @@ SQL_TIMEOUT = 10
 ## CLMV
 # load the known puzzles
 # resources/puzzles/catalog: the catalog, in the repo, read by rototiller
-# resources/puzzles/puzzle_harvesting: the puzzles rototiller found that are not in the
-# catalog yet, same file names and shape as the catalog, git-ignored (each user has their own)
+# db/puzzles: the local puzzle data, not in git (each user has their own): puzzle_harvesting/
+# (the puzzles rototiller found that are not in the catalog yet, same file names and shape as
+# the catalog), the catalog builder's repo_sources/ and build/, the chain_scan/ outputs.
+# The scripts of resources/puzzles write there too when they run inside a roto checkout
+# (PUZZLECATALOGiller.data_dir); the hand files stay in the catalog, in git
 UNKNOWN_PUZZLE = 'unknown_puzzle'
 PUZZLE_CATALOG_DIR = './resources/puzzles/catalog'
-PUZZLE_HARVESTING_DIR = './resources/puzzles/puzzle_harvesting'
+PUZZLE_DATA_DIR = DB_FOLDER / 'puzzles'
+PUZZLE_HARVESTING_DIR = f'{PUZZLE_DATA_DIR}/puzzle_harvesting'
+CHAIN_SCAN_DIR = PUZZLE_DATA_DIR / 'chain_scan'
 UNKNOWN_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/puzzles.json'
 # the known puzzle mods: one <project>.json per source of resources/puzzles/PUZZLECATALOGiller.py
 # (the project tag of their names), keyed by puzzle hash
@@ -142,7 +147,28 @@ PUZZLE_TYPES_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_types.json'
 SPEND_BUNDLE_HAND_FIELDS_PATH = f'{PUZZLE_CATALOG_DIR}/spend_bundle_hand_fields.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
 # the behaviour hints, made by resources/puzzles/chain_scan/behaviour.py (docs/classification.md)
-BEHAVIOUR_HINTS_PATH = './resources/puzzles/chain_scan/behaviour.json'
+BEHAVIOUR_HINTS_PATH = f'{CHAIN_SCAN_DIR}/behaviour.json'
+
+# the local puzzle data was in resources/puzzles before (2026-12): move it once to db/puzzles,
+# a rename on the same disk. A folder already there with something in it is left as it is
+# (both are kept, nothing is merged)
+_OLD_PUZZLE_DATA = Path('./resources/puzzles')
+for _old_path, _new_path in (
+        (_OLD_PUZZLE_DATA / 'puzzle_harvesting', Path(PUZZLE_HARVESTING_DIR)),
+        (_OLD_PUZZLE_DATA / 'repo_sources', PUZZLE_DATA_DIR / 'repo_sources'),
+        (_OLD_PUZZLE_DATA / 'build', PUZZLE_DATA_DIR / 'build'),
+        *((_OLD_PUZZLE_DATA / 'chain_scan' / _name, CHAIN_SCAN_DIR / _name)
+          for _name in ('all_puzzles.json', 'all_puzzles.md', 'behaviour.json', 'behaviour_runs.json',
+                        'chain_puzzles.db', 'scan.log'))):
+    try:
+        if _old_path.exists() and not (_new_path.is_dir() and any(_new_path.iterdir())) \
+                and not _new_path.is_file():
+            _new_path.parent.mkdir(parents=True, exist_ok=True)
+            if _new_path.is_dir():
+                _new_path.rmdir()
+            _old_path.replace(_new_path)
+    except OSError:
+        pass  # left where it is: roto works without it
 
 # the found puzzles were next to the catalog before (2026-11): move them once, so a user
 # who updates keeps them

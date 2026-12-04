@@ -1,6 +1,7 @@
 """Write all_puzzles.json and all_puzzles.md from roto's puzzles DB (db/DBiller_puzzles.db, filled
 by the puzzle scanner view: scan everything), or from another DB with the same puzzles table.
-Run from the repo root: .venv/bin/python resources/puzzles/chain_scan/export.py resources/puzzles/chain_scan [DB]"""
+Run from the repo root: .venv/bin/python resources/puzzles/chain_scan/export.py [FOLDER [DB]]
+(FOLDER default db/puzzles/chain_scan)"""
 import json, sqlite3, sys, collections
 sys.path.insert(0, '.')
 import src.CONFtiller as CONF
@@ -9,7 +10,8 @@ import src.PUZZLEtiller as PUZ
 import src.TYPEStiller as TYPES
 from chia.types.blockchain_format.program import Program as PyProgram
 
-D = sys.argv[1]
+D = sys.argv[1] if len(sys.argv) > 1 else str(CONF.CHAIN_SCAN_DIR)
+CONF.CHAIN_SCAN_DIR.mkdir(parents=True, exist_ok=True)
 conn = sqlite3.connect(sys.argv[2] if len(sys.argv) > 2 else CONF.DB_PUZZLES)
 # the puzzles spent on chain (the ones only seen in the mempool have no height)
 rows = conn.execute("SELECT layered_puzzle_fingerprint, sub_puzzle_hashes, seen_count, first_height, last_height, "

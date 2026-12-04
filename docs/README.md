@@ -33,8 +33,8 @@ in `src/CONFtiller.py`.
 rototiller                 entry point (python script, run from the repo root)
 src/                       application modules, all named <AREA>tiller.py
 resources/figlet_fonts/    ASCII-art fonts for titles (doom, future, small, ...)
-resources/puzzles/         puzzle catalog (catalog/), found puzzles (puzzle_harvesting/), the generator
+resources/puzzles/         puzzle catalog (catalog/), the hand files, the generator and its tools
 ```
 
-Created at runtime: `db/`, `logs/debug.log`, `resources/puzzles/puzzle_harvesting/`. All of
+Created at runtime: `db/` (with the local puzzle data in `db/puzzles/`), `logs/debug.log`. All of
 them are git-ignored.

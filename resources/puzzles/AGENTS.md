@@ -17,12 +17,12 @@ and the guesses about the puzzles seen on chain that are not in the catalog yet.
 | `catalog/layered_puzzle_hand_fields.json` | Names and overrides of layer combinations |
 | `catalog/puzzle_types.json` | The lists: families, types, custodies, projects |
 | `puzzle_sources.json`, `PUZZLECATALOGiller.py` | The sources the catalog is built from, and the builder |
-| `chain_scan/` | Tools on the spends seen on chain; `behaviour.json`: what the spends of each layered puzzle output |
+| `chain_scan/` | Tools on the spends seen on chain; their outputs go to `db/puzzles/chain_scan/` (`behaviour.json`: what the spends of each layered puzzle output) |
 | `guesses/<reader id>.json` | What each reader said of the unknown mods, keyed by mod hash |
 | `guesses/todo/<pack>/` | Packs to answer: `sheet_N.md`, `answers_N.json`, `pack.json`; `guesses/todo/schema.json` |
 | `guess.py` | `pack`, `submit`, `score` (run by the maintainers: it needs rototiller and its DBs) |
 
-`build/` (the builder's caches, the compilers it installs), `repo_sources/` and `puzzle_harvesting/` are local and not in git: the builder makes them again.
+`build/` (the builder's caches, the compilers it installs), `repo_sources/`, `puzzle_harvesting/` and the `chain_scan/` outputs are local and not in git: they live in `db/puzzles/` of the roto checkout (the scripts' own folder outside one), and the builder makes them again.
 
 ## Guessing the custody of unknown puzzle mods
 

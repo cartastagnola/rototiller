@@ -62,8 +62,8 @@ retries every frame until the node is reachable.
 | --- | --- | --- |
 | `logs/debug.log` | `src/LOGtiller.py` | Debug log, rotated at 10 MB, 2 files kept |
 | `db/` | startup, the scanners | Your saved addresses and the local DBs: see [Data and storage](data.md) |
-| `resources/puzzles/puzzle_harvesting/puzzles.json` | puzzle decoder | Puzzles not found in the catalog |
-| `resources/puzzles/puzzle_harvesting/layered_puzzles.json` | puzzle decoder | Layer combinations not named yet |
+| `db/puzzles/puzzle_harvesting/puzzles.json` | puzzle decoder | Puzzles not found in the catalog |
+| `db/puzzles/puzzle_harvesting/layered_puzzles.json` | puzzle decoder | Layer combinations not named yet |
 
 Rototiller writes the catalog (`resources/puzzles/catalog/`) only when you save something in
 the puzzles views: a name or a value of a puzzle, or a value of the lists.

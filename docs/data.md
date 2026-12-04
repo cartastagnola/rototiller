@@ -50,6 +50,7 @@ To use a new RPC method, add it to the right dict first.
 | `db/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
 | `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`), and `started_by_roto` |
 | `db/catalog_status.json` | The last check of the puzzle catalog: the state of each source, why it is to assemble, when the source repos were checked (`CONF.CATALOG_STATUS`, `PUZ.check_catalog`) |
+| `db/puzzles/` | The local puzzle data, not in git: `puzzle_harvesting/` (the puzzles not in the catalog), the catalog builder's `repo_sources/` (clones) and `build/`, the `chain_scan/` outputs (`behaviour.json`, read for the behaviour hints) (`CONF.PUZZLE_DATA_DIR`; see `resources/puzzles/README.md`) |
 | `db/maintenance.json` | The last daily maintenance of the service (time, result) and the last compacting of each DB (`CONF.MAINTENANCE_FILE`; being explored) |
 | `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
 

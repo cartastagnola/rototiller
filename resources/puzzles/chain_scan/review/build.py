@@ -1,10 +1,13 @@
 """Build the layered names review: items.json, variant_groups.json and layered-names-review.html
 (page.html with the rows in it), a page to open from disk, no server.
-Run from the repo root: .venv/bin/python resources/puzzles/chain_scan/review/build.py resources/puzzles/chain_scan/review
-(after export.py: it reads all_puzzles.json)"""
+Run from the repo root: .venv/bin/python resources/puzzles/chain_scan/review/build.py [FOLDER]
+(after export.py: it reads db/puzzles/chain_scan/all_puzzles.json; the files are written in
+FOLDER, default db/puzzles/chain_scan/review; page.html is the template next to this script)"""
 import json, collections, re, hashlib, sys, pathlib
-R = sys.argv[1]
-ps = json.load(open('resources/puzzles/chain_scan/all_puzzles.json'))
+CHAIN_SCAN = pathlib.Path('db/puzzles/chain_scan')  # CONFtiller.CHAIN_SCAN_DIR
+R = sys.argv[1] if len(sys.argv) > 1 else str(CHAIN_SCAN / 'review')
+pathlib.Path(R).mkdir(parents=True, exist_ok=True)
+ps = json.load(open(CHAIN_SCAN / 'all_puzzles.json'))
 lay = [p for p in ps if p['kind'] == '2+ layers']
 # counted on the 2+ layer puzzles only, so their variant groups (and row ids) stay the same
 nkeys = collections.Counter(l for p in lay for l in set(p['layers']))
@@ -79,7 +82,7 @@ def tab(f):
     return 'unknown'
 # the behaviour hints (chain_scan/behaviour.py), by layered puzzle fingerprint: only shown, never saved
 try:
-    _beh = json.load(open('resources/puzzles/chain_scan/behaviour.json'))
+    _beh = json.load(open(CHAIN_SCAN / 'behaviour.json'))
 except FileNotFoundError:
     _beh = {}
 BEH = _beh.get('fingerprints', {})
@@ -148,7 +151,7 @@ for it in items:
 json.dump(items, open(f'{R}/items.json', 'w'))
 json.dump(variant_groups, open(f'{R}/variant_groups.json', 'w'))
 data = json.dumps(dict(items=items, vocab=vocab, code=code)).replace('</', '<\\/')
-page = open(f'{R}/page.html').read().replace('/*DATA*/null', data)
+page = (pathlib.Path(__file__).parent / 'page.html').read_text().replace('/*DATA*/null', data)
 open(f'{R}/layered-names-review.html', 'w').write(page)
 print(sum(bool(it['behaviour']) for it in items), 'with a behaviour hint,', sum(bool(it['behaviour'] and it['behaviour']['disagrees']) for it in items), 'disagree with the catalog')
 print(len(items), 'variant groups:', dict(collections.Counter(it['tab'] for it in items)), sum(it['guessed'] for it in items), 'guessed names')

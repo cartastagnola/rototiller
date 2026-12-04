@@ -16,13 +16,21 @@ the code checks mod hashes and the catalog fields read by hash. The only enum is
 
 ## Catalog files
 
-All files live in `resources/puzzles/`:
+The files in git live in `resources/puzzles/`: `catalog/` (the catalog, read by rototiller,
+and the hand files), `puzzle_sources.json`, the scripts. The local data, not in git (each user
+has their own), lives in **one place**: `db/puzzles/` of the roto checkout, whoever runs the
+scripts (roto or a person). Outside a roto checkout the scripts use their own folder;
+`ROTO_PUZZLE_DATA=<folder>` sets another one (`PUZZLECATALOGiller.data_dir`). Rototiller moved
+the old folders of `resources/puzzles/` there once, at startup (2026-12):
 
-- `catalog/`: the catalog, in the repo, read by rototiller;
 - `puzzle_harvesting/`: what rototiller found that is not in the catalog yet, with the same
-  file names and shape as `catalog/`. Git-ignored: each user has their own. Saving a name
-  moves an entry to the catalog;
-- `build/`: the builder output, one file per source (git-ignored).
+  file names and shape as `catalog/`. Saving a name moves an entry to the catalog;
+- `repo_sources/`: the clones of the builder;
+- `build/`: the builder output, one file per source;
+- `chain_scan/`: the outputs of the `chain_scan` tools (`all_puzzles.json` and `.md`,
+  `behaviour.json`, `behaviour_runs.json`, `review/`).
+
+In the table below, the paths of the local files are relative to `db/puzzles/`.
 
 | File | Tracked | Keyed by | Content |
 | --- | --- | --- | --- |
@@ -416,7 +424,7 @@ menu → puzzles has all puzzles, the lists and known CATs (`unknown puzzle mods
   field are alternatives, different fields must all match (puzzle type = NFT, then project = chia).
   `c` clears all the filters, from anywhere in the screen except while typing a filter text.
   `behaviour`: the custody class of its spends and how many were run (`signed 9k`), from
-  `chain_scan/behaviour.json` (see [How puzzles are classified](../../docs/classification.md), step 4);
+  `db/puzzles/chain_scan/behaviour.json` (see [How puzzles are classified](../../docs/classification.md), step 4);
   `-` when the fingerprint was not run. The spends page of the puzzle detail screen shows the whole hint, under the
   classification: the class, a custody hint when the layers give none, the known puzzles it
   behaves like, the other puzzles with the same template, a disagreement with the catalog, and the

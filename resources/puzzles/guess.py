@@ -47,7 +47,7 @@ import src.SCANtiller as SCAN
 GUESSES_DIR = PUZZLES_DIR / "guesses"
 TODO_DIR = GUESSES_DIR / "todo"
 HAND_FIELDS_PATH = PUZZLES_DIR / "catalog" / "puzzle_hand_fields.json"
-BEHAVIOUR_PATH = PUZZLES_DIR / "chain_scan" / "behaviour.json"
+BEHAVIOUR_PATH = REPO_ROOT / CONF.BEHAVIOUR_HINTS_PATH
 CUSTODIES = ("KEY", "KEYS", "SINGLETON", "OFFER", "ANYONE", "CONTRACT", "UNKNOWN")
 FIELDS = ("custody", "branches", "effective", "secret", "sure", "note")
 CODE_CHARS = 2500  # longer code is cut in a sheet

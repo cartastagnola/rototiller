@@ -5956,10 +5956,10 @@ STORAGE_FOLDERS = (
     ('db', 'chia log archive', CONF.DB_FOLDER / 'chia_log'),
     ('db', 'Splash data', CONF.DB_FOLDER / 'splash'),
     ('logs', 'logs', Path('logs')),
-    ('catalog', 'git clones', Path('resources/puzzles/repo_sources')),
-    ('catalog', 'built puzzles', Path('resources/puzzles/build')),
+    ('catalog', 'git clones', CONF.PUZZLE_DATA_DIR / 'repo_sources'),
+    ('catalog', 'built puzzles', CONF.PUZZLE_DATA_DIR / 'build'),
     ('catalog', 'catalog files', Path('resources/puzzles/catalog')),
-    ('catalog', 'chain scan', Path('resources/puzzles/chain_scan')),
+    ('catalog', 'chain scan', CONF.CHAIN_SCAN_DIR),
     ('catalog', 'harvested puzzles', Path(CONF.PUZZLE_HARVESTING_DIR)),
 )
 

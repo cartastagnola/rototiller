@@ -5,7 +5,7 @@ for now); an override is a family, puzzle type, custody or project set by hand o
 written only when it is not the value the layers give. A field not set on the page removes the
 override saved before. Rows marked Research or Skip are not written.
 Run from the repo root:
-  .venv/bin/python resources/puzzles/chain_scan/apply_review.py VERDICTS.json resources/puzzles/chain_scan/review/variant_groups.json [--by MODEL] [--write]
+  .venv/bin/python resources/puzzles/chain_scan/apply_review.py VERDICTS.json db/puzzles/chain_scan/review/variant_groups.json [--by MODEL] [--write]
 Without --write it only prints what would change. Each entry written gets "by" (who made the
 verdicts): "person" by default, the page's Export, and then "checked" today; --by MODEL (the
 model id of an AI, e.g. claude-opus-5-5) for verdicts an AI made, written without "checked"."""

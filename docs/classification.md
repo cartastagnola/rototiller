@@ -150,9 +150,9 @@ screen) or on the **review page**, a local HTML page with one row per variant gr
 fingerprints that differ only in an unknown layer seen once, written `*`):
 
 ```
-export.py      db/DBiller_puzzles.db  ─▶  chain_scan/all_puzzles.json (+ .md)
-behaviour.py   the node's blocks      ─▶  chain_scan/behaviour.json     (the hints, step 4)
-review/build.py both                  ─▶  chain_scan/review/layered-names-review.html
+export.py      db/DBiller_puzzles.db  ─▶  db/puzzles/chain_scan/all_puzzles.json (+ .md)
+behaviour.py   the node's blocks      ─▶  db/puzzles/chain_scan/behaviour.json     (the hints, step 4)
+review/build.py both                  ─▶  db/puzzles/chain_scan/review/layered-names-review.html
   … open the page, set values, OK / Research / Skip, Export ─▶  review/verdicts/*.json
 apply_review.py verdicts              ─▶  catalog/layered_puzzle_hand_fields.json
 ```
@@ -250,7 +250,7 @@ the layers give no custody, the known puzzles it behaves like, how many other pu
 same template, the template (a line per mode), and a warning when the class disagrees with the
 catalog. In rototiller the same hint is on the puzzle
 detail screen, and the all puzzles view has a `behaviour` column and filter (e.g. every unknown
-puzzle that is "open"). Both read `chain_scan/behaviour.json`: run `behaviour.py` again to
+puzzle that is "open"). Both read `db/puzzles/chain_scan/behaviour.json`: run `behaviour.py` again to
 update it, rototiller reloads it.
 
 How good it is (measured on 2026-11-09, 121,098 spends run, 1,227 fingerprints):
