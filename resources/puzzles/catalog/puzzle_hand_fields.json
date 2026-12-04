@@ -141,6 +141,7 @@
         "498301a07b476ab50df15787617d18606a7beccedefbcc413ef6323ebc975c55": {"name": "--circuit-circuit_puzzles-singleton_top_layer_isa", "family": "SINGLETON", "inner_arg": 2, "inner_arg_from": "source parameter INNER_PUZZLE", "by": "unknown"},
         "9d5ffe5429542cd278b3cab98d253acd42e58fdd5c658cdcf738237a20d61e42": {"name": "--circuit-circuit_puzzles-statutes_launcher", "puzzle_type": "LAUNCHER", "by": "unknown"},
         "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2": {"name": "--clvm-identity", "custody": "ANYONE", "by": "unknown"},
+        "e016e18ebf275a5e0dfba0ba7d76c6969a727ef903de57a37386afef944fbe79": {"name": "--chain-create_coin_from_solution", "custody": "ANYONE", "project": "unknown", "by": "claude-opus-5-5"},
         "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc": {"name": "--cni-cat_puzzles-cat_v1", "family": "CAT", "inner_arg": 3, "inner_arg_from": "chia code: construct_cat_puzzle", "by": "unknown"},
         "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a": {"name": "--cni-cat_puzzles-cat_v2", "family": "CAT", "inner_arg": 3, "inner_arg_from": "chia code: construct_cat_puzzle", "by": "unknown"},
         "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399": {"name": "--cni-cat_puzzles-delegated_tail", "puzzle_type": "TAIL", "issuance": "KEY", "by": "claude-opus-5-5"},

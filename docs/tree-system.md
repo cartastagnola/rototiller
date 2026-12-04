@@ -80,10 +80,10 @@ with an unknown owner puzzle is next to the NFT with a known one.
 ## Known limits
 
 - **A small mod says little.** Under 10 subtrees the code match says `too small` or `same
-  shape as x`, not what the mod does. `?94bb8d5d` (25 bytes, 315k spends, in a singleton) is the
-  body of `bls_member` with the condition opcode curried in place of a fixed 50: its spends
-  curry 51, so it creates a coin from its solution, with no signature. Reading the curried
-  values of its spends would tell it; not built.
+  shape as x`, not what the mod does: the same 25-byte body is `bls_member` with 50
+  (AGG_SIG_ME, a key signs) and, with 51 (CREATE_COIN), a puzzle that lets anyone choose where
+  the coin goes (315k spends on chain, now in the catalog by hand as
+  `create_coin_from_solution`). Naming a small mod by the conditions it outputs is not built.
 - **The function rule can be wrong** on a curried program that runs itself (`run_self`) and
   misses compiled mods with a single constant (an atom), 99 in the catalog: their extra layer
   stays.

@@ -75,7 +75,8 @@ SOURCES = _SOURCES_JSON["sources"]
 #    "puzzle_hash": "4bf5...", "bytecode": "01", "clvm": "(mod args args)"}
 # Fields:
 #   "name", "source": the catalog name is --<source>-<name> (a source of its own, like the
-#                  ones under "sources": "clvm", "sdk")
+#                  ones under "sources": "clvm", "sdk"; "chain" for a puzzle found on chain whose
+#                  author is not known, its project set to unknown in the hand fields)
 #   "note":        what the puzzle is and where it was found, for people only
 #   "puzzle_hash": checked against the bytecode when the catalog is built
 #   "bytecode":    the compiled puzzle, as hex

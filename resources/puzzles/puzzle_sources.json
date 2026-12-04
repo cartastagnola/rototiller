@@ -81,6 +81,14 @@
             "puzzle_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
             "bytecode": "80",
             "clvm": "(mod args ())"
+        },
+        {
+            "name": "create_coin_from_solution",
+            "source": "chain",
+            "note": "Found on chain, no source known (2026-12-04; source chain: a puzzle found on chain, its author unknown, its project set to unknown in the hand fields): the inner puzzle of a singleton, 315,288 spends at heights 539,737-6,636,200. It returns one condition, CREATE_COIN with the puzzle hash and the amount of its solution: anyone who spends it chooses where the coin goes, no signature. Its code is the body of cni bls_member (which has 50, AGG_SIG_ME, where this one has 51), so the code match could only say 'too small' (?94bb8d5d)",
+            "puzzle_hash": "e016e18ebf275a5e0dfba0ba7d76c6969a727ef903de57a37386afef944fbe79",
+            "bytecode": "ff02ffff01ff04ffff04ff02ffff04ff05ffff04ff0bff80808080ff8080ffff04ffff0133ff018080",
+            "clvm": "(mod (puzzle_hash amount) (defconstant CREATE_COIN 51) (list (list CREATE_COIN puzzle_hash amount)))"
         }
     ],
     "sources": [

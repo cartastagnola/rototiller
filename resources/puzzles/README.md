@@ -428,7 +428,9 @@ Its input is `puzzle_sources.json`, next to the script, with two lists:
 - `hardcoded`: the puzzles that are in no file of a source, as bytecode, with a name, a source
   and a `note` (what the puzzle is and where it was found); the comment above
   `HARDCODED_PUZZLES` describes the fields. A hardcoded puzzle keeps its name even when a source
-  builds it too.
+  builds it too. The source `chain` holds puzzles found on chain whose author is not known
+  (`--chain-create_coin_from_solution`): no project lists it, and their hand fields set the
+  project to `unknown`, so a label does not give them an author.
 
 ```bash
 cd resources/puzzles
