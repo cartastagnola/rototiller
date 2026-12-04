@@ -2264,21 +2264,74 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
     archive_loader.start_updater_thread()
 
 
-# EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern
-SB_VIEW_TABS = ['PATTERNS', 'BUNDLES', 'WATCH LATER']
+# EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern and
+# by solution action (internal/recognized-bundles.md)
+SB_VIEW_TABS = ['PATTERNS', 'SOLUTION ACTIONS', 'BUNDLES', 'WATCH LATER']
+SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS, SB_TAB_BUNDLES, SB_TAB_WATCH = range(4)
 SB_VIEW_RELOAD = 60  # s between two reads of the spend bundle DB
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
-SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 'pattern', 'bundle hash/tx_id']
+SB_SOLUTION_ACTIONS_LEGEND = ['solution action', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
+SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 'solution actions', 'pattern',
+                     'bundle hash/tx_id']
 
 
-def _sb_view_load():
+def _sb_view_load(progress=None):
+    """The groups of the view (SCAN.saved_bundle_groups), the new bundles classified first
+    (SCAN.classify_saved_bundles: all of them the first time, or after the rules changed)"""
     conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
     try:
-        bundles = WDB.spend_bundle_summaries(conn)
+        WDB.create_spend_bundle_db(conn)  # the tables of the classification, in a DB made before them
+        SCAN.classify_saved_bundles(conn, progress=progress)
+        return SCAN.saved_bundle_groups(conn, SCAN.CATALOG)
     finally:
         conn.close()
-    return {'bundles': bundles, 'patterns': SCAN.bundle_patterns(SCAN.CATALOG, bundles)}
+
+
+def _sb_page_load(loaded: dict, tab: int, pattern: str, solution_action: str, groups: list) -> tuple:
+    """(rows of WDB.bundle_page, how many) of the BUNDLES or WATCH LATER tab: the bundles of the
+    pattern and of the solution action (None: all), the ones the filter takes, the newest first"""
+    pattern_ids = None if pattern is None else [i for i, p in loaded['pattern_of'].items() if p == pattern]
+    action_id = None if solution_action is None else next(
+        (o['solution_action_id'] for o in loaded['solution_actions'] if o['solution_action'] == solution_action), solution_action)
+    names = SCAN.solution_action_names()
+    match = None
+    if groups:
+        def match(row):
+            return ELEMENTS.filter_match(groups, [row['status'], _sb_solution_actions_text(row, names),
+                                                  loaded['pattern_of'].get(row['pattern_id'], '-'), row['hash']])
+    conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
+    try:
+        return WDB.bundle_page(conn, pattern_ids, action_id, watched=(tab == SB_TAB_WATCH), match=match,
+                               limit=SB_VIEW_MAX_ROWS)
+    finally:
+        conn.close()
+
+
+def _sb_page(screenState: ScreenState, data: dict, signature: tuple, fn):
+    """The page of the bundles for this signature (selection, filter), read in a thread when it
+    changes (rule 6): data['sb_page'] = (signature, result). Returns the last page read, maybe of
+    another signature while the new one is read"""
+    page = data.get('sb_page')
+    if (page is None or page[0] != signature) and not data.get('sb_page_loading'):
+        data['sb_page_loading'] = True
+
+        def run():
+            try:
+                data['sb_page'] = (signature, fn())
+                data['sb_page_error'] = None
+            except Exception as e:
+                UTILS.logging_traceback("SB PAGE")
+                data['sb_page'], data['sb_page_error'] = (signature, ([], 0)), f"reading the bundles: error: {e}"
+            finally:
+                data['sb_page_loading'] = False
+
+        _start_screen_thread(screenState, "reading the bundles", run)
+    return page
+
+
+def _sb_solution_actions_text(row: dict, names: dict) -> str:
+    return ', '.join(sorted(names.get(o, o) for o in row['solution_actions'])) or '-'
 
 
 def _sb_time(t) -> str:
@@ -2289,66 +2342,67 @@ def _sb_fee(fee) -> str:
     return '-' if fee is None else UTILS.human_amount(int(fee))  # ui rule 18
 
 
-def sb_pattern_rows(patterns: list, groups: list) -> tuple:
-    """The rows and keys (the patterns) of the PATTERNS tab, the ones the filter takes"""
+def sb_group_rows(groups_of_bundles: list, groups: list, field: str) -> tuple:
+    """The rows and keys of the PATTERNS (field 'pattern') or SOLUTION ACTIONS (field 'solution_action') tab,
+    the ones the filter takes"""
     rows, keys = [], []
-    for p in patterns:
-        if not ELEMENTS.filter_match(groups, p['pattern']):
+    for p in groups_of_bundles:
+        if not ELEMENTS.filter_match(groups, p[field]):
             continue
-        rows.append([p['pattern'], f"{p['bundles']:,}", f"{p['share']:.1%}",
+        rows.append([p[field], f"{p['bundles']:,}", f"{p['share']:.1%}",
                      f"{p['never_confirmed']:,} ({p['never_confirmed'] / p['bundles']:.0%})",
                      _sb_fee(p['median_fee']), _sb_time(p['first_seen']), _sb_time(p['last_seen'])])
-        keys.append(p['pattern'])
+        keys.append(p[field])
     return rows, keys
 
 
-def sb_bundle_rows(bundles: list, groups: list, pattern: str = None, watched: bool = False,
-                   limit: int = SB_VIEW_MAX_ROWS) -> tuple:
-    """The rows and keys (the bundle hashes) of the BUNDLES and WATCH LATER tabs, newest first:
-    the ones of the pattern (None: all), watched only for WATCH LATER, that the filter takes;
-    at most limit. Returns (rows, keys, how many match)"""
-    rows, keys, found = [], [], 0
+def sb_bundle_rows(bundles: list, pattern_of: dict, names: dict) -> tuple:
+    """The rows and keys (the bundle hashes) of the BUNDLES and WATCH LATER tabs, from the rows of
+    WDB.bundle_page; pattern_of: pattern id -> pattern, names: solution action id -> name"""
+    rows, keys = [], []
     for b in bundles:
-        if (watched and not b['keep']) or (pattern is not None and b['pattern'] != pattern):
-            continue
-        if not ELEMENTS.filter_match(groups, [b['status'], b['pattern'], b['hash']]):
-            continue
-        found += 1
-        if len(rows) < limit:
-            rows.append([_sb_time(b['first_seen']), b['status'],
-                         f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
-                         f"{b['cost']:,}" if b['cost'] else '-', len(b['fingerprints']), b['pattern'],
-                         f"0x{b['hash']}"])
-            keys.append(f"0x{b['hash']}")
-    return rows, keys, found
+        rows.append([_sb_time(b['first_seen']), b['status'],
+                     f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
+                     f"{b['cost']:,}" if b['cost'] else '-', '-' if b['spends'] is None else b['spends'],
+                     _sb_solution_actions_text(b, names), pattern_of.get(b['pattern_id'], '-'), f"0x{b['hash']}"])
+        keys.append(f"0x{b['hash']}")
+    return rows, keys
 
 
-def scopeAction_bundles_of_pattern(scope: Scope, screenState: ScreenState, pattern: str = None):
-    """enter on a pattern: the BUNDLES tab with only its bundles, the table keeps the focus"""
-    if pattern is None:
+def scopeAction_bundles_of(scope: Scope, screenState: ScreenState, field: str, value: str = None):
+    """enter on a pattern or a solution action (field 'sb_pattern' or 'sb_solution_action'): the BUNDLES tab with
+    only its bundles, the table keeps the focus"""
+    if value is None:
         return scope
     main = scope.parent_scope
-    main.data['sb_pattern'] = pattern
-    main.cursor_x += 1 - main.cursor_x % len(SB_VIEW_TABS)
+    main.data['sb_pattern'] = main.data['sb_solution_action'] = None
+    main.data[field] = value
+    main.cursor_x += SB_TAB_BUNDLES - main.cursor_x % len(SB_VIEW_TABS)
     scope.cursor = 0
     screenState.activeScope = scope
     return scope
 
 
 def scopeAction_sb_view_row(scope: Scope, screenState: ScreenState, key: str = None):
-    """enter on a row of the spend bundles view: a pattern shows its bundles, a bundle opens"""
+    """enter on a row of the spend bundles view: a pattern or a solution action shows its bundles, a
+    bundle opens"""
     if key is None:
         return scope
-    if scope.parent_scope.cursor_x % len(SB_VIEW_TABS) == 0:
-        return scopeAction_bundles_of_pattern(scope, screenState, key)
+    tab = scope.parent_scope.cursor_x % len(SB_VIEW_TABS)
+    if tab == SB_TAB_PATTERNS:
+        return scopeAction_bundles_of(scope, screenState, 'sb_pattern', key)
+    if tab == SB_TAB_SOLUTION_ACTIONS:
+        return scopeAction_bundles_of(scope, screenState, 'sb_solution_action', key)
     return ScopeActions.open_transaction(scope, screenState, key)
 
 
 def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """Every saved spend bundle (the mempool recorder saves each one it sees): PATTERNS groups
-    them by the puzzles they spend (SCAN.bundle_pattern), BUNDLES lists them, WATCH LATER the
-    watched ones. A filter: prompt over the table of the tab; enter on a pattern shows its
-    bundles, enter on a bundle opens it"""
+    them by the puzzles they spend (SCAN.bundle_pattern), SOLUTION ACTIONS by what their spends do
+    (SCAN.spend_solution_actions), BUNDLES lists them, WATCH LATER the watched ones. A filter: prompt
+    over the table of the tab; enter on a pattern or a solution action shows its bundles, enter on a
+    bundle opens it. What each bundle is was stored when it was classified: the groups are queries,
+    and the bundles a page of the newest, read in a thread"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
@@ -2360,29 +2414,35 @@ def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: Full
     width = main_win_size.x - 3
     tab = main_scope.cursor_x % len(SB_VIEW_TABS)
 
-    _storage_load(screenState, data, "reading the spend bundles", _sb_view_load, every=SB_VIEW_RELOAD)
+    def progress(done, total):
+        data['sb_progress'] = f"classifying the spend bundles: {done:,} of {total:,}..."
+
+    _storage_load(screenState, data, "reading the spend bundles", lambda: _sb_view_load(progress),
+                  every=SB_VIEW_RELOAD)
     loaded = data.get('storage')
     if data.get('storage_error'):
         ELEMENTS.create_text(win, pos, data['storage_error'][:width], P_error)
         return
     if loaded is None:
-        ELEMENTS.create_text(win, pos, "reading the spend bundles...", P_text, bold=True)
+        ELEMENTS.create_text(win, pos, data.get('sb_progress') or "reading the spend bundles...", P_text, bold=True)
         return
-    bundles, patterns = loaded['bundles'], loaded['patterns']
+    patterns, solution_actions = loaded['patterns'], loaded['solution_actions']
 
     # status on the title row (rule 1)
-    watched = sum(1 for b in bundles if b['keep'])
-    status = f"{len(bundles):,} bundles | {len(patterns):,} patterns | {watched:,} watched"
+    status = (f"{loaded['bundles']:,} bundles | {len(patterns):,} patterns | {len(solution_actions):,} solution actions | "
+              f"{loaded['watched']:,} watched")
     title_end = 1 + len('spend bundles') + 4 + 2
     if title_end + len(status) <= main_win_size.x - 2:
         put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
     else:
         put_text(win, pos, status[:width], P_text, True)
         pos += UIgraph.Point(0, 1)
-    pattern = data.get('sb_pattern') if tab == 1 else None
-    if pattern is not None:
-        put_text(win, pos, f"pattern: {pattern}"[:width], P_text)
-    pos += UIgraph.Point(0, 2 if pattern is not None else 1)
+    pattern = data.get('sb_pattern') if tab == SB_TAB_BUNDLES else None
+    solution_action = data.get('sb_solution_action') if tab == SB_TAB_BUNDLES else None
+    only = f"pattern: {pattern}" if pattern is not None else f"solution action: {solution_action}" if solution_action is not None else None
+    if only is not None:
+        put_text(win, pos, only[:width], P_text)
+    pos += UIgraph.Point(0, 2 if only is not None else 1)
 
     # the filter, over the table of the tab (rule 4)
     prompt_length = min(60, main_win_size.x - 4)
@@ -2392,33 +2452,48 @@ def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: Full
                                           search=True)
     search = search_scope.data.get('prompt', '')
     groups = ELEMENTS.parse_filter(search)
-    if tab == 0:
-        rows, keys = sb_pattern_rows(patterns, groups)
+    page = None
+    if tab in (SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS):
+        if tab == SB_TAB_PATTERNS:
+            rows, keys = sb_group_rows(patterns, groups, 'pattern')
+            legend = list(SB_PATTERNS_LEGEND)
+        else:
+            rows, keys = sb_group_rows(solution_actions, groups, 'solution_action')
+            legend = list(SB_SOLUTION_ACTIONS_LEGEND)
         found = len(rows)
-        legend = list(SB_PATTERNS_LEGEND)
+        shown = f"{found:,} found"
         widths = [max(24, main_win_size.x - 125), None, None, None, None, None, None]
     else:
-        rows, keys, found = sb_bundle_rows(bundles, groups, pattern, watched=(tab == 2))
+        page_signature = (tab, search, pattern, solution_action, id(loaded))
+        page = _sb_page(screenState, data, page_signature,
+                        lambda: _sb_page_load(loaded, tab, pattern, solution_action, groups))
+        page_rows, found = page[1] if page is not None else ([], 0)
+        rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], SCAN.solution_action_names())
+        if page is None or page[0] != page_signature:
+            shown = "reading the bundles..."
+        elif data.get('sb_page_error'):
+            shown = data['sb_page_error']
+        else:
+            shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
         legend = list(SB_BUNDLES_LEGEND)
-        widths = [16, 9, None, None, None, None, max(24, main_win_size.x - 125), None]
+        widths = [16, 9, None, None, None, None, 28, max(24, main_win_size.x - 155), None]
     data['sb_view_rows'] = len(rows)
-    shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
     put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), shown[:max(width - prompt_length - 3, 0)], P_text)
     pos += UIgraph.Point(0, 3)
 
     # the keys of the screen (rule 3)
     if screenState.activeScope is not search_scope:
         screenState.footer_text += "| tab=←→ "
-        if pattern is not None:
-            screenState.footer_text += "| all patterns=x "
+        if only is not None:
+            screenState.footer_text += "| all bundles=x "
             if 'x' in keyboardState.keys:
-                data['sb_pattern'] = None
+                data['sb_pattern'] = data['sb_solution_action'] = None
 
     pos_tabs = pos
     pos += UIgraph.Point(0, 2)
     tab_name = 'sb_view'
     full_name = f"{main_scope.id}_{tab_name}"
-    signature = (tab, search, pattern, id(loaded))
+    signature = (tab, search, pattern, solution_action, id(loaded), id(page))
     if full_name in screenState.scopes:
         # one table for the three tabs: sized again when what it shows changes
         tab_scope = screenState.scopes[full_name]
@@ -2427,15 +2502,17 @@ def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: Full
             tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope:
-            screenState.footer_text += "| its bundles=enter " if tab == 0 else "| open bundle=enter "
+            screenState.footer_text += ("| its bundles=enter " if tab in (SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS)
+                                        else "| open bundle=enter ")
     if rows:
         ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, None, False, pos,
                             UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                             keyboardState, scopeAction_sb_view_row, False, False, legend,
                             column_widths=widths)
-    else:
+    elif tab in (SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS) or (page is not None and page[0] == page_signature):
         put_text(win, pos + UIgraph.Point(1, 1),
-                 "no watched bundle: w in a bundle view adds it" if tab == 2 and not search else "nothing found",
+                 "no watched bundle: w in a bundle view adds it" if tab == SB_TAB_WATCH and not search
+                 else "nothing found",
                  P_text)
     titles = [f" {name} " for name in SB_VIEW_TABS]
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, width)

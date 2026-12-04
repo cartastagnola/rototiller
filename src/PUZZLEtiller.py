@@ -653,10 +653,10 @@ def compare_to_known_puzzles(puzzle_hash):
 
 
 # --- catalog files edited by hand ---------------------------------------------
-# layered_puzzle_hand_fields.json and puzzle_types.json are in the repo and can be edited by hand
-# while roto runs: a change on disk is reloaded (reload_catalog_files), and a save reads
-# the file from disk and changes only its own entry (update_catalog_file), so nothing
-# written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
+# layered_puzzle_hand_fields.json, puzzle_types.json and spend_bundle_hand_fields.json are in the
+# repo and can be edited by hand while roto runs: a change on disk is reloaded
+# (reload_catalog_files), and a save reads the file from disk and changes only its own entry
+# (update_catalog_file), so nothing written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
 
 # path -> (mtime_ns, size) of the file as last loaded or written by roto
 _catalog_file_stamps = {}
@@ -665,7 +665,8 @@ _catalog_file_stamps = {}
 def _catalog_files():
     """(path, dict in memory) of the catalog files that are watched"""
     return ((CONF.KNOWN_LAYERED_PUZZLES_PATH, CONF.KNOWN_LAYERED_PUZZLES),
-            (CONF.PUZZLE_TYPES_PATH, CONF.PUZZLE_TYPES))
+            (CONF.PUZZLE_TYPES_PATH, CONF.PUZZLE_TYPES),
+            (CONF.SPEND_BUNDLE_HAND_FIELDS_PATH, CONF.SPEND_BUNDLE_HAND_FIELDS))
 
 
 def _file_stamp(path):

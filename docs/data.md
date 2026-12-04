@@ -136,24 +136,39 @@ To reset the cache, quit rototiller and delete `db/DBiller_cached_blockchain.db`
 
 ## Spend bundle DB (`DBiller_spend_bundles.db`)
 
-Every bundle the mempool scanner sees is saved (version 2, `PRAGMA user_version`). A block keeps
+Every bundle the mempool scanner sees is saved (version 3, `PRAGMA user_version`). A block keeps
 the spends but not their bundles: only the mempool says which spends went together.
 
 | Table | Content |
 | --- | --- |
-| `spend_bundles` | Bundle hash (the tx id), first and last seen, status (`pending`, `confirmed`, `conflict`, `replaced`, `expired`), block height, fee, cost, aggregated signature, `replaced_by`, `trimmed`, `keep` |
+| `spend_bundles` | Bundle hash (the tx id), first and last seen, status (`pending`, `confirmed`, `conflict`, `replaced`, `expired`), block height, fee, cost, aggregated signature, `replaced_by`, `trimmed`, `keep`; what the bundle is, once `classified`: `pattern_id`, `spends`, `solution_actions` (the solution action ids) |
 | `coin_spends` | One row per spend, in the bundle's order: coin id, parent, puzzle hash, amount, the puzzle as a tree of puzzle mods and args (`puzzle_tree`, or `puzzle_full` when the tree does not rebuild it), solution, layered puzzle fingerprint |
 | `puzzle_mods` | The reusable part of the puzzles (what is left after uncurrying), stored once |
 | `created_coins` | The coins a full row creates (coin id, puzzle hash, amount) |
 | `spend_bundle_group_names` | Group names, for example `watch later` |
 | `spend_bundle_groups` | Group membership of bundles |
+| `bundle_patterns` | The patterns of the bundles, stored once: the fingerprints of a pattern (`SCAN.pattern_key`), not its labels, which can be renamed |
+| `bundle_solution_actions` | The solution actions of each bundle (a solution action id per row), for the SOLUTION ACTIONS tab |
+| `sb_meta` | `solution_action_rules`: the stamp of the rules the bundles were classified with |
+
+What a bundle is (its pattern, its spends, its solution actions) is computed once and stored
+(`SCAN.classify_saved_bundles`): the spend bundles view classifies the new bundles when it
+reads, then reads groups (`GROUP BY`, `WDB.bundle_group_stats`) and a page of the newest
+bundles (`WDB.bundle_page`), not every spend. A bundle is classified again when it gets its
+solutions back, and every bundle when the rules change (another stamp).
 
 A **full** row keeps the puzzles, the solutions and the created coins. Once a bundle is confirmed
 more than 32 blocks deep (`WDB.SB_TRIM_DEPTH`), the scanner checks it against its block (same
-solutions, same rebuilt bundle hash) and **trims** it: only the coin ids in order, the signature
-and the fingerprints stay; the node DB has the rest (`SCAN.saved_spend_bundle` rebuilds it). A
-coin spent with another solution makes it `conflict`, kept whole. Bundles in a group (`keep`)
-are never trimmed.
+solutions, same rebuilt bundle hash) and **trims** it: the coin ids in order, the signature, the
+fingerprints and the solutions stay; the node DB has the rest (`SCAN.saved_spend_bundle` rebuilds
+it). A trimmed spend keeps its solution (`WDB.sb_keeps_solution`) except plain XCH held by a key
+that signs quoted conditions: nearly all the spends and the bytes, with nothing in it but
+conditions. Every other solution stays, because it says what the spend does (its solution action,
+`SCAN.spend_solution_actions`), plain XCH that runs a program included. `trimmed` is 2 for these rows
+(`WDB.SB_TRIMMED`); 1 (`SB_TRIMMED_ALL`) for a bundle trimmed before 2026-12-04 without its
+solutions, until the `sb_solutions` job reads them back from the node
+(`SCAN.backfill_trimmed_solutions`). A coin spent with another solution makes it `conflict`, kept
+whole. Bundles in a group (`keep`) are never trimmed.
 
 Nothing is deleted by itself unless the user turns on the delete by age (`spend_bundles_delete_old`,
 storage → spend bundles): the service then deletes once a day the bundles that never reached the

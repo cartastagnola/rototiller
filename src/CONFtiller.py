@@ -132,6 +132,8 @@ KNOWN_PUZZLES_DIR = f'{PUZZLE_CATALOG_DIR}/puzzles'
 PUZZLE_HAND_FIELDS_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_hand_fields.json'
 KNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_CATALOG_DIR}/layered_puzzle_hand_fields.json'
 PUZZLE_TYPES_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_types.json'
+# the solution actions a spend performs (resources/puzzles/README.md; EXPLORING: spend bundles)
+SPEND_BUNDLE_HAND_FIELDS_PATH = f'{PUZZLE_CATALOG_DIR}/spend_bundle_hand_fields.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
 # the behaviour hints, made by resources/puzzles/chain_scan/behaviour.py (docs/classification.md)
 BEHAVIOUR_HINTS_PATH = './resources/puzzles/chain_scan/behaviour.json'
@@ -187,6 +189,10 @@ with open(KNOWN_LAYERED_PUZZLES_PATH, 'r') as f:
     KNOWN_LAYERED_PUZZLES = json.load(f)
 with open(PUZZLE_TYPES_PATH, 'r') as f:
     PUZZLE_TYPES = json.load(f)
+SPEND_BUNDLE_HAND_FIELDS = {'solution_actions': {}}
+if Path(SPEND_BUNDLE_HAND_FIELDS_PATH).exists():
+    with open(SPEND_BUNDLE_HAND_FIELDS_PATH, 'r') as f:
+        SPEND_BUNDLE_HAND_FIELDS.update(json.load(f))
 
 UNKNOWN_PUZZLES = {}
 if Path(UNKNOWN_PUZZLES_PATH).exists():

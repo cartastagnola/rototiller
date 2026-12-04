@@ -28,6 +28,7 @@ tip when it starts), the live scanner goes on from there. Both add their counts 
 (upserts), the catalog in memory is reloaded from the DB while the full scan runs.
 """
 import contextlib
+import hashlib
 import json
 import multiprocessing as mp
 import os
@@ -2022,7 +2023,7 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
     the ones in memory (scanner) and the ones saved in the spend bundle DB. Returns a list of
     (bundle hash, coins, cost, fee, source, coin ids), cost and fee None when not known."""
     def in_block(solutions: dict):
-        # a trimmed bundle has no solutions (None): it was checked against its block when trimmed
+        # a trimmed bundle can miss solutions (None): it was checked against its block when trimmed
         return solutions and all(coin_id in coin_solutions and (solution is None or coin_solutions[coin_id] == solution)
                                  for coin_id, solution in solutions.items())
 
@@ -2067,27 +2068,225 @@ def bundle_pattern(catalog: PuzzleCatalog, layered_puzzle_fingerprints: list, la
     return PATTERN_SEPARATOR.join(f"{name}+" if n > 1 else name for name, n in sorted(counts.items()))
 
 
-def bundle_patterns(catalog: PuzzleCatalog, bundles: list) -> list:
-    """Group the saved bundles (WDB.spend_bundle_summaries) by pattern: each bundle gets its
-    'pattern'; returns a dict per pattern, the biggest first: bundles, share, never confirmed,
-    median fee (of the bundles with one), first and last seen"""
-    labels, groups = {}, {}
-    for b in bundles:
-        b['pattern'] = bundle_pattern(catalog, b['fingerprints'], labels)
-        groups.setdefault(b['pattern'], []).append(b)
-    total = len(bundles) or 1
-    out = []
-    for pattern, members in groups.items():
-        fees = sorted(b['fee'] for b in members if b['fee'] is not None)
-        out.append({
-            'pattern': pattern, 'bundles': len(members), 'share': len(members) / total,
-            'never_confirmed': sum(b['status'] in WDB.SB_NEVER_CONFIRMED for b in members),
-            'median_fee': fees[len(fees) // 2] if fees else None,
-            'first_seen': min(b['first_seen'] for b in members),
-            'last_seen': max(b['first_seen'] for b in members),
-        })
-    out.sort(key=lambda p: (-p['bundles'], p['pattern']))
+def pattern_key(layered_puzzle_fingerprints: list) -> str:
+    """What a pattern is made of, without the labels (they can be renamed): its fingerprints sorted,
+    each once with 1 when it is spent more than once, as json; stored once per bundle
+    (WDB.bundle_patterns). pattern_label gives the pattern"""
+    counts = {}
+    for fingerprint in layered_puzzle_fingerprints:
+        counts[fingerprint or ''] = counts.get(fingerprint or '', 0) + 1
+    return json.dumps([[fingerprint, int(n > 1)] for fingerprint, n in sorted(counts.items())])
+
+
+def pattern_label(catalog: PuzzleCatalog, key: str, labels: dict = None) -> str:
+    """The pattern (bundle_pattern) of a pattern key: a fingerprint spent more than once counts as two"""
+    fingerprints = []
+    for fingerprint, repeated in json.loads(key):
+        fingerprints += [fingerprint or None] * (2 if repeated else 1)
+    return bundle_pattern(catalog, fingerprints, labels)
+
+
+def saved_bundle_groups(conn, catalog: PuzzleCatalog) -> dict:
+    """The groups of the spend bundles view, from the classification in the DB: 'patterns' and
+    'solution_actions' (a dict each, the biggest first: the pattern or the solution action name, bundles,
+    share, never_confirmed, median_fee, first_seen, last_seen; a solution action also its id),
+    'pattern_of' (pattern id -> pattern), the totals 'bundles' and 'watched'"""
+    labels = {}
+    pattern_of = {pattern_id: pattern_label(catalog, key, labels)
+                  for pattern_id, key in WDB.bundle_pattern_keys(conn).items()}
+    total, watched = WDB.count_spend_bundles(conn)
+    patterns = [dict(stats, pattern=pattern, share=stats['bundles'] / (total or 1))
+                for pattern, stats in WDB.bundle_group_stats(conn, 'pattern', pattern_of).items()]
+    patterns.sort(key=lambda p: (-p['bundles'], p['pattern']))
+    names = solution_action_names()
+    solution_actions = [dict(stats, solution_action=names.get(action_id, action_id), solution_action_id=action_id,
+                       share=stats['bundles'] / (total or 1))
+                  for action_id, stats in WDB.bundle_group_stats(conn, 'solution_action').items()]
+    solution_actions.sort(key=lambda p: (-p['bundles'], p['solution_action']))
+    return {'patterns': patterns, 'solution_actions': solution_actions, 'pattern_of': pattern_of,
+            'bundles': total, 'watched': watched}
+
+
+# EXPLORING: spend bundles, the solution actions (internal/recognized-bundles.md): what a spend does, from
+# the hashes of its layers and of the programs its solution reveals, by the rules of
+# catalog/spend_bundle_hand_fields.json (its format: resources/puzzles/README.md). The solution actions of a
+# bundle are those of its spends, so a bundle that mixes two apps gets both.
+SOLUTION_PUZZLE_MIN = 32  # bytes: a smaller catalog program is common code and matches by chance
+_solution_action_rules = (None, [])  # (catalog generation, rules)
+
+
+def solution_action_rules() -> list:
+    """The rules of CONF.SPEND_BUNDLE_HAND_FIELDS: (solution action id, layer groups, solution groups),
+    a group a set of hashes (layers hex, solution puzzles bytes). Built again when the catalog files
+    are reloaded (PUZ.catalog_generation). A solution puzzle smaller than SOLUTION_PUZZLE_MIN in
+    the catalog is left out"""
+    global _solution_action_rules
+    generation = PUZ.catalog_generation()
+    if _solution_action_rules[0] != generation:
+        rules = []
+        for action_id, entry in sorted(CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}).items()):
+            solution_groups = []
+            for group in entry.get('solution_puzzles', []):
+                solution_groups.append({bytes.fromhex(h) for h in group
+                                        if (len(CONF.KNOWN_PUZZLES.get(h, {}).get('bytecode', '0x' + '00' * 99)) - 2) // 2
+                                        >= SOLUTION_PUZZLE_MIN})
+            rules.append((action_id, [set(g) for g in entry.get('layers', [])], solution_groups))
+        _solution_action_rules = (generation, rules)
+    return _solution_action_rules[1]
+
+
+def solution_action_names() -> dict:
+    """solution action id -> its name (the label of the screens)"""
+    return {action_id: entry.get('name') or action_id
+            for action_id, entry in CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}).items()}
+
+
+def solution_action_rules_stamp() -> str:
+    """Changes when the rules change: the bundles are then classified again (classify_saved_bundles)"""
+    rules = json.dumps([CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}), SOLUTION_PUZZLE_MIN], sort_keys=True)
+    return hashlib.sha256(rules.encode()).hexdigest()
+
+
+def program_node_hashes(serialized: bytes) -> set:
+    """The tree hash of every node of a serialized program, each node hashed once. A program with
+    back references is serialized again without them first"""
+    try:
+        return _node_hashes(serialized)
+    except (ValueError, IndexError):
+        return _node_hashes(bytes(PyProgram.from_bytes(serialized)))
+
+
+def _node_hashes(buf: bytes) -> set:
+    out, i, todo, values = set(), 0, [0], []
+    while todo:
+        if todo.pop() == 1:  # a pair: its two values are the last two
+            right, left = values.pop(), values.pop()
+            node = hashlib.sha256(b'\x02' + left + right).digest()
+        else:
+            b = buf[i]
+            if b == 0xff:
+                i += 1
+                todo += [1, 0, 0]
+                continue
+            if b == 0xfe:
+                raise ValueError('back reference')
+            if b < 0x80:
+                atom, i = buf[i:i + 1], i + 1
+            else:
+                n, mask = 0, 0x80
+                while b & mask:  # the length of the size: the 1 bits on the left
+                    n += 1
+                    mask >>= 1
+                size = b & (0xff >> (n + 1))
+                for k in range(1, n):
+                    size = (size << 8) | buf[i + k]
+                i += n
+                atom, i = buf[i:i + size], i + size
+            node = hashlib.sha256(b'\x01' + atom).digest()
+        values.append(node)
+        out.add(node)
     return out
+
+
+def spend_solution_actions(fingerprint, solution, rules: list = None) -> list:
+    """The ids of the solution actions of one spend: its layered puzzle fingerprint and its serialized
+    solution (None: the rules that need one do not match)"""
+    rules = solution_action_rules() if rules is None else rules
+    layers = set(fingerprint.split('|')) if fingerprint else set()
+    out, nodes = [], None
+    for action_id, layer_groups, solution_groups in rules:
+        if not all(layers & group for group in layer_groups):
+            continue
+        if solution_groups:
+            if solution is None:
+                continue
+            nodes = program_node_hashes(bytes(solution)) if nodes is None else nodes
+            if not all(nodes & group for group in solution_groups):
+                continue
+        out.append(action_id)
+    return out
+
+
+def classify_saved_bundles(conn, chunk: int = 5_000, progress=None) -> int:
+    """Store what each saved bundle is (WDB: its pattern key, its spends, its solution actions) for the
+    bundles not classified yet: the new ones, the ones that got their solutions back, all of them
+    when the rules changed (solution_action_rules_stamp). The solutions are read only for the spends a
+    rule needs them for (its layers match). Committed chunk by chunk; progress(done, total).
+    Returns how many bundles"""
+    if WDB.sb_meta(conn, 'solution_action_rules') != solution_action_rules_stamp():
+        WDB.reset_bundle_classification(conn)
+        WDB.set_sb_meta(conn, 'solution_action_rules', solution_action_rules_stamp())
+        conn.commit()
+    rules = solution_action_rules()
+    total, done = WDB.count_unclassified_bundles(conn), 0
+    pattern_ids, candidates = {}, {}  # pattern key -> id; fingerprint -> the rules whose layers match
+    while True:
+        bundle_ids = WDB.unclassified_bundles(conn, chunk)
+        if not bundle_ids:
+            return done
+        spends = WDB.bundle_spends(conn, bundle_ids)
+        for fingerprint in {fp for rows in spends.values() for _, fp in rows} - set(candidates):
+            layers = set(fingerprint.split('|')) if fingerprint else set()
+            candidates[fingerprint] = [r for r in rules if all(layers & g for g in r[1])]
+        solutions = WDB.spend_solutions(conn, [spend_id for rows in spends.values() for spend_id, fp in rows
+                                               if any(r[2] for r in candidates[fp])])
+        rows = []
+        for bundle_id in bundle_ids:
+            these = spends.get(bundle_id, [])
+            solution_actions = set()
+            for spend_id, fingerprint in these:
+                if candidates[fingerprint]:
+                    solution_actions.update(spend_solution_actions(fingerprint, solutions.get(spend_id), candidates[fingerprint]))
+            pattern_id = WDB.bundle_pattern_id(conn, pattern_key([fp for _, fp in these]), pattern_ids)
+            rows.append((bundle_id, pattern_id, len(these), sorted(solution_actions)))
+        WDB.save_bundle_classification(conn, rows)
+        conn.commit()
+        done += len(bundle_ids)
+        if progress is not None:
+            progress(done, total)
+
+
+def backfill_trimmed_solutions(db_path: str = None, log=print, log_every: int = 200) -> dict:
+    """The bundles trimmed without their solutions (WDB.SB_TRIMMED_ALL) get back the ones
+    WDB.sb_keeps_solution keeps, read from their block in the node DB, one block at a time: it can
+    be stopped and run again. Each block is committed on its own, the block read before the
+    writes, so the write lock is held a moment and the service's mempool recorder does not wait.
+    A bundle whose coins are not all in its block (a reorg) stays as it was and is counted as
+    missing. Returns the counts"""
+    conn = sqlite3.connect(db_path or CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+    node_conn = node_connection()
+    counts = {'blocks': 0, 'bundles': 0, 'missing': 0}
+    try:
+        heights = [h for (h,) in conn.execute(
+            "SELECT DISTINCT block_height FROM spend_bundles WHERE trimmed = ? AND block_height IS NOT NULL "
+            "ORDER BY block_height;", (WDB.SB_TRIMMED_ALL,))]
+        log(f"sb_solutions: {len(heights):,} blocks with bundles trimmed without their solutions")
+        started, ref_cache = time.time(), {}
+        for i, height in enumerate(heights):
+            by_coin = spends_at_height(node_conn, height, ref_cache)
+            filled = []
+            for (bundle_id,) in conn.execute("SELECT id FROM spend_bundles WHERE trimmed = ? AND block_height = ?;",
+                                             (WDB.SB_TRIMMED_ALL, height)).fetchall():
+                chain = [by_coin.get(bytes(coin_id)) for (coin_id,) in conn.execute(
+                    "SELECT coin_id FROM coin_spends WHERE spend_bundle_id = ? ORDER BY spend_index;", (bundle_id,))]
+                if not chain or any(c is None for c in chain):
+                    counts['missing'] += 1
+                    continue
+                filled.append((bundle_id, [bytes(c.solution) for c in chain]))
+            for bundle_id, solutions in filled:  # the writes of one block, then its commit
+                WDB.fill_trimmed_solutions(conn, bundle_id, solutions)
+            conn.commit()
+            counts['bundles'] += len(filled)
+            counts['blocks'] += 1
+            if counts['blocks'] % log_every == 0:
+                log(f"sb_solutions: {counts['blocks']:,} of {len(heights):,} blocks, {counts['bundles']:,} bundles, "
+                    f"{counts['missing']:,} missing, {time.time() - started:.0f}s")
+        log(f"sb_solutions: done, {counts['blocks']:,} blocks, {counts['bundles']:,} bundles, "
+            f"{counts['missing']:,} missing, {time.time() - started:.0f}s")
+    finally:
+        conn.close()
+        node_conn.close()
+    return counts
 
 
 # --- behaviour hints: what the spends of each fingerprint output once run ------------------------
@@ -2157,7 +2356,8 @@ def behaviour_custody_hint(layered_puzzle_fingerprint: str, custody: str) -> lis
 
 
 class CatalogFileWatcher:
-    """Reload layered_puzzle_hand_fields.json and puzzle_types.json when they are edited by hand"""
+    """Reload layered_puzzle_hand_fields.json, puzzle_types.json and spend_bundle_hand_fields.json
+    when they are edited by hand"""
 
     def __init__(self, catalog: PuzzleCatalog, delay: float):
         self.catalog = catalog

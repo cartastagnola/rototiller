@@ -30,6 +30,7 @@ All files live in `resources/puzzles/`:
 | `catalog/puzzle_hand_fields.json` | yes | puzzle hash | The fields set by hand on the puzzles that decide them (family, puzzle type, custody, project, inner puzzle argument), merged into the catalog when roto loads it |
 | `catalog/layered_puzzle_hand_fields.json` | yes | the layered puzzle fingerprint | Names and overrides of layer combinations (rebuilt from scratch on 2026-11-03: only overrides so far) |
 | `catalog/puzzle_types.json` | yes | — | The lists: families, types, custodies, issuances, projects (with the sources each project groups) |
+| `catalog/spend_bundle_hand_fields.json` | yes | a solution action id (`forge_swap`) | The solution actions a spend performs, recognized from the hashes of its layers and of the puzzles in its solution (see below). Read by the spend bundles view, reloaded when it changes (being explored) |
 | `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `mods` of the trees DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
 | `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack`: `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
 | `puzzle_harvesting/puzzles.json` | no, generated | puzzle hash | Puzzles seen on chain that are not in the catalog |
@@ -118,6 +119,46 @@ with `--by` for verdicts an AI made, without `checked`. Rototiller
 reloads this file and `puzzle_types.json` when they change (`SCAN.CatalogFileWatcher`);
 the catalog (`catalog/puzzles/`, every file in one dict: `CONF.load_known_puzzles`) is read once at
 start.
+
+### `spend_bundle_hand_fields.json` entry
+
+Being explored. Roto reads it (`SCAN.solution_action_rules`, reloaded by `SCAN.CatalogFileWatcher`
+when the file changes) to classify the saved spend bundles (`SCAN.classify_saved_bundles`: a change of
+the rules classifies every bundle again), shown in the SOLUTION ACTIONS tab of the spend bundles view.
+
+```json
+{
+    "solution_actions": {
+        "forge_swap": {
+            "name": "Forge swap",
+            "layers": [["0b12…", "0d20…", "45d9…", "88bd…"]],
+            "layer_names": [["--forge-v14-puzzles-forge_multi_reserve_finalizer (2026-09-13)", "…"]],
+            "solution_puzzles": [["01e8…", "…", "31f7…"]],
+            "solution_puzzle_names": [["--forge-v14-puzzles-forge_action_swap (2026-09-16)", "…"]],
+            "by": "claude-opus-5-5"
+        }
+    }
+}
+```
+
+A solution action is what one spend does (a Forge swap, a Warp lock). The key is its id:
+permanent, like the ids of `puzzle_types.json`; `name` is the label for the screens. A spend
+performs a solution action when both lists match:
+
+- `layers`: every group has one hash among the layer hashes of the spend's layered puzzle
+  fingerprint;
+- `solution_puzzles`: every group has one hash among the tree hashes of the subtrees of the
+  spend's solution (a program the solution reveals: a Forge action is a merkle leaf given in the
+  solution, so every Forge action spends the same reserve puzzle).
+
+A missing list matches every spend: `solution_puzzles` can be left out when the layers are
+enough (Warp has one puzzle per action, and its solutions reveal no Warp program). A solution puzzle is at least 32 bytes: smaller catalog
+programs (`nil`, `identity`, `fail`, `p2_conditions`: 1 to 21 bytes) are common fragments of
+code and match by chance. A group lists every build of a lineage, so a new build is
+one more hash in the group. The rules use hashes only; `layer_names` and
+`solution_puzzle_names` are a readable copy, the code never reads them. A spend can perform
+more than one solution action, and the solution actions of a bundle are those of its spends, so a bundle
+that mixes two apps gets both. `by` and `checked` as in `puzzle_hand_fields.json`.
 
 ### `puzzle_types.json`
 

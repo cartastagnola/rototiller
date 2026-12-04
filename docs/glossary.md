@@ -42,6 +42,12 @@ name, the entry says so.
   PUZZLE TYPES).
 - **custody**: who can spend it: KEY, KEYS, SINGLETON, OFFER, ANYONE, CONTRACT, HIDDEN (the
   inner puzzle is only a hash), UNKNOWN.
+  - **held by a key**: custody KEY. An ordinary wallet coin: spending it needs a signature from
+    one public key, which the standard puzzle checks. "XCH held by a key" is plain XCH in a wallet
+    (the standard transaction); "CAT held by a key" is a token in a wallet (the CAT standard
+    transaction).
+  - **held by a contract**: no key owns the coin; the contract's own rules spend it (a Forge
+    reserve, a Circuit vault). Its solution says what the spend does (see **solution action**).
 - **project**: who wrote it: chia, tibet, warp, circuit, slot machine, solslot.
   - **source**: one entry of `resources/puzzles/puzzle_sources.json`, a folder of a repo the
     builder reads (`cni`, `chia_blockchain`, `slot_machine_rue`), or the source of a hardcoded
@@ -102,6 +108,15 @@ Being explored (the TAIL scan): these words can still change.
   sorted, a name spent more than once with `+` (one or more: fee and change coins vary), e.g.
   `CAT standard transaction + standard transaction+` (`SCAN.bundle_pattern`). It groups the bundles
   that spend the same puzzles; it is not the name of what they do. Being explored.
+- **solution action**: what one spend does (a Forge swap, a Circuit vault borrow, a Warp lock),
+  recognized from the hashes of its layers and of the solution puzzles its solution reveals
+  (`catalog/spend_bundle_hand_fields.json`). The solution puzzles can be empty: an app that has
+  one puzzle per action (Warp: `locker`, `unlocker`, ...) is recognized from the layers alone. The
+  solution actions of a bundle are those of its spends (`SCAN.classify_saved_bundles` stores them,
+  the SOLUTION ACTIONS tab of the spend bundles view shows them). Not "operation" (in CLVM an
+  operator). Being explored.
+- **solution puzzle**: a program a spend's solution reveals whole, found by its tree hash (a
+  Forge action, given in the solution as a merkle leaf).
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the
   screens label it; not "tx id", "transaction id" or "bundle id".
 

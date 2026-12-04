@@ -1084,13 +1084,33 @@ def insert_address(conn, pk_state_id, hd_path, address, hardened):
 # - full: pending, never confirmed (replaced, expired, conflict) or confirmed but not deeper than
 #   SB_TRIM_DEPTH. The spends keep the puzzle (as a tree of puzzle mods and args) and the solution,
 #   and the created coins are in created_coins;
-# - trimmed: confirmed and deep, checked against the block. Only the coin ids in order, the
-#   signature and the fingerprints: the node has the puzzles, the solutions and the coins.
+# - trimmed: confirmed and deep, checked against the block. The coin ids in order, the
+#   signature, the fingerprints and the solutions (sb_keeps_solution: all but a plain XCH
+#   spend with quoted conditions): the solution says what a spend does (its solution action), and
+#   reading it back from the node is slow. The node has the puzzles and the created coins.
+#   trimmed = SB_TRIMMED; SB_TRIMMED_ALL: trimmed before 2026-12-04, without solutions, until
+#   SCAN.backfill_trimmed_solutions reads them back from the node.
 # keep = 1 (a watched bundle) is never trimmed.
 
-SB_DB_VERSION = 2
+SB_DB_VERSION = 3  # 3: what each bundle is (bundle_patterns, bundle_solution_actions); the columns are added if missing
 SB_TRIM_DEPTH = 32  # blocks: a reorg deeper than this is not expected
 SB_STATUSES = ('pending', 'confirmed', 'conflict', 'replaced', 'expired')
+SB_TRIMMED_ALL = 1  # trimmed without the solutions (before 2026-12-04)
+SB_TRIMMED = 2  # trimmed, the solutions kept by sb_keeps_solution
+# the layered puzzle fingerprint of plain XCH held by a key: the standard puzzle alone
+SB_PLAIN_XCH_FINGERPRINT = bytes(PUZ.STANDARD_MOD.get_tree_hash()).hex()
+# a solution of the standard puzzle that signs quoted conditions: (() (q . conditions) solution),
+# serialized: a pair, nil, a pair, a pair whose first is the atom 1 (q)
+SB_QUOTED_CONDITIONS_PREFIX = b'\xff\x80\xff\xff\x01'
+
+
+def sb_keeps_solution(fingerprint, solution) -> bool:
+    """A trimmed spend keeps its solution, except a plain XCH spend whose delegated puzzle is
+    quoted conditions: nearly all the spends and the bytes, and nothing in it but conditions.
+    A plain XCH spend that runs a program (or reveals its hidden puzzle) keeps it."""
+    if solution is None:
+        return False
+    return not (fingerprint == SB_PLAIN_XCH_FINGERPRINT and bytes(solution).startswith(SB_QUOTED_CONDITIONS_PREFIX))
 
 
 def create_spend_bundle_db(conn):
@@ -1143,7 +1163,7 @@ def create_spend_bundle_db(conn):
             "amount BLOB NOT NULL, "  # 8 bytes big endian, as in the node DB (a uint64)
             "puzzle_tree BLOB, "  # PuzzleModCodec; NULL when trimmed or puzzle_full is set
             "puzzle_full BLOB, "  # the whole puzzle, when the tree does not rebuild it
-            "solution BLOB, "  # NULL when trimmed
+            "solution BLOB, "  # NULL when trimmed and not kept (sb_keeps_solution)
             "fingerprint TEXT, "  # layered puzzle fingerprint
             # a coin can be spent by more bundles (a fee bump, a double spend)
             "UNIQUE (spend_bundle_id, spend_index));")
@@ -1172,6 +1192,32 @@ def create_spend_bundle_db(conn):
             "group_id INT NOT NULL REFERENCES spend_bundle_group_names(id), "
             "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
             "UNIQUE (group_id, spend_bundle_id));")
+
+        # what each bundle is, computed once (SCAN.classify_saved_bundles), so the spend bundles view
+        # reads groups and pages instead of every spend: its pattern (the set of its fingerprints, the
+        # labels come when it is read: they can be renamed), its spends and its solution actions (ids)
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS bundle_patterns("
+            "id INTEGER PRIMARY KEY, "
+            "fingerprints TEXT NOT NULL UNIQUE);")  # SCAN.pattern_key: json [[fingerprint, repeated]]
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS bundle_solution_actions("
+            "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
+            "solution_action TEXT NOT NULL, "  # a solution action id of catalog/spend_bundle_hand_fields.json
+            "UNIQUE (solution_action, spend_bundle_id));")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_bsa_bundle ON bundle_solution_actions(spend_bundle_id);")
+        conn.execute("CREATE TABLE IF NOT EXISTS sb_meta(key TEXT PRIMARY KEY, value TEXT);")
+        columns = [c[1] for c in conn.execute("PRAGMA table_info(spend_bundles);")]
+        for column, definition in (('pattern_id', 'INT REFERENCES bundle_patterns(id)'),
+                                   ('spends', 'INT'),  # how many spends
+                                   ('solution_actions', 'TEXT'),  # the solution action ids, space separated
+                                   ('classified', 'INT NOT NULL DEFAULT 0')):  # 1: the 3 above are up to date
+            if column not in columns:
+                conn.execute(f"ALTER TABLE spend_bundles ADD COLUMN {column} {definition};")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_first_seen ON spend_bundles(first_seen);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_pattern ON spend_bundles(pattern_id, first_seen);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_pattern_fee ON spend_bundles(pattern_id, fee);")  # the medians
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_classified ON spend_bundles(classified);")
         conn.execute(f"PRAGMA user_version = {SB_DB_VERSION}")
         conn.commit()
 
@@ -1382,21 +1428,170 @@ def remove_spend_bundle_from_group(conn, spend_bundle_hash, group_name: str = "w
     return True
 
 
-def spend_bundle_summaries(conn) -> list:
-    """Every saved bundle, newest first, for the spend bundles view: a dict with id, hash (hex),
-    first_seen, status, block_height, fee, cost, trimmed, keep and the layered puzzle
-    fingerprints of its spends, in order (EXPLORING: spend bundles)"""
-    fingerprints = {}
-    for bundle_id, fingerprint in conn.execute(
-            "SELECT spend_bundle_id, fingerprint FROM coin_spends ORDER BY spend_bundle_id, spend_index;"):
-        fingerprints.setdefault(bundle_id, []).append(fingerprint)
-    out = []
-    for row in conn.execute("SELECT id, spend_bundle_hash, first_seen, status, block_height, fee, cost, trimmed, keep "
-                            "FROM spend_bundles ORDER BY first_seen DESC;"):
-        out.append({'id': row[0], 'hash': bytes(row[1]).hex(), 'first_seen': row[2], 'status': row[3],
-                    'block_height': row[4], 'fee': row[5], 'cost': row[6], 'trimmed': row[7], 'keep': row[8],
-                    'fingerprints': fingerprints.get(row[0], [])})
+# --- what each bundle is (EXPLORING: spend bundles): written by SCAN.classify_saved_bundles, read by the
+# spend bundles view as groups (bundle_group_stats) and pages (bundle_page)
+
+def sb_meta(conn, key: str):
+    row = conn.execute("SELECT value FROM sb_meta WHERE key = ?;", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_sb_meta(conn, key: str, value: str):
+    """Does not commit"""
+    conn.execute("INSERT OR REPLACE INTO sb_meta (key, value) VALUES (?, ?);", (key, value))
+
+
+def reset_bundle_classification(conn):
+    """Every bundle to classify again (the rules changed). Does not commit"""
+    conn.execute("DELETE FROM bundle_solution_actions;")
+    conn.execute("UPDATE spend_bundles SET classified = 0 WHERE classified != 0;")
+
+
+def unclassified_bundles(conn, limit: int) -> list:
+    return [r[0] for r in conn.execute("SELECT id FROM spend_bundles WHERE classified = 0 ORDER BY id LIMIT ?;",
+                                       (limit,))]
+
+
+def count_unclassified_bundles(conn) -> int:
+    return conn.execute("SELECT COUNT(*) FROM spend_bundles WHERE classified = 0;").fetchone()[0]
+
+
+def _in_chunks(conn, sql: str, ids: list, chunk: int = 500):
+    """The rows of sql (with {marks} for the ids) over ids, chunk by chunk (the limit of the
+    variables of a query)"""
+    for i in range(0, len(ids), chunk):
+        part = ids[i:i + chunk]
+        yield from conn.execute(sql.format(marks=','.join('?' * len(part))), part)
+
+
+def bundle_spends(conn, bundle_ids: list) -> dict:
+    """bundle id -> [(spend id, layered puzzle fingerprint)] in the bundle's order"""
+    out = {}
+    for bundle_id, spend_id, fingerprint in _in_chunks(
+            conn, "SELECT spend_bundle_id, id, fingerprint FROM coin_spends WHERE spend_bundle_id IN ({marks}) "
+                  "ORDER BY spend_bundle_id, spend_index;", bundle_ids):
+        out.setdefault(bundle_id, []).append((spend_id, fingerprint))
     return out
+
+
+def spend_solutions(conn, spend_ids: list) -> dict:
+    """spend id -> its solution (None when trimmed and not kept)"""
+    return dict(_in_chunks(conn, "SELECT id, solution FROM coin_spends WHERE id IN ({marks});", spend_ids))
+
+
+def bundle_pattern_id(conn, key: str, cache: dict) -> int:
+    """The id of a pattern (SCAN.pattern_key), added when new. cache: key -> id. Does not commit"""
+    pattern_id = cache.get(key)
+    if pattern_id is None:
+        conn.execute("INSERT OR IGNORE INTO bundle_patterns (fingerprints) VALUES (?);", (key,))
+        pattern_id = cache[key] = conn.execute("SELECT id FROM bundle_patterns WHERE fingerprints = ?;",
+                                               (key,)).fetchone()[0]
+    return pattern_id
+
+
+def bundle_pattern_keys(conn) -> dict:
+    """pattern id -> its key (SCAN.pattern_key)"""
+    return dict(conn.execute("SELECT id, fingerprints FROM bundle_patterns;"))
+
+
+def save_bundle_classification(conn, rows: list):
+    """rows: (bundle id, pattern id, spends, [solution action ids]). Does not commit"""
+    for bundle_id, pattern_id, spends, solution_actions in rows:
+        conn.execute("UPDATE spend_bundles SET pattern_id = ?, spends = ?, solution_actions = ?, classified = 1 WHERE id = ?;",
+                     (pattern_id, spends, ' '.join(solution_actions) or None, bundle_id))
+        conn.execute("DELETE FROM bundle_solution_actions WHERE spend_bundle_id = ?;", (bundle_id,))
+        conn.executemany("INSERT OR IGNORE INTO bundle_solution_actions (spend_bundle_id, solution_action) VALUES (?, ?);",
+                         [(bundle_id, solution_action) for solution_action in solution_actions])
+
+
+def bundle_group_stats(conn, by: str, group_of: dict = None) -> dict:
+    """The groups of the saved bundles, group -> bundles, never_confirmed, median_fee (of the
+    bundles with one: the fees sorted, the one at n // 2), first_seen, last_seen. by 'solution_action':
+    a solution action id; by 'pattern': the value group_of gives each pattern id (the patterns with one
+    label are one group)"""
+    never = ', '.join(f"'{s}'" for s in SB_NEVER_CONFIRMED)
+    if by == 'pattern':
+        # by pattern id, then the ids of a group added up; the median from the index on (pattern_id, fee)
+        out, ids, fees = {}, {}, {}
+        for pattern_id, n, never_confirmed, first, last, with_fee in conn.execute(
+                f"SELECT pattern_id, COUNT(*), SUM(status IN ({never})), MIN(first_seen), MAX(first_seen), "
+                f"COUNT(fee) FROM spend_bundles WHERE pattern_id IS NOT NULL GROUP BY pattern_id;"):
+            group = group_of.get(pattern_id)
+            if group is None:
+                continue
+            g = out.setdefault(group, {'bundles': 0, 'never_confirmed': 0, 'median_fee': None,
+                                       'first_seen': first, 'last_seen': last})
+            g['bundles'] += n
+            g['never_confirmed'] += never_confirmed
+            g['first_seen'], g['last_seen'] = min(g['first_seen'], first), max(g['last_seen'], last)
+            ids.setdefault(group, []).append(pattern_id)
+            fees[group] = fees.get(group, 0) + with_fee
+        for group, g in out.items():
+            if fees[group]:
+                g['median_fee'] = conn.execute(
+                    f"SELECT fee FROM spend_bundles WHERE pattern_id IN ({','.join('?' * len(ids[group]))}) "
+                    f"AND fee IS NOT NULL ORDER BY fee LIMIT 1 OFFSET ?;", ids[group] + [fees[group] // 2]).fetchone()[0]
+        return out
+    members = "SELECT spend_bundle_id, solution_action FROM bundle_solution_actions"
+    out = {}
+    for group, n, never_confirmed, first, last in conn.execute(
+            f"WITH m(bundle_id, grp) AS ({members}) "
+            f"SELECT m.grp, COUNT(*), SUM(b.status IN ({never})), MIN(b.first_seen), MAX(b.first_seen) "
+            f"FROM m JOIN spend_bundles b ON b.id = m.bundle_id GROUP BY m.grp;"):
+        out[group] = {'bundles': n, 'never_confirmed': never_confirmed, 'median_fee': None,
+                      'first_seen': first, 'last_seen': last}
+    # the median as the view had it: the fees sorted, the one at n // 2
+    for group, fee in conn.execute(
+            f"WITH m(bundle_id, grp) AS ({members}) "
+            f"SELECT grp, fee FROM (SELECT m.grp AS grp, b.fee AS fee, "
+            f"ROW_NUMBER() OVER (PARTITION BY m.grp ORDER BY b.fee) AS rn, COUNT(*) OVER (PARTITION BY m.grp) AS n "
+            f"FROM m JOIN spend_bundles b ON b.id = m.bundle_id WHERE b.fee IS NOT NULL) WHERE rn = n / 2 + 1;"):
+        out[group]['median_fee'] = fee
+    return out
+
+
+def count_spend_bundles(conn) -> tuple:
+    """(bundles, watched)"""
+    return conn.execute("SELECT COUNT(*), COALESCE(SUM(keep), 0) FROM spend_bundles;").fetchone()
+
+
+def bundle_page(conn, pattern_ids: list = None, solution_action: str = None, watched: bool = False,
+                match=None, limit: int = 5_000) -> tuple:
+    """The saved bundles newest first, of these patterns and of this solution action (None: all),
+    watched only, and that match takes (a function of the row; None: all): (the first limit rows,
+    how many there are). A row: id, hash (hex), first_seen, status, block_height, fee, cost, keep,
+    pattern_id, spends, solution_actions (ids). Without match the rows are a LIMIT and a COUNT; with it
+    every row of the selection is read (the database does the selection)"""
+    where, params = [], []
+    if pattern_ids is not None:
+        where.append(f"pattern_id IN ({','.join('?' * len(pattern_ids))})")
+        params += list(pattern_ids)
+    if solution_action is not None:
+        where.append("id IN (SELECT spend_bundle_id FROM bundle_solution_actions WHERE solution_action = ?)")
+        params.append(solution_action)
+    if watched:
+        where.append("keep = 1")
+    where_sql = f"WHERE {' AND '.join(where)}" if where else ""
+    sql = (f"SELECT id, spend_bundle_hash, first_seen, status, block_height, fee, cost, keep, pattern_id, spends, "
+           f"solution_actions FROM spend_bundles {where_sql} ORDER BY first_seen DESC")
+
+    def row_of(r):
+        return {'id': r[0], 'hash': bytes(r[1]).hex(), 'first_seen': r[2], 'status': r[3], 'block_height': r[4],
+                'fee': r[5], 'cost': r[6], 'keep': r[7], 'pattern_id': r[8], 'spends': r[9],
+                'solution_actions': r[10].split() if r[10] else []}
+
+    if match is None:
+        rows = [row_of(r) for r in conn.execute(f"{sql} LIMIT ?;", params + [limit])]
+        found = conn.execute(f"SELECT COUNT(*) FROM spend_bundles {where_sql};", params).fetchone()[0]
+        return rows, found
+    rows, found = [], 0
+    for r in conn.execute(f"{sql};", params):
+        row = row_of(r)
+        if match(row):
+            found += 1
+            if len(rows) < limit:
+                rows.append(row)
+    return rows, found
 
 
 BUNDLE_COLUMNS = ("id, spend_bundle_hash, first_seen, last_seen, status, block_height, fee, cost, "
@@ -1444,12 +1639,29 @@ def mark_bundles(conn, updates: list):
 
 
 def trim_spend_bundle(conn, bundle_id: int):
-    """Drop what the node has (puzzles, solutions, created coins): checked before by the caller.
-    Does not commit."""
-    conn.execute("UPDATE coin_spends SET puzzle_tree = NULL, puzzle_full = NULL, solution = NULL "
-                 "WHERE spend_bundle_id = ?;", (bundle_id,))
+    """Drop what the node has (puzzles, created coins) and the solutions sb_keeps_solution does
+    not keep: checked before by the caller. Does not commit."""
+    conn.execute("UPDATE coin_spends SET puzzle_tree = NULL, puzzle_full = NULL WHERE spend_bundle_id = ?;",
+                 (bundle_id,))
+    dropped = [(spend_id,) for spend_id, fingerprint, solution in conn.execute(
+        "SELECT id, fingerprint, solution FROM coin_spends WHERE spend_bundle_id = ?;", (bundle_id,)).fetchall()
+        if not sb_keeps_solution(fingerprint, solution)]
+    conn.executemany("UPDATE coin_spends SET solution = NULL WHERE id = ?;", dropped)
     conn.execute("DELETE FROM created_coins WHERE spend_bundle_id = ?;", (bundle_id,))
-    conn.execute("UPDATE spend_bundles SET trimmed = 1 WHERE id = ?;", (bundle_id,))
+    conn.execute("UPDATE spend_bundles SET trimmed = ? WHERE id = ?;", (SB_TRIMMED, bundle_id))
+
+
+def fill_trimmed_solutions(conn, bundle_id: int, solutions: list):
+    """A bundle trimmed without its solutions (SB_TRIMMED_ALL) gets back the ones
+    sb_keeps_solution keeps; solutions: the solution of each spend, in the bundle's order, read
+    from its block. Does not commit."""
+    spends = conn.execute("SELECT id, fingerprint FROM coin_spends WHERE spend_bundle_id = ? ORDER BY spend_index;",
+                          (bundle_id,)).fetchall()
+    conn.executemany("UPDATE coin_spends SET solution = ? WHERE id = ?;",
+                     [(bytes(solution), spend_id) for (spend_id, fingerprint), solution in zip(spends, solutions)
+                      if sb_keeps_solution(fingerprint, solution)])
+    # its solution actions can change with the solutions back: classified again
+    conn.execute("UPDATE spend_bundles SET trimmed = ?, classified = 0 WHERE id = ?;", (SB_TRIMMED, bundle_id))
 
 
 def spend_bundle_db_stats(conn) -> dict:
@@ -1503,7 +1715,8 @@ def saved_bundles_spending_coins(db_path, coin_ids: list) -> list:
     """Bundles saved in the spend bundle DB that spend at least one of these coins (hex ids):
     a list of (bundle hash, {coin id: solution}, fee, cost), hashes and solutions in hex, with all
     the coins of the bundle; fee and cost as saved (None when not known).
-    A trimmed bundle has no solutions (None): it was checked against its block when trimmed"""
+    A trimmed bundle can miss solutions (None, see sb_keeps_solution): it was checked against
+    its block when trimmed"""
     conn = sqlite3.connect(db_path, timeout=SQL_TIMEOUT)
     try:
         bundle_ids = set()
@@ -5570,7 +5783,7 @@ def delete_spend_bundles(conn, kind: str, keep_days: float = None) -> int:
             return deleted
         marks = ', '.join('?' * len(ids))
         with conn:
-            for table in ('coin_spends', 'created_coins', 'spend_bundle_groups'):
+            for table in ('coin_spends', 'created_coins', 'spend_bundle_groups', 'bundle_solution_actions'):
                 conn.execute(f"DELETE FROM {table} WHERE spend_bundle_id IN ({marks});", ids)
             conn.execute(f"UPDATE spend_bundles SET replaced_by = NULL WHERE replaced_by IN ({marks});", ids)
             conn.execute(f"DELETE FROM spend_bundles WHERE id IN ({marks});", ids)

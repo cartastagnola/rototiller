@@ -37,6 +37,11 @@ jobs:
   fingerprint: the hashes of its subtrees), the catalog puzzles each unknown mod shares code with,
   the known tree nearest to each tree with an unknown layer.
   python -m src.LAUNCHtiller tree_index [--db DB_TREES]
+- sb_solutions (EXPLORING: spend bundles): the bundles trimmed before 2026-12-04 lost their
+  solutions; read the ones a trimmed bundle keeps now (WDB.sb_keeps_solution) back from their
+  block in the node DB. Committed block by block: it can be stopped and run again, and it can
+  run while the service writes the DB.
+  python -m src.LAUNCHtiller sb_solutions [--db DB_SB]
 - services (EXPLORING: services, internal/services.md): the headless process that follows the
   chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
@@ -134,6 +139,10 @@ def tree_index(a):
     SCAN.build_tree_index(conn)
     conn.close()
     print("done", flush=True)
+
+
+def sb_solutions(a):
+    SCAN.backfill_trimmed_solutions(a.db, log=lambda text: print(text, flush=True))
 
 
 def refingerprint(a):
@@ -428,6 +437,10 @@ def main():
     p = jobs.add_parser('tree_index', help='the code tree of every mod and the matches, from the trees DB')
     p.add_argument('--db', help='default: db/DBiller_trees.db')
     p.set_defaults(run=tree_index)
+
+    p = jobs.add_parser('sb_solutions', help='the solutions of the trimmed spend bundles, back from the node')
+    p.add_argument('--db', help='default: db/DBiller_spend_bundles.db')
+    p.set_defaults(run=sb_solutions)
 
     p = jobs.add_parser('recount_live', help='count the heights of the live scanner again from the node')
     p.add_argument('db')
