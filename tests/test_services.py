@@ -600,3 +600,55 @@ def test_exit_now_ends_at_once_with_daemon_threads(tmp_path):
     result = subprocess.run([sys.executable, '-c', code], cwd=os.getcwd(), capture_output=True, timeout=60)
     assert result.returncode == 3
     assert time.time() - started < 30
+
+
+# --- the services screen and the catalog check -----------------------------------------------------
+
+def test_a_job_runs_where_its_status_says():
+    import src.SCREENStiller as SCREENS
+    assert SCREENS.service_job_place('up to date at 9,665,959', 42) == 'service'
+    assert SCREENS.service_job_place('scanned by another roto (pid 7)', 42, own_pid=8) == 'roto 7'
+    assert SCREENS.service_job_place('recorded by roto (pid 8)', 42, own_pid=8) == 'this roto'
+
+
+def test_the_overview_has_every_job_of_the_service_and_the_ones_of_roto():
+    import src.SCREENStiller as SCREENS
+    service = {'pid': 42, 'at': 1_000, 'jobs': {'live_scan': 'up to date', 'catalog': '8 sources to build'}}
+    rows = SCREENS.services_overview_rows(service, [['CAT names', 'this roto', 'up to date']], now=1_010)
+    assert ['live puzzle scanner', 'service', 'up to date'] in rows
+    assert ['catalog check', 'service', '8 sources to build'] in rows
+    assert rows[-1] == ['CAT names', 'this roto', 'up to date']
+    gone = SCREENS.services_overview_rows(service, [], now=1_000 + SCREENS.SERVICE_STATUS_FRESH + 1)
+    assert len(gone) == len(SCREENS.SERVICE_JOB_LABELS) and all(r[2] == 'no service running' for r in gone)
+
+
+def test_the_catalog_says_what_to_build_and_assemble():
+    import src.PUZZLEtiller as PUZ
+    import src.SCREENStiller as SCREENS
+    status = {'sources': [{'name': 'b', 'state': 'built', 'repo': 'b'},
+                          {'name': 'z', 'state': 'new commits upstream', 'repo': 'z'},
+                          {'name': 'a', 'state': 'entry or engine changed', 'repo': 'a'}],
+              'assemble': None, 'checked_at': 1}
+    assert PUZ.catalog_to_build(status) == ['z', 'a']
+    assert PUZ.catalog_summary(status) == '2 sources to build'
+    assert [r[0] for r in SCREENS.catalog_source_rows(status)] == ['a', 'z', 'b']  # to build first
+    status = dict(status, sources=[{'name': 'b', 'state': 'built'}], assemble='new builds: b')
+    assert PUZ.catalog_summary(status) == 'to assemble: new builds: b'
+    assert PUZ.catalog_summary(None) == 'not checked yet'
+
+
+def test_an_offline_check_keeps_the_upstream_state_while_the_build_is_the_same(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    import src.CONFtiller as CONF
+    import src.PUZZLEtiller as PUZ
+    monkeypatch.setattr(CONF, 'CATALOG_STATUS', tmp_path / 'catalog_status.json')
+    (tmp_path / 'catalog_status.json').write_text(json.dumps({'upstream_at': 5, 'sources': [
+        {'name': 'a', 'state': 'new commits upstream', 'build': 'x'},
+        {'name': 'b', 'state': 'new commits upstream', 'build': 'old'}]}))
+    offline = {'sources': [{'name': 'a', 'state': 'built', 'build': 'x'}, {'name': 'b', 'state': 'built', 'build': 'new'}],
+               'assemble': None, 'checked_at': 9}
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(offline), ''))
+    status = PUZ.check_catalog(upstream=False)
+    assert [s['state'] for s in status['sources']] == ['new commits upstream', 'built']  # b was built since
+    assert status['upstream_at'] == 5

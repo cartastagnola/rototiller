@@ -505,7 +505,7 @@ class SplashJob:
     - a Splash outside roto that posts elsewhere (or nowhere): roto starts its own beside it, with
       the binary installed (two Splash on one machine take a random port each);
     - no Splash outside: roto starts its own only when the user agreed (SPLASH_AUTOSTART: installed
-      from the Splash menu, or started from the live offers view), else it waits.
+      from the SPLASH tab of the services screen, or started from the live offers view), else it waits.
     The service stops its own Splash when it stops"""
 
     RETRY = 60  # s before a new start after a failed one
@@ -518,7 +518,7 @@ class SplashJob:
     def round(self):
         m = self.manager
         if m.process_binary is not None and not Path(m.process_binary).exists():
-            m.stop_process()  # uninstalled from the Splash menu while it ran
+            m.stop_process()  # uninstalled from the SPLASH tab while it ran
         try:
             m.start_receiver()
         except OSError as e:
@@ -540,7 +540,7 @@ class SplashJob:
             self.status = 'waiting: open the Splash screen to start it'
             return
         if m.find_binary() is None:
-            self.status = 'not installed: install it from the Splash menu'
+            self.status = 'not installed: install it from services, SPLASH'
             return
         if time.time() - self.failed_at < self.RETRY:
             return

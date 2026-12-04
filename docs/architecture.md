@@ -157,7 +157,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; known CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
-| Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
+| Jobs (processes) | the services screen, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
 | The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
@@ -179,7 +179,7 @@ roto runs no Splash. A Splash started outside roto with `--offer-hook
 http://127.0.0.1:58445/offers` is used as it is; a Splash outside roto that posts elsewhere
 (`SERVICES.outside_splash_processes`, from `/proc`) makes the service start its own beside it,
 with the binary installed. Without either, the service starts Splash only when the user agreed:
-installed it from the Splash menu or pressed `s` in the live offers view (`splash_autostart` in
+installed it from the SPLASH tab of services or pressed `s` in the live offers view (`splash_autostart` in
 `db/settings.json`; uninstalling turns it off). The service stops its own Splash when it stops,
 never one it did not start.
 
@@ -196,7 +196,10 @@ a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
 `logs/tree_index.log`, one at a time: `db/tree_index.lock`). It also asks
 `SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
 compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
-`logs/sb_refingerprint.log`). One service runs at a time
+`logs/sb_refingerprint.log`). It checks the puzzle catalog too (`PUZ.check_catalog`, the
+builder's `status` step in a process of its own): every 10 minutes without the network, the source
+repos for new commits once a day (`CONF.CATALOG_CHECK_EVERY`, `CATALOG_UPSTREAM_EVERY`), written
+in `db/catalog_status.json`; it never builds (a build changes files of the repo). One service runs at a time
 (`db/services.lock`). When roto opens and none runs, it starts one in the background
 (`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
 an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its

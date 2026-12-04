@@ -215,6 +215,21 @@ How roto peels a puzzle into layers and compares unknown code with the catalog (
       else;
     - **too small** (fewer than 10 subtrees otherwise): too little code to tell.
 
+## The services screen
+
+Being explored: these words can still change.
+
+- **services**: the screen of every job that runs beside the screens (the service's, roto's, the
+  jobs in their own process), a tab each: OVERVIEW, the scanners, PUZZLE INDEX, CATALOG, SPLASH.
+  Not "background" or "jobs" in the UI.
+- **puzzle index**: what keeps the recognition of the puzzles up to date after a new catalog or
+  new unknown mods: the fingerprints of the puzzles (`refingerprint`), the trees and code matches
+  (`tree_index`), the fingerprints of the saved spend bundles (`sb_refingerprint`). Not "code
+  index" in the UI (the code index is one part of it, in `PUZ.CodeIndex`).
+- **catalog state**: what the puzzle catalog needs: the sources to build again (**entry or engine
+  changed**, **new commits upstream**, **never built**) and whether it is **to assemble**
+  (`PUZ.check_catalog`).
+
 ## The mempool screen
 
 Being explored: these words can still change.

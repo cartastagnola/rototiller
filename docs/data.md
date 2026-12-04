@@ -49,6 +49,7 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_events.db` | The events of the live scanners: trades, TAIL runs, new CATs, reverted ones, kept 30 days (`CONF.DB_EVENTS`; the service, being explored) |
 | `db/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
 | `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`), and `started_by_roto` |
+| `db/catalog_status.json` | The last check of the puzzle catalog: the state of each source, why it is to assemble, when the source repos were checked (`CONF.CATALOG_STATUS`, `PUZ.check_catalog`) |
 | `db/maintenance.json` | The last daily maintenance of the service (time, result) and the last compacting of each DB (`CONF.MAINTENANCE_FILE`; being explored) |
 | `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
 

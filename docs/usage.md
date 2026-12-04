@@ -30,15 +30,41 @@ intro
     │   ├── disk use                        every DB and folder: size, waste, last compacting; c compacts a DB
     │   └── spend bundles                   what the spend bundle DB holds, the deletes, the delete by age
     ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
-    └── puzzles
-        ├── chain scanners                  the scans of the chain: full, live, mempool, prices, TAILs
-        ├── all puzzles                     every layered puzzle seen, with its classification
-        │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
-        ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
-        │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
-        ├── lists                           families, puzzle types, custodies, issuances, projects
-        └── known CATs                      the CATs with a name, their prices
+    ├── puzzles
+    │   ├── all puzzles                     every layered puzzle seen, with its classification
+    │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
+    │   ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
+    │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
+    │   ├── lists                           families, puzzle types, custodies, issuances, projects
+    │   └── known CATs                      the CATs with a name, their prices
+    └── services                            every job beside the screens, a tab each (being explored):
+        │                                   OVERVIEW, PUZZLES, PRICES, TAILS, PUZZLE INDEX, CATALOG, SPLASH
+        ├── live offers, saved offers       from the SPLASH tab
+        └── install Splash, uninstall       from the SPLASH tab
 ```
+
+**services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them).
+Every tab starts with a table, its state in rows; what a tab means is in `?`:
+
+- **OVERVIEW**: every job in one table: the service's (its status file, written every 5 s), and
+  this roto's (the address cache, the CAT names, the node's block rules, a catalog build);
+  where it runs (`service`, `this roto`, another roto by its pid) and its status; the first row is
+  the service itself: whether it runs, its pid, who started it.
+- **PUZZLES**, **PRICES**, **TAILS**: the chain scanners: a table of how much of the chain each
+  has read, its live scanner and its full scan, the buttons start, stop and resume under it, and
+  its own table (the singletons with an offer, the TAIL kinds) when there is room.
+- **PUZZLE INDEX**: what keeps the recognition up to date after a new catalog or new unknown
+  mods: the fingerprints of the puzzles, the trees and code matches, the fingerprints of the saved
+  spend bundles; each with its state (up to date, or to make again and why). The service makes
+  them again by itself.
+- **CATALOG**: the state of the puzzle catalog: the sources to build again (entry or engine
+  changed, new commits in their repo) and whether it is to assemble. The service checks it every
+  10 minutes, and the source repos once a day; it never builds. `check now` checks the repos
+  too; `build N sources` (after a banner) builds them and assembles the catalog, in its own
+  process, its output under the buttons and in `logs/catalog.log`; `assemble` when only that is
+  needed. Start roto and the service again after a build, to load the new catalog.
+- **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
+  **live offers** and **saved offers**, or install and uninstall it.
 
 **storage → spend bundles** shows the bundles by status, full and trimmed, and the watched ones.
 Three buttons delete, each after a banner with the counts: the bundles that never reached the

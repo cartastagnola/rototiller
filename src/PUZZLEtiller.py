@@ -6,7 +6,11 @@ import json
 import math
 import os
 import re  # clvm formatter
+import subprocess
+import sys
 import threading
+import time
+from pathlib import Path
 
 #from clvm_tools.binutils import disassemble as bu_disassemble
 #from chia.wallet.util.debug_spend_bundle import disassemble
@@ -770,6 +774,121 @@ def compare_to_known_puzzles(puzzle_hash):
 # repo and can be edited by hand while roto runs: a change on disk is reloaded
 # (reload_catalog_files), and a save reads the file from disk and changes only its own entry
 # (update_catalog_file), so nothing written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
+
+# --- the catalog builder (resources/puzzles/PUZZLECATALOGiller.py) -------------------------------
+# Its state (check_catalog: its status step, in its own process) and its build and assemble (CatalogJob,
+# in their own process, output in CONF.CATALOG_LOG). A new catalog is loaded when roto and the service
+# start again.
+CATALOG_SCRIPT = Path('resources/puzzles/PUZZLECATALOGiller.py')
+# the states of a source that only a check of its repo's server says (kept by an offline check)
+CATALOG_UPSTREAM_STATES = ('new commits upstream', 'upstream not reached', 'no clone')
+CATALOG_TO_BUILD_STATES = ('never built', 'entry or engine changed', 'new commits upstream')
+
+
+def read_catalog_status() -> dict:
+    """The last check of the catalog (CONF.CATALOG_STATUS), None when there is none"""
+    try:
+        return json.loads(Path(CONF.CATALOG_STATUS).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def check_catalog(upstream: bool = False, timeout: float = 300) -> dict:
+    """The state of the catalog: the builder's status step, in its own process (nothing fetched,
+    built or written; upstream: it asks each repo's server too). Written in CONF.CATALOG_STATUS. An
+    offline check keeps the upstream state of a source from the last upstream check while its build
+    is the same; upstream_at says when that check was"""
+    out = subprocess.run([sys.executable, CATALOG_SCRIPT.name, 'status'] + (['--upstream'] if upstream else []),
+                         cwd=CATALOG_SCRIPT.parent, capture_output=True, text=True, timeout=timeout)
+    if out.returncode != 0:
+        raise RuntimeError((out.stderr.strip().splitlines() or ['the status step failed'])[-1])
+    status = json.loads(out.stdout.strip().splitlines()[-1])
+    previous = read_catalog_status() or {}
+    if upstream:
+        status['upstream_at'] = status['checked_at']
+    else:
+        before = {s['name']: s for s in previous.get('sources', [])}
+        for s in status['sources']:
+            old = before.get(s['name'])
+            if (s['state'] == 'built' and old and old.get('state') in CATALOG_UPSTREAM_STATES
+                    and old.get('build') == s.get('build')):
+                s['state'] = old['state']
+        status['upstream_at'] = previous.get('upstream_at')
+    UTILS.write_json_atomic(CONF.CATALOG_STATUS, status)
+    return status
+
+
+def catalog_to_build(status: dict) -> list:
+    """The sources to build again: never built, entry or engine changed, new commits upstream"""
+    return [s['name'] for s in (status or {}).get('sources', []) if s['state'] in CATALOG_TO_BUILD_STATES]
+
+
+def catalog_summary(status: dict) -> str:
+    """One line: what the catalog needs (the services overview, the service's status)"""
+    if not status:
+        return 'not checked yet'
+    to_build, assemble = catalog_to_build(status), status.get('assemble')
+    if not to_build and not assemble:
+        return f"up to date ({len(status['sources'])} sources)"
+    parts = []
+    if to_build:
+        parts.append(f"{len(to_build)} sources to build")
+    if assemble:
+        parts.append(f"to assemble: {assemble}")
+    return ', '.join(parts)
+
+
+class CatalogJob:
+    """A build or an assemble of the catalog started from roto, in its own process (low priority),
+    its output in CONF.CATALOG_LOG. One at a time"""
+
+    def __init__(self):
+        self.process = None
+        self.step = None  # 'build' (build the sources, then assemble) or 'assemble'
+        self.started_at = None
+        self.returncode = None
+
+    def running(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def start(self, step: str, sources: list = None):
+        """step 'build' with the sources to build (then the catalog is assembled), or 'assemble'"""
+        if self.running():
+            raise RuntimeError(f"a {self.step} runs already")
+        args = [sys.executable, CATALOG_SCRIPT.name] + (['assemble'] if step == 'assemble' else
+                                                        (['--source', *sources] if sources else []))
+        log_path = Path(CONF.CATALOG_LOG).resolve()
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, 'a') as log:
+            log.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} {step}"
+                      + (f": {' '.join(sources)}" if sources else '') + "\n")
+            log.flush()
+            self.process = subprocess.Popen(args, cwd=CATALOG_SCRIPT.parent, stdin=subprocess.DEVNULL, stdout=log,
+                                            stderr=subprocess.STDOUT, start_new_session=True,
+                                            preexec_fn=lambda: os.nice(10))
+        self.step, self.started_at, self.returncode = step, time.time(), None
+
+    def poll(self):
+        """The exit code once it has ended (None while it runs or before it ran)"""
+        if self.process is not None and self.returncode is None:
+            self.returncode = self.process.poll()
+        return self.returncode
+
+    @staticmethod
+    def output(lines: int) -> list:
+        """The last lines of CONF.CATALOG_LOG"""
+        try:
+            with open(CONF.CATALOG_LOG, 'rb') as f:
+                f.seek(0, 2)
+                f.seek(max(0, f.tell() - 20_000))
+                text = f.read().decode('utf-8', errors='replace')
+        except OSError:
+            return []
+        return [line for line in text.splitlines() if line.strip()][-lines:]
+
+
+CATALOG_JOB = CatalogJob()
+
 
 # path -> (mtime_ns, size) of the file as last loaded or written by roto
 _catalog_file_stamps = {}

@@ -9,18 +9,18 @@ usage (from the repo root): python -m src.LAUNCHtiller JOB ...
 
 jobs:
 - full_scan: the full scan of the chain, count every puzzle spent from height 0 (or START), in chunks of
-  heights, with several worker processes. Started by roto from the chain scanners view (see
+  heights, with several worker processes. Started by roto from the services screen, PUZZLES tab (see
   SCANtiller.FullScanJob). It can be resumed: the chunks done are in the scan_chunks table.
   It writes DB_PUZZLES only (puzzles, puzzle_spends_blocks, block_times, scan_chunks):
   roto reloads its catalog from the DB and harvests the unknown puzzles itself.
   python -m src.LAUNCHtiller full_scan DB_PUZZLES --to END [--from START] [--workers N] [--chunk N]
 - price_scan: the full scan of the CAT trades (PRICEtiller.full_scan): the heights from the first
   settlement coin not read yet, in chunks, each saved in DB_PRICES as it is read (resumable).
-  Started by roto from the chain scanners view (PRICEtiller.FullScanJob).
+  Started by roto from the services screen, PRICES tab (PRICEtiller.FullScanJob).
   python -m src.LAUNCHtiller price_scan DB_PRICES --to END [--workers N] [--chunk N]
 - tail_scan: the full scan of the TAILs (SCANtiller.tail_full_scan, EXPLORING: TAILs): the heights
   from the first CAT spend not read yet, in chunks, each saved in DB_TAILS as it is read
-  (resumable). Started by roto from the chain scanners view (SCANtiller.TailFullScanJob).
+  (resumable). Started by roto from the services screen, TAILS tab (SCANtiller.TailFullScanJob).
   python -m src.LAUNCHtiller tail_scan DB_TAILS --to END [--workers N] [--chunk N]
 - refingerprint: compute the fingerprint of every puzzle of DB_PUZZLES again from its example
   reveal, with the current catalog and unroll (a puzzle added to the catalog or a change of the
@@ -347,6 +347,7 @@ def services(a):
         jobs['maintenance'] = maintenance_state['status']
         jobs['tree_index'] = tree_index_state['status']
         jobs['sb_refingerprint'] = sb_refingerprint_state['status']
+        jobs['catalog'] = catalog_state['status']
         return jobs
 
     # EXPLORING: tree system (internal/tree-system.md, T3): the code index made again when the
@@ -453,6 +454,32 @@ def services(a):
         st['status'] = f"running ({reason}), see {SB_REFINGERPRINT_LOG}"
         print(f"sb_refingerprint started: {reason}", flush=True)
 
+    # the puzzle catalog: what is to build or assemble (PUZ.check_catalog), checked without the network
+    # every CONF.CATALOG_CHECK_EVERY, with the source repos every CONF.CATALOG_UPSTREAM_EVERY; it never
+    # builds (a build changes files of the repo: the user starts it, from the services screen)
+    previous = PUZ.read_catalog_status() or {}
+    catalog_state = {'status': PUZ.catalog_summary(previous) if previous else 'waiting for its first check',
+                     'thread': None, 'checked_at': 0, 'upstream_at': previous.get('upstream_at') or 0}
+
+    def catalog_check(upstream: bool):
+        try:
+            catalog_state['status'] = PUZ.catalog_summary(PUZ.check_catalog(upstream))
+        except Exception as e:
+            catalog_state['status'] = f"error: {e}"
+
+    def catalog_round():
+        st = catalog_state
+        if st['thread'] is not None and st['thread'].is_alive():
+            return
+        upstream = time.time() - st['upstream_at'] > CONF.CATALOG_UPSTREAM_EVERY
+        if not upstream and time.time() - st['checked_at'] < CONF.CATALOG_CHECK_EVERY:
+            return
+        st['checked_at'] = time.time()
+        if upstream:
+            st['upstream_at'] = time.time()
+        st['thread'] = threading.Thread(target=catalog_check, args=(upstream,), daemon=True, name='catalog check')
+        st['thread'].start()
+
     # EXPLORING: storage (internal/storage.md): once a day, in a thread (a VACUUM can take a while)
     maintenance_state = {'status': 'waiting for its first run', 'thread': None}
 
@@ -480,6 +507,7 @@ def services(a):
             splash.status = f"error: {e}"
         tree_index_round()
         sb_refingerprint_round()
+        catalog_round()
         jobs = statuses()
         try:
             UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs,

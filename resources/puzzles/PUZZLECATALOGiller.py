@@ -1544,6 +1544,85 @@ def build_sources(sources: list, jobs: int) -> dict:
     return results
 
 
+def _stored_head(result_file: pathlib.Path) -> dict:
+    """The "refs" and "key" of a stored build, read from the start of the file (they come first;
+    a build file can be tens of MB)"""
+    with open(result_file) as f:
+        head = f.read(400)
+    return {k: v for k, v in re.findall(r'"(refs|key)": "([0-9a-f]+)"', head)}
+
+
+def _clone_refs(repo: str) -> dict:
+    """{ref: sha} of the branches and tags of the local clone of a repo, None when there is none"""
+    dest = CACHE_DIR / f"{repo}.git"
+    if not dest.exists():
+        return None
+    out = subprocess.run(["git", "-C", str(dest), "for-each-ref", "--format=%(objectname) %(refname)",
+                          "refs/heads", "refs/tags"], capture_output=True, text=True, check=True).stdout
+    return {ref: sha for sha, ref in (line.split(" ", 1) for line in out.splitlines() if line)}
+
+
+def _remote_refs(url: str) -> dict:
+    """{ref: sha} of the branches and tags of a repo on its server (git ls-remote: the network)"""
+    out = subprocess.run(["git", "ls-remote", "--heads", "--tags", url], capture_output=True, text=True,
+                         check=True, timeout=60).stdout
+    return {ref: sha for sha, ref in (line.split("\t", 1) for line in out.splitlines() if line)
+            if not ref.endswith("^{}")}
+
+
+def catalog_status(upstream: bool = False) -> dict:
+    """The state of the catalog, without building: each source "built", "never built", "entry or
+    engine changed" (its build is of another version of its entry or of the engine: build it), with
+    upstream "new commits upstream" (its repo has other branches or tags than its clone: build it)
+    or "upstream not reached"; and why the catalog is to assemble again (None: it is the one of
+    the builds). Nothing is fetched, built or written"""
+    sources, current = [], {}
+    for src in SOURCES:
+        result_file = BUILD_DIR / f"{src['name']}.json"
+        if not result_file.exists():
+            state = "never built"
+        else:
+            head = _stored_head(result_file)
+            current[src["name"]] = [head.get("key"), head.get("refs")]
+            state = "built" if head.get("key") == source_key(src) else "entry or engine changed"
+        build = current.get(src["name"])
+        sources.append({"name": src["name"], "repo": src.get("repo", src["name"]), "url": src.get("url"),
+                        "state": state, "build": _hash(build)[:16] if build else None})
+    if upstream:
+        repos = {s["repo"]: s["url"] for s in sources if s["state"] == "built" and s["url"]}
+
+        def compare(repo):
+            try:
+                local = _clone_refs(repo)
+                return repo, (None if local is None else local != _remote_refs(repos[repo]))
+            except (subprocess.SubprocessError, OSError):
+                return repo, "error"
+
+        with ThreadPoolExecutor(8) as pool:
+            changed = dict(pool.map(compare, repos))
+        for s in sources:
+            if s["repo"] in changed:
+                s["state"] = {True: "new commits upstream", "error": "upstream not reached",
+                              None: "no clone"}.get(changed[s["repo"]], s["state"])
+    for s in sources:
+        s.pop("url")
+    assemble = None
+    try:
+        with open(ASSEMBLED_FILE) as f:
+            stamp = json.load(f)
+    except (OSError, ValueError):
+        stamp = None
+    if stamp is None:
+        assemble = "not recorded (assemble once)"
+    elif stamp.get("hardcoded") != _hash(HARDCODED_PUZZLES):
+        assemble = "the hardcoded puzzles changed"
+    else:
+        newer = [n for n, kr in current.items() if stamp["sources"].get(n) != kr]
+        if newer:
+            assemble = f"new builds: {', '.join(newer)}"
+    return {"sources": sources, "assemble": assemble, "upstream": upstream, "checked_at": time.time()}
+
+
 def stored_results(sources: list) -> dict:
     """{name: result} of the sources from build/<source>.json, without fetching or compiling;
     exits when one is missing or was built by another version of its source or of the engine"""
@@ -1565,8 +1644,24 @@ def stored_results(sources: list) -> dict:
     return results
 
 
+ASSEMBLED_FILE = BUILD_DIR / "assembled.json"  # the builds the catalog was assembled from (status)
+
+
+def source_key(src: dict) -> str:
+    """What a build of the source depends on, beside its repo: its entry, the engine, the compiler"""
+    return _hash([src, HISTORY_VERSION, compiler_versions(src.get("language", "chialisp"))])
+
+
+def assembled_stamp(results: dict) -> dict:
+    """What the catalog is assembled from: the key and the refs of each source's builds, and the
+    hardcoded puzzles"""
+    return {"sources": {name: [r.get("key"), r.get("refs")] for name, r in sorted(results.items())},
+            "hardcoded": _hash(HARDCODED_PUZZLES)}
+
+
 def write_assembled(results: dict):
-    """The catalog from the builds of every source (results, by name): assembled, reported, written"""
+    """The catalog from the builds of every source (results, by name): assembled, reported, written,
+    and what it was assembled from (ASSEMBLED_FILE)"""
     start = time.time()
     old_catalog = read_catalog()
     print("\n=== hardcoded ===")
@@ -1575,6 +1670,8 @@ def write_assembled(results: dict):
     catalog, report = assemble_catalog(ordered, hardcoded, old_catalog)
     print_report(ordered, catalog, report)
     written = write_catalog(catalog)
+    with open(ASSEMBLED_FILE, "w") as f:
+        json.dump(assembled_stamp(results), f, indent=1)
     print(f"\ncatalog: {len(old_catalog)} -> {len(catalog)} puzzles"
           + (f", files written: {', '.join(written)}" if written else ", no file changed")
           + f" ({time.time() - start:.0f} s)")
@@ -1586,14 +1683,20 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Build the puzzle catalog (catalog/puzzles/) from the sources "
                                      "of puzzle_sources.json. Without a step: build, then assemble.")
-    parser.add_argument("step", nargs="?", choices=("build", "assemble"),
+    parser.add_argument("step", nargs="?", choices=("build", "assemble", "status"),
                         help="build: fetch and build the sources into build/ (no catalog); "
-                             "assemble: the catalog from build/, nothing fetched or compiled")
+                             "assemble: the catalog from build/, nothing fetched or compiled; "
+                             "status: what is to build or assemble, as json (nothing written)")
+    parser.add_argument("--upstream", action="store_true",
+                        help="with status: also ask each repo's server for new commits (the network)")
     parser.add_argument("--source", nargs="+", metavar="NAME",
                         help="build only these sources (with build, or without a step)")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1,
                         help="compiles and repos at the same time (default: the number of CPUs; 1: one after the other)")
     args = parser.parse_args()
+    if args.step == "status":
+        print(json.dumps(catalog_status(args.upstream)))
+        sys.exit(0)
     names = {src["name"] for src in SOURCES}
     if args.source and args.step == "assemble":
         parser.error("--source is for build: assemble always uses every source")

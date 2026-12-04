@@ -98,6 +98,12 @@ EVENTS_HOST, EVENTS_PORT = '127.0.0.1', 58444  # the event socket: JSON lines, l
 SPLASH_HOOK_HOST, SPLASH_HOOK_PORT = '127.0.0.1', 58445  # the offer hook: fixed, so a Splash started outside roto can post to it
 EVENTS_KEEP_DAYS = 30  # older events are deleted by the service
 # EXPLORING: storage (internal/storage.md)
+# the state of the puzzle catalog (PUZ.check_catalog): what is to build or assemble; written by the
+# service's checks and by the catalog tab of the services screen
+CATALOG_STATUS = DB_FOLDER / 'catalog_status.json'
+CATALOG_LOG = Path('logs') / 'catalog.log'  # the output of the builds and assembles started from roto
+CATALOG_CHECK_EVERY = 600  # s between two checks of the service, without the network
+CATALOG_UPSTREAM_EVERY = 86_400  # s between two checks of the source repos for new commits (the network)
 MAINTENANCE_FILE = DB_FOLDER / 'maintenance.json'  # the last daily maintenance and the last compacting of each DB
 SB_KEEP_DAYS = 30  # the spend bundle deletes by age: older than this
 SB_DELETE_OLD = 'spend_bundles_delete_old'  # setting: the service deletes the never-confirmed bundles by age (off by default)

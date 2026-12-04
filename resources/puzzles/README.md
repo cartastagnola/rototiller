@@ -396,11 +396,12 @@ combination at once, set its field in its entry of `catalog/puzzles/<project>.js
 
 ## Scanning the chain (the puzzles menu)
 
-Main menu → puzzles has these views (and known CATs; `unknown puzzle mods` is in Trees,
-above):
+Main menu → services (`screen_services`, a tab each, `services_tabs`, ←→ switch them) has the
+scanners, the PUZZLE INDEX tab (the fingerprints, the trees and code matches, the fingerprints of
+the saved spend bundles: their state) and the CATALOG tab (below, "The catalog's state"). Main
+menu → puzzles has all puzzles, the lists and known CATs (`unknown puzzle mods` is in Trees, above):
 
-- **chain scanners** (`screen_chain_scanners`): one tab a scanner (`chain_scanners_tabs`), ←→
-  switch them. PUZZLES: how many heights of the chain are counted
+- **the scanners** (services: PUZZLES, PRICES, TAILS). PUZZLES: how many heights of the chain are counted
   (coverage, the first gaps), the full scan (chunks, time left), the live and mempool scanners.
   `scan everything` (after a confirmation) deletes every count and starts the full scan from
   height 0; `stop full scan` and `resume full scan` stop it and go on with the chunks left.
@@ -488,6 +489,19 @@ sources of different repos are built side by side (the sources of one repo, one 
 other), and each repo's output is printed when it is done. `--jobs 1` builds one thing at a
 time. `assemble` stops when a source has no builds of its current version in `build/` (its
 entry or the engine changed): build it first.
+
+**The catalog's state** (`status`): `python PUZZLECATALOGiller.py status [--upstream]` prints, as
+json and without fetching, building or writing anything, the state of each source: `built`,
+`never built`, `entry or engine changed` (its build is of another version of its entry or of the
+engine), and with `--upstream` (it asks each repo's server, `git ls-remote`, a few seconds for all)
+`new commits upstream` (the repo has other branches or tags than its clone), `upstream not
+reached` or `no clone`; and why the catalog is to assemble again: `assemble` writes what it was
+assembled from in `build/assembled.json` (the key and refs of each source's builds, the hardcoded
+puzzles). Roto runs it (`PUZ.check_catalog`, kept in `db/catalog_status.json`): the service every
+10 minutes, the repos once a day; the CATALOG tab of services shows it and has the buttons build
+and assemble (`PUZ.CATALOG_JOB`, output in `logs/catalog.log`). Nothing builds by itself: a build
+changes the files of `catalog/puzzles/`, committed by hand, and a new source can need a decision
+(see `AGENTS.md`, catalog duplicates).
 
 It needs `git`, the venv of `requirements.txt` (`chia`, `clvm_tools`, `chialisp`) and Rust's
 cargo for the Rue sources. The paths are relative to the script. For each source:

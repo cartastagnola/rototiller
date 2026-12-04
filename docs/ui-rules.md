@@ -11,15 +11,18 @@ and the main loop.
 ## 1. Title
 
 The screen title is `ELEMENTS.create_text_double_space(...)` at `UIgraph.Point(1, 1)`,
-with the `xch` color pair. A short status (counts) goes on its text row, after it; longer
-status lines (one line each) go right under it.
+with the `xch` color pair. A short status (counts) can go on its text row, after it; longer
+status goes in a table (rule 20), not in lines under it.
 
-Example: `screen_cache_db`, `screen_chain_scanners`; `screen_puzzles_all` (status next to it).
+Example: `screen_cache_db`, `screen_services`; `screen_puzzles_all` (status next to it).
 
 ## 2. Tabs touch the content below
 
 A tab selector (several lists or views in one screen) sits right on top of its table,
-so the two look like one element:
+so the two look like one element. The first element under the tab titles is **always a table**
+(`create_table`): never text, a button or empty space. A tab that shows a state (a scanner, a
+job) starts with a table of properties, `property` and `value` (`SCREENS.tab_properties`), and its
+buttons and other tables come under it.
 
 - the table starts 2 lines under the tab titles;
 - the tab titles are drawn **after** the table, so the `▀` line under the selected tab
@@ -31,7 +34,8 @@ so the two look like one element:
   after the last one `◀` and `▶` show on which side there are more.
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
-80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution).
+80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
+`screen_services` (every tab starts with a table; the states as tables of properties).
 
 ## 3. No help text in the body
 
@@ -176,9 +180,10 @@ Example: `screen_cache_db` (clear cache, delete address); the quit banner (`UI.i
 Anything that can take more than a frame (DB queries on big tables, RPC calls, deletes,
 VACUUM) runs in a daemon thread, added to `screenState.running_threads`:
 
-- while it runs, show `doing X...` in place of the element that started it (do not
-  draw the button, so it can not start twice);
-- when it ends, show the result (or the error) next to it, and reload the data it changed;
+- while it runs, do not draw the element that started it (so it can not start twice) and say
+  `doing X...` in the screen's table of properties (a row `job`, rule 20);
+- when it ends, show the result (or the error) there too (a row `last action`), and reload the
+  data it changed;
 - the thread writes its state in `scope.data`, the screen only reads it.
 
 Example: `screen_cache_db` (`start_cache_job`, stats loading).
@@ -458,6 +463,24 @@ does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`. Still to
 do: `screen_spend_bundles`, `screen_live_log` and the other screens with a `filter:` prompt.
+
+## 20. No text outside a table
+
+What a screen shows goes in a table: a state, a count, a date, a message, an error, the job that
+runs and its result. No line of text drawn alone in the screen, in the empty space between
+elements.
+
+- a state is a table of properties, `property` and `value` (`SCREENS.tab_properties` in a tab):
+  `coverage`, `full scan`, `live scan`; the job of rule 6 is a row `job`, its result a row
+  `last action`; an error a row `error`; data not read yet a row with `loading...` as its value;
+- an explanation (what the screen is, what a table means, how a number is made) is a note of the
+  keys banner (`screenState.help_notes`, rule 3), never in the body;
+- what is not text in this sense: the screen title (rule 1), the tab titles (rule 2), the
+  buttons, a banner (rule 5), a graph and its labels;
+- the output of a job (log lines) is a table too, one line a row.
+
+The screens move to it one at a time, when they are reviewed. Done: `screen_services`. Still to
+do: the screens with status lines under their title or between their elements.
 
 ## 15. Colors: only the palette, each color for its role
 

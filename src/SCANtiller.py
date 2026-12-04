@@ -2,7 +2,7 @@
 
 Background jobs feed a catalog of the puzzles seen:
 - the live chain scanner reads every new block of the node DB and counts the puzzles spent
-- the full scan (the full_scan job of LAUNCHtiller, a separate process started from the chain scanners view)
+- the full scan (the full_scan job of LAUNCHtiller, a separate process started from the services screen)
   scans the whole chain once, in chunks of heights, with several workers
 - the mempool scanner looks at the coin spends of the transactions in the mempool
 - the TAIL scan (being explored) finds every TAIL that ran on chain, in its own DB: a full scan

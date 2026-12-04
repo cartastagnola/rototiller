@@ -6,8 +6,9 @@ Chia daemon's websocket for new blocks.
 
 The project is pre-alpha. The main menu has the **full node** section (block explorer,
 mempool, search, address and coin watchlists, reorgs, log heat map, live log), **storage** (the cache DB, the disk use, the spend bundles), **trading**
-(existing CAT/XCH and CAT/CAT pairs) and **puzzles** (the chain scanners, the puzzles seen on
-chain and their classification, the known CATs). Wallet,
+(existing CAT/XCH and CAT/CAT pairs), **puzzles** (the puzzles seen on chain and their
+classification, the known CATs) and **services** (every job beside the screens, a tab each: the
+chain scanners, the puzzle index, the catalog, Splash). Wallet,
 DEX, harvester and "tabs" screens exist in the code but only show up when `DEBUGGING = True`
 in `src/CONFtiller.py`.
 
