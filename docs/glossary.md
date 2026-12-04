@@ -117,8 +117,10 @@ Being explored (the TAIL scan): these words can still change.
 - **pattern** (of a spend bundle): the names of the puzzles it spends (their labels without the
   `(auto)` trust tag), sorted, joined by `&`, a name spent more than once with `xN` (the count
   varies: fee and change coins), e.g. `CAT standard transaction & standard transaction xN`
-  (`SCAN.bundle_pattern`). A single bundle shows its real counts (`standard transaction x12`). It groups the bundles
-  that spend the same puzzles; it is not the name of what they do. Being explored.
+  (`SCAN.bundle_pattern`). The mempool table shows each bundle's real counts (`standard
+  transaction x12`); the spend bundles view stores the pattern without them (`SCAN.pattern_key`)
+  and shows the number of spends beside it. It groups the bundles that spend the same puzzles;
+  it is not the name of what they do. Being explored.
 - **solution action**: what one spend does (a Forge swap, a Circuit vault borrow, a Warp lock),
   recognized from the hashes of its layers and of the solution puzzles its solution reveals
   (`catalog/spend_bundle_hand_fields.json`). The solution puzzles can be empty: an app that has

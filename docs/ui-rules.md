@@ -355,7 +355,7 @@ table is active).
 - a table drawn without `create_table` needs its own copy with the same banner
   (`ELEMENTS.create_copy_banner`).
 
-Example: `screen_puzzles_compare_trees` (the fingerprints at the end), `screen_address_viewer`.
+Example: `screen_spend_bundles` (BUNDLES: the bundle hash at the end), `screen_address_viewer`.
 
 ## 16. Tables: `create_table`
 
