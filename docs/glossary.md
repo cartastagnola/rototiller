@@ -186,3 +186,15 @@ Built beside the current system, to compare the two; still being explored.
       0.9 or more): a small mod with the same code and other constants; it can do something
       else;
     - **too small** (fewer than 10 subtrees otherwise): too little code to tell.
+
+## The mempool screen
+
+Being explored: these words can still change.
+
+- **next transaction block**: when the next block with transactions should come: the last one
+  plus the average gap between the transaction blocks of the last hour before it
+  (`CONF.NEXT_BLOCK_AVERAGE_WINDOW`). Its background is green while it is far, white when it
+  is near (within a quarter of the gap, `CONF.NEXT_BLOCK_SOON`), orange when it is late.
+- **estimated blocks**: the cost of the mempool transactions over the cost of a full block
+  (`BLOCK_MAX_COST`): how many blocks they would fill.
+- **fee per block**: the total fee of the mempool transactions over the estimated blocks.

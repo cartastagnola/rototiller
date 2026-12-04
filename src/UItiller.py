@@ -77,7 +77,13 @@ HELP_GENERAL = [('←↑↓→ hjkl', 'move'), ('ctrl-← ctrl-→', 'jump'), ('
                 ('esc', 'back'), ('q ctrl-q', 'quit (asks)'), ('y', 'copy'), ('p ctrl-v', 'paste'),
                 ('/ ctrl-f', 'filter prompt'), ('0 home', 'start, the peak'), ('pgup pgdn', 'page'),
                 ('F', 'big menu font'), ('?', 'this list')]
-HELP_FILTER = [('a b', 'and'), ('a | b', 'or'), ('-a', 'not'), ('"a b"', 'exact text')]
+# the "filter" section of the keys banner, for every filter: prompt (ELEMENTS.parse_filter)
+HELP_FILTER = [('a b', 'and: rows with a and with b'),
+               ('a | b', 'or: rows with a, or with b'),
+               ('-a', 'not: rows without a (in its group)'),
+               ('"a b"', 'exact text, the space too'),
+               ('a -b | c', 'groups: (a and not b) or c'),
+               ('Tran', 'any case, part of a word is enough: transaction')]
 
 def footer_items(text: str) -> list:
     """The keys of a footer text ("| a=b | c=d"), one item each. Only a | after a space splits:
@@ -114,7 +120,8 @@ def help_banner(stdscr, screenState: ScreenState) -> bool:
         pairs.append((key or action, action if key else ''))
         has_filter = has_filter or action == 'filter'
     sections = [(HELP_SCREEN_SECTION, pairs)]
-    if has_filter:
+    # the element brings its section (a filter: prompt on the screen), the footer too (older screens)
+    if has_filter or 'filter' in screenState.help_sections_shown:
         sections.append(("filter", HELP_FILTER))
     sections.append(("every screen", HELP_GENERAL))
 
@@ -624,7 +631,9 @@ def interFace(stdscr):
                 if not screenState.help_open:  # open, the footer is its own: keep the screen's keys
                     screenState.footer_keys = footer_items(screenState.footer_text)
                     screenState.help_notes_shown = screenState.help_notes
+                    screenState.help_sections_shown = screenState.help_sections
                 screenState.help_notes = []
+                screenState.help_sections = set()
                 footerText = footer_line(screenState.footer_text, width)
                 screenState.footer_text = ""
                 nLines = 1

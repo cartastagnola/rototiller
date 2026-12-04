@@ -1468,17 +1468,20 @@ BLOCK_INFUSION_DELAY = (DEFAULT_CONSTANTS.NUM_SP_INTERVALS_EXTRA * DEFAULT_CONST
                         / DEFAULT_CONSTANTS.NUM_SPS_SUB_SLOT)
 
 
-def recent_transaction_block_timestamps(db_path, n_blocks=300) -> list:
+def recent_transaction_block_timestamps(db_path, n_blocks=300, window: float = None) -> list:
     """Timestamps of the transaction blocks among the last n_blocks of the main chain, oldest
-    first (only transaction blocks have one: about 1 block in 3)."""
+    first (only transaction blocks have one: about 1 block in 3). window: only those of the
+    window seconds before the last one (an hour is ~192 blocks at 18.75 s: 300 cover it)."""
     conn = get_connection(db_path)
     try:
         rows = conn.execute("SELECT block_record FROM full_blocks WHERE in_main_chain = 1 "
                             "ORDER BY height DESC LIMIT ?;", (n_blocks,)).fetchall()
     finally:
         conn.close()
-    timestamps = [BlockRecord.from_bytes(row[0]).timestamp for row in rows]
-    return sorted(t for t in timestamps if t is not None)
+    timestamps = sorted(t for t in (BlockRecord.from_bytes(row[0]).timestamp for row in rows) if t is not None)
+    if window is not None and timestamps:
+        timestamps = [t for t in timestamps if t >= timestamps[-1] - window]
+    return timestamps
 
 
 def block_coins(db_path, height) -> tuple:

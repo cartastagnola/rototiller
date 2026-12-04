@@ -35,7 +35,7 @@ RGB = {
     'bar_dark': (20, 25, 50),  # (not in use)
     'bar_soft': (35, 40, 80),  # (not in use)
     'orange_btc': (247, 148, 19),  # BTC; VDF chains: long sub slot (data)
-    'white': (244, 245, 250),  # title text, banner text, button text
+    'white': (244, 245, 250),  # title text, banner text, button text; text a filter found (dark on it)
     'gray': (204, 205, 200),  # selection frame (reads as white), not available text
     'dark_gray': (104, 105, 100),  # VDF chains: dim (data)
     'blue_dollar': (46, 121, 204),  # (not in use)
@@ -161,6 +161,21 @@ def init_colors(screen_state):  # UItiller.ScreenState
         screen_state.cursesColors)
     screen_state.colorPairs["error_white"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["white"], screen_state.colors["red"]),
+        screen_state.cursesColors)
+    # the text a filter found, in a table (TableLook.highlight, ui rule 19): dark on white, as / in vim
+    screen_state.colorPairs["filter_match"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["background"], screen_state.colors["white"]),
+        screen_state.cursesColors)
+    # the next transaction block (SCREENStiller: next_block_pair_name): the palette's colors as
+    # backgrounds, white text (dark on white, where white text would not show)
+    screen_state.colorPairs["next_block_green"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["white"], screen_state.colors["chia_green"]),
+        screen_state.cursesColors)
+    screen_state.colorPairs["next_block_white"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["background"], screen_state.colors["white"]),
+        screen_state.cursesColors)
+    screen_state.colorPairs["next_block_orange"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["white"], screen_state.colors["orange_ee"]),
         screen_state.cursesColors)
     screen_state.colorPairs["bar_dark"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["chia_green"], screen_state.colors["bar_dark"]),

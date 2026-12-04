@@ -287,6 +287,8 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
     else:
         scope.visible = True
     scope.base_point = pos
+    if pre_text.strip().rstrip(':') == 'filter':  # the keys banner explains how to write a filter (ui rule 3)
+        screen_state.help_sections.add('filter')
     if search and scope is not screen_state.activeScope and screen_state.activeScope.is_inside(parent_scope):
         if keyboard_state.search:
             parent_scope.select_sub_scope(scope)
@@ -458,6 +460,35 @@ def filter_match(groups: list, texts) -> bool:
         if all(any(text in t for t in texts) != negated for negated, text in group):
             return True
     return False
+
+
+# the note of a table that highlights what a filter found (TableLook.highlight, ui rule 19): it
+# comes with the table, in the keys banner of every screen that has one
+HIGHLIGHT_NOTE = ("filter: what it found is dark on white in the table, the <...> of a cell when it is in "
+                  "the part that does not fit")
+
+
+def filter_words(groups: list) -> list:
+    """The texts a parsed filter (parse_filter) looks for, without the negated ones: what a table
+    highlights (TableLook.highlight)"""
+    return sorted({text for group in groups for negated, text in group if not negated}, key=len, reverse=True)
+
+
+def highlight_spans(text: str, words: list) -> list:
+    """Where the words are in the text, case-insensitive: (start, end) in characters, sorted, not
+    overlapping (the longer word first, filter_words sorts them so)"""
+    folded = text.casefold()
+    if len(folded) != len(text):  # a character that casefolds to more (ß): positions by lower()
+        folded = text.lower()
+    taken = []
+    for word in words:
+        start = folded.find(word)
+        while start != -1 and word:
+            end = start + len(word)
+            if all(end <= a or start >= b for a, b in taken):
+                taken.append((start, end))
+            start = folded.find(word, end)
+    return sorted(taken)
 
 
 def filter_prompt_dropdown_options(options: list, query: str) -> list:
@@ -991,7 +1022,12 @@ class TableLook:
     the selection frame and of the selected row while the table is active, in place of green;
     cycle: ↑ on the first row goes to the last and ↓ on the last to the first, or they stop at
     the ends (None: on for a list, off for a chunk loader); row_height: the lines of a row, its
-    text on the middle one"""
+    text on the middle one; highlight: texts shown in the filter_match color where a cell has
+    them, case-insensitive (filter_words: what a filter prompt found), or its <...> when they are
+    in the part of the cell cut away; not None, the table adds HIGHLIGHT_NOTE to the keys banner; half_rows: a row is 2 lines tall, its text line with half a
+    line above and half below (▄ and ▀, shared by two rows in a row), one more line after the
+    last row (row_height is not used); the rows start on the dark shade, so the half lines of the
+    first one show on the table background"""
     legend: list = None
     widths: list = None
     formatters: list = None
@@ -1001,6 +1037,13 @@ class TableLook:
     cycle: bool = None
     row_height: int = 1
     cell_attrs: dict = None  # {(row, column): curses attribute}: the underline of a link (rule 17)
+    highlight: list = None
+    half_rows: bool = False
+
+
+def table_pitch(look: TableLook) -> tuple:
+    """The lines of a row of the table, and the lines after its last row (the ▀ of half rows)"""
+    return (2, 1) if look.half_rows else (look.row_height, 0)
 
 
 @dataclass
@@ -1183,6 +1226,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
 
     rows, keys, colors, total, first_idx = table_rows(source)
     legend = look.legend
+    if look.highlight is not None and HIGHLIGHT_NOTE not in screenState.help_notes:  # ui rule 19
+        screenState.help_notes.append(HIGHLIGHT_NOTE)
     cycle = look.cycle if look.cycle is not None else not source.loader
     marks = table_tree_marks(rows)
 
@@ -1200,7 +1245,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     exec_args = [screenState]
     if active:
         page_height = min(size.y, scr.getmaxyx()[0] - position.y - 1)
-        page = max(1, (page_height - 1 - (TABLE_LEGEND_ROWS if legend is not None else 0)) // look.row_height)
+        pitch, extra = table_pitch(look)
+        page = max(1, (page_height - 1 - extra - (TABLE_LEGEND_ROWS if legend is not None else 0)) // pitch)
         table_move(scope, keyboardState, rows, total, first_idx, page, cycle)
         screenState.scope_exec_args = exec_args
         screenState.footer_text += "| copy=y | page=pgup pgdn | top=0 "
@@ -1217,7 +1263,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     height = min(size.y, parent_h - position.y - 1)
     legend_rows = TABLE_LEGEND_ROWS if legend is not None else 0
     visible_lines = height - 1 - legend_rows  # the last line: the end of the table
-    visible = max(visible_lines // look.row_height, 1)  # rows
+    pitch, extra = table_pitch(look)
+    visible = max((visible_lines - extra) // pitch, 1)  # rows (draw_table_rows skips one that does not fit)
 
     # the columns: again only when the rows, the width or the horizontal scroll change
     snapshot = [tuple(row) for row in shown_rows]
@@ -1266,7 +1313,7 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     if active and selected_row is not None and rows:
         exec_args.append(keys[cursor - first_idx] if keys else None)
     draw_table_end(table, screenState, total, visible, visible_lines, first, legend_rows,
-                   legend_rows + drawn * look.row_height, height, width)
+                   legend_rows + drawn * pitch + (extra if drawn else 0), height, width)
 
     # y: the copy banner, with all the columns of the row (also those that do not fit, ui rule 14)
     copy_scope = screenState.scopes['copy']
@@ -1292,14 +1339,17 @@ def draw_table_legend(table, screenState: ScreenState, titles: list, columns: Ta
     table.attroff(curses.A_BOLD)
 
 
+CUT_MARK = "<...>"  # where cut_cell_text took a part of a cell away
+
+
 def cut_cell_text(text: str, room: int) -> str:
     """The text of a cell in room columns: the start and the end with <...> between"""
     if len(text) <= room:
         return text
     if room > 10:
-        return text[:room - 10] + "<...>" + text[len(text) - 5:]
+        return text[:room - 10] + CUT_MARK + text[len(text) - 5:]
     if room > 4:
-        return text[:room - 4] + "<...>"
+        return text[:room - 4] + CUT_MARK
     return "." * room
 
 
@@ -1318,19 +1368,39 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
     selected_row = None
     start = max(start, 0)
     texts = table_texts(rows[start:stop], look.formatters, first_idx + start, marks)
-    height = look.row_height
+    pitch, extra = table_pitch(look)
+    max_lines = table.getmaxyx()[0]
+    # half rows: the color above the row, the table background over the first one; they start
+    # on the dark shade, else the half lines of the first row are the color of the background
+    bg_table = curses.pair_content(screenState.colorPairs["tab_soft"])[1]
+    bg_above = bg_table
+    first_shade = 1 if look.half_rows else 0
+    P_match = screenState.colorPairs.get("filter_match")
+    drawn = 0
     for line, (i, row, text) in enumerate(zip(range(start, stop), rows[start:stop], texts)):
-        y = top + line * height + height // 2  # the text on the middle line of the row
-        shade = line + background_like.get(i + first_idx, i + first_idx) - (i + first_idx)
-        C_row, P_row = C_bk[shade % 2], curses.color_pair(P_bk[shade % 2])
+        row_top = top + line * pitch
+        if row_top + pitch + extra > max_lines:
+            break  # a row that does not fit whole is not drawn: it would go past the window
+        drawn += 1
+        y = row_top + (1 if look.half_rows else pitch // 2)  # the text on the middle line of the row
+        shade = first_shade + line + background_like.get(i + first_idx, i + first_idx) - (i + first_idx)
+        C_row, P_row_n = C_bk[shade % 2], P_bk[shade % 2]
         section = is_table_section(row)
         if i == selected and not section:
             selected_row = row
             if active:
-                P_row = curses.color_pair(P_select)
-        table.attron(P_row)
-        for row_line in range(top + line * height, top + (line + 1) * height):
-            table.addstr(row_line, 0, ' ' * width)
+                P_row_n = P_select
+        P_row = curses.color_pair(P_row_n)
+        if look.half_rows:
+            bg_row = curses.pair_content(P_row_n)[1]
+            draw_half_line(table, screenState, row_top, width, '▄', bg_row, bg_above)
+            bg_above = bg_row
+            table.attron(P_row)
+            table.addstr(y, 0, ' ' * width)
+        else:
+            table.attron(P_row)
+            for row_line in range(row_top, row_top + pitch):
+                table.addstr(row_line, 0, ' ' * width)
         if section:  # its title, white bold, from the first column
             P_title = UIgraph.addCustomColorTuple((screenState.colors["white"], C_row), screenState.cursesColors)
             table.attron(curses.color_pair(P_title) | curses.A_BOLD)
@@ -1345,11 +1415,40 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
             attr = (look.cell_attrs or {}).get((i + first_idx, col), 0)
             if attr:
                 table.attron(attr)
-            table.addstr(y, x, cut_cell_text(text[col], col_width - 2))
+            cell = cut_cell_text(text[col], col_width - 2)
+            table.addstr(y, x, cell)
             if attr:
                 table.attroff(attr)
+            if look.highlight and P_match is not None:  # the found words again, over the cell, in their color
+                for a, b in cell_highlight_spans(text[col], cell, look.highlight):
+                    table.addstr(y, x + text_width(cell[:a]), cell[a:b], curses.color_pair(P_match) | curses.A_BOLD)
             table.attron(P_row)
-    return selected_row, len(texts)
+    if look.half_rows and drawn:  # the half line under the last row
+        draw_half_line(table, screenState, top + drawn * pitch, width, '▀', bg_above, bg_table)
+    return selected_row, drawn
+
+
+def cell_highlight_spans(full: str, cell: str, words: list) -> list:
+    """What to highlight in a cell (cell: the full text as cut_cell_text shows it): the words
+    found in it, and the <...> of the cut when the full text has more of them than the cell shows
+    (a word in the part cut away, or cut in two)"""
+    spans = highlight_spans(cell, words)
+    marker = cell.find(CUT_MARK)
+    if cell != full and marker != -1 and len(highlight_spans(full, words)) > len(spans):
+        end = marker + len(CUT_MARK)
+        if all(end <= a or marker >= b for a, b in spans):
+            spans.append((marker, end))
+    return spans
+
+
+def draw_half_line(table, screenState: ScreenState, y: int, width: int, char: str, fg: int, bg: int):
+    """A line of half blocks (▄ or ▀) between two half rows of a table: fg and bg are curses color
+    numbers (curses.pair_content), the half block in fg"""
+    pair = UIgraph.addCustomColorTuple((fg, bg), screenState.cursesColors)
+    try:
+        table.addstr(y, 0, char * width, curses.color_pair(pair))
+    except curses.error:  # the last cell of the window
+        pass
 
 
 def draw_table_end(table, screenState: ScreenState, total: int, visible: int, lines: int, first: int,

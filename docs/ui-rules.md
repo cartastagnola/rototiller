@@ -91,8 +91,12 @@ screenState.help_notes.append("a mempool block: its transactions, the highest fe
   lines indented;
 - like the footer, `help_notes` is emptied every frame: append it every frame.
 
-**3. What the banner adds by itself.** The "filter" section (`UI.HELP_FILTER`, how to write a
-filter) when the footer has the filter help (`ELEMENTS.FILTER_HELP`) or a `filter` key, and the
+**3. What the banner adds by itself.** What an element explains comes with the element, so a
+screen never writes it: a `filter:` prompt (`create_prompt`) adds the "filter" section
+(`UI.HELP_FILTER`, how to write a filter: and, or, not, exact text, the groups, any case and part
+of a word; the same for every filter) through `screenState.help_sections`, rebuilt every frame
+like the notes (the footer's filter help or `filter` key bring it too); a table that highlights
+what a filter found adds its note (rule 19). And the
 "every screen" section (`UI.HELP_GENERAL`). A key of every screen goes there, not in the footer
 of each screen.
 
@@ -371,8 +375,14 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
   `WDB.DataChunkLoader`, with its `parser`.
 - `TableLook`: `legend`, `widths` (fixed or None per column), `formatters`, `background_like`,
   `P_frame` and `P_row_select` (rule 11), `cycle` (rule 4), `row_height` (the lines of a row, its
-  text on the middle one), `cell_attrs` (a curses attribute per cell: the underline of a
-  link, rule 17).
+  text on the middle one), `half_rows` (a row 2 lines tall: its text line with half a line above
+  and half below, `▄` and `▀` in the row's color, one line more after the last row; the rows start
+  on the dark shade, so the half lines of the first one show on the table background),
+  `highlight` (the words a filter found, `ELEMENTS.filter_words`: dark on white in the cells,
+  the `<...>` of a cut cell when they are in its hidden part, rule 19), `cell_attrs` (a curses attribute
+  per cell: the underline of a link, rule 17).
+- A row that does not fit whole in the table's height is not drawn (it would go past the
+  window and crash): give a table at least its legend (3 rows), one row and its end line.
 - The table is as wide as its window from `pos.x`: to put two side by side, give each a window
   (`win.derwin`). The columns that do not fit come with ←→ (the first one always shows).
 - A section: a row whose first cell is a `TableSection` is its title, white bold; ↑↓ skip it
@@ -419,9 +429,27 @@ line up in a column. The column title has no unit (`fee`, `amount`): each value 
 amount not known is `-`. A table of properties that is about one coin can show the exact amount
 too (`UTILS.xch_amount`, every decimal) beside the mojos.
 
-Example: `screen_address_viewer` (INBOUND and OUTBOUND, `amount`), `screen_spend_bundles`
+Example: `screen_mempool` (the totals `total fee` and `fee per block`, the `fee` of every
+transaction, also in the mempool block of `screen_blocks`), `screen_address_viewer` (INBOUND and
+OUTBOUND, `amount`), `screen_spend_bundles`
 (PATTERNS `median fee`, BUNDLES and WATCH LATER `fee`), `screen_blocks` (SPEND BUNDLES `fee`);
 `screen_coin_record` (`Amount XCH`, `Amount mojo`: one coin, exact).
+
+## 19. A filter shows what it found
+
+A table under a `filter:` prompt highlights, in every cell, the words the filter found, as `/`
+does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
+
+- the found text is dark on white (`filter_match`, rule 15), bold; case-insensitive, like the
+  filter; the negated words (`-word`) have nothing to show;
+- when the found text is in the part of a cell that does not fit, the cell's `<...>` is
+  highlighted instead, so the row says why it is there;
+- a table with `highlight` (an empty list too) adds its note to the keys banner by itself
+  (`ELEMENTS.HIGHLIGHT_NOTE`, rule 3); the screen adds only what is its own (which columns the
+  filter looks in).
+
+The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`. Still to
+do: `screen_spend_bundles`, `screen_live_log` and the other screens with a `filter:` prompt.
 
 ## 15. Colors: only the palette, each color for its role
 
@@ -450,6 +478,7 @@ color in a new role, is a decision of the user: ask first.
 | Warning | `yellow_bee` text |
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
+| Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |
