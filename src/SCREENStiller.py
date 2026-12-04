@@ -6964,9 +6964,27 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     pos = UIgraph.Point(1,1)
     ELEMENTS.create_text_double_space(win, screenState, pos, 'mempool', P_title, C_background,
                                       3, True, inv_color=False)
-    timer_text, block_late = next_transaction_block_text(main_scope, screenState, fullNodeState)
-    put_text(win, UIgraph.Point(pos.x + len('mempool') + 6, pos.y + 1), timer_text,
-             P_error if block_late else P_text, bold=block_late)
+    # the next block, beside the title and in its shape: the estimate, its background by the timing
+    # (green far, white near, orange late), then the last block and the average gap, apart
+    block_text, block_details, timing = next_transaction_block_info(main_scope, screenState, fullNodeState)
+    pair_name = next_block_pair_name(timing)
+    x = pos.x + len('mempool') + 6
+    if pair_name is None:
+        put_text(win, UIgraph.Point(x, pos.y + 1), block_text, P_text)
+    else:
+        screenState.help_notes.append("next block: green while it is far, white when it is near, orange when late")
+        window = CONF.NEXT_BLOCK_AVERAGE_WINDOW
+        window_text = 'hour' if window == 3600 else f"{window // 60} minutes"
+        screenState.help_notes.append(f"average: the gap between the transaction blocks of the last {window_text} "
+                                      f"before the last one; the next block is the last one plus this average")
+        chips = [(block_text, screenState.colorPairs[pair_name])]
+        chips += [(detail, screenState.colorPairs["title"]) for detail in block_details]
+        for text, pair in chips:
+            if x + len(text) + 2 > main_win_size.x - 2:
+                break  # dropped when it does not fit (rule 7)
+            ELEMENTS.create_text_double_space(win, screenState, UIgraph.Point(x, pos.y), text, pair,
+                                              C_background, 3, True)
+            x += len(text) + 2 + 2
     pos += UIgraph.Point(0,3)
 
     scanner = SCAN.MEMPOOL_SCANNER
@@ -6980,14 +6998,19 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     pending_txs = [tx for tx in txs if tx.validated_at is None]
     total_cost = sum(tx.cost for tx in pending_txs)
     total_fee = sum(tx.fee for tx in pending_txs)
-    info = (f"transactions: {len(pending_txs):,} | total cost: {total_cost:,} ({total_cost / BLOCK_MAX_COST:.2f} blocks) | "
-            f"total fees: {UTILS.xch_cut(total_fee, 6)} XCH | just validated: {len(txs) - len(pending_txs)} | "
-            f"scanner: {scanner.status}")
-    put_text(win, pos, info, P_text)
-    pos += UIgraph.Point(0,1)
     if fullNodeState.full_node_meta.synced is False:
         put_text(win, pos, "the node is syncing, the mempool stays empty until it is synced", P_error, bold=True)
-    pos += UIgraph.Point(0,2)
+        pos += UIgraph.Point(0,1)
+
+    # the totals: a table of one row, the titles as its legend; ←→ move between them, y copies them
+    stats = mempool_stats(len(pending_txs), total_cost, total_fee, len(txs) - len(pending_txs))
+    ELEMENTS.create_table(win, screenState, main_scope, "mempool_totals",
+                          ELEMENTS.TableSource([[value for _, value in stats]], ['totals'], None),
+                          ELEMENTS.TableLook([title for title, _ in stats]),
+                          pos, UIgraph.Point(main_win_size.x - 2, MEMPOOL_TOTALS_ROWS), keyboardState, None)
+    screenState.help_notes.append("blocks: the cost of the transactions over the cost of a full block, an estimate")
+    screenState.help_notes.append("fee per block: the total fee over the estimated blocks")
+    pos += UIgraph.Point(0, MEMPOOL_TOTALS_ROWS + 1)  # one empty line under the table
 
     legend = list(MEMPOOL_TX_LEGEND)
     C_validated = screenState.colors["white"]  # just validated: white, then the usual green
@@ -7000,36 +7023,74 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
             return None  # blink off: back to the normal color
         return C_validated
 
+    # the filter (rule 4), over the transactions table: it looks in every column at once (and in
+    # the whole tx id); the words it found are highlighted in the table, as / in vim
+    tab_name = "mempool_txs"
+    prompt_length = min(60, main_win_size.x - 4)
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'mempool_search', pos,
+                                          "filter: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table(tab_name),
+                                          search=True)
+    groups = ELEMENTS.parse_filter(search_scope.data.get('prompt', ''))
+    screenState.help_notes.append("filter: it looks in every column of the transactions and in the whole tx id")
+
     rows = []
     keys = []
     colors = []
     for tx in txs:
+        row = mempool_tx_row(tx, now)
+        if not ELEMENTS.filter_match(groups, [str(value) for value in row] + [tx.tx_id]):
+            continue
         colors.append([validated_color(tx)] * len(legend))
-        rows.append(mempool_tx_row(tx, now))
+        rows.append(row)
         keys.append(tx.tx_id)
+    main_scope.data[f"{tab_name}_rows"] = len(rows)
+    if groups:
+        found = f"{len(rows):,} of {len(txs):,} found"
+        put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), found[:max(main_win_size.x - prompt_length - 5, 0)],
+                 P_text)
+    pos += UIgraph.Point(0, 3)
 
-    tab_name = "mempool_txs"
-    tab_scope = list_tab_scope(screenState, main_scope, tab_name, ScopeActions.open_transaction)
+    # an element of the main scope (not the only one): enter goes into it
     tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 1)
-    ELEMENTS.create_tab(win,
-                        screenState,
-                        main_scope,
-                        tab_name,
-                        rows,
-                        keys,
-                        colors,
-                        False,
-                        pos,
-                        tab_size,
-                        keyboardState,
-                        ScopeActions.open_transaction,
-                        True,
-                        False,
-                        legend,
-                        prepped_scope=tab_scope)
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors),
+                          ELEMENTS.TableLook(legend, highlight=ELEMENTS.filter_words(groups)), pos, tab_size,
+                          keyboardState, ScopeActions.open_transaction)
 
 
-MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'pattern', 'cost', 'fee [XCH]', 'fee/cost', 'coins in', 'coins out', 'age']
+# the mempool totals table, its height: the legend (3 rows), its row and the end line of the table
+MEMPOOL_TOTALS_ROWS = 5
+
+
+def mempool_stats(pending: int, total_cost: int, total_fee: int, validated: int) -> list:
+    """The totals of the mempool: (title, value). The blocks are an estimate: the cost of the
+    transactions over the cost of a full block"""
+    blocks = total_cost / BLOCK_MAX_COST
+    fee_per_block = total_fee / blocks if blocks > 0 else 0
+    return [
+        ('transactions', f"{pending:,}"),
+        ('blocks', f"{blocks:,.2f}"),
+        ('total fee', UTILS.human_amount(total_fee).strip()),  # ui rule 18
+        ('fee per block', UTILS.human_amount(round(fee_per_block)).strip()),
+        ('cost', f"{total_cost:,}"),
+        ('validated', f"{validated:,}"),
+    ]
+
+
+def next_block_pair_name(timing):
+    """The color pair of the next transaction block: green while it is far, white when it is near
+    (timing, the time left as a share of the average gap, is under CONF.NEXT_BLOCK_SOON), orange
+    when it is late; None when the timing is not known"""
+    if timing is None:
+        return None
+    if timing < 0:
+        return 'next_block_orange'
+    if timing < CONF.NEXT_BLOCK_SOON:
+        return 'next_block_white'
+    return 'next_block_green'
+
+
+MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'pattern', 'cost', 'fee', 'fee/cost', 'coins in', 'coins out', 'age']
 
 
 def mempool_tx_row(tx, now: float) -> list:
@@ -7038,7 +7099,7 @@ def mempool_tx_row(tx, now: float) -> list:
         f"0x{tx.tx_id[:16]}...",
         SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints, counts=True),
         f"{tx.cost:,}",
-        UTILS.xch_cut(tx.fee, 6),
+        UTILS.human_amount(tx.fee),  # ui rule 18
         f"{tx.fee_per_cost:.2f}",
         tx.coins_in,
         tx.coins_out,
@@ -7046,11 +7107,14 @@ def mempool_tx_row(tx, now: float) -> list:
     ]
 
 
-def next_transaction_block_text(main_scope: Scope, screenState: ScreenState, fullNodeState: FullNodeState):
+def next_transaction_block_info(main_scope: Scope, screenState: ScreenState, fullNodeState: FullNodeState):
     """When the next transaction block should come (only those take mempool transactions):
-    the last one + the average gap of the recent ones. Times are arrivals: a timestamp +
+    the last one + the average gap of those of the last hour (CONF.NEXT_BLOCK_AVERAGE_WINDOW,
+    before the last one). Times are arrivals: a timestamp +
     WDB.BLOCK_INFUSION_DELAY. The timestamps are read in a thread, again at every new peak.
-    Returns (text, late)."""
+    Returns (text, details, timing): the estimate; the last block and the average gap, each its
+    own text; timing, the time left as a share of the average gap (negative when late), None when
+    it is not known (then details is empty)."""
     data = main_scope.data
     peak = fullNodeState.full_node_meta.peak_height
     thread = data.get('tx_block_times_thread')
@@ -7059,7 +7123,8 @@ def next_transaction_block_text(main_scope: Scope, screenState: ScreenState, ful
 
         def load_times():
             try:
-                data['tx_block_times'] = WDB.recent_transaction_block_timestamps(DB_BLOCKCHAIN_RO)
+                data['tx_block_times'] = WDB.recent_transaction_block_timestamps(
+                    DB_BLOCKCHAIN_RO, window=CONF.NEXT_BLOCK_AVERAGE_WINDOW)
             except Exception as e:
                 data['tx_block_times'] = None
                 logging(debug_logger, "DEBUG", f"MEMPOOL tx block times error: {e}")
@@ -7071,16 +7136,17 @@ def next_transaction_block_text(main_scope: Scope, screenState: ScreenState, ful
 
     times = data.get('tx_block_times')
     if times is None:
-        return 'next transaction block: reading the chain...', False
+        return 'next block: reading the chain...', [], None
     if len(times) < 2:
-        return 'next transaction block: not enough blocks to estimate', False
+        return 'next block: too few blocks to estimate', [], None
     average_gap = (times[-1] - times[0]) / (len(times) - 1)
     since_last = time.time() - (times[-1] + WDB.BLOCK_INFUSION_DELAY)
     remaining = average_gap - since_last
-    last = f"last {human_age(max(since_last, 0))} ago, every ~{average_gap:.0f}s"
+    timing = remaining / average_gap if average_gap > 0 else None
+    details = [f"last {human_age(max(since_last, 0))} ago", f"average {average_gap:.1f}s"]
     if remaining >= 0:
-        return f"next transaction block in ~{human_age(remaining)} ({last})", False
-    return f"next transaction block late by {human_age(-remaining)} ({last})", True
+        return f"next block in ~{human_age(remaining)}", details, timing
+    return f"next block late {human_age(-remaining)}", details, timing
 
 
 # the two lists of the puzzles screen: status -> label, tab switches between them
@@ -7294,7 +7360,8 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
 
     # text, on the left
     texts = [("text", "body"), ("not available", None), ("error", "error"), ("warning", None),
-             ("second warning", None), ("highlight for a moment", "down"), ("title of a sub menu", "menu_title")]
+             ("second warning", None), ("highlight for a moment", "down"), ("title of a sub menu", "menu_title"),
+             ("text a filter found", "filter_match")]
     extra = {"not available": C["gray"], "warning": C["yellow_bee"], "second warning": C["orange_ee"]}
     p = UIgraph.Point(pos.x, pos.y)
     for text, pair_name in texts:

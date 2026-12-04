@@ -218,6 +218,8 @@ PUZZLE_SCAN_MEMPOOL_FAST_DELAY = 1  # s, wait between mempool scans while the bl
 PUZZLE_CATALOG_WATCH_DELAY = 2  # s, check if layered_puzzle_hand_fields.json or puzzle_types.json were edited by hand
 MEMPOOL_VALIDATED_TX_DELAY = 15  # s, validated transactions stay in the mempool view before disappearing
 MEMPOOL_VALIDATED_TX_FLASH = 5  # s, validated transactions blink during the last seconds before disappearing
+NEXT_BLOCK_AVERAGE_WINDOW = 3600  # s, the next transaction block: the average gap of the transaction blocks of this time before the last one
+NEXT_BLOCK_SOON = 0.25  # share of the average gap between transaction blocks: the next block is white within it, green before it
 
 ## chia tail
 XCH_FAKETAIL = '0c61a'
