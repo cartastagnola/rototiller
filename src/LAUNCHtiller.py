@@ -41,7 +41,8 @@ jobs:
 - services (EXPLORING: services, internal/services.md): the headless process that follows the
   chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
-  offers are saved while roto is closed), and the event socket. One service at a time (its lock,
+  offers are saved while roto is closed), the event socket, and the tree_index job when the code
+  index is to be made again (its own process, at most once an hour, logs/tree_index.log). One service at a time (its lock,
   db/services.lock); roto starts one when it opens and none runs (SERVICES.SERVICE). Each job
   takes its owner lock (UTILStiller.OwnerLock): the one a roto already runs stays there, and the
   service takes it when that roto closes (the other way round too). Woken by each new block
@@ -61,6 +62,7 @@ import multiprocessing as mp
 import os
 import re
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -134,6 +136,10 @@ def tree_scan(a):
 
 
 def tree_index(a):
+    import src.UTILStiller as UTILS
+    lock = UTILS.OwnerLock(SCAN.TREE_INDEX_JOB)  # one at a time (the service starts it too)
+    if not lock.take():
+        sys.exit(f"tree_index already runs (pid {lock.owner_pid()})")
     conn = SCAN.PuzzleCatalog(a.db or CONF.DB_PUZZLES).connection()
     SCAN.build_tree_index(conn)
     conn.close()
@@ -236,6 +242,9 @@ def recount_live(a):
 
 SERVICES_STATUS_EVERY = 5  # s between two writes of CONF.SERVICES_STATUS
 SERVICES_LOG_EVERY = 600  # s: a status line is printed when it changes kind, and at least this often
+TREE_INDEX_CHECK_EVERY = 600  # s between two checks of the service: is the code index to make again (SCAN.tree_index_reason)
+TREE_INDEX_MIN_GAP = 3600  # s from one start of tree_index to the next (1.9 GB, about 6 min)
+TREE_INDEX_LOG = Path('logs') / 'tree_index.log'  # the output of the tree_index jobs the service starts
 
 SERVICES_UNIT = """[Unit]
 Description=rototiller services: the chain scanners, the mempool recorder and the chia log archive, without the UI
@@ -336,7 +345,54 @@ def services(a):
         jobs['splash'] = splash.status
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
         jobs['maintenance'] = maintenance_state['status']
+        jobs['tree_index'] = tree_index_state['status']
         return jobs
+
+    # EXPLORING: tree system (internal/tree-system.md, T3): the code index made again when the
+    # puzzles have new unknown mods or the catalog changed, by the tree_index job in its own process
+    tree_index_state = {'status': 'waiting for its first check', 'process': None, 'reason': None,
+                        'checked_at': 0, 'started_at': 0}
+
+    def tree_index_round():
+        st = tree_index_state
+        if st['process'] is not None:
+            code = st['process'].poll()
+            if code is None:
+                st['status'] = f"running since {time.strftime('%H:%M', time.localtime(st['started_at']))} ({st['reason']})"
+                return
+            st['status'] = (f"done at {time.strftime('%H:%M')} ({st['reason']})" if code == 0 else
+                            f"error: exit {code}, see {TREE_INDEX_LOG}")
+            st['process'] = None
+            st['checked_at'] = 0  # check again at once: what came during the run
+        if time.time() - st['checked_at'] < TREE_INDEX_CHECK_EVERY:
+            return
+        st['checked_at'] = time.time()
+        try:
+            conn = SCAN.CATALOG.connection()
+            try:
+                reason = SCAN.tree_index_reason(conn, log=lambda text: print(f"tree_index: {text}", flush=True))
+            finally:
+                conn.close()
+        except Exception as e:
+            st['status'] = f"error: {e}"
+            return
+        if reason is None:
+            if not st['status'].startswith(('done', 'error')):
+                st['status'] = f"up to date, checked at {time.strftime('%H:%M')}"
+            return
+        if time.time() - st['started_at'] < TREE_INDEX_MIN_GAP:
+            st['status'] = f"to make again ({reason}): after {time.strftime('%H:%M', time.localtime(st['started_at'] + TREE_INDEX_MIN_GAP))}"
+            return
+        TREE_INDEX_LOG.parent.mkdir(exist_ok=True)
+        with open(TREE_INDEX_LOG, 'a') as out:
+            out.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} started by the service: {reason}\n")
+            out.flush()
+            st['process'] = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'tree_index'],
+                                             stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                             preexec_fn=lambda: os.nice(10))
+        st['reason'], st['started_at'] = reason, time.time()
+        st['status'] = f"running since {time.strftime('%H:%M')} ({reason})"
+        print(f"tree_index started: {reason}", flush=True)
 
     # EXPLORING: storage (internal/storage.md): once a day, in a thread (a VACUUM can take a while)
     maintenance_state = {'status': 'waiting for its first run', 'thread': None}
@@ -363,6 +419,7 @@ def services(a):
             splash.round()
         except Exception as e:
             splash.status = f"error: {e}"
+        tree_index_round()
         jobs = statuses()
         try:
             UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs,

@@ -184,7 +184,11 @@ never one it did not start.
 
 `python -m src.LAUNCHtiller services` runs the chain puzzle scanner, the mempool recorder,
 the price and TAIL live scanners, the chia log archive, the catalog file watcher and Splash
-without the UI; `--unit` prints a systemd user unit for the checkout. One service runs at a time
+without the UI; `--unit` prints a systemd user unit for the checkout. Every 10 minutes it asks
+`SCAN.tree_index_reason` whether the code index of the trees is to be made again (new puzzles
+with an unknown mod, the catalog changed, never made) and then starts the `tree_index` job in
+a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
+`logs/tree_index.log`, one at a time: `db/tree_index.lock`). One service runs at a time
 (`db/services.lock`). When roto opens and none runs, it starts one in the background
 (`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
 an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its

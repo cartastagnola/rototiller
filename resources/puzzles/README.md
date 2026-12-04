@@ -253,9 +253,10 @@ the [Glossary](../../docs/glossary.md), "The tree system":
   (every unknown mod, also a compiled one the walk cuts in two, whole), builds the code index
   in memory (its subtrees are not stored: 20 s and 1.9 GB for the catalog, so in its own
   process) and saves the size of every mod's code, the catalog puzzles each unknown mod shares
-  code with and the known tree nearest to each tree with an unknown layer. Run it when the
-  puzzles have new unknown mods or the catalog changed; from the same puzzles and catalog it
-  gives the same result. `tree_scan --db` (a trees DB of its own) is only for the compare trees
+  code with and the known tree nearest to each tree with an unknown layer. The service runs it
+  when the puzzles have new unknown mods, the catalog changed or it was never made
+  (`SCAN.tree_index_reason`, checked every 10 minutes, at most a run an hour); by hand it is
+  the same command. From the same puzzles and catalog it gives the same result. `tree_scan --db` (a trees DB of its own) is only for the compare trees
   view. The tables (`SCAN.create_tree_index_tables`), all made again by `tree_index`:
 
   | Table | Key | Holds |

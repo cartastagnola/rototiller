@@ -28,6 +28,7 @@ tip when it starts), the live scanner goes on from there. Both add their counts 
 (upserts), the catalog in memory is reloaded from the DB while the full scan runs.
 """
 import contextlib
+import hashlib
 import json
 import multiprocessing as mp
 import os
@@ -37,6 +38,7 @@ import subprocess
 import sys
 import sqlite3
 import time
+from pathlib import Path
 import threading
 from collections import deque
 from dataclasses import dataclass, replace
@@ -542,20 +544,64 @@ def tree_is_known(tree) -> bool:
                for label in PUZ.flat(tree))
 
 
-def fill_trees(conn, log=print) -> int:
+def fill_trees(conn, log=print) -> set:
     """The tree of every puzzle of the puzzles DB that has none, from its example reveal (the
-    trees DB of the tree scan is not needed: one tree per fingerprint). Returns how many"""
+    trees DB of the tree scan is not needed: one tree per fingerprint). Returns the unknown mods
+    met in them that are not in unknown_mods yet (the index needs to be made again)"""
     rows = conn.execute("SELECT id, sub_puzzle_hashes, example_puzzle_reveal FROM puzzles "
                         "WHERE tree_fingerprint IS NULL AND example_puzzle_reveal IS NOT NULL").fetchall()
-    out = []
+    out, met = [], set()
     for pid, subs, reveal in rows:
-        tree = PUZ.tree_of_puzzle(PyProgram.from_bytes(bytes(reveal)), {})
+        mods = {}
+        tree = PUZ.tree_of_puzzle(PyProgram.from_bytes(bytes(reveal)), mods)
+        met |= set(mods)
         out.append((PUZ.tree_fingerprint(tree), int(PUZ.flat(tree) == json.loads(subs or '[]')), pid))
     with conn:
         conn.executemany("UPDATE puzzles SET tree_fingerprint = ?, tree_flat_matches = ? WHERE id = ?", out)
     if out:
         log(f"{len(out):,} puzzles got their tree, {sum(1 for t in out if not t[1]):,} not their fingerprint in pre-order")
-    return len(out)
+    known = {h for (h,) in conn.execute("SELECT mod_hash FROM unknown_mods")}
+    return {h for h in met if h not in known and h not in CONF.KNOWN_PUZZLES}
+
+
+# EXPLORING: tree system (internal/tree-system.md, T3): the service makes the index again when needed
+TREE_INDEX_JOB = 'tree_index'  # its row of scan_state: info {catalog, started_at, done_at, pending_at}
+
+
+def catalog_stamp() -> str:
+    """What the code index depends on in the catalog: the files of catalog/puzzles/ (their names,
+    sizes and times of change). A change of the hand fields does not change the index"""
+    files = sorted(Path(CONF.KNOWN_PUZZLES_DIR).glob('*.json'))
+    return hashlib.sha256(json.dumps([(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files]).encode()).hexdigest()[:16]
+
+
+def tree_index_state(conn) -> dict:
+    row = conn.execute("SELECT info FROM scan_state WHERE job = ?", (TREE_INDEX_JOB,)).fetchone()
+    return json.loads(row[0]) if row and row[0] else {}
+
+
+def set_tree_index_state(conn, **values):
+    info = dict(tree_index_state(conn), **values)
+    with conn:
+        conn.execute("INSERT INTO scan_state (job, updated_at, info) VALUES (?,?,?) ON CONFLICT (job) DO UPDATE "
+                     "SET updated_at = excluded.updated_at, info = excluded.info", (TREE_INDEX_JOB, time.time(), json.dumps(info)))
+
+
+def tree_index_reason(conn, log=print):
+    """Why the index must be made again, or None: it never was, the new puzzles have unknown mods
+    not in it (their trees are filled here, a quick step), the catalog changed since. The service
+    asks it from time to time and runs the tree_index job (its own process: 1.9 GB)"""
+    create_puzzles_db(conn)
+    if fill_trees(conn, log):
+        set_tree_index_state(conn, pending_at=time.time())
+    state = tree_index_state(conn)
+    if not state.get('done_at'):
+        return 'never made'
+    if state.get('pending_at', 0) > state.get('started_at', 0):  # met after the last run started
+        return 'new unknown mods'
+    if state.get('catalog') != catalog_stamp():
+        return 'the catalog changed'
+    return None
 
 
 def build_tree_index(conn, log=print):
@@ -564,7 +610,9 @@ def build_tree_index(conn, log=print):
     scratch: run it when the puzzles have new unknown mods, or after the catalog changed. In the
     puzzles DB the puzzles without a tree get it first (fill_trees). The mods are made again from
     the example reveals of the trees: the same mods as the scan, with today's catalog and walk"""
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'puzzles'").fetchone():
+    puzzles_db = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'puzzles'").fetchone())
+    stamp, started_at = catalog_stamp(), time.time()  # the catalog this process loaded
+    if puzzles_db:
         create_puzzles_db(conn)
         fill_trees(conn, log)
     else:
@@ -637,6 +685,8 @@ def build_tree_index(conn, log=print):
         conn.executemany("INSERT INTO tree_folds VALUES (?,?,?)", tree_rows)
         conn.executemany("INSERT INTO unknown_tree_matches VALUES (?,?,?)",
                          sorted((key, other, edits) for key, (other, edits) in nearest.items()))
+    if puzzles_db:
+        set_tree_index_state(conn, catalog=stamp, started_at=started_at, done_at=time.time())
 
 
 def mod_subtree_counts(conn) -> dict:
