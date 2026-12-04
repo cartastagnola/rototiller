@@ -192,8 +192,7 @@ The status of a combination (`TYPES.PuzzleStatus`, `PUZ.layered_puzzle_status`):
 
 `PUZZLEtiller.puzzle_layers(program)` gives two parallel lists, layer names and layer hashes:
 the labels of the puzzle's **layer tree** (`layer_tree`, `tree_of_puzzle`) in pre-order. The
-tree is built by these steps (the walk of `unroll_puzzle_to_names`, which made the layers until
-2026-12-04: the same layers on every puzzle seen on chain):
+tree is built by these steps:
 
 1. If the whole puzzle hash is known, it is one layer. Stop.
 2. Otherwise uncurry it. Record the module (`mod`) as a layer, except when the module is a
@@ -242,12 +241,13 @@ the catalog is saved in `puzzle_harvesting/layered_puzzles.json` as `unknown_lay
 a combination whose layers are all known is not saved: its classification comes from its
 layers.
 
-## Trees (beside the current system, to compare)
+## Trees
 
-A second system, still being explored and not used to classify anything yet. The words are in
+How a puzzle is peeled into layers, and how the code of an unknown layer is compared with the
+catalog. Why it is built this way: [The tree system](../../docs/tree-system.md). The words are in
 the [Glossary](../../docs/glossary.md), "The tree system":
 
-- **layer tree** (`PUZZLEtiller`, "Trees"): the same walk as the unroll, kept as a tree: a node
+- **layer tree** (`PUZZLEtiller`, "Trees"): the steps of "Unrolling a puzzle into layers", kept as a tree: a node
   per layer, its children the curried arguments that are layers, each with its position. Its
   text is the tree fingerprint, `singleton(2=nft_state(4=nft_ownership(3=transfer,4=p2)))` with
   hashes as labels; read in order it is the layered puzzle fingerprint.
@@ -271,8 +271,7 @@ the [Glossary](../../docs/glossary.md), "The tree system":
   when the fingerprints are to compute again (it does that first, see Unrolling), the puzzles
   have new unknown mods, the catalog changed or it was never made (`SCAN.refingerprint_reason`,
   `SCAN.tree_index_reason`, checked every 10 minutes, at most a run an hour); by hand it is
-  the same command. From the same puzzles and catalog it gives the same result. `tree_scan --db` (a trees DB of its own) is only for the compare trees
-  view. The tables (`SCAN.create_tree_index_tables`), all made again by `tree_index`:
+  the same command. From the same puzzles and catalog it gives the same result. The tables (`SCAN.create_tree_index_tables`), all made again by `tree_index`:
 
   | Table | Key | Holds |
   | --- | --- | --- |
@@ -287,9 +286,8 @@ the [Glossary](../../docs/glossary.md), "The tree system":
   puzzle and the layered puzzles it is in; enter shows its code over the code of the catalog
   puzzle; the mods with values curried in, two or more arguments or one atom
   (`SCAN.unknown_mod_curried`), are hidden unless the `all mods` button is on: the mod under
-  the values has a row of its own) and `compare trees (debug)` (the two systems side by side, read from the compare DBs
-  of [Data and storage](../../docs/data.md)); and the report of
-  `resources/puzzles/chain_scan/tree_compare.py` (`tree_compare.md`).
+  the values has a row of its own); the labels name an unknown layer by its code match
+  (`~name`, see Classification).
 
 ## Reading a coin
 
@@ -330,8 +328,9 @@ switch (`PUZZLE_DETAIL_PAGES`); `y` on a table row copies a value:
 
 - **structure**: the layers (the puzzle uncurried), the data of the selected layer and its
   whole value. The tables that do not fit on a short terminal are not drawn.
-- **tree**: what the tree system says of it (see Trees above): the tree, the spends of the
-  tree scan, the nearest known tree, and a row per node with the catalog code it shares.
+- **tree**: what the tree system says of it (see Trees above): the tree, the nearest known
+  tree, the puzzles with the same folded tree, and a row per node with the catalog code it
+  shares.
 - **spends**: a heat map of the spends in time, each at the time of its block
   (`puzzle_spends_blocks`, `HEAT.CountSeries`, read in a thread: ~4 s for the busiest puzzle),
   then the counts, the example coin and the behaviour of its spends.
@@ -353,8 +352,8 @@ combination at once, set its field in its entry of `catalog/puzzles/<project>.js
 
 ## Scanning the chain (the puzzles menu)
 
-Main menu → puzzles has these views (and known CATs; `unknown puzzle mods` and `compare trees`
-are in Trees, above):
+Main menu → puzzles has these views (and known CATs; `unknown puzzle mods` is in Trees,
+above):
 
 - **chain scanners** (`screen_chain_scanners`): one tab a scanner (`chain_scanners_tabs`), ←→
   switch them. PUZZLES: how many heights of the chain are counted

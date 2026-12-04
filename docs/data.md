@@ -41,8 +41,7 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
 | `db/DBiller_spend_bundles.db` | Every bundle the mempool recorder sees, and the lists such as "watch later" (see below) |
 | `db/DBiller_puzzles.db` | The puzzles seen on chain: one row per layered puzzle fingerprint, its spends and an example (`CONF.DB_PUZZLES`, `SCANtiller`); its tree, the unknown puzzle mods and the results of the code index (`tree_index`) |
-| `db/DBiller_trees.db` | Not used since 2026-12-03 (the trees are in the puzzles DB): it can be deleted |
-| `db/DBiller_compare_puzzles.db`, `db/DBiller_compare_trees.db` | Debug: the two scans over the same heights, for the compare trees view |
+| `db/DBiller_trees.db`, `db/DBiller_compare_*.db` | Not used: the trees DB and the compare DBs of the tree scan, retired on 2026-12-04 (the trees are in the puzzles DB). They can be deleted |
 | `db/DBiller_full_node.db` | What roto works out from the node DB and keeps between runs, e.g. the forks (`CONF.DB_FULL_NODE`) |
 | `db/DBiller_cat_names.db` | The names of the CATs from the name sources (`CONF.DB_CAT_NAMES`, `CATNAMEStiller`) |
 | `db/DBiller_prices.db` | The CAT trades read from the spends (`CONF.DB_PRICES`, `PRICEtiller`) |

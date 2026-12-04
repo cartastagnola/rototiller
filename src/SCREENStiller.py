@@ -7519,7 +7519,7 @@ def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     """The puzzles menu: the scanner, all the puzzles seen, the lists that classify them"""
     puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
                    [('chain scanners', screen_chain_scanners), ('all puzzles', screen_puzzles_all),
-                    ('unknown puzzle mods', screen_puzzles_unknown_mods), ('compare trees (debug)', screen_puzzles_compare_trees), ('lists',screen_puzzle_lists), ('known CATs', screen_known_cats)])
+                    ('unknown puzzle mods', screen_puzzles_unknown_mods), ('lists',screen_puzzle_lists), ('known CATs', screen_known_cats)])
 
 
 KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'asset id', 'check', 'denom']
@@ -8939,253 +8939,12 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
         draw(False)
 
 
-# DEBUG (remove or hide at the merge of the tree system; EXPLORING: tree system,
-# internal/tree-system.md): the reasons a row of the
-# compare trees view differs, and its filter: label -> the reasons it shows (None: every row).
-# 'near' (unknown in both, the tree system has a known tree 1 or 2 edits away) is what the tree
-# system adds, not a disagreement: it has its own filter, not in 'differs'
-COMPARE_TREES_DIFFERS = ('status', 'spends', 'only now', 'only trees', 'not flat')
-COMPARE_TREES_WIDTHS = [16, 10, 7, 14, 14, 12, None, None, None, 12, 12]  # at 80 columns: name to differs
-COMPARE_TREES_WIDTHS_WIDE = [28, 10, 9, 18, 26, 36, None, None, None, 12, 12]  # code match: "95% <project>: <name>"
-COMPARE_TREES_FILTERS = {'differs': COMPARE_TREES_DIFFERS, 'status': ('status',), 'spends': ('spends',),
-                         'one DB': ('only now', 'only trees'), 'not flat': ('not flat',), 'near': ('near',),
-                         'all': None}
-
-
-def compare_trees_row(fp: str, t: dict, classes: dict):
-    """A row of the compare trees view (t: SCAN.tree_comparison row, classes: the classifications
-    of the current system, by fingerprint): (cells, reasons)"""
-    c = classes.get(fp)
-    reasons = []
-    now_known = t['in_puzzles'] and c['status'] != TYPES.PuzzleStatus.UNKNOWN
-    if not t['in_puzzles']:
-        reasons.append('only trees')
-    if not t['in_trees']:
-        reasons.append('only now')
-        tree = 'not scanned'
-    elif t['tree_known']:
-        tree = 'known'
-    elif t['edits']:
-        tree = f"{t['edits']} edit" + ('s' if t['edits'] > 1 else '')
-    else:
-        tree = 'unknown'
-    if t['in_puzzles'] and t['in_trees']:
-        if now_known != t['tree_known']:
-            reasons.append('status')
-        elif not now_known and t['edits']:
-            reasons.append('near')
-    if t['in_puzzles'] and t['in_trees'] and t['spends'] != t['tree_spends']:
-        reasons.append('spends')
-    if t['flat_matches'] is False:
-        reasons.append('not flat')
-    name = c['label'] or t.get('collapsed') or '-'
-    nearest = '-'
-    if t['nearest'] and not t['tree_known']:
-        n = classes.get(t['nearest'])
-        nearest = (n['label'] if n else None) or PUZ.label_project_name(t['nearest'].split('|')[0])
-    code = (t['code'] if not t['tree_known'] else None) or '-'
-    diff = t['tree_spends'] - t['spends']
-    # the fingerprints at the end: cut on a narrow screen, whole in the copy banner (y)
-    cells = [name, str(c['status']) if t['in_puzzles'] else 'missing', tree, ', '.join(reasons) or '-', nearest, code,
-             str(t['same_tree']) if t['same_tree'] else '-', f"{t['spends']:,}", f"{diff:+,}" if diff else '-',
-             fp, t['tree_fingerprint'] or '-']
-    return cells, reasons
-
-
-# the help of the compare trees view (?): (heading, [(term, text), ...])
-COMPARE_TREES_HELP = [
-    ("show: the rows listed", [
-        ('differs', "the two systems disagree: any of status, spends, only now, only trees, not flat"),
-        ('status', "one system knows every layer of the puzzle, the other does not"),
-        ('spends', "in both DBs, with other spends over the same heights"),
-        ('one DB', "in one DB only (only now: the puzzles DB, only trees: the trees DB): the two walks "
-                   "give the puzzle a different fingerprint"),
-        ('not flat', "the tree read in pre-order is not the current fingerprint"),
-        ('near', "unknown in both, but a known tree is 1 or 2 edits away: what the tree system adds, "
-                 "so it is not in differs"),
-        ('all', "every puzzle"),
-    ]),
-    ("columns", [
-        ('name', "the current name, from the example spend of either DB"),
-        ('now', "the current status: unknown (a layer is not in the catalog), recognized (every layer "
-                "is), verified (a person saved it), missing (not in the puzzles DB)"),
-        ('tree', "the tree status: known (every layer is), 1 edit or 2 edits (unknown, that far from "
-                 "a known tree), unknown, not scanned (not in the trees DB)"),
-        ('differs', "the reasons of the row, as in show"),
-        ('nearest known tree', "the known tree 1 or 2 edits away, by its current name"),
-        ('code match', "the catalog puzzle whose code is closest to its unknown mods: 72% x (that much of "
-                       "the mod's code is in x, a build of it), 72% inside x (that much is found in x, a much "
-                       "bigger puzzle: shared helpers), same shape as x (a small mod with the same code and other "
-                       "constants: it can do something else), too small (too little code to tell)"),
-        ('same tree', "how many fingerprints are this tree, with an unknown mod curried twice as one "
-                      "node: the current system counts them apart"),
-        ('spends', "the spends counted by the current scan"),
-        ('tree diff', "the spends of the tree scan minus spends, - when they are the same"),
-        ('fingerprint', "the layered puzzle fingerprint: the layer hashes joined by |"),
-        ('tree fingerprint', "the layer tree: label(position=child,...); y copies it whole"),
-    ]),
-]
-
-
-def compare_trees_help(win, screenState: ScreenState, keyboardState, data: dict, pos: UIgraph.Point,
-                       main_win_size: UIgraph.Point):
-    """The help of the compare trees view, from pos to the footer, scrolled by ↑↓"""
-    P_text = screenState.colorPairs["body"]
-    P_title = screenState.colorPairs["xch"]
-    term_width = max(len(term) for _, terms in COMPARE_TREES_HELP for term, _ in terms) + 2
-    text_width = max(main_win_size.x - 2 - term_width - 2, 20)
-    lines = []  # (x, text, pair, bold)
-    for heading, terms in COMPARE_TREES_HELP:
-        if lines:
-            lines.append(None)
-        lines.append((0, heading, P_title, True))
-        for term, text in terms:
-            for i, part in enumerate(textwrap.wrap(text, text_width)):
-                if i == 0:
-                    lines.append([(0, term, P_text, True), (term_width, part, P_text, False)])
-                else:
-                    lines.append((term_width, part, P_text, False))
-    rows = max(main_win_size.y - pos.y - 2, 1)
-    top_max = max(len(lines) - rows, 0)
-    top = data.get('help_top', 0)
-    if keyboardState.moveDown:
-        top += 1
-    elif keyboardState.moveUp:
-        top -= 1
-    top = data['help_top'] = min(max(top, 0), top_max)
-    if top_max:
-        screenState.footer_text += "| scroll=↑↓ "
-    for i, line in enumerate(lines[top:top + rows]):
-        for x, text, pair, bold in ([line] if isinstance(line, tuple) else line or []):
-            put_text(win, pos + UIgraph.Point(1 + x, i), text, pair, bold=bold)
-
-
 def scopeAction_open_puzzle_tree(scope: Scope, screenState: ScreenState, layered_puzzle_fingerprint: str = None):
-    """enter on a row of the compare trees view: the puzzle detail on its TREE page"""
+    """enter on a layered puzzle of the unknown puzzle mods view: the puzzle detail on its TREE page"""
     new_scope = scopeAction_open_puzzle(scope, screenState, layered_puzzle_fingerprint)
     if new_scope is not scope:
         new_scope.cursor_x = PUZZLE_DETAIL_PAGES.index('tree')
     return new_scope
-
-
-def screen_puzzles_compare_trees(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """DEBUG (remove or hide at the merge; EXPLORING: tree system, internal/tree-system.md): every puzzle as the current system and the
-    tree system recognize it, one row per layered puzzle fingerprint, only what the two can be
-    compared on: status, the guess of the tree system for an unknown one, how many fingerprints
-    are one tree, the spends. It reads the compare DBs (SCAN.COMPARE_DB_PUZZLES, COMPARE_DB_TREES:
-    the two scans over the same heights with the same catalog), not the main ones
-    (SCAN.tree_comparison); r reads them again"""
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    main_scope.update_2d()
-    data = main_scope.data
-
-    # ? shows the help in place of the button and the table, ? again hides it (not h: it is
-    # vim left, and it scrolls the columns of the table)
-    if screenState.activeScope.mode != TYPES.ScopeMode.INSERT and keyboardState.key == '?':
-        data['help'] = not data.get('help')
-        data['help_top'] = 0
-        screenState.activeScope = main_scope
-    screenState.footer_text += "| close help=? " if data.get("help") else "| help=? "
-
-    title = 'compare trees'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
-    P_text = screenState.colorPairs["body"]
-    P_error = screenState.colorPairs["error"]
-    status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
-
-    # the two DBs, in a thread, once, again with r (rule 6)
-    if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
-            and data.get('comparison') is not None):
-        data.pop('comparison')
-    if 'comparison' not in data:
-        data['comparison'] = None
-
-        def load():
-            try:
-                data['comparison'] = SCAN.tree_comparison()
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"COMPARE TREES: {e}")
-                data['comparison'] = {'error': str(e), 'rows': {}, 'classes': {}, 'scanned': None,
-                                      'scanned_now': None}
-        thread = threading.Thread(target=load, daemon=True, name='compare trees')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
-
-    if data.get('help'):
-        compare_trees_help(win, screenState, keyboardState, data, pos + UIgraph.Point(0, 1), main_win_size)
-        return
-
-    menus = []
-    shows = list(COMPARE_TREES_FILTERS)
-    draw_show = lambda only_init, pos=pos: ELEMENTS.create_button_menu(win, screenState, main_scope, 'show', shows,
-                                                                       pos, only_init,
-                                                                       value_width=max(len(s) for s in shows))
-    show = shows[draw_show(True).cursor % len(shows)]
-    menus.append(draw_show)
-    pos += UIgraph.Point(0, 4)
-
-    comparison = data['comparison']
-    working = None
-    if comparison is None:
-        working = "reading and classifying the two DBs..."
-    else:
-        screenState.footer_text += "| reload=r "
-        if comparison.get('error'):
-            put_text(win, pos + UIgraph.Point(0, 1), comparison['error'], P_error, bold=True)
-    key = (show, id(comparison))
-    if comparison and not comparison.get('error') and data.get('rows_key') != key:
-        classes = comparison['classes']
-        wanted = COMPARE_TREES_FILTERS[show]
-        found, differ = [], 0
-        for fp, t in comparison['rows'].items():
-            cells, reasons = compare_trees_row(fp, t, classes)
-            differ += any(r in COMPARE_TREES_DIFFERS for r in reasons)
-            if wanted is None or any(r in wanted for r in reasons):
-                # enter opens the puzzle detail: only a fingerprint the main puzzles DB has
-                found.append((max(t['spends'], t['tree_spends']), cells,
-                              fp if SCAN.CATALOG.get(fp) is not None else None))
-        found.sort(key=lambda r: -r[0])
-        data['rows'], data['row_keys'] = [r[1] for r in found], [r[2] for r in found]
-        data['differ'], data['total'], data['rows_key'] = differ, len(comparison['rows']), key
-    ready = data.get('rows_key') == key
-    rows, keys = (data['rows'], data['row_keys']) if ready else ([], [])
-
-    heights = lambda r: f"{r[0]:,}-{r[1]:,}" if r and r[0] is not None else 'nothing'
-    if ready:
-        status = (f"{len(rows):,} of {data['total']:,} puzzles | {data['differ']:,} differ"
-                  f" | heights {heights(comparison['scanned_now'])}")
-    else:
-        status = ''
-    put_text(win, status_pos, status, P_text, bold=True)
-    if ready and comparison['scanned_now'] != comparison['scanned']:
-        # one scan is not over, or they were not run on the same heights: the spends differ
-        put_text(win, status_pos + UIgraph.Point(0, 1), f"not the same heights: now {heights(comparison['scanned_now'])}, "
-                 f"trees {heights(comparison['scanned'])}", P_error, bold=True)
-    if working:
-        put_text(win, UIgraph.Point(max(status_pos.x + len(status) + 3, main_win_size.x - len(working) - 3),
-                                    status_pos.y), working, P_text, bold=True)
-
-    legend = ['name', 'now', 'tree', 'differs', 'nearest known tree', 'code match', 'same tree', 'spends', 'tree diff',
-              'fingerprint', 'tree fingerprint']
-    column_widths = COMPARE_TREES_WIDTHS_WIDE if main_win_size.x >= KNOWN_CATS_WIDE_FROM else COMPARE_TREES_WIDTHS
-    if rows:
-        tab_scope = screenState.scopes.get(f"{main_scope.id}_compare_trees")
-        if tab_scope is not None and tab_scope.data.get('rows_key') != data.get('rows_key'):
-            # new rows: create_tab compares only the first and the last row with its cache
-            tab_scope.data['cached_data_table'] = tab_scope.data['column_sizes'] = None
-            tab_scope.data['rows_key'] = data.get('rows_key')
-        tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2)
-        ELEMENTS.create_tab(win, screenState, main_scope, 'compare_trees', rows, keys, fresh_table_colors(rows),
-                            False, pos, tab_size, keyboardState, scopeAction_open_puzzle_tree, True, False,
-                            legend, column_widths)
-    elif ready:
-        put_text(win, pos + UIgraph.Point(0, 1), "no puzzles differ like this", P_text)
-
-    for draw in menus:
-        draw(False)
 
 
 # EXPLORING: tree system (internal/tree-system.md)
@@ -9222,7 +8981,7 @@ def scopeAction_open_unknown_mod(scope: Scope, screenState: ScreenState, mod_has
 
 
 def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The puzzle mods the tree scan met that are not in the catalog, one row each, the most
+    """The puzzle mods in the trees of the puzzles DB that are not in the catalog, one row each, the most
     spent first: the catalog puzzle with the most code in common (the code index in the puzzles DB,
     SCAN.unknown_mods), the layered puzzles it is in and their spends. The mods with values
     curried in are hidden unless the all mods button is on. Enter opens one; r reads the index
@@ -9251,7 +9010,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
                 data['mods'] = SCAN.unknown_mods()
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"UNKNOWN PUZZLE MODS: {e}")
-                data['mods'] = {'error': str(e), 'mods': [], 'scanned': None}
+                data['mods'] = {'error': str(e), 'mods': []}
         thread = threading.Thread(target=load, daemon=True, name='unknown puzzle mods')
         thread.start()
         with screenState.lock:
@@ -9308,10 +9067,8 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     rows, keys = (data['rows'], data['row_keys']) if ready else ([], [])
 
     if ready:
-        scanned = loaded['scanned']
-        heights = f"{scanned[0]:,}-{scanned[1]:,}" if scanned and scanned[0] is not None else 'nothing scanned'
-        status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends",
-                            f"heights {heights}"], main_win_size.x - status_pos.x - 2)
+        status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends"],
+                           main_win_size.x - status_pos.x - 2)
     elif loaded is None:
         status = "reading the trees..."
     else:
@@ -9381,7 +9138,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
     P_title = screenState.colorPairs["xch"]
     C_background = screenState.colors["background"]
 
-    # the trees DB, in a thread, once (rule 6)
+    # the index in the puzzles DB, in a thread, once (rule 6)
     if 'detail' not in data:
         data['detail'] = None
 
@@ -9408,7 +9165,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
     put_text(win, UIgraph.Point(info_x, 2), fit_parts(info, main_win_size.x - info_x - 2), P_text)
     pos += UIgraph.Point(0, 1)
     if detail is None:
-        put_text(win, pos + UIgraph.Point(0, 1), "reading the trees DB...", P_text, bold=True)
+        put_text(win, pos + UIgraph.Point(0, 1), "reading the index...", P_text, bold=True)
         return
     if detail.get('error'):
         put_text(win, pos + UIgraph.Point(0, 1), detail['error'], P_error, bold=True)
@@ -9484,7 +9241,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
                                      'fingerprint', 'tree fingerprint'],
                                     column_widths=[30, None, 34, None, None, 14, 14] if wide else [18, None, 22, None, None, 12, 12])
             else:
-                put_text(win, table_pos + UIgraph.Point(0, 1), "it is in no tree of the trees DB", P_text)
+                put_text(win, table_pos + UIgraph.Point(0, 1), "it is in no puzzle's tree", P_text)
         case 'closest':
             if screenState.activeScope.name.endswith('_mod_matches'):
                 screenState.footer_text += "| compare its code=enter "
@@ -10128,17 +9885,17 @@ def mojos(amount: int) -> str:
 # EXPLORING: tree system (internal/tree-system.md)
 def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
                        pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The tree page: what the tree system (PUZ "Trees", built beside the current one to compare)
-    says of the puzzle, next to the structure page of the current one: the layer tree with the
-    position of each layer, the spends the tree scan counted, the nearest known tree and, for
-    an unknown layer, the catalog puzzles its code is shared with (SCAN.tree_view, DB_TREES)"""
+    """The tree page: what the tree system (PUZ "Trees") says of the puzzle: the layer tree with
+    the position of each layer, the nearest known tree, the puzzles with the same folded tree
+    and, for an unknown layer, the catalog puzzles its code is shared with (SCAN.tree_view, the
+    index in the puzzles DB)"""
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     data = main_scope.data
     if not entry.example_puzzle_reveal:
         put_text(win, pos + UIgraph.Point(0, 1), "no puzzle reveal for this puzzle: no tree", P_text, bold=True)
         return
-    # the trees DB and the walk, in a thread, once (rule 6)
+    # the tree and the index, in a thread, once (rule 6)
     if 'tree_view' not in data:
         data['tree_view'] = None
 
@@ -10159,28 +9916,20 @@ def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope:
         put_text(win, pos + UIgraph.Point(0, 1), f"the tree was not built: {view['failed']}", P_error, bold=True)
         return
 
-    scanned = view['scanned']
-    if view['error']:
-        tree_spends = view['error']
-    elif not scanned or not scanned[2]:
-        tree_spends = 'the tree scan has not run yet'
-    elif view['seen'] is None:
-        tree_spends = f"not seen by the tree scan (heights {scanned[0]:,}-{scanned[1]:,}, {scanned[2]} chunks)"
-    else:
-        tree_spends = f"{view['seen']:,} (tree scan: {scanned[2]} chunks in {scanned[0]:,}-{scanned[1]:,})"
     same = view['collapsed_seen']
     nearest = view['nearest']
     layers = entry.sub_puzzle_names()
-    left = [['current', f"{len(layers)} layers: " + ' | '.join(PUZ.label_name(h) for h in entry.sub_puzzle_hashes)],
+    left = [['layers', f"{len(layers)}: " + ' | '.join(PUZ.label_name(h) for h in entry.sub_puzzle_hashes)],
             ['tree', view['collapsed']],
             ['nearest known', f"{nearest[1] or 'no name'}, {nearest[2]} {'edit' if nearest[2] == 1 else 'edits'} away" if nearest else '-'],
             ['tree fp', view['tree_fingerprint']]]
     if view['not_sure']:
         left.append(['not sure', '; '.join(f"{PUZ.label_name(h)}: {text}" for h, text in view['not_sure'])])
-    right = [['spends', f"{entry.seen_count:,} (current scan)"],
-             ['spends, tree', tree_spends],
+    right = [['spends', f"{entry.seen_count:,}"],
              ['nearest tree', nearest[0] if nearest else '-'],
              ['same tree', f"{same[0]:,} fingerprints, {same[1]:,} spends (any data curried)" if same else '-']]
+    if view['error']:  # the index was not read
+        right.append(['index', view['error']])
     max_y = main_win_size.y - 2
     used = field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_tree_info", left, right,
                              ['tree system', '', '', ''], pos, max_y)

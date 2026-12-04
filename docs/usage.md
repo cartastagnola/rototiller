@@ -36,7 +36,6 @@ intro
         │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
         ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
         │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
-        ├── compare trees (debug)           the current system beside the tree system
         ├── lists                           families, puzzle types, custodies, issuances, projects
         └── known CATs                      the CATs with a name, their prices
 ```

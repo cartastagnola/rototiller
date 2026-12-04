@@ -28,11 +28,6 @@ jobs:
   The tree_index job does it first when the catalog changed. It waits while a full scan runs or
   the live scanner has an older catalog; the rotos load the puzzles again after it.
   python -m src.LAUNCHtiller refingerprint DB_PUZZLES [--write]
-- tree_scan: the scan with trees, for the compare trees (debug) view only (PUZZLEtiller "Trees",
-  SCANtiller): every spend of the heights [START, END) counted by layer tree, the current
-  fingerprint beside it, and the code of the puzzle mods met, into a trees DB of its own (in
-  chunks, resumable). The puzzles DB has the trees of its own puzzles (tree_index).
-  python -m src.LAUNCHtiller tree_scan --to END --db TREES_DB [--from START] [--workers N] [--chunk N]
 - tree_index: when the puzzles have new unknown mods, or after a change of the catalog (the
   fingerprints computed again first, as refingerprint, when they are out of date): the tree
   of every puzzle that has none (from its example), the mods made again from the example
@@ -108,32 +103,6 @@ def price_scan(a):
 # EXPLORING: TAILs (internal/tails.md)
 def tail_scan(a):
     SCAN.tail_full_scan(a.end, a.workers, a.chunk, db_path=a.db, log=lambda text: print(text, flush=True))
-
-
-def tree_scan(a):
-    if os.path.abspath(a.db) == os.path.abspath(CONF.DB_PUZZLES):
-        sys.exit("tree_scan writes a trees DB of its own (--db): the puzzles DB has its trees (tree_index)")
-    conn = SCAN.PuzzleCatalog(a.db).connection()
-    SCAN.create_trees_db(conn)
-    done = {row[0] for row in conn.execute("SELECT start FROM scan_chunks")}
-    first = a.start - a.start % a.chunk
-    todo = [(max(s, a.start), min(s + a.chunk, a.end)) for s in range(first, a.end, a.chunk) if max(s, a.start) not in done]
-    print(f"{len(todo)} chunks to scan, heights {a.start:,}..{a.end:,}, {a.workers} workers", flush=True)
-    t0, n = time.time(), 0
-    with mp.Pool(a.workers) as pool:
-        for start, end, result, seconds in pool.imap_unordered(SCAN.tree_scan_chunk, todo):
-            with conn:
-                SCAN.write_tree_scan_result(conn, result)
-                conn.execute("INSERT OR REPLACE INTO scan_chunks VALUES (?,?,?,?,?,?,?)",
-                             (start, end, result.tx_blocks, result.spends, result.errors, seconds, time.time()))
-            n += 1
-            elapsed = time.time() - t0
-            print(f"[{n}/{len(todo)}] {start:,}-{end:,}: {result.tx_blocks} tx blocks, {result.spends:,} spends, "
-                  f"{len(result.found)} trees, {result.errors} errors, {seconds:.0f}s | elapsed {elapsed / 60:.0f} min, "
-                  f"eta {elapsed / n * (len(todo) - n) / 60:.0f} min", flush=True)
-    SCAN.build_tree_index(conn)
-    conn.close()
-    print("done", flush=True)
 
 
 def run_refingerprint(conn, write: bool, log=print) -> bool:
@@ -470,16 +439,8 @@ def main():
     p.add_argument('--write', action='store_true', help='save; without it, only print what would change')
     p.set_defaults(run=refingerprint)
 
-    p = jobs.add_parser('tree_scan', help='count every spend by layer tree, in its own DB (the compare view)')
-    p.add_argument('--db', required=True, help='a trees DB of its own, e.g. db/DBiller_compare_trees.db')
-    p.add_argument('--from', dest='start', type=int, default=0)
-    p.add_argument('--to', dest='end', type=int, required=True, help='scan the heights [START, END)')
-    p.add_argument('--workers', type=int, default=12)
-    p.add_argument('--chunk', type=int, default=SCAN.FULL_SCAN_CHUNK)
-    p.set_defaults(run=tree_scan)
-
     p = jobs.add_parser('tree_index', help='the trees, the code index and the matches, in the puzzles DB')
-    p.add_argument('--db', help='default: db/DBiller_puzzles.db (or a trees DB of tree_scan)')
+    p.add_argument('--db', help='default: db/DBiller_puzzles.db')
     p.set_defaults(run=tree_index)
 
     p = jobs.add_parser('recount_live', help='count the heights of the live scanner again from the node')

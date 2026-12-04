@@ -167,7 +167,7 @@ def create_puzzles_db(conn):
             except sqlite3.OperationalError as e:  # another process added it first
                 if 'duplicate column' not in str(e):
                     raise
-    # the trees, as the trees DB had them: one row per tree, the example of its most spent puzzle
+    # the trees: one row per tree, the example of its most spent puzzle
     conn.execute("""
         CREATE VIEW IF NOT EXISTS trees AS
         SELECT tree_fingerprint, layered_puzzle_fingerprint, tree_flat_matches AS flat_matches,
@@ -364,30 +364,14 @@ def scan_chunk(args):
     return start, end, scan_heights(start, end), time.time() - t0
 
 
-# --- the scan by trees: beside the full scan, in its own DB, to compare (PUZ, "Trees") ------------
+# --- the trees and the code index, in the puzzles DB (PUZ, "Trees") ------------------------------
 # EXPLORING: tree system (internal/tree-system.md)
-# Every spend counted by layer tree, with the current fingerprint beside it, and the code of the
-# puzzle mods met. The tree_scan job of src/LAUNCHtiller.py; the report is
-# resources/puzzles/chain_scan/tree_compare.py.
-
-# EXPLORING: tree system (internal/tree-system.md). The trees and the code index are in the puzzles
-# DB (since 2026-12-03); a trees DB of its own is only made by tree_scan --db, for the compare view
-DB_TREES = CONF.DB_PUZZLES
 
 
 def create_tree_index_tables(conn):
     """The tables of the code index, made again from scratch by build_tree_index: the unknown
     mods, their best catalog matches, each tree folded (tree_folds), the nearest known tree of each folded tree with an unknown layer (unknown_tree_matches), the size of
     each mod's code (its subtrees are not stored: built in memory, PUZ.CodeIndex)"""
-    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    for old, new in TABLES_RENAMED.items():  # their names until 2026-12-04
-        if old in tables and new not in tables:
-            conn.execute(f"ALTER TABLE {old} RENAME TO {new}")
-    # tree_matches held the folds and the nearest trees, split into tree_folds and
-    # unknown_tree_matches (2026-12-04): made again by tree_index, the old ones are dropped
-    for old in ('tree_matches', 'tree_folds'):
-        if old in tables and 'nearest_fingerprint' in {r[1] for r in conn.execute(f"PRAGMA table_info({old})")}:
-            conn.execute(f"DROP TABLE {old}")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS unknown_mods (
             mod_hash TEXT PRIMARY KEY,           -- a puzzle mod met in a tree that is not in the catalog
@@ -423,131 +407,15 @@ def create_tree_index_tables(conn):
         ) WITHOUT ROWID""")
 
 
-TABLES_RENAMED = {'mods': 'unknown_mods', 'mod_matches': 'unknown_mod_matches'}  # old name -> name (2026-12-04)
-# read only (a trees DB made before 2026-12-04, the compare view): tree_matches had both
-OLD_TABLES = dict(TABLES_RENAMED, tree_matches='tree_folds')
-OLD_UNKNOWN_TREE_MATCHES = ("(SELECT DISTINCT collapsed_fingerprint, nearest_fingerprint, edits FROM tree_matches "
-                            "WHERE nearest_fingerprint IS NOT NULL)")
-
-
-def renamed_table(conn, name: str) -> str:
-    """The name of a table of the index in this DB: its old name, or a query giving the same
-    rows, in a trees DB made before 2026-12-04 (opened read only by the compare view)"""
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (name,)).fetchone():
-        return name
-    if name == 'unknown_tree_matches':
-        return OLD_UNKNOWN_TREE_MATCHES
-    return next((old for old, new in OLD_TABLES.items() if new == name), name)
-
-
-def unknown_mods_table(conn) -> str:
-    return renamed_table(conn, 'unknown_mods')
-
-
-def create_trees_db(conn):
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS trees (
-            tree_fingerprint TEXT PRIMARY KEY,   -- label(position=child,...): the layer tree
-            layered_puzzle_fingerprint TEXT,     -- what the current walk gives the example (classify_puzzle)
-            flat_matches INTEGER,                -- 1: the tree in pre-order is that fingerprint
-            seen_count INTEGER DEFAULT 0,
-            first_height INTEGER,
-            last_height INTEGER,
-            example_coin_id TEXT,
-            example_height INTEGER,
-            example_puzzle_reveal BLOB
-        )""")
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS scan_chunks (
-            start INTEGER PRIMARY KEY, end INTEGER, tx_blocks INTEGER, spends INTEGER, errors INTEGER,
-            seconds REAL, done_at REAL
-        )""")
-    create_tree_index_tables(conn)
-    conn.commit()
-
-
-class TreeScanResult:
-    """found: tree fingerprint -> [layered puzzle fingerprint, flat matches, spends, first height,
-    last height, example coin id, example height, example reveal]; mods: mod hash -> (code, height)"""
-
-    def __init__(self):
-        self.found = {}
-        self.mods = {}
-        self.tx_blocks = self.spends = self.errors = 0
-
-    def add_block(self, height: int, spends: list, cache: dict):
-        self.tx_blocks += 1
-        for spend in spends:
-            self.spends += 1
-            puzzle_hash = bytes(spend.coin.puzzle_hash)
-            hit = cache.get(puzzle_hash)
-            if hit is None:
-                puzzle = PyProgram.from_bytes(bytes(spend.puzzle_reveal))
-                mods = {}
-                tree = PUZ.tree_of_puzzle(puzzle, mods)
-                fingerprint, sub_hashes = classify_puzzle(puzzle)  # the current walk, beside
-                for mod_hash, mod in mods.items():
-                    if mod_hash not in self.mods:
-                        self.mods[mod_hash] = (bytes(mod), height)
-                hit = (PUZ.tree_fingerprint(tree), fingerprint, int(PUZ.flat(tree) == sub_hashes))
-                if len(cache) > PUZZLE_HASH_CACHE_SIZE:
-                    cache.clear()
-                cache[puzzle_hash] = hit
-            f = self.found.get(hit[0])
-            if f is None:
-                self.found[hit[0]] = [hit[1], hit[2], 1, height, height, spend.coin.name().hex(), height,
-                                      bytes(spend.puzzle_reveal)]
-            else:
-                f[2] += 1
-                f[3], f[4] = min(f[3], height), max(f[4], height)
-
-
-def tree_scan_chunk(args):
-    """A chunk of the tree scan, in a worker process: (start, end) -> (start, end, result, seconds)"""
-    start, end = args
-    t0 = time.time()
-    node_conn = node_connection()
-    cache, ref_cache, result = {}, {}, TreeScanResult()
-    try:
-        rows = node_conn.execute("SELECT height, block FROM full_blocks WHERE in_main_chain = 1 "
-                                 "AND height >= ? AND height < ? ORDER BY height", (start, end))
-        for height, blob in rows:
-            try:
-                timestamp, spends = block_spends(node_conn, blob, ref_cache)
-            except Exception as e:
-                result.errors += 1
-                logging(debug_logger, "DEBUG", f"TREE SCAN block {height} not read: {e}")
-                continue
-            if timestamp is not None:
-                result.add_block(height, spends, cache)
-    finally:
-        node_conn.close()
-    return start, end, result, time.time() - t0
-
-
-def write_tree_scan_result(conn, result: TreeScanResult):
-    conn.executemany("""
-        INSERT INTO trees (tree_fingerprint, layered_puzzle_fingerprint, flat_matches, seen_count, first_height,
-                           last_height, example_coin_id, example_height, example_puzzle_reveal)
-        VALUES (?,?,?,?,?,?,?,?,?)
-        ON CONFLICT (tree_fingerprint) DO UPDATE SET
-            seen_count = seen_count + excluded.seen_count,
-            first_height = min(first_height, excluded.first_height),
-            last_height = max(last_height, excluded.last_height)""",
-        [(tfp, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]) for tfp, f in result.found.items()])
-    conn.executemany("INSERT OR IGNORE INTO unknown_mods (mod_hash, code, first_height) VALUES (?,?,?)",
-                     [(h, code, height) for h, (code, height) in result.mods.items()])
-
-
 def tree_is_known(tree) -> bool:
     return all(label in CONF.KNOWN_PUZZLES or label in (PUZ.CURRIED_AGAIN, QUOTED_CONDITIONS_FINGERPRINT)
                for label in PUZ.flat(tree))
 
 
 def fill_trees(conn, log=print) -> set:
-    """The tree of every puzzle of the puzzles DB that has none, from its example reveal (the
-    trees DB of the tree scan is not needed: one tree per fingerprint). Returns the unknown mods
-    met in them that are not in unknown_mods yet (the index needs to be made again)"""
+    """The tree of every puzzle of the puzzles DB that has none, from its example reveal (one
+    tree per fingerprint). Returns the unknown mods met in them that are not in unknown_mods yet
+    (the index needs to be made again)"""
     rows = conn.execute("SELECT id, sub_puzzle_hashes, example_puzzle_reveal FROM puzzles "
                         "WHERE tree_fingerprint IS NULL AND example_puzzle_reveal IS NOT NULL").fetchall()
     out, met = [], set()
@@ -736,13 +604,9 @@ def build_tree_index(conn, log=print):
     scratch: run it when the puzzles have new unknown mods, or after the catalog changed. In the
     puzzles DB the puzzles without a tree get it first (fill_trees). The mods are made again from
     the example reveals of the trees: the same mods as the scan, with today's catalog and walk"""
-    puzzles_db = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'puzzles'").fetchone())
     stamp, started_at = catalog_stamp(), time.time()  # the catalog this process loaded
-    if puzzles_db:
-        create_puzzles_db(conn)
-        fill_trees(conn, log)
-    else:
-        create_trees_db(conn)
+    create_puzzles_db(conn)
+    fill_trees(conn, log)
     first = {}  # mod hash -> (code, the first height of a tree that has it)
     for reveal, height in conn.execute("SELECT example_puzzle_reveal, first_height FROM trees ORDER BY tree_fingerprint").fetchall():
         mods = {}
@@ -811,18 +675,12 @@ def build_tree_index(conn, log=print):
         conn.executemany("INSERT INTO tree_folds VALUES (?,?,?)", tree_rows)
         conn.executemany("INSERT INTO unknown_tree_matches VALUES (?,?,?)",
                          sorted((key, other, edits) for key, (other, edits) in nearest.items()))
-    if puzzles_db:
-        set_tree_index_state(conn, catalog=stamp, started_at=started_at, done_at=time.time())
+    set_tree_index_state(conn, catalog=stamp, started_at=started_at, done_at=time.time())
 
 
 def mod_subtree_counts(conn) -> dict:
-    """mod hash -> how many shape subtrees its code has (PUZ.code_match_kind: few is too small);
-    a trees DB made before 2026-12-03 has the subtrees themselves"""
-    sizes = dict(conn.execute("SELECT mod_hash, subtrees FROM mod_sizes")) if conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE name = 'mod_sizes'").fetchone() else {}
-    if not sizes and conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'mod_subtrees'").fetchone():
-        sizes = dict(conn.execute("SELECT mod_hash, count(*) FROM mod_subtrees WHERE kind = 1 GROUP BY mod_hash"))
-    return sizes
+    """mod hash -> how many shape subtrees its code has (PUZ.code_match_kind: few is too small)"""
+    return dict(conn.execute("SELECT mod_hash, subtrees FROM mod_sizes"))
 
 
 def load_code_guesses(conn) -> bool:
@@ -837,7 +695,7 @@ def load_code_guesses(conn) -> bool:
     # a compiled mod is two layers in the fingerprint, the mod and its body (the walk cuts it):
     # a body with no guess of its own takes its mod's, when every guessed mod of that body agrees
     # (a body can be compiled again: followed down); only next to its guessed mod (the label)
-    code = dict(conn.execute(f"SELECT mod_hash, code FROM {unknown_mods_table(conn)}"))
+    code = dict(conn.execute("SELECT mod_hash, code FROM unknown_mods"))
     inherited, todo = {}, list(guesses)
     while todo:
         bodies = {}
@@ -853,28 +711,28 @@ def load_code_guesses(conn) -> bool:
 
 
 def compiled_mods_of(conn) -> tuple:
-    """PUZ.compiled_mod_notes of the mods of a trees DB: (compiled, notes)"""
+    """PUZ.compiled_mod_notes of the unknown mods of the puzzles DB: (compiled, notes)"""
     spends = {}
     for tree_fp, seen in conn.execute("SELECT tree_fingerprint, seen_count FROM trees"):
         for label in set(PUZ.flat(PUZ.parse_tree_fingerprint(tree_fp))):
             spends[label] = spends.get(label, 0) + (seen or 0)
     return PUZ.compiled_mod_notes({h: PyProgram.from_bytes(bytes(code))
-                                   for h, code in conn.execute(f"SELECT mod_hash, code FROM {unknown_mods_table(conn)}")}, spends)
+                                   for h, code in conn.execute("SELECT mod_hash, code FROM unknown_mods")}, spends)
 
 
-_compiled_mods_cache = {}  # (trees DB, its time of change) -> (compiled, notes)
+_compiled_mods_cache = {}  # (puzzles DB, its time of change) -> (compiled, notes)
 
 
-def compiled_mods(trees_db=DB_TREES) -> tuple:
-    """compiled_mods_of the trees DB, read again only when the DB changed; (empty, empty) when
+def compiled_mods(db=CONF.DB_PUZZLES) -> tuple:
+    """compiled_mods_of the puzzles DB, read again only when the DB changed; (empty, empty) when
     it can not be read"""
     try:
-        key = (str(trees_db), os.path.getmtime(trees_db))
+        key = (str(db), os.path.getmtime(db))
     except OSError:
         return {}, {}
     if key not in _compiled_mods_cache:
         try:
-            conn = sqlite3.connect(f"file:{trees_db}?mode=ro", uri=True, timeout=5)
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
             try:
                 value = compiled_mods_of(conn)
             finally:
@@ -904,38 +762,37 @@ def tree_node_role(position, parent, compiled=None, notes=None) -> str:
 
 
 def tree_view(puzzle_reveal: bytes) -> dict:
-    """What the tree system says of a puzzle, for the screens (reads DB_TREES: run it in a
+    """What the tree system says of a puzzle, for the screens (reads the puzzles DB: run it in a
     thread): tree, tree_fingerprint, collapsed (the tree as text), rows (a row per node:
-    depth, position, label, known, code matches), seen (spends counted by the tree scan, None
-    when the tree is not in the DB), scanned (heights), nearest (text, label, edits), not_sure
+    depth, position, label, known, code matches), seen (spends of the puzzles with this tree, None
+    when the tree is not in the DB), nearest (text, label, edits), not_sure
     (the notes of its compiled or curried mods, compiled_mods: [(mod hash, text)]), error"""
     puzzle = PyProgram.from_bytes(bytes(puzzle_reveal))
     tree = PUZ.tree_of_puzzle(puzzle)
     tree_fp = PUZ.tree_fingerprint(tree)
-    compiled, notes = compiled_mods(DB_TREES)
+    compiled, notes = compiled_mods()
     collapsed = PUZ.collapse_curried_mods(tree, compiled)
-    out = dict(tree=tree, tree_fingerprint=tree_fp, collapsed=PUZ.tree_text(collapsed), seen=None, scanned=None,
+    out = dict(tree=tree, tree_fingerprint=tree_fp, collapsed=PUZ.tree_text(collapsed), seen=None,
                nearest=None, error=None, collapsed_seen=None,
                not_sure=[(h, notes[h][1]) for h in dict.fromkeys(PUZ.flat(tree)) if h in notes])
     matches, subtrees = {}, {}
     try:
-        conn = sqlite3.connect(f"file:{DB_TREES}?mode=ro", uri=True, timeout=5)
+        conn = sqlite3.connect(f"file:{CONF.DB_PUZZLES}?mode=ro", uri=True, timeout=5)
         try:
-            out['scanned'] = conn.execute("SELECT min(start), max(end), count(*) FROM scan_chunks").fetchone()
             row = conn.execute("SELECT seen_count FROM trees WHERE tree_fingerprint = ?", (tree_fp,)).fetchone()
             out['seen'] = row[0] if row else None
             for mod_hash, rank, other, share, jaccard in conn.execute(
-                    f"SELECT mod_hash, rank, other_hash, share, jaccard FROM {renamed_table(conn, 'unknown_mod_matches')} ORDER BY mod_hash, rank"):
+                    "SELECT mod_hash, rank, other_hash, share, jaccard FROM unknown_mod_matches ORDER BY mod_hash, rank"):
                 matches.setdefault(mod_hash, []).append((other, share, jaccard))
             subtrees = mod_subtree_counts(conn)
             key = PUZ.tree_fingerprint(collapsed)
-            row = conn.execute(f"SELECT count(*), sum(t.seen_count) FROM {renamed_table(conn, 'tree_folds')} m JOIN trees t "
+            row = conn.execute("SELECT count(*), sum(t.seen_count) FROM tree_folds m JOIN trees t "
                                "ON t.tree_fingerprint = m.tree_fingerprint WHERE m.collapsed_fingerprint = ?", (key,)).fetchone()
             out['collapsed_seen'] = row if row and row[0] else None
-            row = conn.execute(f"SELECT nearest_fingerprint, edits FROM {renamed_table(conn, 'unknown_tree_matches')} "
+            row = conn.execute("SELECT nearest_fingerprint, edits FROM unknown_tree_matches "
                                "WHERE collapsed_fingerprint = ?", (key,)).fetchone()
             if row:
-                example = conn.execute(f"SELECT t.tree_fingerprint, t.example_puzzle_reveal FROM {renamed_table(conn, 'tree_folds')} m JOIN trees t "
+                example = conn.execute("SELECT t.tree_fingerprint, t.example_puzzle_reveal FROM tree_folds m JOIN trees t "
                                        "ON t.tree_fingerprint = m.tree_fingerprint WHERE m.collapsed_fingerprint = ? "
                                        "ORDER BY t.seen_count DESC LIMIT 1", (row[0],)).fetchone()
                 label = ''
@@ -966,18 +823,11 @@ def tree_view(puzzle_reveal: bytes) -> dict:
     return out
 
 
-# DEBUG: the two DBs of the compare trees view, both scans over the same heights and the same
-# catalog (made with full_scan and tree_scan --from --to): the counts of the main DBs are not
-# comparable, the live scanner adds to one of them only and the catalog changed between them
-COMPARE_DB_PUZZLES = CONF.DB_FOLDER / 'DBiller_compare_puzzles.db'
-COMPARE_DB_TREES = CONF.DB_FOLDER / 'DBiller_compare_trees.db'
-
-
 def unknown_mod_uses(conn) -> dict:
     """mod hash -> [(tree fingerprint, layered puzzle fingerprint, spends, last height, roles)] for
-    every puzzle mod of the trees DB not in the catalog (roles: where it is in that tree,
+    every puzzle mod of the puzzles DB not in the catalog (roles: where it is in that tree,
     tree_node_role; a mod can be in a tree more than once)"""
-    mods = {h for (h,) in conn.execute(f"SELECT mod_hash FROM {unknown_mods_table(conn)}") if h not in CONF.KNOWN_PUZZLES}
+    mods = {h for (h,) in conn.execute("SELECT mod_hash FROM unknown_mods") if h not in CONF.KNOWN_PUZZLES}
     uses = {h: [] for h in mods}
     compiled, notes = compiled_mods_of(conn)
 
@@ -997,7 +847,7 @@ def unknown_mod_uses(conn) -> dict:
 
 
 def unknown_mod_curried(code: bytes) -> str:
-    """What a mod of the trees DB uncurries to: 'no' (it does not), 'one tree' (a single
+    """What an unknown mod uncurries to: 'no' (it does not), 'one tree' (a single
     argument that is a tree: values curried in, or the table of a mod compiled with functions or
     constants, the same form; the walk can not tell them apart) or 'values' (two or more
     arguments: values curried in, the compiler puts its table in one; or one atom: most likely
@@ -1010,25 +860,24 @@ def unknown_mod_curried(code: bytes) -> str:
     return 'one tree' if len(args) == 1 and args[0].pair else 'values'
 
 
-def unknown_mods(trees_db=DB_TREES) -> dict:
-    """The puzzle mods the tree scan met that are not in the catalog, for the unknown puzzle
-    mods view (reads the whole trees DB: run it in a thread). Returns scanned (first height,
-    end, chunks), error and mods: [dict of mod_hash, size (bytes of code), first_height,
+def unknown_mods(db=CONF.DB_PUZZLES) -> dict:
+    """The puzzle mods of the puzzles DB's trees that are not in the catalog, for the unknown
+    puzzle mods view (reads the trees of the whole puzzles DB: run it in a thread). Returns
+    error and mods: [dict of mod_hash, size (bytes of code), first_height,
     matches [(catalog puzzle, share, jaccard)] best first, subtrees (PUZ.code_match_kind),
     layered (layered puzzles it is in),
     trees, spends (of those trees), last_height, curried (unknown_mod_curried)], the most spent first"""
-    out = dict(scanned=None, error=None, mods=[])
+    out = dict(error=None, mods=[])
     try:
-        conn = sqlite3.connect(f"file:{trees_db}?mode=ro", uri=True, timeout=5)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
         try:
-            out['scanned'] = scanned_range(conn)
             matches = {}
             for mod_hash, other, share, jaccard in conn.execute(
-                    f"SELECT mod_hash, other_hash, share, jaccard FROM {renamed_table(conn, 'unknown_mod_matches')} ORDER BY mod_hash, rank"):
+                    "SELECT mod_hash, other_hash, share, jaccard FROM unknown_mod_matches ORDER BY mod_hash, rank"):
                 matches.setdefault(mod_hash, []).append((other, share, jaccard))
             subtrees = mod_subtree_counts(conn)
             uses = unknown_mod_uses(conn)
-            for mod_hash, code, first_height in conn.execute(f"SELECT mod_hash, code, first_height FROM {unknown_mods_table(conn)}"):
+            for mod_hash, code, first_height in conn.execute("SELECT mod_hash, code, first_height FROM unknown_mods"):
                 if mod_hash not in uses:
                     continue  # in the catalog since the scan
                 used = uses[mod_hash]
@@ -1046,7 +895,7 @@ def unknown_mods(trees_db=DB_TREES) -> dict:
     return out
 
 
-def unknown_mod_detail(mod_hash: str, trees_db=DB_TREES) -> dict:
+def unknown_mod_detail(mod_hash: str, db=CONF.DB_PUZZLES) -> dict:
     """One puzzle mod of the unknown puzzle mods view (run it in a thread): code (its CLVM as
     PUZ.clvm_tokens, to lay out at any width), size, first_height, matches, subtrees, catalog_code (catalog
     puzzle -> its clvm_tokens, for the matches), uses: [dict of
@@ -1055,15 +904,15 @@ def unknown_mod_detail(mod_hash: str, trees_db=DB_TREES) -> dict:
     spent first, error"""
     out = dict(code=None, size=None, first_height=None, matches=[], subtrees=0, catalog_code={}, uses=[], error=None)
     try:
-        conn = sqlite3.connect(f"file:{trees_db}?mode=ro", uri=True, timeout=5)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
         try:
-            row = conn.execute(f"SELECT code, first_height FROM {unknown_mods_table(conn)} WHERE mod_hash = ?", (mod_hash,)).fetchone()
+            row = conn.execute("SELECT code, first_height FROM unknown_mods WHERE mod_hash = ?", (mod_hash,)).fetchone()
             if row is None:
                 out['error'] = "this puzzle mod is not in the index any more: go back (esc)"
                 return out
             out['size'], out['first_height'] = len(row[0]), row[1]
             out['code'] = PUZ.clvm_tokens(PyProgram.from_bytes(bytes(row[0])))
-            out['matches'] = conn.execute(f"SELECT other_hash, share, jaccard FROM {renamed_table(conn, 'unknown_mod_matches')} WHERE mod_hash = ? "
+            out['matches'] = conn.execute("SELECT other_hash, share, jaccard FROM unknown_mod_matches WHERE mod_hash = ? "
                                           "ORDER BY rank", (mod_hash,)).fetchall()
             out['subtrees'] = mod_subtree_counts(conn).get(mod_hash, 0)
             # the code of the catalog puzzles it is compared with, to show under its own
@@ -1071,7 +920,7 @@ def unknown_mod_detail(mod_hash: str, trees_db=DB_TREES) -> dict:
                 program = PUZ.catalog_program(other)
                 if program is not None:
                     out['catalog_code'][other] = PUZ.clvm_tokens(program)
-            compiled = compiled_mods(trees_db)[0]
+            compiled = compiled_mods(db)[0]
             for tree_fp, layered_fp, seen, last_height, roles in unknown_mod_uses(conn).get(mod_hash, []):
                 reveal = conn.execute("SELECT example_puzzle_reveal FROM trees WHERE tree_fingerprint = ?",
                                       (tree_fp,)).fetchone()[0]
@@ -1086,87 +935,6 @@ def unknown_mod_detail(mod_hash: str, trees_db=DB_TREES) -> dict:
     except sqlite3.Error as e:
         out['error'] = f"the trees were not read ({e}): run the tree_index job"
     out['uses'].sort(key=lambda u: -u['spends'])
-    return out
-
-
-def scanned_range(conn):
-    """(first height, end height, chunks) of the scan_chunks of a DB"""
-    return conn.execute("SELECT min(start), max(end), count(*) FROM scan_chunks").fetchone()
-
-
-def tree_comparison(puzzles_db=COMPARE_DB_PUZZLES, trees_db=COMPARE_DB_TREES) -> dict:
-    """The two recognitions of every puzzle side by side, for the debug view of the screens (one
-    batch read of the two DBs, and every row classified: run it in a thread). Returns
-    scanned_now, scanned (first height, end, chunks of each scan), error, classes (fingerprint
-    -> catalog_classification, from the example reveal of either DB) and rows: layered puzzle
-    fingerprint -> dict of in_puzzles, in_trees, tree_fingerprint, collapsed (the collapsed tree
-    as text), tree_known (with today's
-    catalog), nearest (the layered puzzle fingerprint of the most spent tree of the nearest known
-    group), edits, code (best catalog match of its unknown mods, the most telling kind first
-    (PUZ.CODE_MATCH_KIND_ORDER): its PUZ.code_match_text, or None),
-    same_tree (fingerprints with the same collapsed tree), tree_spends, flat_matches, spends"""
-    out = dict(scanned=None, scanned_now=None, error=None, rows={}, classes={})
-    for path in (puzzles_db, trees_db):
-        if not os.path.exists(path):
-            out['error'] = f"no {os.path.basename(path)}: scan the same heights with full_scan and tree_scan"
-            return out
-    reveals = {}
-    try:
-        conn = sqlite3.connect(f"file:{trees_db}?mode=ro", uri=True, timeout=5)
-        try:
-            out['scanned'] = scanned_range(conn)
-            subtrees = mod_subtree_counts(conn)
-            compiled, _ = compiled_mods_of(conn)
-            best = {}  # mod hash -> (rank of its kind, -share, text)
-            for mod_hash, other, share, jaccard in conn.execute(
-                    f"SELECT mod_hash, other_hash, share, jaccard FROM {renamed_table(conn, 'unknown_mod_matches')}"):
-                kind = PUZ.code_match_kind(share, jaccard, subtrees.get(mod_hash, 0))
-                if kind:
-                    found = (PUZ.CODE_MATCH_KIND_ORDER.index(kind), -share,
-                             PUZ.code_match_text(other, share, jaccard, subtrees.get(mod_hash, 0)))
-                    best[mod_hash] = min(best.get(mod_hash, found), found)
-            trees = conn.execute(
-                "SELECT t.tree_fingerprint, t.layered_puzzle_fingerprint, t.flat_matches, t.seen_count, "
-                "m.collapsed_fingerprint, n.nearest_fingerprint, n.edits, t.example_puzzle_reveal "
-                f"FROM trees t LEFT JOIN {renamed_table(conn, 'tree_folds')} m ON m.tree_fingerprint = t.tree_fingerprint "
-                f"LEFT JOIN {renamed_table(conn, 'unknown_tree_matches')} n ON n.collapsed_fingerprint = m.collapsed_fingerprint").fetchall()
-        finally:
-            conn.close()
-        conn = sqlite3.connect(f"file:{puzzles_db}?mode=ro", uri=True, timeout=5)
-        try:
-            out['scanned_now'] = scanned_range(conn)
-            current = conn.execute("SELECT layered_puzzle_fingerprint, seen_count, example_puzzle_reveal "
-                                   "FROM puzzles").fetchall()
-        finally:
-            conn.close()
-    except sqlite3.Error as e:
-        out['error'] = f"the compare DBs were not read ({e})"
-        return out
-
-    group_size, group_top = {}, {}  # collapsed tree -> fingerprints; its most spent fingerprint
-    for tfp, fp, _, seen, collapsed, _, _, _ in trees:
-        if collapsed:
-            group_size[collapsed] = group_size.get(collapsed, 0) + 1
-            if collapsed not in group_top or seen > group_top[collapsed][0]:
-                group_top[collapsed] = (seen, fp)
-    rows = out['rows']
-    for tfp, fp, flat_matches, seen, collapsed, nearest, edits, reveal in trees:
-        tree = PUZ.parse_tree_fingerprint(tfp)
-        code = min((best[label] for label in PUZ.flat(tree) if label in best), default=(0, 0, None))[2]
-        rows[fp] = dict(in_puzzles=False, in_trees=True, tree_fingerprint=tfp, tree_known=tree_is_known(tree),
-                        collapsed=PUZ.tree_text(PUZ.collapse_curried_mods(tree, compiled)),
-                        nearest=group_top.get(nearest, (0, None))[1], edits=edits, code=code,
-                        same_tree=group_size.get(collapsed, 1), tree_spends=seen, flat_matches=bool(flat_matches),
-                        spends=0)
-        reveals[fp] = reveal
-    for fp, n, reveal in current:
-        row = rows.get(fp)
-        if row is None:
-            row = rows[fp] = dict(in_trees=False, tree_fingerprint=None, tree_known=None, nearest=None, edits=None,
-                                  code=None, same_tree=None, tree_spends=0, flat_matches=None)
-        row['in_puzzles'], row['spends'] = True, n or 0
-        reveals[fp] = reveal or reveals.get(fp)
-    out['classes'] = {fp: catalog_classification(fp, reveal) for fp, reveal in reveals.items()}
     return out
 
 

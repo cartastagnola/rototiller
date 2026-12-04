@@ -157,7 +157,7 @@ Being explored: these words can still change.
 
 ## The tree system
 
-Built beside the current system, to compare the two; still being explored.
+How roto peels a puzzle into layers and compares unknown code with the catalog (see [The tree system](tree-system.md)).
 
 - **tree**: a layered puzzle as the tree system sees it. Every node is a puzzle mod, and its
   children are its curried arguments that are programs, not only the inner puzzle, each with
