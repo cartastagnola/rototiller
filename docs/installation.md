@@ -70,5 +70,11 @@ the puzzles views: a name or a value of a puzzle, or a value of the lists.
 
 ## Output after exit
 
-All `stdout`/`stderr` is captured while the UI runs (last 1000 lines). It is printed to
-the terminal when rototiller exits, which is where crash tracebacks show up.
+When rototiller is closed it prints one line: whether the service is still running in the
+background (`The service (pid N) is still running in the background`) or not (`Nothing is
+running in the background`), from `UI.quit_message`. After a crash it prints the traceback
+first; it is in `logs/debug.log` too. The code reports its errors in `logs/debug.log`, not on
+the terminal: what is still printed while the UI runs (a library, a leftover) is captured
+(the last 1000 lines) and written to `logs/debug.log` when it is closed. The background jobs
+and the command line tools keep printing: their output is their log (`logs/services.log`,
+`logs/tree_index.log`, ...).

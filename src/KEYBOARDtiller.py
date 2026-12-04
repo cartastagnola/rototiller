@@ -205,8 +205,6 @@ def default_execution(screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keybo
     ## and re-think the scope activation/execution
     ## now: exec_child when there are child
     ## or exec_own when there are no child
-    print(f"active scope: {active_scope.name}, args NOE and exe: {active_scope.exec_child} ")
-    print(f"main: {active_scope.main_scope.name},  ")
     if keyboard_state.enter is True:
         active_scope.exec_child(*screen_state.scope_exec_args)
         return

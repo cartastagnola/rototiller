@@ -317,9 +317,8 @@ def interFace(stdscr):
                                              daemon=True)
             daemon_thread.start()
         except Exception as e:
-            print("no daemon")
-            print(e)
-            traceback.print_exc()
+            CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: no daemon: {e}')
+            UTILS.logging_traceback("UI interFace")
             logging(debug_logger, "DEBUG", f"DAEMON exception: {e}")
 
 
@@ -336,8 +335,7 @@ def interFace(stdscr):
         try:
             WDB.create_cache_blockchain_db(cache_conn)
         except Exception as e:
-            print('hole')
-            print(e)
+            CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: hole: {e}')
 
         cache_conn.close()
 
@@ -423,15 +421,13 @@ def interFace(stdscr):
         try:
             SCAN.start_scanners()
         except Exception as e:
-            print("puzzle scanners failed to start")
-            print(e)
-            traceback.print_exc()
+            CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: puzzle scanners failed to start: {e}')
+            UTILS.logging_traceback("UI interFace")
         try:
             PRICE.LIVE_SCANNER.start()  # the CAT trades of the new blocks
         except Exception as e:
-            print("price scanner failed to start")
-            print(e)
-            traceback.print_exc()
+            CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: price scanner failed to start: {e}')
+            UTILS.logging_traceback("UI interFace")
         # the service: started when none runs, it goes on after roto is closed, with Splash
         # (EXPLORING: services, internal/services.md)
         try:
@@ -454,9 +450,8 @@ def interFace(stdscr):
                                                  args=(screenState,), daemon=True)
             node_state_thread.start()
         except Exception as e:
-            print("full node state init failed")
-            print(e)
-            print(traceback.print_exc())
+            logging(debug_logger, "DEBUG", f"UI interFace: full node state init failed: {e}")
+            UTILS.logging_traceback("UI interFace")
 
 
         # Start colors in curses
@@ -464,9 +459,8 @@ def interFace(stdscr):
         init_colors(screenState)
 
     except Exception as e:
-        print("problems with services starting and colors creation")
-        print(e)
-        traceback.print_exc()
+        CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: problems with services starting and colors creation: {e}')
+        UTILS.logging_traceback("UI interFace")
 
     # create the intro and the main menu scopes
     scopeIntro: Scope = Scope('intro', SCREENS.screen_intro, screenState)
@@ -554,7 +548,6 @@ def interFace(stdscr):
                 break  # no screen under the banner (too small, no node): nothing to keep
             if width < 80 or height < 24:
                 if width < 32 or height < 4:
-                    print("The window terminal is too small")
                     break
                 else:
                     dinky = stdscr.subwin(height, width, 0, 0)
@@ -587,7 +580,7 @@ def interFace(stdscr):
                                                              args=(screenState,), daemon=True)
                         node_state_thread.start()
                     except:
-                        print("full node not running")
+                        pass
             else:
                 header = stdscr.subwin(1, width, 0, 0)
                 P_header = screenState.colorPairs["header_W"]
@@ -600,9 +593,7 @@ def interFace(stdscr):
                         pk_state: PkState = screenState.public_keys[active_finger]
                         fing_name = str(active_finger) + " - " + pk_state.label
                     except:
-                        print("waiting for server data")
                         fing_name = str(active_finger)
-                        traceback.print_exc()
 
                 header.addstr(0, 0, f"{title} | {fing_name}")
                 # text right aligned on the main screen
@@ -853,19 +844,37 @@ def interFace(stdscr):
 
             frame_start = time.perf_counter()
 
-    except Exception as e:
-        print("Shit happens... in the main loop")
-        print(e)
-        traceback.print_exc()
-        # printed under curses, the traceback is lost: keep it in the log
-        logging(debug_logger, "DEBUG", f"main loop crashed:\n{traceback.format_exc()}")
+    except Exception:
+        # printed under curses, the traceback is lost: kept in the log, and printed by the
+        # rototiller script once curses is closed (CRASH)
+        global CRASH
+        CRASH = traceback.format_exc()
+        logging(debug_logger, "DEBUG", f"main loop crashed:\n{CRASH}")
 
     SERVICES.stop_splash()
     if quit_everything:
         SERVICES.SERVICE.stop_started()  # and with it the Splash it runs
 
 
-def curses_main_loop():
+# the traceback of a crash of the main loop, printed when roto is closed
+CRASH = None
+
+
+def quit_message() -> str:
+    """What roto says on the terminal when it is closed: whether the service goes on in the
+    background (EXPLORING: services)"""
+    service = SERVICES.SERVICE
+    # its lock, or the one this roto started: it takes the lock a moment after it starts
+    pid = (service.lock.owner_pid() if service.running() else
+           service.process.pid if service.started_here() else None)
+    if pid:
+        return (f"rototiller closed. The service (pid {pid}) is still running in the background: "
+                f"it keeps recording the chain and the mempool.")
+    return "rototiller closed. Nothing is running in the background."
+
+
+def curses_main_loop() -> str:
+    """Run roto; returns the message for the terminal when it is closed (quit_message)"""
     # reduce the esc delay
     os.environ.setdefault('ESCDELAY', '25')
     curses.set_escdelay(25)  # reduce esc delay
@@ -880,3 +889,4 @@ def curses_main_loop():
 
     # start curses
     curses.wrapper(interFace)
+    return quit_message()

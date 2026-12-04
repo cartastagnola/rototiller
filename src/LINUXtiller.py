@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import src.CONFtiller as CONF
 
 # Clipboard backends, tried in order. Each entry is (read command, write command).
 # The Wayland one is only used when WAYLAND_DISPLAY is set.
@@ -33,7 +34,7 @@ def read_clipboard():
     - None if there is an error"""
     backend = _backend()
     if backend is None:
-        print(f"No clipboard tool found: {INSTALL_HINT}", file=sys.stderr)
+        CONF.logging(CONF.debug_logger, "DEBUG", f"LINUX read_clipboard: no clipboard tool found: {INSTALL_HINT}")
         return None
     try:
         process = subprocess.run(
@@ -45,7 +46,7 @@ def read_clipboard():
         )
         return process.stdout.strip()
     except Exception as e:
-        print(f"An unexpected error occurred while reading the clipboard: {e}", file=sys.stderr)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'LINUX read_clipboard: An unexpected error occurred while reading the clipboard: {e}')
         return None
 
 
@@ -72,7 +73,7 @@ def write_clipboard(text: str):
     backend = _backend()
     if backend is None or not (os.environ.get('WAYLAND_DISPLAY') or os.environ.get('DISPLAY')):
         if not sent:
-            print(f"No clipboard tool found: {INSTALL_HINT}", file=sys.stderr)
+            CONF.logging(CONF.debug_logger, "DEBUG", f"LINUX write_clipboard: no clipboard tool found: {INSTALL_HINT}")
         return sent
     try:
         subprocess.run(
@@ -87,5 +88,5 @@ def write_clipboard(text: str):
         return True
     except Exception as e:
         if not sent:
-            print(f"An unexpected error occurred while writing to clipboard: {e}", file=sys.stderr)
+            CONF.logging(CONF.debug_logger, "DEBUG", f'LINUX write_clipboard: An unexpected error occurred while writing to clipboard: {e}')
         return sent

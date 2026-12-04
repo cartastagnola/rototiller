@@ -32,19 +32,38 @@ except Exception as e:
     print("The exception of main is: ", e)
     print(traceback.format_exc())
 
+message, crash = None, None
 try:
-    curses_main_loop()
-except Exception as e:
-    curses.nocbreak()
-    curses.echo()
-    curses.endwin()
-
-    print("The exception of main is: ", e)
-    print(traceback.format_exc())
+    message = curses_main_loop()
+except Exception:
+    try:
+        curses.nocbreak()
+        curses.echo()
+        curses.endwin()
+    except curses.error:
+        pass
+    crash = traceback.format_exc()
 
 sys.stdout = sys.__stdout__
 sys.stderr = sys.__stderr__
-sys.stdout.write(mystdout.get_text())
+
+# what was printed while roto ran (a library, a leftover print) goes to the log, not the terminal
+import src.CONFtiller as CONF
+import src.UItiller as UI
+captured = mystdout.get_text().strip()
+if captured:
+    CONF.logging(CONF.debug_logger, "DEBUG", f"ROTOTILLER printed while running:\n{captured}")
+
+if crash:  # outside the main loop (UI.CRASH is logged by it)
+    CONF.logging(CONF.debug_logger, "DEBUG", f"ROTOTILLER crashed:\n{crash}")
+crash = crash or UI.CRASH
+if crash:
+    print("rototiller crashed (also in logs/debug.log):\n")
+    print(crash)
+try:
+    print(message or UI.quit_message())
+except Exception as e:  # the message is not worth a second traceback
+    print(f"rototiller closed (the state of the service is not known: {e})")
 
 # end without the interpreter's finalization: a scanner thread inside chia_rs would abort roto
 # (UTILS.exit_now). The atexit functions do not run: interFace already stopped what they stop

@@ -9,12 +9,12 @@ import math
 from chia.wallet.trading.offer import Offer
 from src.CONFtiller import XCH_MOJO, CAT_MOJO
 from src.UTILStiller import print_json, parseFloatJsonValue
+import src.CONFtiller as CONF
 
 
 def dexieRequest(dexieCall):
     r = json.loads(requests.get(dexieCall).text)
     if not r['success']:
-        print('The API call was  unsucessful:')
         #print(dexieCall)
         pass
     return r
@@ -101,7 +101,6 @@ def downloadOffersCompleted(ticker):
     # include mutiple requested it seems not working
     #dexieCall = dexieCall + f"&include_multiple_requested=false&page_size={page_size}"
     dexieCall = dexieCall + f"&offered_type=cat&requested_type=cat&page_size={page_size}"
-    print(dexieCall)
     page = 1
     while flag:
     #while False:
@@ -125,8 +124,6 @@ def downloadOffersCompleted(ticker):
 
             trades.append(trade)
 
-        print(page)
-        print(len(offers))
         page += 1
         time.sleep(2)
 
@@ -134,7 +131,6 @@ def downloadOffersCompleted(ticker):
     flag = True
     dexieCall = f'https://api.dexie.space/v1/offers?status=4&requested={ticker.target_currency}&offered={ticker.base_currency}&compact=true&sort=date_completed'
     dexieCall = dexieCall + f"&offered_type=cat&requested_type=cat&page_size={page_size}"
-    print(dexieCall)
     page = 1
     while flag:
         call = dexieCall + f'&page={page}'
@@ -156,13 +152,10 @@ def downloadOffersCompleted(ticker):
                 trade['trade_timestamp'] = datetime.strptime(offer['date_completed'], "%Y-%m-%dT%H:%M:%S.%fZ").timestamp()
                 trade['trade_id'] = offer['trade_id']
             except:
-                print("offer with something wrong")
-                print(offer)
+                CONF.logging(CONF.debug_logger, "DEBUG", f'DEX downloadOffersCompleted: offer with something wrong: {offer}')
 
             trades.append(trade)
 
-        print(page)
-        print(len(offers))
 
         page += 1
         time.sleep(2)
@@ -173,7 +166,6 @@ def updateTickerTradesHistory(ticker, start_time=0, end_time=0):
     '''Update the historical data of the ticker'''
     #r = requests.get('https://api.dexie.space/v2/prices/historical_trades?ticker_id=' + ticker.base_currency + '_' + ticker.target_currency + '&limit=' + str(limit))
     dexieCall = 'https://api.dexie.space/v2/prices/historical_trades?ticker_id=' + ticker.base_currency + '_' + ticker.target_currency + '&start_time=' + str(end_time)+ '&start_time=' + str(end_time)
-    print(dexieCall)
     r = dexieRequest(dexieCall)
 
     ticker.historical_trades = r
@@ -236,15 +228,9 @@ def calculatePriceFromSpread(ticker, desiredSpread, selBidAsk):
     selBidAsk: str to select a bid with 'bid' or ask with 'ask'"""
     if selBidAsk == 'ask':
         refPrice = bestAskAndBidPrice(ticker)[0]
-        print("ask")
-        print(refPrice)
-        print(refPrice * (1 - desiredSpread))
         return refPrice * (1 - desiredSpread)
     else:
         refPrice = bestAskAndBidPrice(ticker)[1]
-        print("bid")
-        print(refPrice)
-        print(refPrice * (1 + desiredSpread))
         return refPrice * (1 + desiredSpread)
 
 
@@ -256,14 +242,7 @@ def requestTicker(simBase, simTarget):
 
 def tickerSpread(tickers, xchPrice):
     spread = (tickers.bid - tickers.ask) / tickers.current_avg_price / 100
-    print(spread)
     spread = (tickers.bid - tickers.ask) / tickers.last_price / 100
-    print(spread)
-    print("bid ", tickers.bid)
-    print("ask ", tickers.ask)
-    print("price ", tickers.last_price)
-    print("24h average price ", tickers.base_volume / tickers.target_volume)
-    print("xch volume ", tickers.target_volume, " in $ ", tickers.target_volume * xchPrice)
     return spread
 
 
@@ -326,7 +305,6 @@ def displayOrderBook(orders, ticker, digitsTarget, digitsUSD, xchPrice, strOut =
 
         printOut = f"{ticker.target_currency}: {targetPrice:.{digitsTarget}f}, in USD: {targetPriceUSD:.{digitsUSD}f}. Depth: {depthUSD:.2f} Spread avg_price: {spread:.2f}"
         strOut.append(printOut)
-        print(printOut)
 
 
 def dexieSpreadReward(avg_price):
@@ -339,16 +317,9 @@ def dexieSpreadReward(avg_price):
 
 def tickerDepth(ticker, depth, xchPrice, strOut=[]):
     dexieCall = 'https://api.dexie.space/v2/prices/orderbook?ticker_id=' + ticker.base_currency + '_' + ticker.target_currency + '&depth=' + str(depth)
-    print(dexieCall)
     r = dexieRequest(dexieCall)
-    print("dexie call")
-    print(r)
 
     digitsPrecisionDisplayed = 4 # this logic should be added in the init, so we can retrive it every time we print
-    print("avg price")
-    print(ticker.current_avg_price)
-    print("type")
-    print(type(ticker.current_avg_price))
 
     priceUSD = ticker.current_avg_price * xchPrice
     magnitudeUSD, digitsUSD = orderOfMagnitude(priceUSD, digitsPrecisionDisplayed)
@@ -363,7 +334,6 @@ def tickerDepth(ticker, depth, xchPrice, strOut=[]):
 
     printOut = "bids, buy the base"
     strOut.append(printOut)
-    print(printOut)
     bids = r['orderbook']['bids']
     displayOrderBook(bids, ticker, digitsTarget, digitsUSD, xchPrice, strOut)
 

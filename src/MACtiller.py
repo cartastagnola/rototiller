@@ -1,5 +1,6 @@
 import sys
 import subprocess
+import src.CONFtiller as CONF
 
 
 def read_clipboard():
@@ -21,7 +22,7 @@ def read_clipboard():
         )
         return process.stdout.strip()
     except Exception as e:
-        print(f"An unexpected error occurred while reading clipboard on macOS: {e}", file=sys.stderr)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'MAC read_clipboard: An unexpected error occurred while reading clipboard on macOS: {e}')
         return None
 
 
@@ -44,6 +45,6 @@ def write_clipboard(text: str):
         )
         return True
     except Exception as e:
-        print(f"An unexpected error occurred while writing to clipboard on macOS: {e}", file=sys.stderr)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'MAC write_clipboard: An unexpected error occurred while writing to clipboard on macOS: {e}')
         return False
 

@@ -476,7 +476,6 @@ class FullNodeState:
 
     def update_chain_state(self):
         blockchain_state = RPC.call_rpc_node('get_blockchain_state')
-        print(blockchain_state)
         with self.lock:
             full_node_meta = self.full_node_meta
             if blockchain_state['peak'] is not None:
@@ -508,15 +507,14 @@ class FullNodeState:
         self.blocks_loader.start_updater_thread()
 
     def update_state(self, screenState):
-        print("updating the state")
         while True:
             try:
                 logging(debug_logger, "DEBUG", f"NODE STATE - updating node state")
                 self.update_chain_state()
                 logging(debug_logger, "DEBUG", f"NODE STATE - state updated")
             except Exception as e:
-                print(e)
-                traceback.print_exc()
+                CONF.logging(CONF.debug_logger, "DEBUG", f'TYPES update_state: {e}')
+                UTILS.logging_traceback("TYPES update_state")
 
             try:
                 block_band = screenState.scopes.get(screenState.block_band_name)
@@ -526,7 +524,7 @@ class FullNodeState:
                     self.update_blocks()
                     logging(debug_logger, "DEBUG", f"NODE STATE - blocks updated")
             except:
-                traceback.print_exc()
+                UTILS.logging_traceback("TYPES update_state")
 
 
             time.sleep(10)

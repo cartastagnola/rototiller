@@ -39,7 +39,7 @@ except ImportError:
     try:
         from chia_rs import SpendBundle
     except ImportError:
-        print('probably a full_node verison not supporter')
+        raise ImportError("this chia-blockchain version is not supported: no SpendBundle") from None
 
 from src.CONFtiller import logging, debug_logger
 import src.CONFtiller as CONF

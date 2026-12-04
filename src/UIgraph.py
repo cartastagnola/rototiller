@@ -295,8 +295,6 @@ def addSubPixel_fromDic(stdscr, screenState, image_buffer: List[Tuple[int,int,in
     width_buffer = buffer_size[0]
     row_char = [0] * width_buffer
 
-    print("subpixeling")
-    print(buffer_size)
 
     for idx, p in enumerate(image_buffer):
         row = idx // width_buffer
@@ -325,7 +323,6 @@ def addSubPixel_fromDic(stdscr, screenState, image_buffer: List[Tuple[int,int,in
             try:
                 stdscr.addstr(idx // width_buffer // 2, idx % width_buffer, u'\u2580')
             except:
-                print("boda boda")
                 pass
         else:
             row_char[col] = (p, None)
@@ -375,9 +372,7 @@ def drawLine2pts_aliasing_sub(stdscr, screenState, point0, point1, color_pair):
                      color_bk),
                     screenState.cursesColors)
         except Exception as e:
-            print("lie mei")
-            print(e)
-            traceback.print_exc()
+            pass
 
         coint03 = time.perf_counter()
         #drawPoints_sub(stdscr, screenState, [point0], (200,200,0))
@@ -537,11 +532,6 @@ def drawLine2pts_aliasing_sub(stdscr, screenState, point0, point1, color_pair):
 
         coint06 = time.perf_counter()
 
-        print(f"gym fime 01: {coint02 - coint01}")
-        print(f"gym fime 01: {coint03 - coint02}")
-        print(f"gym fime 01: {coint04 - coint03}")
-        print(f"gym fime 01: {coint05 - coint04}")
-        print(f"gym fime 01: {coint06 - coint05}")
         # create the png
         #for idx, i in enumerate(image_buffer):
         #    if i == None:
@@ -555,18 +545,8 @@ def drawLine2pts_aliasing_sub(stdscr, screenState, point0, point1, color_pair):
         #image.save("barbo.png")
 
     except Exception as e:
-        print("bi")
-        print(e)
-        traceback.print_exc()
-        print(screenState.colorPairs)
-        print(color_pair)
-        print("curese color")
-        print(screenState.cursesColors.colors)
-        print(screenState.cursesColors.pairs)
+        pass
 
-        print("roto colors")
-        print(screenState.colorPairs)
-        print(screenState.colors)
 
 def drawLine2pts_aliasing(stdscr, screenState, point0, point1, color_pair):
 
@@ -579,8 +559,6 @@ def drawLine2pts_aliasing(stdscr, screenState, point0, point1, color_pair):
         color1 = colors[1]
         stdscr.addstr(32, 40, f"color1: {str(color1)}")
         stdscr.addstr(35, 40, f"color: {str(curses.color_pair(color_pair))}")
-        print(color1)
-        print(color0)
 
         # create de gradations
         n_grad = 8
@@ -607,9 +585,7 @@ def drawLine2pts_aliasing(stdscr, screenState, point0, point1, color_pair):
                      screenState.colors["background"]),
                     screenState.cursesColors)
         except Exception as e:
-            print("lie mei")
-            print(e)
-            traceback.print_exc()
+            pass
 
         # drawing the line
         deltaX = point1.x - point0.x
@@ -761,18 +737,8 @@ def drawLine2pts_aliasing(stdscr, screenState, point0, point1, color_pair):
 
 
     except Exception as e:
-        print("bi")
-        print(e)
-        traceback.print_exc()
-        print(screenState.colorPairs)
-        print(color_pair)
-        print("curese color")
-        print(screenState.cursesColors.colors)
-        print(screenState.cursesColors.pairs)
+        pass
 
-        print("roto colors")
-        print(screenState.colorPairs)
-        print(screenState.colors)
 
 
 
@@ -992,15 +958,12 @@ def drawPriceGraph(stdscr, screenState, data_prices, data_timestamps, days, P_co
     coint02 = time.perf_counter()
 
     if width < days:
-        print("do not compute")
         pass
 
     else:
-        print(f"len(time_gorup): {len(time_group)} and width: {width}")
         if len(time_group) > width:
-            print("do not compute")
+            pass
         else:
-            print("hei: ", unit_price, ' ', height)
             pixel_shift = width / total_points
             # draw the first and the last point
             line_points = [Point(1, int((start_price - min_price) * unit_price))]
@@ -1020,7 +983,7 @@ def drawPriceGraph(stdscr, screenState, data_prices, data_timestamps, days, P_co
             line_points.append(Point(width - 1, last_price))
             # ok, now you can test by drawing points
             for p in line_points:
-                print(p)
+                pass
             coint03 = time.perf_counter()
 
             color_pair = COLORS.GRAPH_LINE_TEST
@@ -1030,15 +993,10 @@ def drawPriceGraph(stdscr, screenState, data_prices, data_timestamps, days, P_co
             point0 = line_points[0]
             for i in range(1, len(line_points)):
                 point1 = line_points[i]
-                print("color type")
-                print(color_pair)
                 drawLine2pts_aliasing_sub(stdscr, screenState, point0, point1, color_pair_idx)
                 point0 = point1
 
             coint04 = time.perf_counter()
-            print(f"fime 01: {coint02 - coint01}")
-            print(f"fime 01: {coint03 - coint02}")
-            print(f"fime 01: {coint04 - coint03}")
             #for p in line_points:
             #    point0 = p
             #    color_pair = ((255, 255, 255), (100, 255, 200))
@@ -1260,11 +1218,10 @@ def menu(stdscr):
     yellow_t = addCustomColorTuple((yellow, black_c), customColors)
     selected_t = addCustomColorTuple((yellow, darkBlue_c), customColors)
 
-    print("asdf")
     try:
-        print("qwer")
+        pass
     except:
-        print("awefgawe")
+        pass
 
     mouse_x = 0
     mouse_y = 0
@@ -1484,8 +1441,7 @@ def menu(stdscr):
                         bottom_body -= 2
 
                 except:
-                    print("the new loop sais nothing")
-                    print(f"error open {start} and close {close}")
+                    pass
 
                 #img.addstr(b, 3, f"min {min} max {max} open {start} close {close} n. {a} N: {str(a)} ntrades: {c.ntrades}")
 #                #img.addstr(b, 3, f"n. {a} deltaMin {deltaMin} deltaMax {deltaMax} min {min} - {c.min} max {max} candleN: {str(a)} ntrades: {c.ntrades} date: {datetime.datetime.fromtimestamp(c.timestamp * c.tf / 1).date()}")

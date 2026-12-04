@@ -24,7 +24,7 @@ except ImportError:
     try:
         from chia_rs import FullBlock, BlockRecord, SpendBundle, SpendBundleConditions, SpendConditions
     except ImportError:
-        print('probably a full_node verison not supporter')
+        raise ImportError("this chia-blockchain version is not supported: no FullBlock, BlockRecord, SpendBundle") from None
 
 from chia_rs import CoinSpend, Coin
 from chia_rs import Program as RsProgram
@@ -61,7 +61,7 @@ from pathlib import Path
 
 
 def print_json(dict):
-    print(json.dumps(dict, sort_keys=True, indent=4))
+    pass
 
 
 def reconstruct_block_from_bytes(block_bytes: bytes):
@@ -475,7 +475,7 @@ def create_cache_blockchain_db(conn):
         cursor.close()
 
     except sqlite3.Error as e:
-        print(f"Error creating the cached DB: {e}")
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB create_cache_blockchain_db: Error creating the cached DB: {e}')
         logging(debug_logger, "DEBUG", f"WDB error while creating the cached DB: {e}")
         logging(debug_logger, "DEBUG", "WDB cached error _________________________________________")
         logging(debug_logger, "DEBUG", "WDB cached error _________________________________________")
@@ -581,9 +581,8 @@ def create_wallet_db(conn):
         )
 
         conn.commit()
-        print("The WDB database was populated successfully.")
     except sqlite3.Error as e:
-        print(f"Error creating the wallet database: {e}")
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB create_wallet_db: Error creating the wallet database: {e}')
         logging(debug_logger, "DEBUG", f"WDB error while creating the database: {e}")
         logging(debug_logger, "DEBUG", "WDB error _________________________________________")
         logging(debug_logger, "DEBUG", "WDB error _________________________________________")
@@ -813,11 +812,9 @@ def get_row_count(conn, table_name, filters={}):
     where_sql = f"WHERE {' AND '.join(where_clauses)}" if filters else ""
     query = f"SELECT COUNT(*) FROM {table_name} {where_sql}"
 
-    print(f" row count: {query} val {values}")
     cursor = conn.cursor()
     cursor.execute(query, values)
     count = cursor.fetchone()[0]
-    print(f"count {count}")
     return count
 
 
@@ -831,7 +828,7 @@ def retrive_all_pks(conn):
         pk_states = [dict(row) for row in cursor.fetchall()]
     except Exception as e:
         logging(debug_logger, "DEBUG", f"WDB error while retriving the PK in the database: {e}")
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB retrive_all_pks: {e}')
 
     conn.row_factory = None  # restore the default value 
     return pk_states
@@ -848,7 +845,7 @@ def retrive_pk(conn, finger):
         pk_state = cursor.fetchone()
     except Exception as e:
         logging(debug_logger, "DEBUG", f"WDB error while retriving the PK in the database: {e}")
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB retrive_pk: {e}')
 
     if not pk_state:
         return None
@@ -928,7 +925,7 @@ def retrive_wallets_by_pk_state_id(conn, pk_state_id):
         wallet = [dict(row) for row in cursor.fetchall()]
     except Exception as e:
         logging(debug_logger, "DEBUG", f"WDB error while retriving the PK in the database: {e}")
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB retrive_wallets_by_pk_state_id: {e}')
 
     conn.row_factory = None  # restore the default value
     return wallet
@@ -960,7 +957,7 @@ def retrive_asset(conn, tail):
         asset = dict(cursor.fetchone())
     except Exception as e:
         logging(debug_logger, "DEBUG", f"WDB error while retriving the PK in the database: {e}")
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB retrive_asset: {e}')
 
     conn.row_factory = None  # restore the default value
     return asset
@@ -1024,7 +1021,7 @@ def insert_price(conn, tail, timestamp, price, currency):
         store_id = cursor.lastrowid
     except Exception as e:
         logging(debug_logger, "ERROR", f"WDB error inserting pricrs: {e}")
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB insert_price: {e}')
     conn.commit()
     return store_id
 
@@ -1106,7 +1103,7 @@ def insert_address(conn, pk_state_id, hd_path, address, hardened):
         store_id = cursor.lastrowid
     except Exception as e:
         logging(debug_logger, "ERROR", f"WDB error inserting new address: {e}")
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'WDB insert_address: {e}')
     conn.commit()
     return store_id
 
@@ -3371,7 +3368,7 @@ class FetchMaker:
             names, hashes = PUZ.puzzle_layers(puzzle_program)
 
             for n, h in zip(names, hashes):
-                print(f"{n.upper()} with hash; {h}")
+                pass
 
             puzzle_type, name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(hashes)
 
@@ -3380,7 +3377,7 @@ class FetchMaker:
             try:
                 cost, result = puzzle_program.run_with_cost(max_cost, solution)
             except Exception as e:
-                print(f"Failed to run puzzle: {e}")
+                CONF.logging(CONF.debug_logger, "DEBUG", f'WDB get_coins_by_hint: Failed to run puzzle: {e}')
                 return
 
             # result is a Program object representing the list of conditions
@@ -3393,11 +3390,10 @@ class FetchMaker:
                     # Format: (51 puzzle_hash amount [memos])
                     if len(cond_list) > 3:
                         memos = cond_list[3]
-                        print(f"Target: {cond_list[1].hex()} | Amount: {int.from_bytes(cond_list[2], 'big')}")
                         for memo in memos:
-                            print(f"  -> Found Memo: {memo.hex()}")
+                            pass
                     else:
-                        print(f"Target: {cond_list[1].hex()} - No memos present.")
+                        pass
 
     # what a coin is and its data: PUZ.coin_puzzle_data
 
@@ -4820,7 +4816,7 @@ class DataChunkLoader:
         if not self.is_complete(current_chunk):
             fetched_chunk = self.fetch_chunk(conn, self.current_offset)
             if fetched_chunk is None:
-                print("fetched chunk was None")
+                pass
             with self.lock:
                 self.chunk_arena[current_chunk_pointer] = fetched_chunk
 

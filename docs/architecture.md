@@ -38,7 +38,9 @@ flowchart LR
 ## Startup
 
 1. `rototiller` replaces `sys.stdout`/`sys.stderr` with an in-memory buffer, then calls
-   `curses_main_loop()` in `src/UItiller.py`.
+   `curses_main_loop()` in `src/UItiller.py`. When it returns, the buffer goes to
+   `logs/debug.log`, and the terminal gets the traceback of a crash (`UI.CRASH`) and the
+   message of `UI.quit_message` (is the service still running in the background).
 2. Importing `src/CONFtiller.py` loads the Chia config, the puzzle catalogs and the
    figlet fonts, and starts the async logger thread.
 3. `interFace()` checks the node with the `healthz` RPC.

@@ -15,20 +15,20 @@ except ImportError:
         from chia.full_node.full_node_rpc_client import FullNodeRpcClient
         from chia.wallet.wallet_rpc_client import WalletRpcClient
     except ImportError:
-        print('probably a full_node verison not supporter')
+        raise ImportError("this chia-blockchain version is not supported: no FullNodeRpcClient") from None
 
 from chia.daemon.client import connect_to_daemon_and_validate
 from chia_rs.sized_bytes import bytes32
 from chia_rs.sized_ints import uint16, uint32, uint64, uint128
 
 from src.CONFtiller import (debug_logger, logging)
+import src.CONFtiller as CONF
 
 async def get_wallet(coin_id: str):
     try:
         full_node_client = await FullNodeRpcClient.create(
             self_hostname, uint16(full_node_rpc_port), DEFAULT_ROOT_PATH, config)
         coin_record = await full_node_client.get_coin_record_by_name(bytes32.fromhex(coin_id))
-        print(coin_record)
         return coin_record.coin
     finally:
         full_node_client.close()
@@ -168,7 +168,7 @@ async def fetch_rpc_node(method_name, *args, **kwargs):
         response = await full_node_client.fetch(method_name, kwargs)
         return response
     except Exception as e:
-        print(e)
+        CONF.logging(CONF.debug_logger, "DEBUG", f'RPC fetch_rpc_node: {e}')
         logging(debug_logger, "DEBUG", "sometime wrong with a node rpc call using the fetch method")
         logging(debug_logger, "DEBUG", f"the rpc call was {str(kwargs)} and {str(args)}")
         UTILS.logging_traceback('fetch_rpc_node')
@@ -272,8 +272,8 @@ def call_rpc_node(method_name, *args, **kwargs):
         try:
             return rpc_result[output_filter[0]]
         except:
-            print(f"rpc_result: {rpc_result}")
-            traceback.print_exc()
+            CONF.logging(CONF.debug_logger, "DEBUG", f'RPC call_rpc_node: rpc_result: {rpc_result}')
+            UTILS.logging_traceback("RPC call_rpc_node")
             raise Exception(f"casim: output_filter: {output_filter}")
 
     else:

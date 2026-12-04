@@ -262,7 +262,6 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('colors', screen_colors, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
         ]
-        print("indiddiie")
         if DEBUGGING:
             menu_items += [
                 ('wallet', screen_fingers, ScopeActions.activate_scope, None),
@@ -281,9 +280,6 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             if exec_key:
                 new_scope.keyboard_exec = exec_key
 
-    print(f"menu items {menu_items}")
-    print(f"scopes: {activeScope.sub_scopes}")
-    print(f"scopes name main: {activeScope.name}")
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
@@ -1609,14 +1605,12 @@ def screen_wallet(stdscr, keyboardState, screenState: ScreenState, fullNodeState
 
         except Exception as e:
             wallet_win.addstr(0, 0, "still loading wallet data")
-            print("wallet tab creation failed")
-            print(e)
-            traceback.print_exc()
+            CONF.logging(CONF.debug_logger, "DEBUG", f'SCREENS screen_wallet: wallet tab creation failed: {e}')
+            UTILS.logging_traceback("SCREENS screen_wallet")
 
     except Exception as e:
-        print("wallet failed")
-        print(e)
-        traceback.print_exc()
+        CONF.logging(CONF.debug_logger, "DEBUG", f'SCREENS screen_wallet: wallet failed: {e}')
+        UTILS.logging_traceback("SCREENS screen_wallet")
 
         #    {'success': True, 'chia_wallet_balance': {'confirmed_wallet_balance': 130, 'fingerprint': 291595168, 'max_send_amount': 130, 'pending_change': 0, 'pending_coin_removal_count': 0,
         #                                         'spendable_balance': 130, 'unconfirmed_chia_wallet_balance': 130, 'unspent_coin_count': 3, 'wallet_id': 1, 'wallet_type': 0}
@@ -3392,8 +3386,6 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
 
     # make the tab active
     screenState.activeScope = tab_scope
-    print('new-addx')
-    print(new_addx)
     tab_scope = ELEMENTS.create_tab(win,
                                     screenState,
                                     main_scope,
@@ -5214,7 +5206,6 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
         loader_legend = ["confirmed_index", "spent_index", "amount", "coin_id", "coin_parent_id", "timestamp"]
         column_widths = [None, None, None, 15, 15, None]
         formatters = [None, None, UTILS.human_amount, None, None, None]
-        print(preview_data)
 
         ELEMENTS.create_tab(node_data,
                             screenState,
@@ -5290,7 +5281,6 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
         screenState.pending_action = []
     lapper.clocking('end end')
     lapper.end()
-    print(lapper)
 
     if 'pressed_enter' in scope_search_button.data and scope_search_button.data['pressed_enter']:
         # open a new win

@@ -16,7 +16,7 @@ import src.CONFtiller as CONF
 ##############################################################################
 ########### varius
 def print_json(dict):
-    print(json.dumps(dict, sort_keys=True, indent=4))
+    pass
 
 
 def parseFloatJsonValue(dic, key):

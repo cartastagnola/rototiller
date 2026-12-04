@@ -816,7 +816,7 @@ class DaemonWebSocketClient():
                         #    LAST_HEIGHT = height
                         logging(debug_logger, "DEBUG", f"{datetime.now()}: COW Peak → {height}")
             except Exception as e:
-                print(e)
+                CONF.logging(CONF.debug_logger, "DEBUG", f'SERVICES receive_messages: {e}')
                 logging(debug_logger, "DEBUG", f"UPDAYTE GRACHE TIMO TRHE BIG ONE LOAD OUT exc {e}")
                 logging(debug_logger, "DEBUG", f"UPDATE GRACHE TIMO LOAD edarbello {data}")
                 text = traceback.format_exc()
@@ -1056,7 +1056,7 @@ def fetch_coin_data(data_lock, coins_data, tail):
         logging(debug_logger, "DEBUG", f"fetching coindata error {tail}")
         logging(debug_logger, "DEBUG", f"Balance error. Exception: {e}")
         logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
-        traceback.print_exc()
+        UTILS.logging_traceback("SERVICES fetch_coin_data")
 
 
 def fetch_btc_data(data_lock, coins_data):
@@ -1186,7 +1186,7 @@ def fetch_chia_data(data_lock, coins_data):
         logging(debug_logger, "DEBUG", f"fetching chia coindata error from coin geko")
         logging(debug_logger, "DEBUG", f"Balance error. Exception: {e}")
         logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
-        traceback.print_exc()
+        UTILS.logging_traceback("SERVICES fetch_chia_data")
 
 
 def fetch_addresses(data_lock, fingerprint: int, pk_state_id: int):
@@ -1497,7 +1497,7 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
                     except Exception as e:
                         logging(debug_logger, "DEBUG", f"Balance error. Exception: {e}")
                         logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
-                        traceback.print_exc()
+                        UTILS.logging_traceback("SERVICES fetch_wallet")
 
                     coins = get_spendable_coin(i['id'])
                     if coins:
@@ -1512,7 +1512,7 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
                         logging(debug_logger, "DEBUG", f"Coin retrive error for get_transaction. Probably wallet not synced? Exception: {e}")
                         logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
                         logging(debug_logger, "DEBUG", f"Error for the {i['id']} asset and for the finger {finger}")
-                        traceback.print_exc()
+                        UTILS.logging_traceback("SERVICES fetch_wallet")
                     transactions_roto = []
                     for t in transactions:
                         transactions_roto.append(TYPES.TransactionRecordRoto(
@@ -1532,7 +1532,7 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
                     except Exception as e:
                         logging(debug_logger, "DEBUG", f"Exception: {e}")
                         logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
-                        traceback.print_exc()
+                        UTILS.logging_traceback("SERVICES fetch_wallet")
 
                     tail = balance['asset_id']  # it is the tail...
                     cat_wallet.data = tail
@@ -1633,7 +1633,7 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
         except Exception as e:
             logging(debug_logger, "DEBUG", "probably there is no chia node and wallet running")
             logging(debug_logger, "DEBUG", f"Exception: {e}")
-            traceback.print_exc()
+            UTILS.logging_traceback("SERVICES fetch_wallet")
             logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
 
         try:
@@ -1644,11 +1644,11 @@ def fetch_wallet(data_lock, fingers_state, fingers_list, finger_active,
             if not result:
                 result = result['fingerprint']
             else:
-                print("no come back")
+                pass
         except Exception as e:
             logging(debug_logger, "DEBUG", "logging back to the main fingerprint")
             logging(debug_logger, "DEBUG", f"Exception: {e}")
-            traceback.print_exc()
+            UTILS.logging_traceback("SERVICES fetch_wallet")
             logging(debug_logger, "DEBUG", f"Traceback: {traceback.format_exc()}")
 
         logging(debug_logger, "DEBUG", "begin sleep")

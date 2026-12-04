@@ -828,7 +828,6 @@ def text_double_space(scr, pos: UIgraph.Point, text: str,
             scr.addstr(row, col, u'\u2580' * (text_len))
         except:
             # curses bug
-            print("its a bug")
             pass
         row = pos.y + row_height // 2
 

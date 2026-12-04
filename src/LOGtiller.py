@@ -41,7 +41,6 @@ def writeLoggerToFile(logger: AsyncLogger, string: str):
         f.write(f"NEW SESSION {timestamp}\n")
         f.write("///////////////////////////////\n\n\n")
 
-    print("starting logger...")
     while True:
         if not logger.queue.empty():
             try:
