@@ -24,15 +24,17 @@ jobs:
   python -m src.LAUNCHtiller tail_scan DB_TAILS --to END [--workers N] [--chunk N]
 - refingerprint: compute the fingerprint of every puzzle of DB_PUZZLES again from its example
   reveal, with the current catalog and unroll (a puzzle added to the catalog or a change of the
-  unroll changes the layers); rows that get the same fingerprint are merged. Run it with roto
-  closed: roto keeps its own copy of the DB in memory.
+  unroll changes the layers); rows that get the same fingerprint are merged (SCAN.refingerprint).
+  The tree_index job does it first when the catalog changed. It waits while a full scan runs or
+  the live scanner has an older catalog; the rotos load the puzzles again after it.
   python -m src.LAUNCHtiller refingerprint DB_PUZZLES [--write]
 - tree_scan: the scan with trees, for the compare trees (debug) view only (PUZZLEtiller "Trees",
   SCANtiller): every spend of the heights [START, END) counted by layer tree, the current
   fingerprint beside it, and the code of the puzzle mods met, into a trees DB of its own (in
   chunks, resumable). The puzzles DB has the trees of its own puzzles (tree_index).
   python -m src.LAUNCHtiller tree_scan --to END --db TREES_DB [--from START] [--workers N] [--chunk N]
-- tree_index: when the puzzles have new unknown mods, or after a change of the catalog: the tree
+- tree_index: when the puzzles have new unknown mods, or after a change of the catalog (the
+  fingerprints computed again first, as refingerprint, when they are out of date): the tree
   of every puzzle that has none (from its example), the mods made again from the example
   reveals, the code index of every puzzle mod built in memory (1.9 GB, 20 s for the catalog:
   its own process), the catalog puzzles each unknown mod shares code with, the known tree
@@ -57,7 +59,6 @@ jobs:
   python -m src.LAUNCHtiller recount_live DB_PUZZLES [--from START] [--to END] [--workers N] [--write]
 """
 import argparse
-import json
 import multiprocessing as mp
 import os
 import re
@@ -68,10 +69,10 @@ import threading
 import time
 from pathlib import Path
 
-from chia.types.blockchain_format.program import Program as PyProgram
 
 import src.CONFtiller as CONF
 import src.SCANtiller as SCAN
+import src.UTILStiller as UTILS
 
 
 def full_scan(a):
@@ -135,12 +136,31 @@ def tree_scan(a):
     print("done", flush=True)
 
 
+def run_refingerprint(conn, write: bool, log=print) -> bool:
+    """SCAN.refingerprint with its lock, when no scanner would write the old fingerprints back.
+    False when it did not run (another one runs, or a scanner is in the way)"""
+    lock = UTILS.OwnerLock(SCAN.REFINGERPRINT_JOB)
+    if write and not lock.take():
+        log(f"refingerprint already runs (pid {lock.owner_pid()})")
+        return False
+    try:
+        blocker = SCAN.refingerprint_blocker(conn, SCAN.LOADED_FINGERPRINT_STAMP)
+        if write and blocker:
+            log(f"refingerprint waits: {blocker}")
+            return False
+        SCAN.refingerprint(conn, write, log)
+        return True
+    finally:
+        lock.release()
+
+
 def tree_index(a):
-    import src.UTILStiller as UTILS
     lock = UTILS.OwnerLock(SCAN.TREE_INDEX_JOB)  # one at a time (the service starts it too)
     if not lock.take():
         sys.exit(f"tree_index already runs (pid {lock.owner_pid()})")
     conn = SCAN.PuzzleCatalog(a.db or CONF.DB_PUZZLES).connection()
+    if SCAN.refingerprint_reason(conn, SCAN.LOADED_FINGERPRINT_STAMP):  # the fingerprints first
+        run_refingerprint(conn, write=True, log=lambda text: print(f"refingerprint: {text}", flush=True))
     SCAN.build_tree_index(conn)
     conn.close()
     print("done", flush=True)
@@ -148,47 +168,10 @@ def tree_index(a):
 
 def refingerprint(a):
     conn = SCAN.PuzzleCatalog(a.db).connection()
-    rows = conn.execute("SELECT id, layered_puzzle_fingerprint, seen_count, example_puzzle_reveal FROM puzzles").fetchall()
-    existing = {fp: pid for pid, fp, _, _ in rows}
-    # new fingerprint -> [(id, old fingerprint, seen_count, sub_puzzle_hashes)]
-    groups, changed, no_reveal = {}, 0, 0
-    for pid, old_fp, seen, reveal in rows:
-        if not reveal:
-            no_reveal += 1
-            continue
-        fp, subs = SCAN.classify_puzzle(PyProgram.from_bytes(bytes(reveal)))
-        changed += fp != old_fp
-        groups.setdefault(fp, []).append((pid, old_fp, seen, subs))
-    print(f"{len(rows):,} rows ({no_reveal} without a reveal, kept), {changed:,} with a new fingerprint, "
-          f"{len(groups) + no_reveal:,} after merging", flush=True)
-    for fp, members in groups.items():
-        if len(members) == 1 and members[0][1] == fp:
-            continue
-        # the target row: the one that already has this fingerprint, else the one seen most
-        target = next((m for m in members if m[0] == existing.get(fp)), max(members, key=lambda m: m[2]))
-        print(f"  {fp[:52]}… <- " + ', '.join(f"{m[1][:20]}… ({m[2]:,})" for m in members), flush=True)
-        if not a.write:
-            continue
-        with conn:
-            conn.execute("UPDATE puzzles SET layered_puzzle_fingerprint = ?, sub_puzzle_hashes = ? WHERE id = ?",
-                         (fp, json.dumps(target[3]), target[0]))
-            for pid, _, _, _ in members:
-                if pid == target[0]:
-                    continue
-                conn.execute("""UPDATE puzzles SET
-                    seen_count = seen_count + (SELECT seen_count FROM puzzles WHERE id = :old),
-                    first_seen = min(coalesce(first_seen, 1e18), coalesce((SELECT first_seen FROM puzzles WHERE id = :old), 1e18)),
-                    last_seen = max(coalesce(last_seen, 0), coalesce((SELECT last_seen FROM puzzles WHERE id = :old), 0)),
-                    first_height = min(coalesce(first_height, 1e18), coalesce((SELECT first_height FROM puzzles WHERE id = :old), 1e18)),
-                    last_height = max(coalesce(last_height, 0), coalesce((SELECT last_height FROM puzzles WHERE id = :old), 0))
-                    WHERE id = :new""", {'old': pid, 'new': target[0]})
-                conn.execute("""INSERT INTO puzzle_spends_blocks (puzzle_id, height, spends)
-                    SELECT ?, height, spends FROM puzzle_spends_blocks WHERE puzzle_id = ?
-                    ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends""", (target[0], pid))
-                conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,))
-                conn.execute("DELETE FROM puzzles WHERE id = ?", (pid,))
+    done = run_refingerprint(conn, a.write, log=lambda text: print(text, flush=True))
     conn.close()
-    print("written" if a.write else "dry run: nothing written (--write to save)", flush=True)
+    print("written" if a.write and done else "nothing written" if a.write else
+          "dry run: nothing written (--write to save)", flush=True)
 
 
 def recount_live(a):
@@ -370,11 +353,20 @@ def services(a):
         try:
             conn = SCAN.CATALOG.connection()
             try:
-                reason = SCAN.tree_index_reason(conn, log=lambda text: print(f"tree_index: {text}", flush=True))
+                # the fingerprints first (the job computes them again before the index), when no
+                # scanner would write the old ones back; till then the index waits too
+                stamp = SCAN.fingerprint_stamp()
+                refingerprint = SCAN.refingerprint_reason(conn, stamp)
+                blocker = refingerprint and SCAN.refingerprint_blocker(conn, stamp)
+                reason = (None if blocker else f"fingerprints: {refingerprint}" if refingerprint else
+                          SCAN.tree_index_reason(conn, log=lambda text: print(f"tree_index: {text}", flush=True)))
             finally:
                 conn.close()
         except Exception as e:
             st['status'] = f"error: {e}"
+            return
+        if blocker:
+            st['status'] = f"waiting: the fingerprints are to compute again ({refingerprint}), {blocker}"
             return
         if reason is None:
             if not st['status'].startswith(('done', 'error')):

@@ -604,6 +604,127 @@ def tree_index_reason(conn, log=print):
     return None
 
 
+# The fingerprints of the puzzles DB computed again (refingerprint) when what they depend on
+# changed: the puzzles of the catalog, their inner_arg, the unroll. Before tree_index, by the same
+# job; one at a time (OwnerLock). Only when no scanner writes old fingerprints back: no full scan
+# runs, and the live scanner (when one runs) fingerprints with the catalog of now.
+REFINGERPRINT_JOB = 'refingerprint'  # its OwnerLock and its row of scan_state: info {stamp, done_at, changed, merged}
+
+
+def fingerprint_stamp(known: dict = None) -> str:
+    """What the fingerprints depend on: the puzzle hashes of the catalog, the inner_arg of each
+    (the walk goes in there) and PUZ.UNROLL_VERSION. known: the catalog loaded in memory; None:
+    the catalog on disk now (0.2 s). A change of a name or of another hand field changes nothing"""
+    known = CONF.load_known_puzzles() if known is None else known
+    content = [PUZ.UNROLL_VERSION, sorted((h, e.get('inner_arg')) for h, e in known.items())]
+    return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
+
+
+LOADED_FINGERPRINT_STAMP = fingerprint_stamp(CONF.KNOWN_PUZZLES)  # the one this process fingerprints with
+
+
+def refingerprint_reason(conn, stamp: str = None) -> str:
+    """Why the fingerprints are to compute again, or None. stamp: fingerprint_stamp() of now"""
+    row = conn.execute("SELECT info FROM scan_state WHERE job = ?", (REFINGERPRINT_JOB,)).fetchone()
+    info = json.loads(row[0]) if row and row[0] else {}
+    if info.get('stamp') == (stamp or fingerprint_stamp()):
+        return None
+    return 'never made' if not info else 'the catalog or the unroll changed'
+
+
+def refingerprint_blocker(conn, stamp: str = None) -> str:
+    """Why refingerprint must wait, or None: a scanner would write the old fingerprints back"""
+    stamp = stamp or fingerprint_stamp()
+    rows = dict(conn.execute("SELECT job, info FROM scan_state WHERE job IN (?, ?)", (FULL_SCAN_JOB, LIVE_SCAN_JOB)))
+    full = json.loads(rows.get(FULL_SCAN_JOB) or '{}')
+    if process_alive(full.get('pid')):
+        return 'a full scan runs'
+    if UTILS.OwnerLock(LIVE_SCAN_LOCK).held():
+        live = json.loads(rows.get(LIVE_SCAN_JOB) or '{}')
+        if live.get('stamp') != stamp:
+            return 'the live scanner has an older catalog (restart roto or the service)'
+    return None
+
+
+def refingerprint(conn, write: bool, log=print) -> dict:
+    """Compute the fingerprint of every puzzle again from its example reveal, with the catalog and
+    unroll of this process; the rows that get the same fingerprint are merged (counts, first and
+    last seen, spends per block). Written in one transaction (the live scanner waits for it);
+    a changed row loses its tree, fill_trees gives it again. The processes that keep the puzzles
+    in memory load them again (follow_refingerprint). Returns {rows, changed, merged}"""
+    create_puzzles_db(conn)
+    rows = conn.execute("SELECT id, layered_puzzle_fingerprint, seen_count, example_puzzle_reveal FROM puzzles").fetchall()
+    groups, no_reveal = {}, 0  # new fingerprint -> [(id, old fingerprint, seen_count, sub_puzzle_hashes)]
+    for pid, old_fp, seen, reveal in rows:
+        if not reveal:
+            no_reveal += 1
+            continue
+        fp, subs = classify_puzzle(PyProgram.from_bytes(bytes(reveal)))
+        groups.setdefault(fp, []).append((pid, old_fp, seen or 0, subs))
+    moves = [(fp, members) for fp, members in sorted(groups.items())
+             if len(members) > 1 or members[0][1] != fp]
+    out = dict(rows=len(rows), changed=sum(1 for fp, ms in moves for m in ms if m[1] != fp),
+               merged=sum(len(ms) - 1 for _, ms in moves))
+    log(f"{len(rows):,} rows ({no_reveal} without a reveal, kept), {out['changed']:,} with a new fingerprint, "
+        f"{out['merged']:,} merged into another row")
+    for fp, members in moves:
+        log(f"  {fp[:52]}… <- " + ', '.join(f"{m[1][:20]}… ({m[2]:,})" for m in members))
+    if not write:
+        return out
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        targets = []
+        for fp, members in moves:
+            # the target row: the one that already has this fingerprint, else the one seen most
+            target = next((m for m in members if m[1] == fp), max(members, key=lambda m: m[2]))
+            targets.append((fp, target))
+            for pid, _, _, _ in members:
+                if pid == target[0]:
+                    continue
+                conn.execute("""UPDATE puzzles SET
+                    seen_count = seen_count + (SELECT seen_count FROM puzzles WHERE id = :old),
+                    first_seen = min(coalesce(first_seen, 1e18), coalesce((SELECT first_seen FROM puzzles WHERE id = :old), 1e18)),
+                    last_seen = max(coalesce(last_seen, 0), coalesce((SELECT last_seen FROM puzzles WHERE id = :old), 0)),
+                    first_height = min(coalesce(first_height, 1e18), coalesce((SELECT first_height FROM puzzles WHERE id = :old), 1e18)),
+                    last_height = max(coalesce(last_height, 0), coalesce((SELECT last_height FROM puzzles WHERE id = :old), 0))
+                    WHERE id = :new""", {'old': pid, 'new': target[0]})
+                conn.execute("""INSERT INTO puzzle_spends_blocks (puzzle_id, height, spends)
+                    SELECT ?, height, spends FROM puzzle_spends_blocks WHERE puzzle_id = ?
+                    ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends""", (target[0], pid))
+                conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,))
+                conn.execute("DELETE FROM puzzles WHERE id = ?", (pid,))
+        # in two steps: a new fingerprint can be the old one of another row that changes too
+        changing = [(fp, t) for fp, t in targets if t[1] != fp]
+        conn.executemany("UPDATE puzzles SET layered_puzzle_fingerprint = ? WHERE id = ?",
+                         [(f"~{t[0]}", t[0]) for _, t in changing])
+        conn.executemany("UPDATE puzzles SET layered_puzzle_fingerprint = ?, sub_puzzle_hashes = ?, "
+                         "tree_fingerprint = NULL, tree_flat_matches = NULL WHERE id = ?",
+                         [(fp, json.dumps(t[3]), t[0]) for fp, t in changing])
+        info = dict(stamp=LOADED_FINGERPRINT_STAMP, done_at=time.time(), changed=out['changed'], merged=out['merged'])
+        conn.execute("INSERT INTO scan_state (job, updated_at, info) VALUES (?,?,?) ON CONFLICT (job) DO UPDATE "
+                     "SET updated_at = excluded.updated_at, info = excluded.info",
+                     (REFINGERPRINT_JOB, time.time(), json.dumps(info)))
+    return out
+
+
+_refingerprint_seen = {}  # db path -> updated_at of the last refingerprint this process saw
+
+
+def follow_refingerprint(catalog: 'PuzzleCatalog'):
+    """Called by the live scanner loop: load the puzzles again when a refingerprint (another
+    process) merged rows, the ones in memory have the old fingerprints"""
+    conn = catalog.connection()
+    try:
+        row = conn.execute("SELECT updated_at FROM scan_state WHERE job = ?", (REFINGERPRINT_JOB,)).fetchone()
+    finally:
+        conn.close()
+    done = row[0] if row else None
+    key = str(catalog.db_path)
+    if key in _refingerprint_seen and _refingerprint_seen[key] != done:
+        catalog.load()
+    _refingerprint_seen[key] = done
+
+
 def build_tree_index(conn, log=print):
     """Fill unknown_mods, unknown_mod_matches, tree_folds, unknown_tree_matches and mod_sizes from the trees and the code of the
     catalog (the code index is built in memory, its subtrees are not stored). Made again from
@@ -1239,8 +1360,10 @@ class PuzzleCatalog:
                         return False
                     write_scan_result(conn, result)
                     write_live_hashes(conn, result, live_range[1])
-                    conn.execute("INSERT OR REPLACE INTO scan_state (job, start_height, last_height, updated_at) "
-                                 "VALUES (?,?,?,?)", (LIVE_SCAN_JOB, live_range[0], live_range[1], time.time()))
+                    # stamp: the catalog it fingerprints with (refingerprint_blocker)
+                    conn.execute("INSERT OR REPLACE INTO scan_state (job, start_height, last_height, updated_at, info) "
+                                 "VALUES (?,?,?,?,?)", (LIVE_SCAN_JOB, live_range[0], live_range[1], time.time(),
+                                                        json.dumps(dict(stamp=LOADED_FINGERPRINT_STAMP))))
             finally:
                 conn.close()
             new = []
@@ -1522,6 +1645,10 @@ class ChainPuzzleScanner:
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"PUZZLE FULL SCAN follow error: {e}")
                 UTILS.logging_traceback('PUZZLE FULL SCAN')
+            try:
+                follow_refingerprint(self.catalog)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"PUZZLE REFINGERPRINT follow error: {e}")
             self.wake.wait(self.delay)
             self.wake.clear()
 
@@ -1634,6 +1761,9 @@ class FullScanJob:
 
     def start(self, catalog: PuzzleCatalog, fresh: bool, workers: int):
         """Start the full scan process; fresh: delete everything and scan from height 0 to the tip"""
+        if UTILS.OwnerLock(REFINGERPRINT_JOB).held():  # it would write the fingerprints being changed
+            self.message = "full scan not started: the fingerprints are being computed again, try in a minute"
+            return
         node_conn = node_connection()
         try:
             tip = chain_tip(node_conn)

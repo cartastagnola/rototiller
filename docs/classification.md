@@ -47,6 +47,62 @@ whatever their data (owner, amount, token id).
    3. hints where the layers say little (never saved)
 ```
 
+## Puzzle recognition: the whole flow
+
+From the source code of the projects to the label on a screen. Each box says who runs it and
+when; the sections below explain the values (steps 1 to 4).
+
+```
+ catalog/puzzles/*.json  (+ the hand files)
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 1. BUILD THE CATALOG            by hand, when a source has new code       │
+ │    PUZZLECATALOGiller.py: every build of every source, by puzzle hash     │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │  the catalog says which layers are known
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 2. SCAN THE CHAIN               always: full scan, live scanner, mempool  │
+ │    each spend: its puzzle peeled into the layer tree (puzzle_layers)      │
+ │    → the layered puzzle fingerprint; one row per fingerprint in           │
+ │    db/DBiller_puzzles.db: spends, first and last seen, an example         │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │  the catalog or the unroll changed: the rows already saved
+        │  still have the fingerprints of the old catalog
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 3. REFINGERPRINT                the service, when the catalog changed     │
+ │    every row's fingerprint computed again from its example; the rows      │
+ │    that now get the same fingerprint are merged (one puzzle, one row)     │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 4. TREE INDEX                   the service, right after 3, or when new   │
+ │                                 puzzles have unknown mods                 │
+ │    the tree of each puzzle, the unknown mods and the catalog puzzles      │
+ │    whose code they share, the known tree nearest to each unknown one      │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 5. CLASSIFY AND NAME            when a screen shows a puzzle (not saved)  │
+ │    the layers' catalog fields + the hand files → family, puzzle type,     │
+ │    custody, project → the label, with (auto) or (guess)                   │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 6. A PERSON CHECKS              by hand: the hand files, `checked`        │
+ │    → status verified, no tag                                              │
+ └──────────────────────────────────────────────────────────────────────────┘
+```
+
+Step 3 waits while a scanner would write the old fingerprints back: while a full scan runs,
+or while the live scanner (in roto or in the service) still has the catalog it started with.
+Restart roto or the service after a new catalog and it goes on by itself. Where the code
+is: [Puzzle recognition](../resources/puzzles/README.md), "Unrolling a puzzle into layers"
+(2, 3) and "Trees" (4).
+
 ## Step 1: the catalog of known layers
 
 `catalog/puzzles/` (one file per project) holds every known program, compiled from its public source (Chia's

@@ -218,9 +218,20 @@ in two (body and table) stays in two in the fingerprint, and is folded only when
 (`tree_folds`, the TREE page).
 
 A change of the unroll or of the catalog changes the fingerprints of the puzzles already in
-`db/DBiller_puzzles.db`: `python -m src.LAUNCHtiller refingerprint db/DBiller_puzzles.db --write`
-(with roto closed) computes them again from the example reveals and merges the rows that get
-the same fingerprint; `chain_scan/export.py` does the same for its own output.
+`db/DBiller_puzzles.db`. `SCAN.refingerprint` computes them again from the example reveals and
+merges the rows that get the same fingerprint (their spends, first and last seen, spends per
+block), in one transaction; a changed row gets its tree again (`fill_trees`). The fingerprints
+depend on the puzzle hashes of the catalog, their `inner_arg` and `PUZ.UNROLL_VERSION` (raise it
+with a change of the unroll that changes fingerprints): `SCAN.fingerprint_stamp`, saved in
+`scan_state` when it is done, so a new name or another hand field does not count. The `tree_index`
+job does it first when the stamp changed (the service starts it, see Trees). It waits
+(`SCAN.refingerprint_blocker`) while a scanner would write the old fingerprints back: a full scan
+runs, or the live scanner has another catalog (each live write saves the stamp of the catalog
+of its process; restart roto or the service after a new catalog). A full scan does not start
+while it runs (`db/refingerprint.lock`). Every process that keeps the puzzles in memory loads
+them again after it (`SCAN.follow_refingerprint`, in the live scanner loop). By hand, with the
+same checks: `python -m src.LAUNCHtiller refingerprint db/DBiller_puzzles.db [--write]`.
+`chain_scan/export.py` does the same for its own output.
 
 `compare_unrolled_puzzle_to_known_layered_puzzles(hashes, puzzle)` returns the derived
 puzzle type and the name (or the label). A combination with an unknown layer that is not in
@@ -254,8 +265,9 @@ the [Glossary](../../docs/glossary.md), "The tree system":
   in memory (its subtrees are not stored: 20 s and 1.9 GB for the catalog, so in its own
   process) and saves the size of every mod's code, the catalog puzzles each unknown mod shares
   code with and the known tree nearest to each tree with an unknown layer. The service runs it
-  when the puzzles have new unknown mods, the catalog changed or it was never made
-  (`SCAN.tree_index_reason`, checked every 10 minutes, at most a run an hour); by hand it is
+  when the fingerprints are to compute again (it does that first, see Unrolling), the puzzles
+  have new unknown mods, the catalog changed or it was never made (`SCAN.refingerprint_reason`,
+  `SCAN.tree_index_reason`, checked every 10 minutes, at most a run an hour); by hand it is
   the same command. From the same puzzles and catalog it gives the same result. `tree_scan --db` (a trees DB of its own) is only for the compare trees
   view. The tables (`SCAN.create_tree_index_tables`), all made again by `tree_index`:
 

@@ -185,6 +185,8 @@ never one it did not start.
 `python -m src.LAUNCHtiller services` runs the chain puzzle scanner, the mempool recorder,
 the price and TAIL live scanners, the chia log archive, the catalog file watcher and Splash
 without the UI; `--unit` prints a systemd user unit for the checkout. Every 10 minutes it asks
+`SCAN.refingerprint_reason` whether the fingerprints of the puzzles are to compute again (the
+catalog changed: they go first, when no scanner would write the old ones back) and
 `SCAN.tree_index_reason` whether the code index of the trees is to be made again (new puzzles
 with an unknown mod, the catalog changed, never made) and then starts the `tree_index` job in
 a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in

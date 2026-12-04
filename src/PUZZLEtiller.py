@@ -83,6 +83,9 @@ def get_puzzle_reveals_and_solutions(spend_bundle: str):
 # the known puzzle follows it. Eg: every Forge pool is
 # singleton_top_layer_v1_1|action|+|forge_multi_reserve_finalizer|forge_reserve_amount
 CURRIED_AGAIN = '+'
+# Raise it with a change of the unroll (layer_tree, puzzle_layers) that changes the fingerprints:
+# the service then computes the fingerprints of the puzzles DB again (SCAN.fingerprint_stamp)
+UNROLL_VERSION = 1
 CURRIED_AGAIN_NAME = '(curried again)'
 
 
