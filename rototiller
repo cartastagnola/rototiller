@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import shutil
 import sys
 import traceback
 import curses
@@ -32,9 +33,9 @@ except Exception as e:
     print("The exception of main is: ", e)
     print(traceback.format_exc())
 
-message, crash = None, None
+crash = None
 try:
-    message = curses_main_loop()
+    curses_main_loop()
 except Exception:
     try:
         curses.nocbreak()
@@ -60,8 +61,15 @@ crash = crash or UI.CRASH
 if crash:
     print("rototiller crashed (also in logs/debug.log):\n")
     print(crash)
-try:
-    print(message or UI.quit_message())
+try:  # the figlet (roto out, or over and out when nothing runs), then whether the service goes on
+    pid = UI.background_service_pid()
+    width = shutil.get_terminal_size().columns
+    for font in (CONF.DOOM_FONT, CONF.SMALL_FONT):  # the font of the intro, the small one when it does not fit
+        lines = [line.rstrip() for line in CONF.TEXT.renderFont(UI.quit_figlet(pid), font) if line.strip()]
+        if max(map(len, lines)) <= width:
+            print('\n'.join(lines) + '\n')
+            break
+    print(UI.quit_message(pid))
 except Exception as e:  # the message is not worth a second traceback
     print(f"rototiller closed (the state of the service is not known: {e})")
 

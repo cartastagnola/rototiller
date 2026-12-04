@@ -860,21 +860,33 @@ def interFace(stdscr):
 CRASH = None
 
 
-def quit_message() -> str:
-    """What roto says on the terminal when it is closed: whether the service goes on in the
-    background (EXPLORING: services)"""
+def background_service_pid():
+    """The pid of the service still running when roto is closed, None when nothing runs
+    (EXPLORING: services): its lock, or the one this roto started (it takes the lock a moment
+    after it starts)"""
     service = SERVICES.SERVICE
-    # its lock, or the one this roto started: it takes the lock a moment after it starts
-    pid = (service.lock.owner_pid() if service.running() else
-           service.process.pid if service.started_here() else None)
+    return (service.lock.owner_pid() if service.running() else
+            service.process.pid if service.started_here() else None)
+
+
+# the figlet of the terminal when roto is closed: the service goes on, or everything is off
+QUIT_FIGLET_SERVICE_ON, QUIT_FIGLET_ALL_OFF = 'roto out', 'roto over and out'
+
+
+def quit_figlet(pid) -> str:
+    return QUIT_FIGLET_SERVICE_ON if pid else QUIT_FIGLET_ALL_OFF
+
+
+def quit_message(pid) -> str:
+    """What roto says on the terminal when it is closed, under the figlet: whether the service
+    goes on in the background (pid: background_service_pid)"""
     if pid:
         return (f"rototiller closed. The service (pid {pid}) is still running in the background: "
                 f"it keeps recording the chain and the mempool.")
     return "rototiller closed. Nothing is running in the background."
 
 
-def curses_main_loop() -> str:
-    """Run roto; returns the message for the terminal when it is closed (quit_message)"""
+def curses_main_loop():
     # reduce the esc delay
     os.environ.setdefault('ESCDELAY', '25')
     curses.set_escdelay(25)  # reduce esc delay
@@ -889,4 +901,3 @@ def curses_main_loop() -> str:
 
     # start curses
     curses.wrapper(interFace)
-    return quit_message()

@@ -70,7 +70,9 @@ the puzzles views: a name or a value of a puzzle, or a value of the lists.
 
 ## Output after exit
 
-When rototiller is closed it prints one line: whether the service is still running in the
+When rototiller is closed it prints a figlet (the doom font of the intro, the small one in a
+narrower terminal): `roto out` while the service goes on, `roto over and out` when nothing runs
+(`UI.quit_figlet`). Then one line: whether the service is still running in the
 background (`The service (pid N) is still running in the background`) or not (`Nothing is
 running in the background`), from `UI.quit_message`. After a crash it prints the traceback
 first; it is in `logs/debug.log` too. The code reports its errors in `logs/debug.log`, not on
