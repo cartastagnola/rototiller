@@ -223,6 +223,17 @@ Being explored: these words can still change.
   plus the average gap between the transaction blocks of the last hour before it
   (`CONF.NEXT_BLOCK_AVERAGE_WINDOW`). Its background is green while it is far, white when it
   is near (within a quarter of the gap, `CONF.NEXT_BLOCK_SOON`), orange when it is late.
-- **estimated blocks**: the cost of the mempool transactions over the cost of a full block
-  (`BLOCK_MAX_COST`): how many blocks they would fill.
-- **fee per block**: the total fee of the mempool transactions over the estimated blocks.
+- **estimated blocks**: the next blocks this node would make from the mempool, the way the node
+  makes one (`SCAN.mempool_blocks`): without the transactions under the minimum fee, the others by
+  **fee per virtual cost** (the fee over the cost plus a penalty per spend), a transaction that
+  does not fit skipped (up to a number) and a smaller one taken. The rules are the user's node's
+  (`SCAN.node_block_rules`, asked again every 10 minutes): the constants of its code, asked to its
+  own python; its `config.yaml`; the block cost of its RPC. When it can not be asked (a packaged
+  node), those of chia-blockchain 2.7.6 (500,000 per spend, 10 skipped, 6,000 spends). In the
+  totals, the full blocks and the share of the last one. A little conservative: the node also
+  compresses a block. Another farmer, with other settings, makes other blocks.
+- **minimum fee** (of a block): `minimum_block_fee_per_cost` of the node's `config.yaml` (the
+  node's default when it is not set: 4 mojos per cost in 2.7.6; 0 turns it off; it ends on
+  2027-11-03): a transaction that pays less stays in the mempool but in no block of this node
+  (**under min fee**). A node older than this rule has none.
+- **fee per block**: the fee of the transactions in the estimated blocks over the estimated blocks.

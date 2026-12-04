@@ -1936,10 +1936,12 @@ class MempoolBlock:
     def __init__(self):
         self.transactions = []
         self.total_cost = 0
+        self.spends = 0
 
     def add_item(self, item):  # SCAN.MempoolTx
         self.transactions.append(item)
         self.total_cost += item.cost
+        self.spends += len(item.layered_puzzle_fingerprints)
 
     def __str__(self):
         return f"n. of transaction {len(self.transactions)}, total cost: {self.total_cost}"

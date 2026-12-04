@@ -145,18 +145,21 @@ Below it:
   a coin opens its puzzle (when it is in the catalog).
   SPEND BUNDLES shows the cost and fee of a bundle seen in the mempool, also when it comes from
   the spend bundle DB (`saved`).
-- **Mempool block**: its transactions, the highest fee per cost first, each with its cost and
-  how much of a block it takes (`% of block`, of `BLOCK_MAX_COST`).
+- **Mempool block**: one of the next blocks this node would make (the estimated blocks of the
+  glossary: the node's minimum fee and order), its transactions in that order, each with its
+  cost and how much of a block it takes (`% of block`, of `BLOCK_MAX_COST`).
 
 - **Mempool**: beside the title, in its shape, three labels: the **next transaction block**
   (`next block in ~12s`, or `late 16s`): the last one plus the average gap, green while it is
   far away, white when it is near (within a quarter of the average gap), orange when it is late;
   when the last one came (`last 1m 06s ago`); the average gap between the transaction blocks of
   the last hour before it (`average 50.2s`). Below, a table of the totals, one row: **transactions**
-  waiting, **blocks** (the cost of the transactions over the cost of a full block: an estimate),
-  **total fee**, **fee per block** (the total fee over the estimated blocks), **cost**, and
+  waiting, **blocks** (the estimated blocks of this node, see the glossary), **under min fee**
+  (the transactions under the node's minimum fee: in no block of this node), **total fee**,
+  **fee per block** (the fee of the transactions in the estimated blocks over them), **cost**, and
   **validated** (just validated, shown for a while). `Enter` goes into it, `←`/`→` move between
-  the totals, `y` copies them. Under it a `filter:` prompt (`/`) filters the transactions table in
+  the totals, `y` copies them. In the transactions table the ones under the node's
+  minimum fee are dimmed (mid gray): this node puts them in none of its blocks. Under it a `filter:` prompt (`/`) filters the transactions table in
   every column at once (and in the whole tx id), with the and/or/not of every filter, and says
   how many it found; what it found is dark on white in the table, as `/` in vim, or the `<...>`
   of a cell when it is in the part that does not fit; `Enter` in it goes to the table. The transactions table is under it, one row

@@ -241,6 +241,9 @@ XCH_MOJO = 1_000_000_000_000
 ## block max cost
 BLOCK_MAX_COST = 11_000_000_000
 
+# how the node fills a block from its mempool: SCAN.node_block_rules (asked to the node, with
+# built-in values of chia-blockchain 2.7.6 when it can not be)
+
 # FIGLET FONTs
 FIGLET = True  # EVAL: trying using a global instead of a value in screenState
 # to make it working ui should import it without using FROM CONFtiller import ...

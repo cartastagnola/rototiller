@@ -2019,19 +2019,205 @@ class MempoolPuzzleScanner:
             return list(self.txs.values()) + list(self.validated_txs)
 
 
-def mempool_blocks(txs: list):
-    """Split the transactions still in the mempool into the next blocks. txs sorted by fee per
-    cost, highest first (MempoolPuzzleScanner.snapshot): each block takes them in order until
-    the next one does not fit. An estimate: a farmer can skip one that does not fit and take
-    a smaller one."""
-    blocks = [WDB.MempoolBlock()]
-    for tx in txs:
-        if tx.validated_at is not None or tx.gone_at is not None:
+# --- how this node makes a block from its mempool ---------------------------------------------
+# The rules of the user's node, so the estimated blocks are the ones this farm would make: the
+# constants of its code (asked to its own python, node_code_constants), the minimum fee of its
+# config.yaml, the block cost of its RPC. Refreshed in the background (node_block_rules).
+
+@dataclass
+class BlockRules:
+    minimum_fee_per_cost: int  # mojos per cost; 0: no minimum
+    minimum_fee_expiration: int  # a timestamp: the minimum no longer applies (None: never)
+    spend_penalty_cost: int  # the order: fee per virtual cost, the cost plus this per spend (0: fee per cost)
+    max_skipped_items: int  # a block skips the transactions that do not fit, this many at most
+    max_spends_per_block: int  # None: no limit
+    block_max_cost: int
+    source: str  # where they come from, for the help and the log
+
+
+# chia-blockchain 2.7.6 (chia/full_node/mempool.py, create_block_generator2; chia/types/mempool_item.py),
+# when the node can not be asked (a packaged node, another system)
+BUILT_IN_BLOCK_RULES = BlockRules(4, 1_825_200_000, 500_000, 10, 6_000, CONF.BLOCK_MAX_COST,
+                                  'built in (chia-blockchain 2.7.6)')
+NODE_RULES_REFRESH = 600  # s between two refreshes of the node's rules
+_node_rules = {'rules': None, 'at': 0, 'thread': None}
+
+# run by the node's python: the constants its block building uses (a name missing: an older node
+# without that rule)
+_NODE_CONSTANTS_SCRIPT = """
+import json
+out = {}
+try:
+    import chia.full_node.mempool as m
+    for k in ('MAX_SKIPPED_ITEMS', 'MAX_SPENDS_PER_BLOCK', 'DEFAULT_MINIMUM_BLOCK_FEE_PER_COST',
+              'MINIMUM_BLOCK_FEE_EXPIRATION'):
+        if hasattr(m, k):
+            out[k] = int(getattr(m, k))
+except Exception:
+    pass
+try:
+    from chia.types.mempool_item import SPEND_PENALTY_COST
+    out['SPEND_PENALTY_COST'] = int(SPEND_PENALTY_COST)
+except Exception:
+    pass
+try:
+    import importlib.metadata
+    out['version'] = importlib.metadata.version('chia-blockchain')
+except Exception:
+    pass
+print(json.dumps(out))
+"""
+
+
+def node_python():
+    """(python, folder) of the running full node: the venv of the chia_rs it loaded, from /proc.
+    None when there is none: no node, a packaged node (no python to ask), not Linux"""
+    proc = Path('/proc')
+    if not proc.is_dir():
+        return None
+    for d in proc.iterdir():
+        if not d.name.isdigit():
             continue
-        if blocks[-1].transactions and blocks[-1].total_cost + tx.cost > CONF.BLOCK_MAX_COST:
-            blocks.append(WDB.MempoolBlock())
-        blocks[-1].add_item(tx)
-    return blocks
+        try:
+            if (d / 'comm').read_text().strip() != 'chia_full_node':
+                continue
+            maps = (d / 'maps').read_text()
+            cwd = os.readlink(d / 'cwd')
+        except OSError:
+            continue
+        found = re.search(r'(/\S+/site-packages)/chia_rs/', maps)
+        if found:
+            python = Path(found.group(1)).parents[2] / 'bin' / 'python'  # venv/lib/pythonX.Y/site-packages
+            if python.exists():
+                return str(python), cwd
+    return None
+
+
+def node_code_constants() -> dict:
+    """The constants of the running node's block building (_NODE_CONSTANTS_SCRIPT, run by its own
+    python, read only), None when it can not be asked"""
+    found = node_python()
+    if found is None:
+        return None
+    try:
+        out = subprocess.run([found[0], '-c', _NODE_CONSTANTS_SCRIPT], cwd=found[1], capture_output=True,
+                             text=True, timeout=30)
+        constants = json.loads(out.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+        logging(debug_logger, "DEBUG", f"NODE RULES the node's python did not answer: {e}")
+        return None
+    return constants if 'MAX_SKIPPED_ITEMS' in constants else None
+
+
+def block_rules_of(constants: dict, config_minimum, block_max_cost) -> BlockRules:
+    """The rules from what the node said: its code constants (None: the built-in ones), the
+    minimum_block_fee_per_cost of its config (None: not set) and the block cost of its RPC. A node
+    without a minimum fee policy (no DEFAULT_MINIMUM_BLOCK_FEE_PER_COST) has no minimum, whatever
+    the config says; without SPEND_PENALTY_COST it orders by fee per cost"""
+    if constants is None:
+        base = BUILT_IN_BLOCK_RULES
+        default_minimum, expiration = base.minimum_fee_per_cost, base.minimum_fee_expiration
+        penalty, skipped, spends = base.spend_penalty_cost, base.max_skipped_items, base.max_spends_per_block
+        source = base.source
+    else:
+        default_minimum = constants.get('DEFAULT_MINIMUM_BLOCK_FEE_PER_COST')
+        expiration = constants.get('MINIMUM_BLOCK_FEE_EXPIRATION')
+        penalty = constants.get('SPEND_PENALTY_COST', 0)
+        skipped = constants['MAX_SKIPPED_ITEMS']
+        spends = constants.get('MAX_SPENDS_PER_BLOCK')
+        source = f"the node (chia-blockchain {constants.get('version', '?')})"
+    if default_minimum is None:
+        minimum = 0
+    else:
+        minimum = default_minimum if config_minimum is None else int(config_minimum)
+    return BlockRules(minimum, expiration, penalty, skipped, spends, int(block_max_cost or CONF.BLOCK_MAX_COST), source)
+
+
+def refresh_node_block_rules():
+    """Ask the node again (its code, its config, its RPC); in the background (node_block_rules)"""
+    constants = node_code_constants()
+    try:
+        from chia.util.config import load_config
+        config_minimum = load_config(CONF.DEFAULT_ROOT_PATH, 'config.yaml')['full_node'].get('minimum_block_fee_per_cost')
+    except Exception:
+        config_minimum = CONF.config['full_node'].get('minimum_block_fee_per_cost')
+    try:
+        block_max_cost = RPC.call_rpc_node('get_blockchain_state').get('block_max_cost')
+    except Exception:
+        block_max_cost = None
+    rules = block_rules_of(constants, config_minimum, block_max_cost)
+    if rules != _node_rules['rules']:
+        logging(debug_logger, "DEBUG", f"NODE RULES {rules}")
+    _node_rules['rules'] = rules
+
+
+def node_block_rules() -> BlockRules:
+    """The rules of this node, without waiting: the built-in ones until the node has answered; asked
+    again every NODE_RULES_REFRESH seconds in a thread (a node updated, its config changed)"""
+    thread = _node_rules['thread']
+    if time.time() - _node_rules['at'] > NODE_RULES_REFRESH and not (thread and thread.is_alive()):
+        _node_rules['at'] = time.time()
+        _node_rules['thread'] = threading.Thread(target=refresh_node_block_rules, daemon=True, name='node block rules')
+        _node_rules['thread'].start()
+    return _node_rules['rules'] or BUILT_IN_BLOCK_RULES
+
+
+def block_minimum_fee_per_cost(rules: BlockRules = None, now: float = None) -> int:
+    """The minimum fee per cost of a transaction in a block of this node, 0 once the policy has
+    expired"""
+    rules = rules or node_block_rules()
+    if rules.minimum_fee_expiration is not None and (now or time.time()) >= rules.minimum_fee_expiration:
+        return 0
+    return rules.minimum_fee_per_cost
+
+
+def tx_priority(tx: MempoolTx, rules: BlockRules = None) -> float:
+    """The node's order of the mempool: the fee per virtual cost (the cost and a penalty per spend)"""
+    penalty = (rules or node_block_rules()).spend_penalty_cost
+    return tx.fee / (tx.cost + len(tx.layered_puzzle_fingerprints) * penalty or 1)
+
+
+def _pending(txs: list) -> list:
+    return [tx for tx in txs if tx.validated_at is None and tx.gone_at is None]
+
+
+def under_minimum_fee(txs: list, rules: BlockRules = None) -> list:
+    """The transactions still in the mempool whose fee is under the node's minimum: in no block of
+    this node"""
+    minimum = block_minimum_fee_per_cost(rules)
+    return [tx for tx in _pending(txs) if tx.fee < tx.cost * minimum]
+
+
+def mempool_blocks(txs: list, rules: BlockRules = None) -> list:
+    """The next blocks of this node, made from the transactions still in the mempool the way the
+    node makes one (node_block_rules): the ones under the minimum fee left out (under_minimum_fee),
+    the others by fee per virtual cost (tx_priority, the oldest first on a tie); a block skips a
+    transaction that does not fit (cost, spends) and goes on, up to max_skipped_items; the next
+    block starts from what is left. An estimate: the node also compresses the block and counts a
+    duplicate spend once, so its blocks hold a little more. Always one block at least (empty)"""
+    rules = rules or node_block_rules()
+    minimum = block_minimum_fee_per_cost(rules)
+    left = sorted((tx for tx in _pending(txs) if tx.fee >= tx.cost * minimum),
+                  key=lambda tx: (-tx_priority(tx, rules), tx.added_at))
+    blocks = []
+    while left:
+        block, skipped, rest = WDB.MempoolBlock(), 0, []
+        for i, tx in enumerate(left):
+            if skipped >= rules.max_skipped_items:
+                rest.extend(left[i:])
+                break
+            spends = block.spends + len(tx.layered_puzzle_fingerprints)
+            if (block.total_cost + tx.cost > rules.block_max_cost
+                    or (rules.max_spends_per_block is not None and spends > rules.max_spends_per_block)):
+                skipped += 1
+                rest.append(tx)
+                continue
+            block.add_item(tx)
+        if not block.transactions:  # nothing fits an empty block (a transaction is at most half a block)
+            break
+        blocks.append(block)
+        left = rest
+    return blocks or [WDB.MempoolBlock()]
 
 
 BLOCK_SPENDS_MAX_COST = WDB.DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM * 10  # the cap to run a block's spends again

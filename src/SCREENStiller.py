@@ -6993,7 +6993,9 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
         pos += UIgraph.Point(0,1)
 
     # the totals: a table of one row, the titles as its legend; ←→ move between them, y copies them
-    stats = mempool_stats(len(pending_txs), total_cost, total_fee, len(txs) - len(pending_txs))
+    under_minimum = {tx.tx_id for tx in SCAN.under_minimum_fee(pending_txs)}
+    stats = mempool_stats(len(pending_txs), total_cost, total_fee, len(txs) - len(pending_txs),
+                          SCAN.mempool_blocks(pending_txs), len(under_minimum))
     ELEMENTS.create_table(win, screenState, main_scope, "mempool_totals",
                           ELEMENTS.TableSource([[value for _, value in stats]], ['totals'], None),
                           ELEMENTS.TableLook([title for title, _ in stats]),
@@ -7004,6 +7006,9 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
 
     legend = list(MEMPOOL_TX_LEGEND)
     C_validated = screenState.colors["white"]  # just validated: white, then the usual green
+    # under the node's minimum fee, in no block of this node: dimmed (mid_gray; gray reads as white,
+    # the color of a transaction just validated)
+    C_under_minimum = screenState.colors["mid_gray"]
 
     def validated_color(tx):
         if tx.validated_at is None:
@@ -7023,6 +7028,10 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
                                           search=True)
     groups = ELEMENTS.parse_filter(search_scope.data.get('prompt', ''))
     screenState.help_notes.append("filter: it looks in every column of the transactions and in the whole tx id")
+    rules = SCAN.node_block_rules()
+    screenState.help_notes.append(f"dimmed: under the minimum fee of this node ({SCAN.block_minimum_fee_per_cost(rules)} mojos "
+                                  f"per cost, minimum_block_fee_per_cost): in none of its blocks")
+    screenState.help_notes.append(f"blocks: made as this node makes them, rules from {rules.source}")
 
     rows = []
     keys = []
@@ -7031,7 +7040,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
         row = mempool_tx_row(tx, now)
         if not ELEMENTS.filter_match(groups, [str(value) for value in row] + [tx.tx_id]):
             continue
-        colors.append([validated_color(tx)] * len(legend))
+        colors.append([validated_color(tx) or (C_under_minimum if tx.tx_id in under_minimum else None)] * len(legend))
         rows.append(row)
         keys.append(tx.tx_id)
     main_scope.data[f"{tab_name}_rows"] = len(rows)
@@ -7052,14 +7061,24 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
 MEMPOOL_TOTALS_ROWS = 5
 
 
-def mempool_stats(pending: int, total_cost: int, total_fee: int, validated: int) -> list:
-    """The totals of the mempool: (title, value). The blocks are an estimate: the cost of the
-    transactions over the cost of a full block"""
-    blocks = total_cost / BLOCK_MAX_COST
-    fee_per_block = total_fee / blocks if blocks > 0 else 0
+def mempool_stats(pending: int, total_cost: int, total_fee: int, validated: int, blocks: list = None,
+                  under_minimum: int = 0) -> list:
+    """The totals of the mempool: (title, value). blocks: the estimated next blocks of this node
+    (SCAN.mempool_blocks), counted as the full ones and the share of the last one; without them the
+    cost over the cost of a full block. The fee per block is the fee of the transactions in them.
+    under_minimum: the transactions under the node's minimum fee, in no block"""
+    if blocks is None:
+        estimated, block_fee = total_cost / BLOCK_MAX_COST, total_fee
+    elif blocks and blocks[0].transactions:
+        estimated = len(blocks) - 1 + blocks[-1].total_cost / BLOCK_MAX_COST
+        block_fee = sum(tx.fee for b in blocks for tx in b.transactions)
+    else:
+        estimated, block_fee = 0, 0
+    fee_per_block = block_fee / estimated if estimated > 0 else 0
     return [
         ('transactions', f"{pending:,}"),
-        ('blocks', f"{blocks:,.2f}"),
+        ('blocks', f"{estimated:,.2f}"),
+        ('under min fee', f"{under_minimum:,}"),
         ('total fee', UTILS.human_amount(total_fee).strip()),  # ui rule 18
         ('fee per block', UTILS.human_amount(round(fee_per_block)).strip()),
         ('cost', f"{total_cost:,}"),

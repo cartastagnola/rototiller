@@ -481,7 +481,7 @@ color in a new role, is a decision of the user: ask first.
 | Banners, buttons in them | white on `tab_softer` (`copy_banner`) |
 | Text field | green on `dark_green` (`text_field`); in a banner on `tab_even_softer` |
 | Panel of a button (rule 12) | `dark_green` |
-| Not available, not checked | `gray` text |
+| Not available, not checked | `gray` text; `mid_gray` in a table whose rows also flash white (a mempool transaction under the node's minimum fee) |
 | Error | `red` text (`error`), white on red (`error_white`) |
 | Warning | `yellow_bee` text |
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
