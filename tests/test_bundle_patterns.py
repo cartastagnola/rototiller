@@ -1,5 +1,5 @@
 """The patterns of the spend bundles (SCAN.bundle_pattern): the puzzle names sorted, a repeated one
-with '+'; the pattern stored once per bundle (SCAN.pattern_key, classify_saved_bundles), the groups
+with 'xN'; the pattern stored once per bundle (SCAN.pattern_key, classify_saved_bundles), the groups
 and the pages the spend bundles view reads from the DB"""
 import sqlite3
 
@@ -23,11 +23,12 @@ class Catalog:
 def test_a_pattern_is_sorted_and_counts_a_repeated_name_as_one_or_more():
     c = Catalog()
     assert SCAN.bundle_pattern(c, ['std']) == 'standard transaction'
-    assert SCAN.bundle_pattern(c, ['std', 'cat']) == 'CAT standard transaction + standard transaction'
+    assert SCAN.bundle_pattern(c, ['std', 'cat']) == 'CAT standard transaction & standard transaction'
     assert SCAN.bundle_pattern(c, ['cat', 'std']) == SCAN.bundle_pattern(c, ['std', 'cat'])  # the order
     assert SCAN.bundle_pattern(c, ['std', 'std', 'cat']) == SCAN.bundle_pattern(c, ['std'] * 5 + ['cat'])
-    assert SCAN.bundle_pattern(c, ['std', 'std']) == 'standard transaction+'
-    assert SCAN.bundle_pattern(c, ['new', None]) == 'unknown+'  # not in the catalog, no fingerprint
+    assert SCAN.bundle_pattern(c, ['std', 'std']) == 'standard transaction xN'
+    assert SCAN.bundle_pattern(c, ['new', None]) == 'unknown xN'  # not in the catalog, no fingerprint
+    assert SCAN.bundle_pattern(c, ['std'] * 12 + ['cat'], counts=True) == 'CAT standard transaction & standard transaction x12'
 
 
 def test_the_labels_cache_asks_the_catalog_once_per_fingerprint():
@@ -76,8 +77,8 @@ def test_bundles_are_grouped_by_pattern_biggest_first(tmp_path):
     groups = SCAN.saved_bundle_groups(conn, Catalog())
     patterns = groups['patterns']
     assert [(p['pattern'], p['bundles']) for p in patterns] == [
-        ('standard transaction', 3), ('CAT standard transaction + settlement_payments', 1),
-        ('standard transaction+', 1)]  # std and std2 have one label: one group
+        ('standard transaction', 3), ('CAT standard transaction & settlement_payments', 1),
+        ('standard transaction xN', 1)]  # std and std2 have one label: one group
     std = patterns[0]
     assert std['share'] == 3 / 5 and std['never_confirmed'] == 1 and std['median_fee'] == 20
     assert (std['first_seen'], std['last_seen']) == (1, 5)
@@ -112,9 +113,9 @@ def test_the_rows_of_the_view():
     assert keys == ['CAT standard transaction']
     page = [{'hash': 'aa', 'first_seen': 0, 'status': 'expired', 'block_height': None, 'fee': 50, 'cost': None,
              'keep': 0, 'pattern_id': 7, 'spends': 2, 'solution_actions': ['forge_swap']}]
-    rows, keys = SCREENS.sb_bundle_rows(page, {7: 'standard transaction+'}, {'forge_swap': 'Forge swap'})
+    rows, keys = SCREENS.sb_bundle_rows(page, {7: 'standard transaction xN'}, {'forge_swap': 'Forge swap'})
     assert keys == ['0xaa'] and len(rows[0]) == len(SCREENS.SB_BUNDLES_LEGEND)
-    assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('pattern')] == 'standard transaction+'
+    assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('pattern')] == 'standard transaction xN'
     assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('solution actions')] == 'Forge swap'
 
 

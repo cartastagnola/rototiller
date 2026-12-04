@@ -310,32 +310,40 @@ def humanizer(num: int, suffixes: list[str]) -> str:
 
 
 def human_amount(amount: int) -> str:
-    """show amount in xch or mojo according to the size"""
+    """show amount in xch or mojo according to the size; the decimals are cut, never rounded
+    (49.9999 XCH is 49.999<>, not 50)"""
     padding = len(f"{10_000_000:_}")
     value = None
     digit_precision = 1_000
-    amount_xch = amount / CONF.XCH_MOJO
-    dec_part = amount % CONF.XCH_MOJO
-    int_part = (amount - dec_part) // CONF.XCH_MOJO
+    int_part, dec_part = divmod(int(amount), CONF.XCH_MOJO)
 
-    padding = padding - len(f"{round(amount_xch):_}")
+    padding = padding - len(f"{int_part:_}")
 
     if int_part > 0 and dec_part == 0:
-        value = f"{' ' * padding}{int_part}"
+        value = f"{' ' * padding}{int_part:_}"
     elif int_part > 0 or dec_part >= (CONF.XCH_MOJO // digit_precision):
-        value = f"{' ' * padding}{amount_xch:_.3f}".rstrip('0').rstrip('.')
+        value = f"{' ' * padding}{xch_cut(amount, 3)}".rstrip('0').rstrip('.')
         # <>: decimals hidden after the 3rd (it was added to every amount with decimals)
         if dec_part % (CONF.XCH_MOJO // digit_precision):
             value += '<>'
     # mojo case
     else:
-        #padding = len(f'{100_000_000:_} mojo') - 5
         padding = len(f'{100_000_000:_} \u03C9') + 1
         padding = padding - len(f'{amount:_}')
         value = f"{' ' * padding}{amount:_} \u03C9"
 
     return value
-    #return f"{value} -- {amount / CONF.XCH_MOJO}"
+
+
+def xch_cut(amount: int, decimals: int, sep: str = '_') -> str:
+    """An amount of mojos in XCH with `decimals` decimals, the others cut (never rounded up:
+    49.99999 XCH with 4 decimals is 49.9999); `sep` between the thousands ('_' or ',')"""
+    int_part, dec_part = divmod(int(amount), CONF.XCH_MOJO)
+    whole = f"{int_part:_}".replace('_', sep)
+    if decimals <= 0:
+        return whole
+    digits = f"{dec_part:012d}"[:decimals]
+    return f"{whole}.{digits}"
 
 
 def xch_amount(amount: int) -> str:

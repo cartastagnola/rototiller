@@ -24,19 +24,17 @@ jobs:
   python -m src.LAUNCHtiller tail_scan DB_TAILS --to END [--workers N] [--chunk N]
 - refingerprint: compute the fingerprint of every puzzle of DB_PUZZLES again from its example
   reveal, with the current catalog and unroll (a puzzle added to the catalog or a change of the
-  unroll changes the layers); rows that get the same fingerprint are merged. Run it with roto
-  closed: roto keeps its own copy of the DB in memory.
+  unroll changes the layers); rows that get the same fingerprint are merged (SCAN.refingerprint).
+  The tree_index job does it first when the catalog changed. It waits while a full scan runs or
+  the live scanner has an older catalog; the rotos load the puzzles again after it.
   python -m src.LAUNCHtiller refingerprint DB_PUZZLES [--write]
-- tree_scan: the scan with trees, built beside the current one to compare with it (PUZZLEtiller "Trees", SCANtiller):
-  every spend of the heights [START, END) counted by layer tree, the current fingerprint beside
-  it, and the code of the puzzle mods met. It writes its own DB (db/DBiller_trees.db), in chunks,
-  and can be resumed. Then: resources/puzzles/chain_scan/tree_compare.py
-  python -m src.LAUNCHtiller tree_scan --to END [--from START] [--workers N] [--chunk N] [--db DB_TREES]
-- tree_index: after a tree scan (tree_scan runs it at its end) or a change of the catalog: the mods
-  made again from the example reveals of the trees, the code tree of every puzzle mod (its
-  fingerprint: the hashes of its subtrees), the catalog puzzles each unknown mod shares code with,
-  the known tree nearest to each tree with an unknown layer.
-  python -m src.LAUNCHtiller tree_index [--db DB_TREES]
+- tree_index: when the puzzles have new unknown mods, or after a change of the catalog (the
+  fingerprints computed again first, as refingerprint, when they are out of date): the tree
+  of every puzzle that has none (from its example), the mods made again from the example
+  reveals, the code index of every puzzle mod built in memory (1.9 GB, 20 s for the catalog:
+  its own process), the catalog puzzles each unknown mod shares code with, the known tree
+  nearest to each tree with an unknown layer. It writes them into the puzzles DB.
+  python -m src.LAUNCHtiller tree_index [--db DB_PUZZLES]
 - sb_solutions (EXPLORING: spend bundles): the bundles trimmed before 2026-12-04 lost their
   solutions; read the ones a trimmed bundle keeps now (WDB.sb_keeps_solution) back from their
   block in the node DB. Committed block by block: it can be stopped and run again, and it can
@@ -45,7 +43,8 @@ jobs:
 - services (EXPLORING: services, internal/services.md): the headless process that follows the
   chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
-  offers are saved while roto is closed), and the event socket. One service at a time (its lock,
+  offers are saved while roto is closed), the event socket, and the tree_index job when the code
+  index is to be made again (its own process, at most once an hour, logs/tree_index.log). One service at a time (its lock,
   db/services.lock); roto starts one when it opens and none runs (SERVICES.SERVICE). Each job
   takes its owner lock (UTILStiller.OwnerLock): the one a roto already runs stays there, and the
   service takes it when that roto closes (the other way round too). Woken by each new block
@@ -60,19 +59,20 @@ jobs:
   python -m src.LAUNCHtiller recount_live DB_PUZZLES [--from START] [--to END] [--workers N] [--write]
 """
 import argparse
-import json
 import multiprocessing as mp
 import os
 import re
 import signal
+import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
-from chia.types.blockchain_format.program import Program as PyProgram
 
+import src.CONFtiller as CONF
 import src.SCANtiller as SCAN
+import src.UTILStiller as UTILS
 
 
 def full_scan(a):
@@ -110,32 +110,31 @@ def tail_scan(a):
     SCAN.tail_full_scan(a.end, a.workers, a.chunk, db_path=a.db, log=lambda text: print(text, flush=True))
 
 
-def tree_scan(a):
-    conn = SCAN.PuzzleCatalog(a.db or SCAN.DB_TREES).connection()
-    SCAN.create_trees_db(conn)
-    done = {row[0] for row in conn.execute("SELECT start FROM scan_chunks")}
-    first = a.start - a.start % a.chunk
-    todo = [(max(s, a.start), min(s + a.chunk, a.end)) for s in range(first, a.end, a.chunk) if max(s, a.start) not in done]
-    print(f"{len(todo)} chunks to scan, heights {a.start:,}..{a.end:,}, {a.workers} workers", flush=True)
-    t0, n = time.time(), 0
-    with mp.Pool(a.workers) as pool:
-        for start, end, result, seconds in pool.imap_unordered(SCAN.tree_scan_chunk, todo):
-            with conn:
-                SCAN.write_tree_scan_result(conn, result)
-                conn.execute("INSERT OR REPLACE INTO scan_chunks VALUES (?,?,?,?,?,?,?)",
-                             (start, end, result.tx_blocks, result.spends, result.errors, seconds, time.time()))
-            n += 1
-            elapsed = time.time() - t0
-            print(f"[{n}/{len(todo)}] {start:,}-{end:,}: {result.tx_blocks} tx blocks, {result.spends:,} spends, "
-                  f"{len(result.found)} trees, {result.errors} errors, {seconds:.0f}s | elapsed {elapsed / 60:.0f} min, "
-                  f"eta {elapsed / n * (len(todo) - n) / 60:.0f} min", flush=True)
-    SCAN.build_tree_index(conn)
-    conn.close()
-    print("done", flush=True)
+def run_refingerprint(conn, write: bool, log=print) -> bool:
+    """SCAN.refingerprint with its lock, when no scanner would write the old fingerprints back.
+    False when it did not run (another one runs, or a scanner is in the way)"""
+    lock = UTILS.OwnerLock(SCAN.REFINGERPRINT_JOB)
+    if write and not lock.take():
+        log(f"refingerprint already runs (pid {lock.owner_pid()})")
+        return False
+    try:
+        blocker = SCAN.refingerprint_blocker(conn, SCAN.LOADED_FINGERPRINT_STAMP)
+        if write and blocker:
+            log(f"refingerprint waits: {blocker}")
+            return False
+        SCAN.refingerprint(conn, write, log)
+        return True
+    finally:
+        lock.release()
 
 
 def tree_index(a):
-    conn = SCAN.PuzzleCatalog(a.db or SCAN.DB_TREES).connection()
+    lock = UTILS.OwnerLock(SCAN.TREE_INDEX_JOB)  # one at a time (the service starts it too)
+    if not lock.take():
+        sys.exit(f"tree_index already runs (pid {lock.owner_pid()})")
+    conn = SCAN.PuzzleCatalog(a.db or CONF.DB_PUZZLES).connection()
+    if SCAN.refingerprint_reason(conn, SCAN.LOADED_FINGERPRINT_STAMP):  # the fingerprints first
+        run_refingerprint(conn, write=True, log=lambda text: print(f"refingerprint: {text}", flush=True))
     SCAN.build_tree_index(conn)
     conn.close()
     print("done", flush=True)
@@ -147,47 +146,10 @@ def sb_solutions(a):
 
 def refingerprint(a):
     conn = SCAN.PuzzleCatalog(a.db).connection()
-    rows = conn.execute("SELECT id, layered_puzzle_fingerprint, seen_count, example_puzzle_reveal FROM puzzles").fetchall()
-    existing = {fp: pid for pid, fp, _, _ in rows}
-    # new fingerprint -> [(id, old fingerprint, seen_count, sub_puzzle_hashes)]
-    groups, changed, no_reveal = {}, 0, 0
-    for pid, old_fp, seen, reveal in rows:
-        if not reveal:
-            no_reveal += 1
-            continue
-        fp, subs = SCAN.classify_puzzle(PyProgram.from_bytes(bytes(reveal)))
-        changed += fp != old_fp
-        groups.setdefault(fp, []).append((pid, old_fp, seen, subs))
-    print(f"{len(rows):,} rows ({no_reveal} without a reveal, kept), {changed:,} with a new fingerprint, "
-          f"{len(groups) + no_reveal:,} after merging", flush=True)
-    for fp, members in groups.items():
-        if len(members) == 1 and members[0][1] == fp:
-            continue
-        # the target row: the one that already has this fingerprint, else the one seen most
-        target = next((m for m in members if m[0] == existing.get(fp)), max(members, key=lambda m: m[2]))
-        print(f"  {fp[:52]}… <- " + ', '.join(f"{m[1][:20]}… ({m[2]:,})" for m in members), flush=True)
-        if not a.write:
-            continue
-        with conn:
-            conn.execute("UPDATE puzzles SET layered_puzzle_fingerprint = ?, sub_puzzle_hashes = ? WHERE id = ?",
-                         (fp, json.dumps(target[3]), target[0]))
-            for pid, _, _, _ in members:
-                if pid == target[0]:
-                    continue
-                conn.execute("""UPDATE puzzles SET
-                    seen_count = seen_count + (SELECT seen_count FROM puzzles WHERE id = :old),
-                    first_seen = min(coalesce(first_seen, 1e18), coalesce((SELECT first_seen FROM puzzles WHERE id = :old), 1e18)),
-                    last_seen = max(coalesce(last_seen, 0), coalesce((SELECT last_seen FROM puzzles WHERE id = :old), 0)),
-                    first_height = min(coalesce(first_height, 1e18), coalesce((SELECT first_height FROM puzzles WHERE id = :old), 1e18)),
-                    last_height = max(coalesce(last_height, 0), coalesce((SELECT last_height FROM puzzles WHERE id = :old), 0))
-                    WHERE id = :new""", {'old': pid, 'new': target[0]})
-                conn.execute("""INSERT INTO puzzle_spends_blocks (puzzle_id, height, spends)
-                    SELECT ?, height, spends FROM puzzle_spends_blocks WHERE puzzle_id = ?
-                    ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends""", (target[0], pid))
-                conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,))
-                conn.execute("DELETE FROM puzzles WHERE id = ?", (pid,))
+    done = run_refingerprint(conn, a.write, log=lambda text: print(text, flush=True))
     conn.close()
-    print("written" if a.write else "dry run: nothing written (--write to save)", flush=True)
+    print("written" if a.write and done else "nothing written" if a.write else
+          "dry run: nothing written (--write to save)", flush=True)
 
 
 def recount_live(a):
@@ -241,6 +203,9 @@ def recount_live(a):
 
 SERVICES_STATUS_EVERY = 5  # s between two writes of CONF.SERVICES_STATUS
 SERVICES_LOG_EVERY = 600  # s: a status line is printed when it changes kind, and at least this often
+TREE_INDEX_CHECK_EVERY = 600  # s between two checks of the service: is the code index to make again (SCAN.tree_index_reason)
+TREE_INDEX_MIN_GAP = 3600  # s from one start of tree_index to the next (1.9 GB, about 6 min)
+TREE_INDEX_LOG = Path('logs') / 'tree_index.log'  # the output of the tree_index jobs the service starts
 
 SERVICES_UNIT = """[Unit]
 Description=rototiller services: the chain scanners, the mempool recorder and the chia log archive, without the UI
@@ -341,7 +306,63 @@ def services(a):
         jobs['splash'] = splash.status
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
         jobs['maintenance'] = maintenance_state['status']
+        jobs['tree_index'] = tree_index_state['status']
         return jobs
+
+    # EXPLORING: tree system (internal/tree-system.md, T3): the code index made again when the
+    # puzzles have new unknown mods or the catalog changed, by the tree_index job in its own process
+    tree_index_state = {'status': 'waiting for its first check', 'process': None, 'reason': None,
+                        'checked_at': 0, 'started_at': 0}
+
+    def tree_index_round():
+        st = tree_index_state
+        if st['process'] is not None:
+            code = st['process'].poll()
+            if code is None:
+                st['status'] = f"running since {time.strftime('%H:%M', time.localtime(st['started_at']))} ({st['reason']})"
+                return
+            st['status'] = (f"done at {time.strftime('%H:%M')} ({st['reason']})" if code == 0 else
+                            f"error: exit {code}, see {TREE_INDEX_LOG}")
+            st['process'] = None
+            st['checked_at'] = 0  # check again at once: what came during the run
+        if time.time() - st['checked_at'] < TREE_INDEX_CHECK_EVERY:
+            return
+        st['checked_at'] = time.time()
+        try:
+            conn = SCAN.CATALOG.connection()
+            try:
+                # the fingerprints first (the job computes them again before the index), when no
+                # scanner would write the old ones back; till then the index waits too
+                stamp = SCAN.fingerprint_stamp()
+                refingerprint = SCAN.refingerprint_reason(conn, stamp)
+                blocker = refingerprint and SCAN.refingerprint_blocker(conn, stamp)
+                reason = (None if blocker else f"fingerprints: {refingerprint}" if refingerprint else
+                          SCAN.tree_index_reason(conn, log=lambda text: print(f"tree_index: {text}", flush=True)))
+            finally:
+                conn.close()
+        except Exception as e:
+            st['status'] = f"error: {e}"
+            return
+        if blocker:
+            st['status'] = f"waiting: the fingerprints are to compute again ({refingerprint}), {blocker}"
+            return
+        if reason is None:
+            if not st['status'].startswith(('done', 'error')):
+                st['status'] = f"up to date, checked at {time.strftime('%H:%M')}"
+            return
+        if time.time() - st['started_at'] < TREE_INDEX_MIN_GAP:
+            st['status'] = f"to make again ({reason}): after {time.strftime('%H:%M', time.localtime(st['started_at'] + TREE_INDEX_MIN_GAP))}"
+            return
+        TREE_INDEX_LOG.parent.mkdir(exist_ok=True)
+        with open(TREE_INDEX_LOG, 'a') as out:
+            out.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} started by the service: {reason}\n")
+            out.flush()
+            st['process'] = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'tree_index'],
+                                             stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                             preexec_fn=lambda: os.nice(10))
+        st['reason'], st['started_at'] = reason, time.time()
+        st['status'] = f"running since {time.strftime('%H:%M')} ({reason})"
+        print(f"tree_index started: {reason}", flush=True)
 
     # EXPLORING: storage (internal/storage.md): once a day, in a thread (a VACUUM can take a while)
     maintenance_state = {'status': 'waiting for its first run', 'thread': None}
@@ -368,6 +389,7 @@ def services(a):
             splash.round()
         except Exception as e:
             splash.status = f"error: {e}"
+        tree_index_round()
         jobs = statuses()
         try:
             UTILS.write_json_atomic(CONF.SERVICES_STATUS, dict(pid=os.getpid(), at=time.time(), jobs=jobs,
@@ -426,16 +448,8 @@ def main():
     p.add_argument('--write', action='store_true', help='save; without it, only print what would change')
     p.set_defaults(run=refingerprint)
 
-    p = jobs.add_parser('tree_scan', help='count every spend by layer tree, in its own DB')
-    p.add_argument('--db', help='default: db/DBiller_trees.db')
-    p.add_argument('--from', dest='start', type=int, default=0)
-    p.add_argument('--to', dest='end', type=int, required=True, help='scan the heights [START, END)')
-    p.add_argument('--workers', type=int, default=12)
-    p.add_argument('--chunk', type=int, default=SCAN.FULL_SCAN_CHUNK)
-    p.set_defaults(run=tree_scan)
-
-    p = jobs.add_parser('tree_index', help='the code tree of every mod and the matches, from the trees DB')
-    p.add_argument('--db', help='default: db/DBiller_trees.db')
+    p = jobs.add_parser('tree_index', help='the trees, the code index and the matches, in the puzzles DB')
+    p.add_argument('--db', help='default: db/DBiller_puzzles.db')
     p.set_defaults(run=tree_index)
 
     p = jobs.add_parser('sb_solutions', help='the solutions of the trimmed spend bundles, back from the node')

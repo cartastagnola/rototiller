@@ -1,3 +1,4 @@
+import base64
 import os
 import shutil
 import subprocess
@@ -48,15 +49,31 @@ def read_clipboard():
         return None
 
 
-def write_clipboard(text: str):
-    """ Write the clipboard using wl-copy, xclip or xsel.
-    Returns:
-    - bool: True if ok, False if there was an error
-    """
-    backend = _backend()
-    if backend is None:
-        print(f"No clipboard tool found: {INSTALL_HINT}", file=sys.stderr)
+def write_osc52(text: str) -> bool:
+    """Ask the terminal to put the text in its clipboard (OSC 52). It reaches the clipboard of the
+    machine the terminal runs on, also through SSH and tmux (with `set-clipboard on`), where the
+    clipboard tools of this machine do not. The terminal does not answer: True when it was sent."""
+    try:
+        data = base64.b64encode(text.encode()).decode()
+        with open('/dev/tty', 'w') as tty:
+            tty.write(f"\033]52;c;{data}\a")
+        return True
+    except OSError:
         return False
+
+
+def write_clipboard(text: str):
+    """ Write the clipboard with OSC 52 (write_osc52) and with wl-copy, xclip or xsel when one
+    is there and has a display (not in an SSH session).
+    Returns:
+    - bool: True if one of them worked, False if both failed
+    """
+    sent = write_osc52(text)
+    backend = _backend()
+    if backend is None or not (os.environ.get('WAYLAND_DISPLAY') or os.environ.get('DISPLAY')):
+        if not sent:
+            print(f"No clipboard tool found: {INSTALL_HINT}", file=sys.stderr)
+        return sent
     try:
         subprocess.run(
             backend[1],
@@ -69,5 +86,6 @@ def write_clipboard(text: str):
         )
         return True
     except Exception as e:
-        print(f"An unexpected error occurred while writing to clipboard: {e}", file=sys.stderr)
-        return False
+        if not sent:
+            print(f"An unexpected error occurred while writing to clipboard: {e}", file=sys.stderr)
+        return sent

@@ -425,18 +425,29 @@ def create_cache_blockchain_db(conn):
             "puzzle_hash BLOB PRIMARY KEY);"
         )
 
-        # the type of a puzzle hash that coins hinted to an address use (a CAT, an NFT...),
-        # classified once: the type of a puzzle hash never changes. metadata: the CAT tail or
-        # the NFT launcher id; verified: 1 when the hint was checked (a CAT hash rebuilt from
-        # the tail and the hint)
+        # a puzzle hash that coins hinted to an address use (a CAT, an NFT...), read once from the
+        # node (one RPC call): the facts of the chain, its type and label are computed when shown
+        # (classify_hinted_reveal), so they follow the catalog. puzzle_reveal: the puzzle of a
+        # spent coin of the puzzle hash (it never changes: the hash commits to it), or with
+        # reveal_of_parent 1 the puzzle of a coin's parent (provisional: read again once a coin
+        # is spent; a CAT bought in an offer has an offer CAT as parent). metadata: the CAT tail
+        # or the NFT launcher id; verified: 1 when the hint was checked (a CAT hash rebuilt from
+        # the tail and the hint). puzzle_type and layered_name: what older rotos read, as
+        # classified when saved
         cursor.execute(
             "CREATE TABLE IF NOT EXISTS cached_hinted_puzzle_type ("
             "puzzle_hash BLOB PRIMARY KEY, "
             "puzzle_type TEXT, "
             "metadata BLOB, "
             "layered_name TEXT, "
-            "verified INT);"
+            "verified INT, "
+            "puzzle_reveal BLOB, "
+            "reveal_of_parent INT);"
         )
+        columns = [row[1] for row in cursor.execute("PRAGMA table_info(cached_hinted_puzzle_type);")]
+        for column in ('puzzle_reveal BLOB', 'reveal_of_parent INT'):  # added 2026-12-04 (T5)
+            if column.split()[0] not in columns:
+                cursor.execute(f"ALTER TABLE cached_hinted_puzzle_type ADD COLUMN {column};")
 
         logging(debug_logger, "DEBUG", "WDB cached error C")
         # indexes
@@ -648,39 +659,63 @@ CACHE_DATA_TABLES = ("cached_coin_record", "cached_address_info", "cached_memo_p
 
 
 def load_hinted_puzzle_types(conn) -> dict:
-    """puzzle_hash -> (puzzle_type, metadata, layered_name, verified) of the hinted puzzle
-       hashes already classified (classify_hinted_group)"""
-    rows = conn.execute("SELECT puzzle_hash, puzzle_type, metadata, layered_name, verified "
-                        "FROM cached_hinted_puzzle_type").fetchall()
-    return {bytes(r[0]): (r[1], bytes(r[2]) if r[2] is not None else None, r[3], r[4]) for r in rows}
+    """puzzle_hash -> HintedPuzzle of the hinted puzzle hashes already read from the node
+       (classify_hinted_group); a row saved before the reveal was kept (2026-12-04) is left out:
+       it is read again"""
+    rows = conn.execute("SELECT puzzle_hash, puzzle_reveal, reveal_of_parent, metadata, verified "
+                        "FROM cached_hinted_puzzle_type WHERE puzzle_reveal IS NOT NULL").fetchall()
+    return {bytes(r[0]): HintedPuzzle(bytes(r[1]), bool(r[2]), bytes(r[3]) if r[3] is not None else None, bool(r[4]))
+            for r in rows}
 
 
-def save_hinted_puzzle_type(conn, puzzle_hash, puzzle_type, metadata, layered_name, verified):
-    conn.execute("INSERT OR REPLACE INTO cached_hinted_puzzle_type "
-                 "(puzzle_hash, puzzle_type, metadata, layered_name, verified) VALUES (?,?,?,?,?)",
-                 (bytes(puzzle_hash), puzzle_type, metadata, layered_name, int(verified)))
+def save_hinted_puzzle_type(conn, puzzle_hash, hinted: 'HintedPuzzle'):
+    c = classify_hinted_reveal(hinted)  # for the older rotos, which read these two
+    conn.execute("INSERT OR REPLACE INTO cached_hinted_puzzle_type (puzzle_hash, puzzle_type, metadata, "
+                 "layered_name, verified, puzzle_reveal, reveal_of_parent) VALUES (?,?,?,?,?,?,?)",
+                 (bytes(puzzle_hash), c['puzzle_type'], hinted.metadata, c['label'], int(hinted.verified),
+                  hinted.reveal, int(hinted.of_parent)))
     conn.commit()
 
 
-def classify_hinted_group(hint, group: dict):
-    """(puzzle_type, metadata, layered_name, verified) of a puzzle hash of coins hinted to an
-       address (a group of FetchMaker.get_hinted_groups), with one RPC call: the puzzle of a
-       spent coin of the group, else the puzzle of the parent of one of its coins (a CAT comes
-       from a CAT, an NFT from its previous state). puzzle_type is the catalog type id ('CAT',
-       'NFT', 'VAULT'...) or None; metadata the CAT tail or the NFT launcher id; verified is True
+@dataclass(frozen=True)
+class HintedPuzzle:
+    """What the chain tells of a hinted puzzle hash (classify_hinted_group): its reveal, or its
+    parent's (of_parent: provisional), the CAT tail or NFT launcher id, the hint checked"""
+    reveal: bytes
+    of_parent: bool
+    metadata: bytes
+    verified: bool
+
+
+def classify_hinted_reveal(hinted: HintedPuzzle) -> dict:
+    """{puzzle_type, label} of a hinted puzzle hash, with the catalog and rules of now: from its
+    own reveal the label of the puzzle (SCAN.catalog_classification); from its parent's only
+    the type, which they share (a CAT comes from a CAT), with the label of the type"""
+    import src.SCANtiller as SCAN  # SCANtiller imports this module
+    program = PyProgram.from_bytes(hinted.reveal)
+    fingerprint, _ = SCAN.classify_puzzle(program)
+    c = SCAN.catalog_classification(fingerprint, hinted.reveal)
+    puzzle_type = c['puzzle_type'][0] or None
+    if hinted.of_parent:
+        return dict(puzzle_type=puzzle_type, label=PUZ.value_label('puzzle_type', puzzle_type) if puzzle_type else None)
+    return dict(puzzle_type=puzzle_type, label=c['label'])
+
+
+def classify_hinted_group(hint, group: dict) -> HintedPuzzle:
+    """What the chain tells of a puzzle hash of coins hinted to an address (a group of
+       FetchMaker.get_hinted_groups), with one RPC call: the puzzle of a spent coin of the group,
+       else the puzzle of the parent of one of its coins (a CAT comes from a CAT, an NFT from its
+       previous state: of_parent). metadata: the CAT tail or the NFT launcher id; verified: True
        when the CAT hash rebuilt from the tail and the hint is the puzzle hash"""
     from chia.wallet.cat_wallet.cat_utils import CAT_MOD_HASH, CAT_MOD_HASH_HASH
     from chia.wallet.util.curry_and_treehash import (curry_and_treehash, calculate_hash_of_quoted_mod_hash,
                                                      shatree_atom)
-    if group['spent_coin'] is not None:
-        coin_id, height = group['spent_coin']
-    else:
-        coin_id, height = group['coin']
+    of_parent = group['spent_coin'] is None
+    coin_id, height = group['coin'] if of_parent else group['spent_coin']
     out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=coin_id.hex(), height=height)
     program = PyProgram.fromhex(out['puzzle_reveal'])
-    names, hashes = PUZ.unroll_puzzle_to_names(program)
+    names, hashes = PUZ.puzzle_layers(program)
     puzzle_type = PUZ.classify_fingerprint('|'.join(hashes), program)['puzzle_type'][0] or None
-    layered_name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(hashes, program)[1]
 
     metadata, verified = None, False
     try:
@@ -695,7 +730,7 @@ def classify_hinted_group(hint, group: dict):
             metadata = args.first().at('rf').as_atom()  # SINGLETON_STRUCT (MOD_HASH LAUNCHER_ID . LAUNCHER_PH)
     except Exception:
         UTILS.logging_traceback("HINTED CLASSIFY metadata")
-    return puzzle_type, metadata, layered_name, verified
+    return HintedPuzzle(bytes(program), of_parent, metadata, verified)
 
 
 def clear_cache_db(conn):
@@ -3324,7 +3359,7 @@ class FetchMaker:
             solution_program = PyProgram.fromhex(out['solution'])
 
             # find the puzzle type
-            names, hashes = PUZ.unroll_puzzle_to_names(puzzle_program)
+            names, hashes = PUZ.puzzle_layers(puzzle_program)
 
             for n, h in zip(names, hashes):
                 print(f"{n.upper()} with hash; {h}")
@@ -4906,7 +4941,7 @@ if __name__ == "__main__":
         UTILS.print_json(unroll_puzzles)
         print("####LEVELLL'#####")
         print("####LEVELLL'#####")
-        names, hashes = PUZ.unroll_puzzle_to_names(puzzle)
+        names, hashes = PUZ.puzzle_layers(puzzle)
 
         for n, h in zip(names, hashes):
             print(f"{n.upper()} with hash; {h}")
@@ -5084,7 +5119,7 @@ if __name__ == "__main__":
             solution_program = PyProgram.fromhex(out['solution'])
 
             # find the puzzle type
-            names, hashes = PUZ.unroll_puzzle_to_names(puzzle_program)
+            names, hashes = PUZ.puzzle_layers(puzzle_program)
 
             for n, h in zip(names, hashes):
                 print(f"{n.upper()} with hash; {h}")

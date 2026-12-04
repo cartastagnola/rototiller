@@ -154,7 +154,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; known CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
-| Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `tree_scan`, `price_scan`, `tail_scan`, ...: go on after roto is closed |
+| Jobs (processes) | the chain scanners view, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
 | The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
@@ -184,7 +184,13 @@ never one it did not start.
 
 `python -m src.LAUNCHtiller services` runs the chain puzzle scanner, the mempool recorder,
 the price and TAIL live scanners, the chia log archive, the catalog file watcher and Splash
-without the UI; `--unit` prints a systemd user unit for the checkout. One service runs at a time
+without the UI; `--unit` prints a systemd user unit for the checkout. Every 10 minutes it asks
+`SCAN.refingerprint_reason` whether the fingerprints of the puzzles are to compute again (the
+catalog changed: they go first, when no scanner would write the old ones back) and
+`SCAN.tree_index_reason` whether the code index of the trees is to be made again (new puzzles
+with an unknown mod, the catalog changed, never made) and then starts the `tree_index` job in
+a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
+`logs/tree_index.log`, one at a time: `db/tree_index.lock`). One service runs at a time
 (`db/services.lock`). When roto opens and none runs, it starts one in the background
 (`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
 an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its
@@ -240,8 +246,8 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `UTILStiller.py` | Conversions, amount formatting, binary search, `Timer` |
 | `LOGtiller.py` | Async rotating file logger |
 | `PLATFORMtiller.py` | Picks the clipboard module: `LINUXtiller`, `MACtiller` or `WINtiller` |
-| `SCANtiller.py` | Puzzle scanners: the live chain scanner, the full scan, the mempool scanner, the puzzle catalog of what was seen; the tree scan and its index |
-| `LAUNCHtiller.py` | The jobs started as separate processes (`full_scan`, `tree_scan`, `price_scan`, ..., `services`): one subcommand each |
+| `SCANtiller.py` | Puzzle scanners: the live chain scanner, the full scan, the mempool scanner, the puzzle catalog of what was seen; the trees of the puzzles and the code index (`tree_index`) |
+| `LAUNCHtiller.py` | The jobs started as separate processes (`full_scan`, `price_scan`, `tree_index`, ..., `services`): one subcommand each |
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |

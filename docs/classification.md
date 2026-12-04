@@ -47,6 +47,62 @@ whatever their data (owner, amount, token id).
    3. hints where the layers say little (never saved)
 ```
 
+## Puzzle recognition: the whole flow
+
+From the source code of the projects to the label on a screen. Each box says who runs it and
+when; the sections below explain the values (steps 1 to 4).
+
+```
+ catalog/puzzles/*.json  (+ the hand files)
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 1. BUILD THE CATALOG            by hand, when a source has new code       │
+ │    PUZZLECATALOGiller.py: every build of every source, by puzzle hash     │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │  the catalog says which layers are known
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 2. SCAN THE CHAIN               always: full scan, live scanner, mempool  │
+ │    each spend: its puzzle peeled into the layer tree (puzzle_layers)      │
+ │    → the layered puzzle fingerprint; one row per fingerprint in           │
+ │    db/DBiller_puzzles.db: spends, first and last seen, an example         │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │  the catalog or the unroll changed: the rows already saved
+        │  still have the fingerprints of the old catalog
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 3. REFINGERPRINT                the service, when the catalog changed     │
+ │    every row's fingerprint computed again from its example; the rows      │
+ │    that now get the same fingerprint are merged (one puzzle, one row)     │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 4. TREE INDEX                   the service, right after 3, or when new   │
+ │                                 puzzles have unknown mods                 │
+ │    the tree of each puzzle, the unknown mods and the catalog puzzles      │
+ │    whose code they share, the known tree nearest to each unknown one      │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 5. CLASSIFY AND NAME            when a screen shows a puzzle (not saved)  │
+ │    the layers' catalog fields + the hand files → family, puzzle type,     │
+ │    custody, project → the label, with (auto) or (guess)                   │
+ └──────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ 6. A PERSON OR LLM CHECKS              by hand: the hand files, `checked`        │
+ │    → status verified, no tag                                              │
+ └──────────────────────────────────────────────────────────────────────────┘
+```
+
+Step 3 waits while a scanner would write the old fingerprints back: while a full scan runs,
+or while the live scanner (in roto or in the service) still has the catalog it started with.
+Restart roto or the service after a new catalog and it goes on by itself. Where the code
+is: [Puzzle recognition](../resources/puzzles/README.md), "Unrolling a puzzle into layers"
+(2, 3) and "Trees" (4).
+
 ## Step 1: the catalog of known layers
 
 `catalog/puzzles/` (one file per project) holds every known program, compiled from its public source (Chia's
@@ -77,7 +133,10 @@ When every layer is known, the values come from the layers alone, with no person
   made only of conditions. If the center is not in the catalog, its custody is **inferred**
   from its code (origin `inferred`): the ways to spend it, and what each one needs (a
   signature, a singleton, another coin, nothing). This part is still being explored;
-- **project**: the project of the layers, an app before a framework before chia itself.
+- **project**: the project of the layers, an app before a framework before chia itself. A
+  layer's project is the one of the source that names it in the catalog (`name_priority`, then
+  the source where it appeared first), not the sources that copied it: CAT v2 is chia's, also
+  built by `crypto_utils` and `wallet_lib`.
 
 Each value keeps **where it came from** (`layer 2`, `walk`, `held`, ...), so a person can see why.
 A combination is then **recognized**: probably right, but nobody checked it.
@@ -99,11 +158,47 @@ apply_review.py verdicts              ─▶  catalog/layered_puzzle_hand_fields
 A value set by hand is an **override** in `catalog/layered_puzzle_hand_fields.json`. Only a value that
 differs from what the layers give is saved. The combination is then **verified**.
 
+## The label
+
+What the screens show for a layered puzzle (`PUZ.classification_label`). Puzzles that are the
+same thing for a person can share a label; a label says what tells two puzzles apart when it
+matters.
+
+1. **A name set by a person** is the label as it is: `standard transaction`.
+2. Else **what it is**: the puzzle type and the custody (`CAT offer`); with no type, the first
+   known layer inside the family layer (`atom_announcer`); with nothing known, the family
+   (`CAT`). After it, the date of an old build (one not in its file's last commit:
+   `slot 2025-07-26`; when the source publishes a new build, the one that was current gets its
+   date at the next catalog run) and the **subtype** a person set on a layer
+   (`plot NFT contract · pool member`).
+3. **The project** in front: `cni/CAT offer` (chia's project is labelled `cni`). Not when a
+   layer is unknown: the unknown layer may be an app's.
+4. **The unknown layers** after a `+`, by the start of their hash:
+   `NFT offer + ?30b4e407 ?0964de17`; with nothing known, only them: `?1b08dc6c ?f992d595`.
+   An unknown layer whose code is a build of a catalog puzzle is named after it with a `~`:
+   `singleton + ~julia_did`. Only for the match kind **match** (not too small, not code found
+   inside a much bigger puzzle) with at least half of its code found in that puzzle (share
+   0.5, `PUZ.CODE_GUESS_MIN_SHARE`); the closer matches are on the TREE page and in the unknown
+   puzzle mods view. A compiled mod is two layers (the mod and its body): its body takes the
+   same name right after it, so it shows once (`~prelauncher`). The guesses come from the code
+   index of the puzzles DB (`tree_index`), loaded again when it is made again.
+5. **A trust tag**: `(auto)` when every layer is known and nobody checked it (recognized);
+   `(guess)` when the label shows a custody inferred from the code of an unknown puzzle or a
+   layer named by its code (`~`); none for a verified puzzle, nor for unknown layers with
+   nothing guessed (their `?hash` says it).
+
+The custody needs an example of the puzzle: when a caller has none, the catalog's example is
+used, so a puzzle has the same label everywhere. `resources/puzzles/chain_scan/name_check.py`
+checks a change of these rules on a copy of the puzzles DB: the labels shared, the puzzles with
+no label, and against a saved run the labels that changed and the merges (puzzles with
+different labels before and one now).
+
 ## Step 4: hints where the layers say little
 
 The layers cannot tell everything: 1,123 of the 1,239 fingerprints seen on the whole chain have
 an unknown layer (2026-11-17), and some custodies stay CONTRACT, HIDDEN or UNKNOWN. Hints help a person decide. A hint
-is **only shown**, never saved as a value or a name.
+is **only shown**, never saved as a value or a name; the inferred custody is the one guess a
+label shows, with the `(guess)` trust tag (see "The label").
 
 ### Behaviour (done)
 

@@ -14,7 +14,7 @@ internal/classification.md).
           against the mods where the readers agree; the catalog puzzles with a hand set
           custody; the custodies the runtime behaviour contradicts
 
-Reads db/DBiller_trees.db (or --db, e.g. a .backup copy) and chain_scan/behaviour.json
+Reads db/DBiller_puzzles.db (or --db, e.g. a .backup copy) and chain_scan/behaviour.json
 read-only. Run from the repo root:
   .venv/bin/python resources/puzzles/guess.py pack --count 50 --parts 1 --name round_1 --new
   .venv/bin/python resources/puzzles/guess.py submit guesses/todo/round_1/answers_1.opus-high.json
@@ -158,14 +158,14 @@ def behaviour_lines(entry: dict | None) -> list[str]:
 
 
 def build_rows(db) -> list[dict]:
-    """A row per whole unknown mod of the trees DB, the most spent first (a compiled mod's body,
+    """A row per whole unknown mod of the puzzles DB, the most spent first (a compiled mod's body,
     cut by the walk, is folded into its mod): h, m (SCAN.unknown_mods), tfp, entry (behaviour),
     whole_mod, table, user_args, matches, rec (infer_custody of the day, with the behaviour),
     hint"""
     beh = json.loads(BEHAVIOUR_PATH.read_text())["fingerprints"] if BEHAVIOUR_PATH.exists() else {}
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     mods_info = SCAN.unknown_mods(db)["mods"]
-    codes = {h: PyProgram.from_bytes(bytes(c)) for h, c in conn.execute("SELECT mod_hash, code FROM mods")}
+    codes = {h: PyProgram.from_bytes(bytes(c)) for h, c in conn.execute("SELECT mod_hash, code FROM unknown_mods")}
     bodies = {codes[m["mod_hash"]].uncurry()[0].get_tree_hash().hex()
               for m in mods_info if m["curried"] == "one tree" and RECOGNIZE.is_compiled(codes[m["mod_hash"]])}
     rows = []
@@ -395,7 +395,7 @@ def cmd_score(args):
 
 def catalog_check(db):
     """The catalog puzzles with a hand set custody, each as spent on chain (its curried values
-    and outer layers from the most spent tree that has it), or bare when the tree scan never met
+    and outer layers from the most spent tree that has it), or bare when no puzzle seen has
     it ('bare': no curried values, a weaker test)"""
     hand = json.loads(HAND_FIELDS_PATH.read_text())["puzzles"]
     beh = json.loads(BEHAVIOUR_PATH.read_text())["fingerprints"] if BEHAVIOUR_PATH.exists() else {}
@@ -428,7 +428,7 @@ def catalog_check(db):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--db", default=SCAN.DB_TREES, help="the trees DB (default: db/DBiller_trees.db)")
+    ap.add_argument("--db", default=str(CONF.DB_PUZZLES), help="the puzzles DB with the trees (default: db/DBiller_puzzles.db)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pack", help="review sheets of unknown mods for readers")
     p.add_argument("--count", type=int, required=True)

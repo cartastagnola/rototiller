@@ -21,6 +21,7 @@ in `src/CONFtiller.py`.
 | [UI rules](ui-rules.md) | How screens are built: titles, tabs, footer shortcuts, focus, confirmations, threads |
 | [Data and storage](data.md) | Data sources, local databases, cache schema, configuration constants |
 | [How puzzles are classified](classification.md) | The approach: what we try to tell, layers, recognized and verified, the review page, the hints |
+| [The tree system](tree-system.md) | How a puzzle is peeled into a layer tree, the folds, the code index that names unknown layers, its limits |
 | [Glossary](glossary.md) | The words for puzzles: puzzle mod, layered puzzle, fingerprints, status, trees, code match |
 | [Puzzle recognition](../resources/puzzles/README.md) (in the puzzle folder) | Puzzle catalogs, layered puzzles, coin type detection, regenerating the catalog |
 | [Blockchain milestones](blockchain-milestones.md) | Notable mainnet events (incidents, fixes) with their block heights |

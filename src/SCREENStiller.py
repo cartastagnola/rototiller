@@ -2574,9 +2574,11 @@ class AddressLoaders():
         self.total_hinted_coin_count = -1
         self.layered_puzzle_type = 'No data'
         self.layered_puzzle_name = 'No data'
+        self.layered_puzzle_fingerprint = None  # of the puzzle of a spent coin: opens the puzzle view
         # coins hinted to the address, by the puzzle hash they use (load_hinted_groups)
         self.hinted_groups = None  # list of WDB.FetchMaker.get_hinted_groups dicts, None while loading
-        self.hinted_types = {}  # puzzle_hash -> (puzzle_type, metadata, layered_name, verified)
+        self.hinted_types = {}  # puzzle_hash -> WDB.HintedPuzzle (the facts read from the chain)
+        self.hinted_classes = {}  # puzzle_hash -> (catalog generation, HintedPuzzle, WDB.classify_hinted_reveal)
         self.hinted_progress = None  # (classified, to classify) while the types are classified
         self.hinted_show_spent = False  # also the puzzle hashes with no unspent coin
 
@@ -2682,7 +2684,7 @@ def load_the_loaders(address_loaders: AddressLoaders):
             puzzle_disassembled = disassemble(program)
             logging(debug_logger, "DEBUG", f"LOAD i fetcher program: {program}")
             unroll_puzzles = PUZ.unroll_puzzle_to_nodes(program)
-            puz_names, puz_hashes = PUZ.unroll_puzzle_to_names(program)
+            puz_names, puz_hashes = PUZ.puzzle_layers(program)
             layered_puzzle_type, layered_puzzle_name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
             logging(debug_logger, "DEBUG", f"LOAD puz_hashes: {puz_hashes}")
 
@@ -2692,6 +2694,7 @@ def load_the_loaders(address_loaders: AddressLoaders):
                 address_loaders.unrolled_puzzles = unroll_puzzles
                 address_loaders.layered_puzzle_type = layered_puzzle_type
                 address_loaders.layered_puzzle_name = layered_puzzle_name
+                address_loaders.layered_puzzle_fingerprint = '|'.join(puz_hashes)
 
             logging(debug_logger, "DEBUG", f"LOAD loaders ENDED")
 
@@ -2969,7 +2972,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                 puzzle_disassembled = disassemble(program)
                 logging(debug_logger, "DEBUG", f"LOAD i fetcher program: {program}")
                 unroll_puzzles = PUZ.unroll_puzzle_to_nodes(program)
-                puz_names, puz_hashes = PUZ.unroll_puzzle_to_names(program)
+                puz_names, puz_hashes = PUZ.puzzle_layers(program)
                 layered_puzzle_type, layered_puzzle_name = PUZ.compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
                 logging(debug_logger, "DEBUG", f"LOAD puz_hashes: {puz_hashes}")
 
@@ -2979,6 +2982,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                     address_loaders.unrolled_puzzles = unroll_puzzles
                     address_loaders.layered_puzzle_type = layered_puzzle_type
                     address_loaders.layered_puzzle_name = layered_puzzle_name
+                    address_loaders.layered_puzzle_fingerprint = '|'.join(puz_hashes)
 
                 logging(debug_logger, "DEBUG", f"LOAD loaders ENDED")
 
@@ -3059,9 +3063,10 @@ HINTED_TAB_TYPES = {'CAT': ('CAT', 'REVOCABLE_CAT'), 'NFT': ('NFT',)}  # the res
 
 
 def load_hinted_groups(address_loaders: AddressLoaders):
-    """The puzzle hashes of the coins hinted to the address, then the type of the ones not
-    classified yet, one RPC call each (WDB.classify_hinted_group), saved in the cache DB.
-    Run it in a thread; a second call while one classifies only reloads the groups"""
+    """The puzzle hashes of the coins hinted to the address, then the puzzle of the ones not
+    read yet, one RPC call each (WDB.classify_hinted_group), saved in the cache DB: also the ones
+    read from a coin's parent once a coin of theirs is spent (their own puzzle now). Run it in a
+    thread; a second call while one reads only reloads the groups"""
     with address_loaders.lock:
         hint = address_loaders.puzzle_hash
     try:
@@ -3073,7 +3078,9 @@ def load_hinted_groups(address_loaders: AddressLoaders):
     try:
         known = WDB.load_hinted_puzzle_types(cache_conn)
         types = {g['puzzle_hash']: known[g['puzzle_hash']] for g in groups if g['puzzle_hash'] in known}
-        todo = [g for g in groups if g['puzzle_hash'] not in types]
+        todo = hinted_to_read(groups, types)
+        for puzzle_hash, hinted in types.items():  # their labels here, not while drawing (ui-rules 6)
+            hinted_class(address_loaders, puzzle_hash, hinted)
         with address_loaders.lock:
             address_loaders.hinted_groups = groups
             address_loaders.hinted_types = types
@@ -3088,7 +3095,8 @@ def load_hinted_groups(address_loaders: AddressLoaders):
                     # not saved: tried again the next time the address is opened
                     UTILS.logging_traceback("HINTED CLASSIFY")
                 else:
-                    WDB.save_hinted_puzzle_type(cache_conn, g['puzzle_hash'], *result)
+                    WDB.save_hinted_puzzle_type(cache_conn, g['puzzle_hash'], result)
+                    hinted_class(address_loaders, g['puzzle_hash'], result)
                     with address_loaders.lock:
                         address_loaders.hinted_types[g['puzzle_hash']] = result
                 with address_loaders.lock:
@@ -3098,6 +3106,30 @@ def load_hinted_groups(address_loaders: AddressLoaders):
                 address_loaders.hinted_progress = None
     finally:
         cache_conn.close()
+
+
+def hinted_to_read(groups: list, types: dict) -> list:
+    """The hinted groups to read from the node: the ones never read, and the ones read from a
+    coin's parent that now have a spent coin (their own puzzle is on chain)"""
+    return [g for g in groups if g['puzzle_hash'] not in types
+            or (types[g['puzzle_hash']].of_parent and g['spent_coin'] is not None)]
+
+
+HINTED_LABELS_FRAME_BUDGET = 0.02  # s a frame may spend on the hinted labels a catalog change made stale
+
+
+def hinted_class(address_loaders: AddressLoaders, puzzle_hash: bytes, hinted) -> dict:
+    """{puzzle_type, label} of a hinted puzzle hash with the catalog of now
+    (WDB.classify_hinted_reveal, about 3 ms the first time), kept in address_loaders.hinted_classes"""
+    generation = PUZ.catalog_generation()
+    try:
+        c = WDB.classify_hinted_reveal(hinted)
+    except Exception:
+        UTILS.logging_traceback("HINTED LABEL")
+        c = {'puzzle_type': None, 'label': None}
+    with address_loaders.lock:
+        address_loaders.hinted_classes[puzzle_hash] = (generation, hinted, c)
+    return c
 
 
 def start_hinted_groups_load(screenState: ScreenState, address_loaders: AddressLoaders):
@@ -3881,19 +3913,31 @@ def hinted_rows_by_tab(address_loaders: AddressLoaders) -> dict:
         groups = address_loaders.hinted_groups or []
         types = dict(address_loaders.hinted_types)
         show_spent = address_loaders.hinted_show_spent
+        classes = dict(address_loaders.hinted_classes)
     rows = {'CAT': [], 'NFT': [], 'OTHER': []}
+    generation, deadline = PUZ.catalog_generation(), time.perf_counter() + HINTED_LABELS_FRAME_BUDGET
     for g in groups:
         if not show_spent and g['unspent'] == 0:
             continue
-        classified = g['puzzle_hash'] in types
-        puzzle_type, metadata, layered_name, verified = types.get(g['puzzle_hash'], (None, None, None, False))
+        hinted = types.get(g['puzzle_hash'])
+        c = {'puzzle_type': None, 'label': None}
+        if hinted is not None:
+            # the type and label with the catalog of now (the loader computed them): the ones a
+            # catalog change made stale again here, a few a frame; till then the old one
+            cached = classes.get(g['puzzle_hash'])
+            if (cached is None or cached[0] != generation or cached[1] != hinted) and time.perf_counter() < deadline:
+                c = hinted_class(address_loaders, g['puzzle_hash'], hinted)
+            elif cached is not None:
+                c = cached[2]
+        puzzle_type = c['puzzle_type']
+        metadata, verified = (hinted.metadata, hinted.verified) if hinted else (None, False)
         tab = hinted_tab_of(puzzle_type)
         if tab == 'OTHER':
-            label = PUZ.value_label('puzzle_type', puzzle_type) if puzzle_type else (layered_name or '?')
+            label = c['label'] or '?'
         else:
             label = f"{PUZ.value_label('puzzle_type', puzzle_type)} {short_hex(metadata) if metadata else '?'}"
-        rows[tab].append(dict(g, puzzle_type=puzzle_type, metadata=metadata, classified=classified,
-                              layered_name=layered_name, verified=verified, label=label))
+        rows[tab].append(dict(g, puzzle_type=puzzle_type, metadata=metadata, classified=hinted is not None,
+                              of_parent=bool(hinted and hinted.of_parent), verified=verified, label=label))
     return rows
 
 
@@ -3950,7 +3994,7 @@ def hinted_table(win, screenState: ScreenState, keyboardState: KeyboardState, ma
                       f"{r['coins']:,}", last(r)] for r in rows]
             column_widths = [15, None, None, None]
         case _:
-            legend = ['puzzle type', 'coins', 'unspent', 'mojos', 'last height']
+            legend = ['label', 'coins', 'unspent', 'mojos', 'last height']
             table = [[r['label'] if r['classified'] else '?', f"{r['coins']:,}", f"{r['unspent']:,}",
                       f"{r['unspent_amount']:,}", last(r)] for r in rows]
             column_widths = [25, None, None, None, None]
@@ -4140,7 +4184,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     elif hinted_from is not None and hinted_tab_of(hinted_from['puzzle_type']) == 'CAT':
         balance = f"{address_loaders.balance / 1000:,.3f} CAT"  # 1 CAT = 1000 mojos
     else:
-        balance = f"{address_loaders.balance / XCH_MOJO:,.4f} XCH"
+        balance = f"{UTILS.xch_cut(address_loaders.balance, 4, ',')} XCH"
     # the hinted counts from the hinted groups, so they match the tabs (the cached ones are
     # from the cache build, and count also the coins the address hints to itself)
     with address_loaders.lock:
@@ -4260,6 +4304,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 unrolled_puzzles = address_loaders.unrolled_puzzles
                 layered_puzzle_type = address_loaders.layered_puzzle_type
                 layered_puzzle_name = address_loaders.layered_puzzle_name
+                layered_puzzle_fingerprint = address_loaders.layered_puzzle_fingerprint
 
             if unrolled_puzzles is None:
                 # no spent coins
@@ -4331,29 +4376,20 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 
-                tab_legend = ['property', 'value']
-                tab_data = [labels, data]
+                # the type and the name open the puzzle view, when the puzzle is in the catalog (rule 17)
+                puzzle_link = None
+                if layered_puzzle_fingerprint and SCAN.CATALOG.get(layered_puzzle_fingerprint) is not None:
+                    puzzle_link = ('puzzle', layered_puzzle_fingerprint)
+                links = [puzzle_link if label in ('-puzzle_type', '-puzzle_name') else None for label in labels]
 
                 max_y = main_win_size.y - pos.y - 3
-                min_y = max(15, len(data) + 1)
-                tab_size = UIgraph.Point(80, min_y)
                 tab_size = UIgraph.Point(80, max_y)
 
-                ELEMENTS.create_tab(add_viewer,
-                                    screenState,
-                                    main_scope,
-                                    "puzzle_data",
-                                    tab_data,
-                                    None,
-                                    None,
-                                    True,
-                                    pos,
-                                    tab_size,
-                                    keyboardState,
-                                    ScopeActions.exit_scope,
-                                    False,
-                                    False,
-                                    tab_legend)
+                link_footer(screenState, f"{main_scope.id}_puzzle_data", links)
+                ELEMENTS.create_table(add_viewer, screenState, main_scope, "puzzle_data",
+                                      ELEMENTS.TableSource([labels, data], links, transpose=True),
+                                      ELEMENTS.TableLook(['property', 'value'], cell_attrs=link_cell_attrs(links)),
+                                      pos, tab_size, keyboardState, open_link)
 
         ### the coins hinted to the address: one row per puzzle hash they use ###
         case 3 | 4 | 5:
@@ -4419,8 +4455,10 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 
 # links (docs/ui-rules.md rule 17): a row of a table that opens something. Its key is the link:
-# ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash), or None
-LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address'}
+# ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash),
+# ('puzzle', layered puzzle fingerprint), ('puzzle_coins', name, height, coins) or None
+LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address', 'puzzle': 'open puzzle',
+                'puzzle_coins': 'choose puzzle'}
 
 
 def link_cell_attrs(links: list, column: int = 1) -> dict:
@@ -4448,6 +4486,10 @@ def open_link(scope: Scope, screenState: ScreenState, link):
         return scopeAction_address_loader(scope, screenState, link[1], follow=False)
     if kind == 'block':
         return open_block(scope, screenState, *link[1:])
+    if kind == 'puzzle':
+        return scopeAction_open_puzzle(scope, screenState, link[1])
+    if kind == 'puzzle_coins':
+        return open_block_puzzle_coins(scope, screenState, *link[1:])
     return scope
 
 
@@ -5323,7 +5365,22 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
                     for c in removed]
 
     def total_cost(kind):
-        return sum(kind[2:]) if kind[2] is not None else 0
+        return sum(kind[2:5]) if kind[2] is not None else 0
+
+    amounts = {c[0]: c[1] for c in removed}
+
+    def puzzle_link(kind):
+        # rule 17: one puzzle of the catalog opens the puzzle view; several puzzles under one
+        # name open the list of their coins, to choose the puzzle (screen_block_puzzle_coins)
+        coins_by_puzzle = kind[5]
+        if len(coins_by_puzzle) == 1:
+            fingerprint = next(iter(coins_by_puzzle))
+            if fingerprint and SCAN.CATALOG.get(fingerprint) is not None:
+                return ('puzzle', fingerprint)
+            return None
+        coins = tuple((coin_id, amounts.get(coin_id), fingerprint)
+                      for fingerprint, coin_ids in coins_by_puzzle.items() for coin_id in coin_ids)
+        return ('puzzle_coins', kind[0], block.height, coins)
 
     def number(value):
         return f"{value:,}" if value is not None else '-'
@@ -5331,10 +5388,12 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
     def share(cost):
         return f"{cost / block.cost * 100:.1f}%" if block.cost else '-'
 
+    kinds = sorted(kinds, key=lambda k: (-total_cost(k), -k[1]))
     kinds_rows = [[k[0], k[1], number(k[2]), number(k[3]), number(k[4]),
                    number(total_cost(k)) if k[2] is not None else '-',
                    share(total_cost(k)) if k[2] is not None else '-']
-                  for k in sorted(kinds, key=lambda k: (-total_cost(k), -k[1]))]
+                  for k in kinds]
+    kinds_links = [puzzle_link(k) for k in kinds]
     # no total row: the split byte cost is rounded, so its sum is a few units off the block cost in DETAILS
 
     bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), UTILS.human_amount(b[3]) if b[3] is not None else '-', b[4]]
@@ -5360,7 +5419,7 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
             'block_spend_bundles_count': len(bundles),  # the note row is not a bundle
             'block_coins_added': (added_rows, [row[0] for row in added_rows]),
             'block_coins_removed': (removed_rows, [row[0] for row in removed_rows]),
-            'block_puzzle_types': (kinds_rows, None)}
+            'block_puzzle_types': (kinds_rows, kinds_links)}
 
 
 def selected_block_tab_rows(main_scope: Scope, screenState: ScreenState, block: WDB.BlockState,
@@ -5452,6 +5511,80 @@ def open_block_coin(scope: Scope, screenState: ScreenState, coin_name: str = Non
 def open_spend_bundle(scope: Scope, screenState: ScreenState, tx_id: str = None):
     if tx_id:
         ScopeActions.open_transaction(scope, screenState, tx_id)
+
+
+def open_block_puzzle_coins(scope: Scope, screenState: ScreenState, name: str, height: int, coins: list):
+    """Enter on a row of the PUZZLE TYPES tab of a block that is several puzzles with one name:
+    the list of its coins, to choose the puzzle to open. coins: (coin id, amount, fingerprint)"""
+    new_scope = Scope(f"{scope.main_scope.name}_puzzle_coins", screen_block_puzzle_coins, screenState)
+    new_scope.parent_scope = scope
+    new_scope.exec = None
+    new_scope.data.update(name=name, height=height, coins=coins)
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+BLOCK_PUZZLE_COINS_LEGEND = ['puzzle', 'amount', 'coin id', 'layers']
+BLOCK_PUZZLE_COINS_WIDTHS = [None, None, 15, None]
+
+
+def screen_block_puzzle_coins(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The coins a block spent with one puzzle type that is several puzzles (layered puzzle
+    fingerprints): a row per coin, its puzzle numbered. Enter opens the puzzle view of the coin's
+    puzzle, when the puzzle is in the catalog"""
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
+
+    C_background = screenState.colors["background"]
+    P_text = screenState.colorPairs["body"]
+    P_title = screenState.colorPairs["xch"]
+
+    name, block_height, coins = (main_scope.data[k] for k in ('name', 'height', 'coins'))
+    title = 'puzzle type'
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, title, P_title, C_background, 3, True)
+    put_text(win, pos + UIgraph.Point(len(title) + 6, 1), name, P_text, True)
+    pos += UIgraph.Point(0, 3)
+
+    # the puzzles numbered in the order of their first coin, the biggest coins first
+    coins = sorted(coins, key=lambda c: -(c[1] or 0))
+    numbers = {}
+    for _, _, fingerprint in coins:
+        numbers.setdefault(fingerprint, len(numbers) + 1)
+    coins.sort(key=lambda c: numbers[c[2]])
+    put_text(win, pos, f"block {block_height:,} | {len(coins):,} coins | {len(numbers)} puzzles with this name", P_text)
+    pos += UIgraph.Point(0, 2)
+
+    rows, links = [], []
+    for coin_id, amount, fingerprint in coins:
+        in_catalog = fingerprint and SCAN.CATALOG.get(fingerprint) is not None
+        layers = ' '.join(h[:8] for h in fingerprint.split('|')) if fingerprint else '-'
+        rows.append([str(numbers[fingerprint]), UTILS.human_amount(amount) if amount is not None else '-',
+                     f"0x{coin_id}", layers])
+        links.append(('puzzle', fingerprint) if in_catalog else None)
+    if not all(links):
+        screenState.help_notes.append("an underlined puzzle is in the catalog: enter opens it")
+
+    tab_name = 'block_puzzle_coins'
+    # esc goes back to the block
+    tab_scope = list_tab_scope(screenState, main_scope, tab_name, open_link)
+    link_footer(screenState, f"{main_scope.id}_{tab_name}", links)
+    # every row a link: no underline (rule 17)
+    attrs = None if all(links) else link_cell_attrs(links, column=0)
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, links),
+                          ELEMENTS.TableLook(list(BLOCK_PUZZLE_COINS_LEGEND), list(BLOCK_PUZZLE_COINS_WIDTHS),
+                                             cell_attrs=attrs),
+                          pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                          keyboardState, open_link, prepped_scope=tab_scope)
 
 
 # how far ctrl-←→ looks for a transaction block in the loaded chunks (one in ~3 blocks is one)
@@ -6001,22 +6134,20 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                 # the rows are read again from time to time, a coin can be spent later
                 signature = (coins_block.header_hash, id(rows)) if coins_block else 'no coins'
             table = table_for_tab(main_scope, screenState, table_name, signature, rows)
-            tab_scope = ELEMENTS.create_tab(node_data,
-                                            screenState,
-                                            main_scope,
-                                            table_name,
-                                            table,
-                                            keys or None,
-                                            None,
-                                            False,
-                                            pos,
-                                            tab_size,
-                                            keyboardState,
-                                            {'block_puzzle_types': ScopeActions.exit_scope,
-                                             'block_spend_bundles': open_spend_bundle}.get(table_name, open_block_coin),
-                                            True,
-                                            False,
-                                            list(legend))
+            if table_name == 'block_puzzle_types':
+                # a puzzle type that is one puzzle of the catalog opens its puzzle view (rule 17)
+                links = list(keys) if keys else [None] * len(table)
+                link_footer(screenState, f"{main_scope.id}_{table_name}", links)
+                tab_scope = ELEMENTS.create_table(node_data, screenState, main_scope, table_name,
+                                                  ELEMENTS.TableSource(table, links),
+                                                  ELEMENTS.TableLook(list(legend),
+                                                                     cell_attrs=link_cell_attrs(links, column=0)),
+                                                  pos, tab_size, keyboardState, open_link)
+            else:
+                activation = open_spend_bundle if table_name == 'block_spend_bundles' else open_block_coin
+                tab_scope = ELEMENTS.create_tab(node_data, screenState, main_scope, table_name, table, keys or None,
+                                                None, False, pos, tab_size, keyboardState, activation, True, False,
+                                                list(legend))
 
         # a link to a coin of this block (rule 17, open_block): its row selected, the table active
         coin_to_select = main_scope.data.get('select_coin')
@@ -6528,7 +6659,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         where = 'left the mempool'
     else:
         where = f'in the mempool for {human_age(time.time() - mempool_tx.added_at)}'
-    put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {tx.fee / XCH_MOJO:.6f} XCH | "
+    put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {UTILS.xch_cut(tx.fee, 6)} XCH | "
              f"cost: {tx.cost:,} | coins in/out: {tx.removed_coins_count} / {tx.added_coins_count}", P_body)
     pos += UIgraph.Point(0,1)
     put_text(tx_win, pos, 'in watch later' if main_scope.data['watch_later'] else 'not in watch later', P_text)
@@ -6624,7 +6755,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
             # the text below is the old debug layout (see PLAN.md): it can be longer than the screen
             try:
                 # unroll puzzle
-                c_puzzle_names, _ = PUZ.unroll_puzzle_to_names(c_puzzle)
+                c_puzzle_names, _ = PUZ.puzzle_layers(c_puzzle)
 
 
                 ELEMENTS.create_text(tx_win, pos, str(c_puzzle)[:150], P_text, bold=False)
@@ -6850,7 +6981,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     total_cost = sum(tx.cost for tx in pending_txs)
     total_fee = sum(tx.fee for tx in pending_txs)
     info = (f"transactions: {len(pending_txs):,} | total cost: {total_cost:,} ({total_cost / BLOCK_MAX_COST:.2f} blocks) | "
-            f"total fees: {total_fee / XCH_MOJO:.6f} XCH | just validated: {len(txs) - len(pending_txs)} | "
+            f"total fees: {UTILS.xch_cut(total_fee, 6)} XCH | just validated: {len(txs) - len(pending_txs)} | "
             f"scanner: {scanner.status}")
     put_text(win, pos, info, P_text)
     pos += UIgraph.Point(0,1)
@@ -6905,9 +7036,9 @@ def mempool_tx_row(tx, now: float) -> list:
     """Row of a mempool transaction (SCAN.MempoolTx), with the columns of MEMPOOL_TX_LEGEND"""
     return [
         f"0x{tx.tx_id[:16]}...",
-        SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints),
+        SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints, counts=True),
         f"{tx.cost:,}",
-        f"{tx.fee / XCH_MOJO:.6f}",
+        UTILS.xch_cut(tx.fee, 6),
         f"{tx.fee_per_cost:.2f}",
         tx.coins_in,
         tx.coins_out,
@@ -7465,7 +7596,7 @@ def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     """The puzzles menu: the scanner, all the puzzles seen, the lists that classify them"""
     puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
                    [('chain scanners', screen_chain_scanners), ('all puzzles', screen_puzzles_all),
-                    ('unknown puzzle mods', screen_puzzles_unknown_mods), ('compare trees (debug)', screen_puzzles_compare_trees), ('lists',screen_puzzle_lists), ('known CATs', screen_known_cats)])
+                    ('unknown puzzle mods', screen_puzzles_unknown_mods), ('lists',screen_puzzle_lists), ('known CATs', screen_known_cats)])
 
 
 KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'asset id', 'check', 'denom']
@@ -8885,253 +9016,12 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
         draw(False)
 
 
-# DEBUG (remove or hide at the merge of the tree system; EXPLORING: tree system,
-# internal/tree-system.md): the reasons a row of the
-# compare trees view differs, and its filter: label -> the reasons it shows (None: every row).
-# 'near' (unknown in both, the tree system has a known tree 1 or 2 edits away) is what the tree
-# system adds, not a disagreement: it has its own filter, not in 'differs'
-COMPARE_TREES_DIFFERS = ('status', 'spends', 'only now', 'only trees', 'not flat')
-COMPARE_TREES_WIDTHS = [16, 10, 7, 14, 14, 12, None, None, None, 12, 12]  # at 80 columns: name to differs
-COMPARE_TREES_WIDTHS_WIDE = [28, 10, 9, 18, 26, 36, None, None, None, 12, 12]  # code match: "95% <project>: <name>"
-COMPARE_TREES_FILTERS = {'differs': COMPARE_TREES_DIFFERS, 'status': ('status',), 'spends': ('spends',),
-                         'one DB': ('only now', 'only trees'), 'not flat': ('not flat',), 'near': ('near',),
-                         'all': None}
-
-
-def compare_trees_row(fp: str, t: dict, classes: dict):
-    """A row of the compare trees view (t: SCAN.tree_comparison row, classes: the classifications
-    of the current system, by fingerprint): (cells, reasons)"""
-    c = classes.get(fp)
-    reasons = []
-    now_known = t['in_puzzles'] and c['status'] != TYPES.PuzzleStatus.UNKNOWN
-    if not t['in_puzzles']:
-        reasons.append('only trees')
-    if not t['in_trees']:
-        reasons.append('only now')
-        tree = 'not scanned'
-    elif t['tree_known']:
-        tree = 'known'
-    elif t['edits']:
-        tree = f"{t['edits']} edit" + ('s' if t['edits'] > 1 else '')
-    else:
-        tree = 'unknown'
-    if t['in_puzzles'] and t['in_trees']:
-        if now_known != t['tree_known']:
-            reasons.append('status')
-        elif not now_known and t['edits']:
-            reasons.append('near')
-    if t['in_puzzles'] and t['in_trees'] and t['spends'] != t['tree_spends']:
-        reasons.append('spends')
-    if t['flat_matches'] is False:
-        reasons.append('not flat')
-    name = c['label'] or t.get('collapsed') or '-'
-    nearest = '-'
-    if t['nearest'] and not t['tree_known']:
-        n = classes.get(t['nearest'])
-        nearest = (n['label'] if n else None) or PUZ.label_project_name(t['nearest'].split('|')[0])
-    code = (t['code'] if not t['tree_known'] else None) or '-'
-    diff = t['tree_spends'] - t['spends']
-    # the fingerprints at the end: cut on a narrow screen, whole in the copy banner (y)
-    cells = [name, str(c['status']) if t['in_puzzles'] else 'missing', tree, ', '.join(reasons) or '-', nearest, code,
-             str(t['same_tree']) if t['same_tree'] else '-', f"{t['spends']:,}", f"{diff:+,}" if diff else '-',
-             fp, t['tree_fingerprint'] or '-']
-    return cells, reasons
-
-
-# the help of the compare trees view (?): (heading, [(term, text), ...])
-COMPARE_TREES_HELP = [
-    ("show: the rows listed", [
-        ('differs', "the two systems disagree: any of status, spends, only now, only trees, not flat"),
-        ('status', "one system knows every layer of the puzzle, the other does not"),
-        ('spends', "in both DBs, with other spends over the same heights"),
-        ('one DB', "in one DB only (only now: the puzzles DB, only trees: the trees DB): the two walks "
-                   "give the puzzle a different fingerprint"),
-        ('not flat', "the tree read in pre-order is not the current fingerprint"),
-        ('near', "unknown in both, but a known tree is 1 or 2 edits away: what the tree system adds, "
-                 "so it is not in differs"),
-        ('all', "every puzzle"),
-    ]),
-    ("columns", [
-        ('name', "the current name, from the example spend of either DB"),
-        ('now', "the current status: unknown (a layer is not in the catalog), recognized (every layer "
-                "is), verified (a person saved it), missing (not in the puzzles DB)"),
-        ('tree', "the tree status: known (every layer is), 1 edit or 2 edits (unknown, that far from "
-                 "a known tree), unknown, not scanned (not in the trees DB)"),
-        ('differs', "the reasons of the row, as in show"),
-        ('nearest known tree', "the known tree 1 or 2 edits away, by its current name"),
-        ('code match', "the catalog puzzle whose code is closest to its unknown mods: 72% x (that much of "
-                       "the mod's code is in x, a build of it), 72% inside x (that much is found in x, a much "
-                       "bigger puzzle: shared helpers), same shape as x (a small mod with the same code and other "
-                       "constants: it can do something else), too small (too little code to tell)"),
-        ('same tree', "how many fingerprints are this tree, with an unknown mod curried twice as one "
-                      "node: the current system counts them apart"),
-        ('spends', "the spends counted by the current scan"),
-        ('tree diff', "the spends of the tree scan minus spends, - when they are the same"),
-        ('fingerprint', "the layered puzzle fingerprint: the layer hashes joined by |"),
-        ('tree fingerprint', "the layer tree: label(position=child,...); y copies it whole"),
-    ]),
-]
-
-
-def compare_trees_help(win, screenState: ScreenState, keyboardState, data: dict, pos: UIgraph.Point,
-                       main_win_size: UIgraph.Point):
-    """The help of the compare trees view, from pos to the footer, scrolled by ↑↓"""
-    P_text = screenState.colorPairs["body"]
-    P_title = screenState.colorPairs["xch"]
-    term_width = max(len(term) for _, terms in COMPARE_TREES_HELP for term, _ in terms) + 2
-    text_width = max(main_win_size.x - 2 - term_width - 2, 20)
-    lines = []  # (x, text, pair, bold)
-    for heading, terms in COMPARE_TREES_HELP:
-        if lines:
-            lines.append(None)
-        lines.append((0, heading, P_title, True))
-        for term, text in terms:
-            for i, part in enumerate(textwrap.wrap(text, text_width)):
-                if i == 0:
-                    lines.append([(0, term, P_text, True), (term_width, part, P_text, False)])
-                else:
-                    lines.append((term_width, part, P_text, False))
-    rows = max(main_win_size.y - pos.y - 2, 1)
-    top_max = max(len(lines) - rows, 0)
-    top = data.get('help_top', 0)
-    if keyboardState.moveDown:
-        top += 1
-    elif keyboardState.moveUp:
-        top -= 1
-    top = data['help_top'] = min(max(top, 0), top_max)
-    if top_max:
-        screenState.footer_text += "| scroll=↑↓ "
-    for i, line in enumerate(lines[top:top + rows]):
-        for x, text, pair, bold in ([line] if isinstance(line, tuple) else line or []):
-            put_text(win, pos + UIgraph.Point(1 + x, i), text, pair, bold=bold)
-
-
 def scopeAction_open_puzzle_tree(scope: Scope, screenState: ScreenState, layered_puzzle_fingerprint: str = None):
-    """enter on a row of the compare trees view: the puzzle detail on its TREE page"""
+    """enter on a layered puzzle of the unknown puzzle mods view: the puzzle detail on its TREE page"""
     new_scope = scopeAction_open_puzzle(scope, screenState, layered_puzzle_fingerprint)
     if new_scope is not scope:
         new_scope.cursor_x = PUZZLE_DETAIL_PAGES.index('tree')
     return new_scope
-
-
-def screen_puzzles_compare_trees(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """DEBUG (remove or hide at the merge; EXPLORING: tree system, internal/tree-system.md): every puzzle as the current system and the
-    tree system recognize it, one row per layered puzzle fingerprint, only what the two can be
-    compared on: status, the guess of the tree system for an unknown one, how many fingerprints
-    are one tree, the spends. It reads the compare DBs (SCAN.COMPARE_DB_PUZZLES, COMPARE_DB_TREES:
-    the two scans over the same heights with the same catalog), not the main ones
-    (SCAN.tree_comparison); r reads them again"""
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    main_scope.update_2d()
-    data = main_scope.data
-
-    # ? shows the help in place of the button and the table, ? again hides it (not h: it is
-    # vim left, and it scrolls the columns of the table)
-    if screenState.activeScope.mode != TYPES.ScopeMode.INSERT and keyboardState.key == '?':
-        data['help'] = not data.get('help')
-        data['help_top'] = 0
-        screenState.activeScope = main_scope
-    screenState.footer_text += "| close help=? " if data.get("help") else "| help=? "
-
-    title = 'compare trees'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
-    P_text = screenState.colorPairs["body"]
-    P_error = screenState.colorPairs["error"]
-    status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
-
-    # the two DBs, in a thread, once, again with r (rule 6)
-    if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
-            and data.get('comparison') is not None):
-        data.pop('comparison')
-    if 'comparison' not in data:
-        data['comparison'] = None
-
-        def load():
-            try:
-                data['comparison'] = SCAN.tree_comparison()
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"COMPARE TREES: {e}")
-                data['comparison'] = {'error': str(e), 'rows': {}, 'classes': {}, 'scanned': None,
-                                      'scanned_now': None}
-        thread = threading.Thread(target=load, daemon=True, name='compare trees')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
-
-    if data.get('help'):
-        compare_trees_help(win, screenState, keyboardState, data, pos + UIgraph.Point(0, 1), main_win_size)
-        return
-
-    menus = []
-    shows = list(COMPARE_TREES_FILTERS)
-    draw_show = lambda only_init, pos=pos: ELEMENTS.create_button_menu(win, screenState, main_scope, 'show', shows,
-                                                                       pos, only_init,
-                                                                       value_width=max(len(s) for s in shows))
-    show = shows[draw_show(True).cursor % len(shows)]
-    menus.append(draw_show)
-    pos += UIgraph.Point(0, 4)
-
-    comparison = data['comparison']
-    working = None
-    if comparison is None:
-        working = "reading and classifying the two DBs..."
-    else:
-        screenState.footer_text += "| reload=r "
-        if comparison.get('error'):
-            put_text(win, pos + UIgraph.Point(0, 1), comparison['error'], P_error, bold=True)
-    key = (show, id(comparison))
-    if comparison and not comparison.get('error') and data.get('rows_key') != key:
-        classes = comparison['classes']
-        wanted = COMPARE_TREES_FILTERS[show]
-        found, differ = [], 0
-        for fp, t in comparison['rows'].items():
-            cells, reasons = compare_trees_row(fp, t, classes)
-            differ += any(r in COMPARE_TREES_DIFFERS for r in reasons)
-            if wanted is None or any(r in wanted for r in reasons):
-                # enter opens the puzzle detail: only a fingerprint the main puzzles DB has
-                found.append((max(t['spends'], t['tree_spends']), cells,
-                              fp if SCAN.CATALOG.get(fp) is not None else None))
-        found.sort(key=lambda r: -r[0])
-        data['rows'], data['row_keys'] = [r[1] for r in found], [r[2] for r in found]
-        data['differ'], data['total'], data['rows_key'] = differ, len(comparison['rows']), key
-    ready = data.get('rows_key') == key
-    rows, keys = (data['rows'], data['row_keys']) if ready else ([], [])
-
-    heights = lambda r: f"{r[0]:,}-{r[1]:,}" if r and r[0] is not None else 'nothing'
-    if ready:
-        status = (f"{len(rows):,} of {data['total']:,} puzzles | {data['differ']:,} differ"
-                  f" | heights {heights(comparison['scanned_now'])}")
-    else:
-        status = ''
-    put_text(win, status_pos, status, P_text, bold=True)
-    if ready and comparison['scanned_now'] != comparison['scanned']:
-        # one scan is not over, or they were not run on the same heights: the spends differ
-        put_text(win, status_pos + UIgraph.Point(0, 1), f"not the same heights: now {heights(comparison['scanned_now'])}, "
-                 f"trees {heights(comparison['scanned'])}", P_error, bold=True)
-    if working:
-        put_text(win, UIgraph.Point(max(status_pos.x + len(status) + 3, main_win_size.x - len(working) - 3),
-                                    status_pos.y), working, P_text, bold=True)
-
-    legend = ['name', 'now', 'tree', 'differs', 'nearest known tree', 'code match', 'same tree', 'spends', 'tree diff',
-              'fingerprint', 'tree fingerprint']
-    column_widths = COMPARE_TREES_WIDTHS_WIDE if main_win_size.x >= KNOWN_CATS_WIDE_FROM else COMPARE_TREES_WIDTHS
-    if rows:
-        tab_scope = screenState.scopes.get(f"{main_scope.id}_compare_trees")
-        if tab_scope is not None and tab_scope.data.get('rows_key') != data.get('rows_key'):
-            # new rows: create_tab compares only the first and the last row with its cache
-            tab_scope.data['cached_data_table'] = tab_scope.data['column_sizes'] = None
-            tab_scope.data['rows_key'] = data.get('rows_key')
-        tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2)
-        ELEMENTS.create_tab(win, screenState, main_scope, 'compare_trees', rows, keys, fresh_table_colors(rows),
-                            False, pos, tab_size, keyboardState, scopeAction_open_puzzle_tree, True, False,
-                            legend, column_widths)
-    elif ready:
-        put_text(win, pos + UIgraph.Point(0, 1), "no puzzles differ like this", P_text)
-
-    for draw in menus:
-        draw(False)
 
 
 # EXPLORING: tree system (internal/tree-system.md)
@@ -9168,10 +9058,10 @@ def scopeAction_open_unknown_mod(scope: Scope, screenState: ScreenState, mod_has
 
 
 def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The puzzle mods the tree scan met that are not in the catalog, one row each, the most
-    spent first: the catalog puzzle with the most code in common (the index of the trees DB,
+    """The puzzle mods in the trees of the puzzles DB that are not in the catalog, one row each, the most
+    spent first: the catalog puzzle with the most code in common (the code index in the puzzles DB,
     SCAN.unknown_mods), the layered puzzles it is in and their spends. The mods with values
-    curried in are hidden unless the all mods button is on. Enter opens one; r reads the trees DB
+    curried in are hidden unless the all mods button is on. Enter opens one; r reads the index
     again"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
@@ -9185,7 +9075,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     P_error = screenState.colorPairs["error"]
     status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
 
-    # the trees DB, in a thread, once, again with r (rule 6)
+    # the index (puzzles DB), in a thread, once, again with r (rule 6)
     if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
             and data.get('mods') is not None):
         data.pop('mods')
@@ -9197,7 +9087,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
                 data['mods'] = SCAN.unknown_mods()
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"UNKNOWN PUZZLE MODS: {e}")
-                data['mods'] = {'error': str(e), 'mods': [], 'scanned': None}
+                data['mods'] = {'error': str(e), 'mods': []}
         thread = threading.Thread(target=load, daemon=True, name='unknown puzzle mods')
         thread.start()
         with screenState.lock:
@@ -9254,12 +9144,10 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     rows, keys = (data['rows'], data['row_keys']) if ready else ([], [])
 
     if ready:
-        scanned = loaded['scanned']
-        heights = f"{scanned[0]:,}-{scanned[1]:,}" if scanned and scanned[0] is not None else 'nothing scanned'
-        status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends",
-                            f"heights {heights}"], main_win_size.x - status_pos.x - 2)
+        status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends"],
+                           main_win_size.x - status_pos.x - 2)
     elif loaded is None:
-        status = "reading the trees DB..."
+        status = "reading the trees..."
     else:
         status = ''
     put_text(win, status_pos, status, P_text, bold=True)
@@ -9327,7 +9215,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
     P_title = screenState.colorPairs["xch"]
     C_background = screenState.colors["background"]
 
-    # the trees DB, in a thread, once (rule 6)
+    # the index in the puzzles DB, in a thread, once (rule 6)
     if 'detail' not in data:
         data['detail'] = None
 
@@ -9354,7 +9242,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
     put_text(win, UIgraph.Point(info_x, 2), fit_parts(info, main_win_size.x - info_x - 2), P_text)
     pos += UIgraph.Point(0, 1)
     if detail is None:
-        put_text(win, pos + UIgraph.Point(0, 1), "reading the trees DB...", P_text, bold=True)
+        put_text(win, pos + UIgraph.Point(0, 1), "reading the index...", P_text, bold=True)
         return
     if detail.get('error'):
         put_text(win, pos + UIgraph.Point(0, 1), detail['error'], P_error, bold=True)
@@ -9430,7 +9318,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
                                      'fingerprint', 'tree fingerprint'],
                                     column_widths=[30, None, 34, None, None, 14, 14] if wide else [18, None, 22, None, None, 12, 12])
             else:
-                put_text(win, table_pos + UIgraph.Point(0, 1), "it is in no tree of the trees DB", P_text)
+                put_text(win, table_pos + UIgraph.Point(0, 1), "it is in no puzzle's tree", P_text)
         case 'closest':
             if screenState.activeScope.name.endswith('_mod_matches'):
                 screenState.footer_text += "| compare its code=enter "
@@ -10074,17 +9962,17 @@ def mojos(amount: int) -> str:
 # EXPLORING: tree system (internal/tree-system.md)
 def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
                        pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The tree page: what the tree system (PUZ "Trees", built beside the current one to compare)
-    says of the puzzle, next to the structure page of the current one: the layer tree with the
-    position of each layer, the spends the tree scan counted, the nearest known tree and, for
-    an unknown layer, the catalog puzzles its code is shared with (SCAN.tree_view, DB_TREES)"""
+    """The tree page: what the tree system (PUZ "Trees") says of the puzzle: the layer tree with
+    the position of each layer, the nearest known tree, the puzzles with the same folded tree
+    and, for an unknown layer, the catalog puzzles its code is shared with (SCAN.tree_view, the
+    index in the puzzles DB)"""
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     data = main_scope.data
     if not entry.example_puzzle_reveal:
         put_text(win, pos + UIgraph.Point(0, 1), "no puzzle reveal for this puzzle: no tree", P_text, bold=True)
         return
-    # the trees DB and the walk, in a thread, once (rule 6)
+    # the tree and the index, in a thread, once (rule 6)
     if 'tree_view' not in data:
         data['tree_view'] = None
 
@@ -10105,28 +9993,20 @@ def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope:
         put_text(win, pos + UIgraph.Point(0, 1), f"the tree was not built: {view['failed']}", P_error, bold=True)
         return
 
-    scanned = view['scanned']
-    if view['error']:
-        tree_spends = view['error']
-    elif not scanned or not scanned[2]:
-        tree_spends = 'the tree scan has not run yet'
-    elif view['seen'] is None:
-        tree_spends = f"not seen by the tree scan (heights {scanned[0]:,}-{scanned[1]:,}, {scanned[2]} chunks)"
-    else:
-        tree_spends = f"{view['seen']:,} (tree scan: {scanned[2]} chunks in {scanned[0]:,}-{scanned[1]:,})"
     same = view['collapsed_seen']
     nearest = view['nearest']
     layers = entry.sub_puzzle_names()
-    left = [['current', f"{len(layers)} layers: " + ' | '.join(PUZ.label_name(h) for h in entry.sub_puzzle_hashes)],
+    left = [['layers', f"{len(layers)}: " + ' | '.join(PUZ.label_name(h) for h in entry.sub_puzzle_hashes)],
             ['tree', view['collapsed']],
             ['nearest known', f"{nearest[1] or 'no name'}, {nearest[2]} {'edit' if nearest[2] == 1 else 'edits'} away" if nearest else '-'],
             ['tree fp', view['tree_fingerprint']]]
     if view['not_sure']:
         left.append(['not sure', '; '.join(f"{PUZ.label_name(h)}: {text}" for h, text in view['not_sure'])])
-    right = [['spends', f"{entry.seen_count:,} (current scan)"],
-             ['spends, tree', tree_spends],
+    right = [['spends', f"{entry.seen_count:,}"],
              ['nearest tree', nearest[0] if nearest else '-'],
              ['same tree', f"{same[0]:,} fingerprints, {same[1]:,} spends (any data curried)" if same else '-']]
+    if view['error']:  # the index was not read
+        right.append(['index', view['error']])
     max_y = main_win_size.y - 2
     used = field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_tree_info", left, right,
                              ['tree system', '', '', ''], pos, max_y)

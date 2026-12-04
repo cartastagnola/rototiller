@@ -36,7 +36,6 @@ intro
         │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
         ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
         │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
-        ├── compare trees (debug)           the current system beside the tree system
         ├── lists                           families, puzzle types, custodies, issuances, projects
         └── known CATs                      the CATs with a name, their prices
 ```
@@ -141,6 +140,9 @@ Below it:
   switch them), `Enter` again goes into the table; `Esc` goes back to the tabs, then to the
   previous menu. In DETAILS the underlined values open something with `Enter`: the farmer
   and pool puzzle hashes the address viewer, the previous transaction block height that block.
+  In PUZZLE TYPES, `Enter` on an underlined type opens its puzzle; a type that is several
+  puzzles with the same name opens the list of its coins, the puzzles numbered, where `Enter` on
+  a coin opens its puzzle (when it is in the catalog).
   SPEND BUNDLES shows the cost and fee of a bundle seen in the mempool, also when it comes from
   the spend bundle DB (`saved`).
 - **Mempool block**: its transactions, the highest fee per cost first, each with its cost and
@@ -178,7 +180,12 @@ in the top-right corner as `<task name> - loading...`.
 ## Address viewer
 
 Six tabs, switched with `←`/`→`: **inbound** and **outbound** coins, **puzzle** (its layers),
-and the coins hinted to the address: **CAT**, **NFT** and **other**.
+and the coins hinted to the address: **CAT**, **NFT** and **other**. A hinted tab has a row per
+puzzle hash the hinted coins use. Its puzzle is read once from the node and kept in the cache
+DB; its type and label (the **other** tab) are computed when shown, so they follow the catalog.
+A puzzle hash with no spent coin yet is read from a coin's parent: only its type is shown
+until a coin of it is spent, then its own puzzle is read (a CAT bought in an offer has an offer
+CAT as parent).
 
 | Key | Action |
 | --- | --- |
