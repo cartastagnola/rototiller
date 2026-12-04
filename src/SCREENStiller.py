@@ -2500,7 +2500,8 @@ class AddressLoaders():
         self.layered_puzzle_fingerprint = None  # of the puzzle of a spent coin: opens the puzzle view
         # coins hinted to the address, by the puzzle hash they use (load_hinted_groups)
         self.hinted_groups = None  # list of WDB.FetchMaker.get_hinted_groups dicts, None while loading
-        self.hinted_types = {}  # puzzle_hash -> (puzzle_type, metadata, layered_name, verified)
+        self.hinted_types = {}  # puzzle_hash -> WDB.HintedPuzzle (the facts read from the chain)
+        self.hinted_classes = {}  # puzzle_hash -> (catalog generation, HintedPuzzle, WDB.classify_hinted_reveal)
         self.hinted_progress = None  # (classified, to classify) while the types are classified
         self.hinted_show_spent = False  # also the puzzle hashes with no unspent coin
 
@@ -2985,9 +2986,10 @@ HINTED_TAB_TYPES = {'CAT': ('CAT', 'REVOCABLE_CAT'), 'NFT': ('NFT',)}  # the res
 
 
 def load_hinted_groups(address_loaders: AddressLoaders):
-    """The puzzle hashes of the coins hinted to the address, then the type of the ones not
-    classified yet, one RPC call each (WDB.classify_hinted_group), saved in the cache DB.
-    Run it in a thread; a second call while one classifies only reloads the groups"""
+    """The puzzle hashes of the coins hinted to the address, then the puzzle of the ones not
+    read yet, one RPC call each (WDB.classify_hinted_group), saved in the cache DB: also the ones
+    read from a coin's parent once a coin of theirs is spent (their own puzzle now). Run it in a
+    thread; a second call while one reads only reloads the groups"""
     with address_loaders.lock:
         hint = address_loaders.puzzle_hash
     try:
@@ -2999,7 +3001,9 @@ def load_hinted_groups(address_loaders: AddressLoaders):
     try:
         known = WDB.load_hinted_puzzle_types(cache_conn)
         types = {g['puzzle_hash']: known[g['puzzle_hash']] for g in groups if g['puzzle_hash'] in known}
-        todo = [g for g in groups if g['puzzle_hash'] not in types]
+        todo = hinted_to_read(groups, types)
+        for puzzle_hash, hinted in types.items():  # their labels here, not while drawing (ui-rules 6)
+            hinted_class(address_loaders, puzzle_hash, hinted)
         with address_loaders.lock:
             address_loaders.hinted_groups = groups
             address_loaders.hinted_types = types
@@ -3014,7 +3018,8 @@ def load_hinted_groups(address_loaders: AddressLoaders):
                     # not saved: tried again the next time the address is opened
                     UTILS.logging_traceback("HINTED CLASSIFY")
                 else:
-                    WDB.save_hinted_puzzle_type(cache_conn, g['puzzle_hash'], *result)
+                    WDB.save_hinted_puzzle_type(cache_conn, g['puzzle_hash'], result)
+                    hinted_class(address_loaders, g['puzzle_hash'], result)
                     with address_loaders.lock:
                         address_loaders.hinted_types[g['puzzle_hash']] = result
                 with address_loaders.lock:
@@ -3024,6 +3029,30 @@ def load_hinted_groups(address_loaders: AddressLoaders):
                 address_loaders.hinted_progress = None
     finally:
         cache_conn.close()
+
+
+def hinted_to_read(groups: list, types: dict) -> list:
+    """The hinted groups to read from the node: the ones never read, and the ones read from a
+    coin's parent that now have a spent coin (their own puzzle is on chain)"""
+    return [g for g in groups if g['puzzle_hash'] not in types
+            or (types[g['puzzle_hash']].of_parent and g['spent_coin'] is not None)]
+
+
+HINTED_LABELS_FRAME_BUDGET = 0.02  # s a frame may spend on the hinted labels a catalog change made stale
+
+
+def hinted_class(address_loaders: AddressLoaders, puzzle_hash: bytes, hinted) -> dict:
+    """{puzzle_type, label} of a hinted puzzle hash with the catalog of now
+    (WDB.classify_hinted_reveal, about 3 ms the first time), kept in address_loaders.hinted_classes"""
+    generation = PUZ.catalog_generation()
+    try:
+        c = WDB.classify_hinted_reveal(hinted)
+    except Exception:
+        UTILS.logging_traceback("HINTED LABEL")
+        c = {'puzzle_type': None, 'label': None}
+    with address_loaders.lock:
+        address_loaders.hinted_classes[puzzle_hash] = (generation, hinted, c)
+    return c
 
 
 def start_hinted_groups_load(screenState: ScreenState, address_loaders: AddressLoaders):
@@ -3807,19 +3836,31 @@ def hinted_rows_by_tab(address_loaders: AddressLoaders) -> dict:
         groups = address_loaders.hinted_groups or []
         types = dict(address_loaders.hinted_types)
         show_spent = address_loaders.hinted_show_spent
+        classes = dict(address_loaders.hinted_classes)
     rows = {'CAT': [], 'NFT': [], 'OTHER': []}
+    generation, deadline = PUZ.catalog_generation(), time.perf_counter() + HINTED_LABELS_FRAME_BUDGET
     for g in groups:
         if not show_spent and g['unspent'] == 0:
             continue
-        classified = g['puzzle_hash'] in types
-        puzzle_type, metadata, layered_name, verified = types.get(g['puzzle_hash'], (None, None, None, False))
+        hinted = types.get(g['puzzle_hash'])
+        c = {'puzzle_type': None, 'label': None}
+        if hinted is not None:
+            # the type and label with the catalog of now (the loader computed them): the ones a
+            # catalog change made stale again here, a few a frame; till then the old one
+            cached = classes.get(g['puzzle_hash'])
+            if (cached is None or cached[0] != generation or cached[1] != hinted) and time.perf_counter() < deadline:
+                c = hinted_class(address_loaders, g['puzzle_hash'], hinted)
+            elif cached is not None:
+                c = cached[2]
+        puzzle_type = c['puzzle_type']
+        metadata, verified = (hinted.metadata, hinted.verified) if hinted else (None, False)
         tab = hinted_tab_of(puzzle_type)
         if tab == 'OTHER':
-            label = PUZ.value_label('puzzle_type', puzzle_type) if puzzle_type else (layered_name or '?')
+            label = c['label'] or '?'
         else:
             label = f"{PUZ.value_label('puzzle_type', puzzle_type)} {short_hex(metadata) if metadata else '?'}"
-        rows[tab].append(dict(g, puzzle_type=puzzle_type, metadata=metadata, classified=classified,
-                              layered_name=layered_name, verified=verified, label=label))
+        rows[tab].append(dict(g, puzzle_type=puzzle_type, metadata=metadata, classified=hinted is not None,
+                              of_parent=bool(hinted and hinted.of_parent), verified=verified, label=label))
     return rows
 
 
@@ -3876,7 +3917,7 @@ def hinted_table(win, screenState: ScreenState, keyboardState: KeyboardState, ma
                       f"{r['coins']:,}", last(r)] for r in rows]
             column_widths = [15, None, None, None]
         case _:
-            legend = ['puzzle type', 'coins', 'unspent', 'mojos', 'last height']
+            legend = ['label', 'coins', 'unspent', 'mojos', 'last height']
             table = [[r['label'] if r['classified'] else '?', f"{r['coins']:,}", f"{r['unspent']:,}",
                       f"{r['unspent_amount']:,}", last(r)] for r in rows]
             column_widths = [25, None, None, None, None]

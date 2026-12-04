@@ -178,7 +178,12 @@ in the top-right corner as `<task name> - loading...`.
 ## Address viewer
 
 Six tabs, switched with `←`/`→`: **inbound** and **outbound** coins, **puzzle** (its layers),
-and the coins hinted to the address: **CAT**, **NFT** and **other**.
+and the coins hinted to the address: **CAT**, **NFT** and **other**. A hinted tab has a row per
+puzzle hash the hinted coins use. Its puzzle is read once from the node and kept in the cache
+DB; its type and label (the **other** tab) are computed when shown, so they follow the catalog.
+A puzzle hash with no spent coin yet is read from a coin's parent: only its type is shown
+until a coin of it is spent, then its own puzzle is read (a CAT bought in an offer has an offer
+CAT as parent).
 
 | Key | Action |
 | --- | --- |

@@ -67,6 +67,7 @@ Schema version 0, created by `WDB.create_cache_blockchain_db()`.
 | `cached_coin_record` | `coin_name` | Coin fields from the node (`confirmed_index`, `spent_index`, `coinbase`, `puzzle_hash`, `coin_parent`, `amount`, `timestamp`) plus `parent_puzzle_hash`, `child_count`, `coin_type`, `coin_type_metadata` (for example a CAT tail), `full_memo`, `hint`, `record_type` |
 | `cached_memo_progress` | `puzzle_hash` | `last_confirmed_index` reached by the memo fetcher |
 | `cached_followed` | `puzzle_hash` | The addresses kept up to date by `WDB.CacheUpdater` |
+| `cached_hinted_puzzle_type` | `puzzle_hash` | A puzzle hash that coins hinted to an address use, read once from the node: `puzzle_reveal` (its own puzzle, or with `reveal_of_parent` 1 a coin parent's until a coin of it is spent), `metadata` (the CAT tail or NFT launcher id), `verified` (the CAT hint checked); its type and label are computed when shown (`WDB.classify_hinted_reveal`). `puzzle_type` and `layered_name`: as classified when saved, for older rotos; a row without a reveal (before 2026-12-04) is read again |
 | `cached_sync_state` | `id` (one row) | The last block the updater processed (height, header hash) |
 | `cached_sync_history` | `height` | The last 200 processed blocks, to find where a reorg forked |
 | `cached_fixes` | `name` | The one-time corrections already run on this cache (`CacheUpdater.fix_once`) |
