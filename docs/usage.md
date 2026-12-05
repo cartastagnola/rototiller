@@ -165,17 +165,23 @@ Below it:
   of a cell when it is in the part that does not fit; `Enter` in it goes to the table. The transactions table is under it, one row
   per transaction.
 
-The mempool is in the full node menu, and so is **spend bundles**: every bundle the mempool
-recorder saved, in four tabs (←→). **PATTERNS** groups them by pattern (the puzzles they spend,
-see the glossary), with the count, the share, how many never reached the chain, the median fee
-and when they were first and last seen; `Enter` on a pattern shows its bundles in **BUNDLES**
-(`x` shows them all again). **SOLUTION ACTIONS** groups them the same way by solution action
-(what their spends do: a Forge swap, a Circuit vault borrow, a Warp lock; the rules are in
-`resources/puzzles/catalog/spend_bundle_hand_fields.json`), and `Enter` on one shows its bundles.
-**BUNDLES** lists the newest 5,000 that match, with their solution actions, each fee in XCH, or in mojos
-(`ω`) when it is under 0.001 XCH; `Enter` opens one
-(a trimmed bundle is rebuilt from the node). **WATCH LATER** has the watched ones: `w` in a bundle
-view adds it, or takes it out. A `filter:` prompt (`/`) filters the table of the tab.
+The mempool is in the full node menu, and so is **spend bundles**, a submenu of every bundle the mempool
+recorder saved:
+
+- **patterns**: three tabs (←→). **PATTERNS** groups bundles by pattern (the puzzles they spend,
+  see the glossary), with the count, the share, how many never reached the chain, the median fee
+  and when they were first and last seen; `Enter` on a pattern shows its bundles in **BUNDLES**
+  (`x` shows them all again). **SOLUTION ACTIONS** groups them the same way by solution action
+  (what their spends do: a Forge swap, a Circuit vault borrow, a Warp lock; the rules are in
+  `resources/puzzles/catalog/spend_bundle_hand_fields.json`), and `Enter` on one shows its bundles.
+  **BUNDLES** lists the newest 5,000 that match, with their solution actions, each fee in XCH, or in
+  mojos (`ω`) when it is under 0.001 XCH; `Enter` opens one (a trimmed bundle is rebuilt from the node).
+- **watch later**: lists the watched bundles (`w` in a bundle view adds it, or takes it out).
+- **all spend bundles**: lists all saved spend bundles (newest 5,000 that match); its `filter:`
+  prompt (`/`) searches by `bundle hash/tx_id`, pattern, solution action, or status.
+
+A `filter:` prompt (`/`) filters the table on each screen. In a single spend bundle view, `Enter` on
+a coin opens its coin record.
 
 ## Search puzzles and addresses
 
