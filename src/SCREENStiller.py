@@ -2225,14 +2225,10 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
     archive_loader.start_updater_thread()
 
 
-# EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern and
-# by solution action (internal/recognized-bundles.md)
-SB_VIEW_TABS = ['PATTERNS', 'SOLUTION ACTIONS', 'BUNDLES']
-SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS, SB_TAB_BUNDLES = range(3)
+# EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern
 SB_VIEW_RELOAD = 60  # s between two reads of the spend bundle DB
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
-SB_SOLUTION_ACTIONS_LEGEND = ['solution action', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
 SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 'solution actions', 'pattern',
                      'bundle hash/tx_id']
 
@@ -2249,21 +2245,70 @@ def _sb_view_load(progress=None):
         conn.close()
 
 
-def _sb_page_load(loaded: dict, watched: bool, pattern: str, solution_action: str, groups: list) -> tuple:
-    """(rows of WDB.bundle_page, how many) of a bundle list: watched only or all, of the pattern and
-    of the solution action (None: all), the ones the filter takes, the newest first"""
-    pattern_ids = None if pattern is None else [i for i, p in loaded['pattern_of'].items() if p == pattern]
-    action_id = None if solution_action is None else next(
-        (o['solution_action_id'] for o in loaded['solution_actions'] if o['solution_action'] == solution_action), solution_action)
+SB_FILTER_FIELDS = [('pattern', 'pattern'), ('status', 'status'), ('solution_action', 'solution action'),
+                    ('height', 'height'), ('hash', 'hash/tx_id')]
+SB_TEXT_FILTERS = {'height', 'hash'}
+
+
+def _sb_filter_values(field: str, loaded: dict) -> list:
+    if field == 'status':
+        return [(s, s) for s in WDB.SB_STATUSES]
+    if field == 'solution_action':
+        return [(o['solution_action_id'], o['solution_action']) for o in loaded['solution_actions']]
+    if field == 'pattern':
+        return [(p['pattern'], p['pattern']) for p in loaded['patterns']]
+    return []
+
+
+def _sb_filter_text(field: str, value: str, names: dict) -> str:
+    label = next((l for f, l in SB_FILTER_FIELDS if f == field), field)
+    display = names.get(value, value) if field == 'solution_action' else value
+    return f"{label}: {display}"
+
+
+def _sb_bundle_matches(row: dict, pattern_of: dict, filters: list) -> bool:
+    """The filters of the same field are alternatives (any), the fields must all match"""
+    by_field = {}
+    for field, value in filters:
+        by_field.setdefault(field, []).append(value)
+    for field, values in by_field.items():
+        if field == 'pattern':
+            ok = pattern_of.get(row['pattern_id'], '-') in values
+        elif field == 'status':
+            ok = row['status'] in values
+        elif field == 'solution_action':
+            ok = any(v in row['solution_actions'] for v in values)
+        elif field == 'height':
+            ok = row['block_height'] is not None and any(v in str(row['block_height']) for v in values)
+        elif field == 'hash':
+            ok = any(v.removeprefix('0x') in row['hash'] for v in values)
+        else:
+            ok = True
+        if not ok:
+            return False
+    return True
+
+
+def _sb_page_load(loaded: dict, watched: bool, filters: list, groups: list) -> tuple:
+    """(rows of WDB.bundle_page, how many) of a bundle list: watched only or all, matching the
+    column filters and the filter: prompt, the newest first"""
+    pattern_values = [v for f, v in filters if f == 'pattern']
+    pattern_ids = None if not pattern_values else [i for i, p in loaded['pattern_of'].items() if p in pattern_values]
+    non_pattern_filters = [(f, v) for f, v in filters if f != 'pattern']
     names = SCAN.solution_action_names()
     match = None
-    if groups:
+    if non_pattern_filters or groups:
         def match(row):
-            return ELEMENTS.filter_match(groups, [row['status'], _sb_solution_actions_text(row, names),
-                                                  loaded['pattern_of'].get(row['pattern_id'], '-'), f"0x{row['hash']}"])
+            if non_pattern_filters and not _sb_bundle_matches(row, loaded['pattern_of'], non_pattern_filters):
+                return False
+            if groups and not ELEMENTS.filter_match(groups, [row['status'], _sb_solution_actions_text(row, names),
+                                                              loaded['pattern_of'].get(row['pattern_id'], '-'),
+                                                              f"0x{row['hash']}"]):
+                return False
+            return True
     conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
     try:
-        return WDB.bundle_page(conn, pattern_ids, action_id, watched=watched, match=match,
+        return WDB.bundle_page(conn, pattern_ids, None, watched=watched, match=match,
                                limit=SB_VIEW_MAX_ROWS)
     finally:
         conn.close()
@@ -2330,49 +2375,127 @@ def sb_bundle_rows(bundles: list, pattern_of: dict, names: dict) -> tuple:
     return rows, keys
 
 
-def scopeAction_bundles_of(scope: Scope, screenState: ScreenState, field: str, value: str = None):
-    """enter on a pattern or a solution action (field 'sb_pattern' or 'sb_solution_action'): the BUNDLES tab with
-    only its bundles, the table keeps the focus"""
-    if value is None:
+def scopeAction_open_pattern_bundles(scope: Scope, screenState: ScreenState, pattern: str = None):
+    """enter on a pattern: open the spend_bundles view filtered to that pattern"""
+    if pattern is None:
         return scope
-    main = scope.parent_scope
-    main.data['sb_pattern'] = main.data['sb_solution_action'] = None
-    main.data[field] = value
-    main.cursor_x += SB_TAB_BUNDLES - main.cursor_x % len(SB_VIEW_TABS)
-    scope.cursor = 0
-    screenState.activeScope = scope
-    return scope
+    new_scope = Scope(f"{scope.parent_scope.name}_pattern_{pattern}", screen_spend_bundles_all, screenState)
+    new_scope.parent_scope = scope
+    new_scope.data['filters'] = [('pattern', pattern)]
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return new_scope
 
 
-def scopeAction_sb_view_row(scope: Scope, screenState: ScreenState, key: str = None):
-    """enter on a row of the spend bundles view: a pattern or a solution action shows its bundles, a
-    bundle opens"""
-    if key is None:
-        return scope
-    tab = scope.parent_scope.cursor_x % len(SB_VIEW_TABS)
-    if tab == SB_TAB_PATTERNS:
-        return scopeAction_bundles_of(scope, screenState, 'sb_pattern', key)
-    if tab == SB_TAB_SOLUTION_ACTIONS:
-        return scopeAction_bundles_of(scope, screenState, 'sb_solution_action', key)
-    return ScopeActions.open_transaction(scope, screenState, key)
+def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, main_scope: Scope,
+                       pos: UIgraph.Point, main_win_size: UIgraph.Point, filters_button: Scope,
+                       filters: list, fields: list, text_fields: set, values_for, menus: list) -> UIgraph.Point:
+    """Draw the column-filter panel under the filters button (ui-rules rule 12).
+    Wraps the action buttons onto a second row when the terminal is narrow (e.g. 80x24)
+    so every control stays inside the window. Returns pos under the panel."""
+    C_panel = screenState.colors["dark_green"]
+    P_panel = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], C_panel), screenState.cursesColors)
+    if not filters_button.selected():
+        button_width = len('filters') + 2 * 2 + 3 + 1
+        put_text(win, pos + UIgraph.Point(0, -1), ' ' * button_width, P_panel)
+    P_panel_field = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], screenState.colors["background"]),
+                                                screenState.cursesColors)
+    panel_width = main_win_size.x - 2
+    panel_buttons = dict(C_background=C_panel, C_button=screenState.colors["chia_green"],
+                         C_text=screenState.colors["white"], C_selection=screenState.colors["gray"])
+
+    # Compute positions first so we know whether the panel needs 3 or 6 rows of background
+    row_x = pos.x + 2
+    max_x = pos.x + panel_width - 1
+    field_labels = [label for _, label in fields]
+    field_width = max(len(label) for label in field_labels)
+    x = row_x + len('filter') + 2 + field_width + 7 + 2
+    field_scope = ELEMENTS.create_button_menu(win, screenState, main_scope, 'filter',
+                                              field_labels, UIgraph.Point(row_x, pos.y), True,
+                                              value_width=field_width, C_background=C_panel)
+    field = fields[field_scope.cursor % len(fields)][0]
+    if field in text_fields:
+        text_w = min(30, max(10, max_x - x - len("text: ") - 4))
+        value_x = x
+        x += len("text: ") + text_w + 4
+    else:
+        values = values_for(field)
+        value_labels = [label for _, label in values] or ['-']
+        content_w = min(max(len(label) for label in value_labels), 36)
+        value_width = min(content_w, max(10, max_x - x - len('value') - 11))
+        value_x = x
+        x += len('value') + 2 + value_width + 7 + 2
+
+    buttons_width = len('add') + 11 + len('remove last') + 11 + len('clear') + 7
+    wrap = x + buttons_width > max_x
+    panel_rows = 6 if wrap else 3
+    for i in range(panel_rows):
+        put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
+
+    draw_field = lambda only_init, p=UIgraph.Point(row_x, pos.y): ELEMENTS.create_button_menu(
+        win, screenState, main_scope, 'filter', field_labels, p, only_init,
+        value_width=field_width, C_background=C_panel)
+    draw_field(True)
+    menus.append(draw_field)
+
+    if field in text_fields:
+        text_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'filter_text',
+                                            UIgraph.Point(value_x, pos.y + 1), "text: ", text_w, P_panel, True, False,
+                                            custom_scope_function=ScopeActions.press_enter,
+                                            P_text_field=P_panel_field)
+        add_value = text_scope.data.get('prompt', '').strip().lower()
+        add_pressed = text_scope.data.pop('pressed_enter', False)
+    else:
+        draw_value = lambda only_init, value_labels=value_labels, p=UIgraph.Point(value_x, pos.y), \
+            value_width=value_width: ELEMENTS.create_button_menu(win, screenState, main_scope, 'value',
+                                                                 value_labels, p, only_init,
+                                                                 value_width=value_width,
+                                                                 C_background=C_panel)
+        value_scope = draw_value(True)
+        menus.append(draw_value)
+        add_value = values[value_scope.cursor % len(values)][0] if values else ''
+        add_pressed = False
+
+    btn_x = row_x if wrap else x
+    btn_y = pos.y + 3 if wrap else pos.y
+    add_button = ELEMENTS.create_button(win, screenState, main_scope, 'add', UIgraph.Point(btn_x, btn_y),
+                                        custom_scope_function=ScopeActions.press_enter, button_type='execution',
+                                        **panel_buttons)
+    if add_button.data.pop('pressed_enter', False) or add_pressed:
+        if add_value and (field, add_value) not in filters:
+            filters.append((field, add_value))
+    btn_x += len('add') + 4 + 3 + 4
+    for name, action in (('remove last', lambda: filters.pop() if filters else None), ('clear', filters.clear)):
+        button = ELEMENTS.create_button(win, screenState, main_scope, name, UIgraph.Point(btn_x, btn_y),
+                                        custom_scope_function=ScopeActions.press_enter, button_type='execution',
+                                        **panel_buttons)
+        if button.data.pop('pressed_enter', False):
+            action()
+        btn_x += len(name) + 4 + 3 + 4
+    return pos + UIgraph.Point(0, panel_rows)
 
 
 def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, mode: str):
-    """Shared view for the spend bundles submenu:
-    - 'patterns': PATTERNS, SOLUTION ACTIONS, and BUNDLES tabs (enter on a pattern/action filters BUNDLES);
-    - 'watch_later': watched bundles with a filter prompt;
-    - 'all': all saved bundles with a filter prompt (searches bundle hash/tx_id, pattern, solution action, status)."""
+    """Shared view for the spend bundles submenu (no tabs):
+    - 'patterns': table of patterns; enter on a pattern opens the spend_bundles view filtered to it;
+    - 'watch_later': watched bundles with column filters and a filter: prompt;
+    - 'all': all saved bundles with column filters and a filter: prompt."""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    main_scope.update_2d()
     data = main_scope.data
+    filters = data.setdefault('filters', [])
+    if mode != 'patterns' and filters and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        if keyboardState.key == 'c':
+            filters.clear()
+        else:
+            screenState.footer_text += "| clear filters=c "
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     width = main_win_size.x - 3
-    has_tabs = mode == 'patterns'
-    tab = main_scope.cursor_x % len(SB_VIEW_TABS) if has_tabs else SB_TAB_BUNDLES
 
     def progress(done, total):
         data['sb_progress'] = f"classifying the spend bundles: {done:,} of {total:,}..."
@@ -2386,31 +2509,49 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     if loaded is None:
         ELEMENTS.create_text(win, pos, data.get('sb_progress') or "reading the spend bundles...", P_text, bold=True)
         return
-    patterns, solution_actions = loaded['patterns'], loaded['solution_actions']
+    patterns = loaded['patterns']
 
     # status on the title row (rule 1)
     if mode == 'watch_later':
         status = f"{loaded['watched']:,} watched"
-    elif mode == 'all':
-        status = f"{loaded['bundles']:,} bundles | {loaded['watched']:,} watched"
+    elif mode == 'patterns':
+        status = f"{loaded['bundles']:,} bundles | {len(patterns):,} patterns | {loaded['watched']:,} watched"
     else:
-        status = (f"{loaded['bundles']:,} bundles | {len(patterns):,} patterns | {len(solution_actions):,} solution actions | "
-                  f"{loaded['watched']:,} watched")
+        status = f"{loaded['bundles']:,} bundles | {loaded['watched']:,} watched"
     title_end = 1 + len(title) + 4 + 2
     if title_end + len(status) <= main_win_size.x - 2:
         put_text(win, UIgraph.Point(title_end, 2), status, P_text, True)
     else:
         put_text(win, pos, status[:width], P_text, True)
         pos += UIgraph.Point(0, 1)
-    pattern = data.get('sb_pattern') if has_tabs and tab == SB_TAB_BUNDLES else None
-    solution_action = data.get('sb_solution_action') if has_tabs and tab == SB_TAB_BUNDLES else None
-    only = f"pattern: {pattern}" if pattern is not None else f"solution action: {solution_action}" if solution_action is not None else None
-    if only is not None:
-        put_text(win, pos, only[:width], P_text)
-    pos += UIgraph.Point(0, 2 if only is not None else 1)
+
+    menus = []  # drawn last: an open list goes over the rest
+    names = SCAN.solution_action_names()
+    if mode != 'patterns':
+        filters_button = ELEMENTS.create_button(win, screenState, main_scope, 'filters', pos,
+                                                custom_scope_function=ScopeActions.press_enter, button_type='boolean')
+        if filters_button.data.get('pressed_enter'):
+            filters_button.data['pressed_enter'] = False
+            data['show_filters'] = not data.get('show_filters')
+        filters_button.bool = bool(data.get('show_filters'))
+        filters_text = ' · '.join(_sb_filter_text(f, v, names) for f, v in filters)
+        strip_x = pos.x + len('filters') + 4 + 3 + 3
+        P_strip = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], screenState.colors["dark_green"]),
+                                              screenState.cursesColors)
+        strip_max = max(main_win_size.x - strip_x - 2, 0)
+        put_text(win, UIgraph.Point(strip_x, pos.y + 1), f" {filters_text or 'no filters'}"[:strip_max], P_strip, bold=True)
+        pos += UIgraph.Point(0, 3)
+
+        if data.get('show_filters'):
+            pos = _draw_filter_panel(win, stdscr, screenState, keyboardState, main_scope, pos, main_win_size,
+                                     filters_button, filters, SB_FILTER_FIELDS, SB_TEXT_FILTERS,
+                                     lambda f: _sb_filter_values(f, loaded), menus)
+        pos += UIgraph.Point(0, 1)
+    else:
+        pos += UIgraph.Point(0, 1)
 
     # the filter, over the table (rule 4)
-    prompt_length = min(60, main_win_size.x - 4)
+    prompt_length = min(60, max(20, main_win_size.x - 30))
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'sb_search', pos,
                                           "filter: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table('sb_view'),
@@ -2419,22 +2560,19 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     groups = ELEMENTS.parse_filter(search)
     page = None
     watched = mode == 'watch_later'
-    if has_tabs and tab in (SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS):
-        if tab == SB_TAB_PATTERNS:
-            rows, keys = sb_group_rows(patterns, groups, 'pattern')
-            legend = list(SB_PATTERNS_LEGEND)
-        else:
-            rows, keys = sb_group_rows(solution_actions, groups, 'solution_action')
-            legend = list(SB_SOLUTION_ACTIONS_LEGEND)
+    if mode == 'patterns':
+        rows, keys = sb_group_rows(patterns, groups, 'pattern')
+        legend = list(SB_PATTERNS_LEGEND)
         found = len(rows)
         shown = f"{found:,} found"
         widths = [max(24, main_win_size.x - 125), None, None, None, None, None, None]
     else:
-        page_signature = (mode, tab, search, pattern, solution_action, id(loaded))
+        filters_snapshot = list(filters)
+        page_signature = (mode, search, tuple(filters_snapshot), id(loaded))
         page = _sb_page(screenState, data, page_signature,
-                        lambda: _sb_page_load(loaded, watched, pattern, solution_action, groups))
+                        lambda: _sb_page_load(loaded, watched, filters_snapshot, groups))
         page_rows, found = page[1] if page is not None else ([], 0)
-        rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], SCAN.solution_action_names())
+        rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], names)
         if page is None or page[0] != page_signature:
             shown = "reading the bundles..."
         elif data.get('sb_page_error'):
@@ -2447,20 +2585,9 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), shown[:max(width - prompt_length - 3, 0)], P_text)
     pos += UIgraph.Point(0, 3)
 
-    # the keys of the screen (rule 3)
-    if has_tabs and screenState.activeScope is not search_scope:
-        screenState.footer_text += "| tab=←→ "
-        if only is not None:
-            screenState.footer_text += "| all bundles=x "
-            if 'x' in keyboardState.keys:
-                data['sb_pattern'] = data['sb_solution_action'] = None
-
-    pos_tabs = pos
-    if has_tabs:
-        pos += UIgraph.Point(0, 2)
     tab_name = 'sb_view'
     full_name = f"{main_scope.id}_{tab_name}"
-    signature = (mode, tab, search, pattern, solution_action, id(loaded), id(page))
+    signature = (mode, search, tuple(filters), id(loaded), id(page))
     if full_name in screenState.scopes:
         tab_scope = screenState.scopes[full_name]
         if tab_scope.data.get('sb_signature') != signature:
@@ -2468,22 +2595,21 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
             tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope:
-            screenState.footer_text += ("| its bundles=enter " if has_tabs and tab in (SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS)
-                                        else "| open bundle=enter ")
+            screenState.footer_text += ("| its bundles=enter " if mode == 'patterns' else "| open bundle=enter ")
     if rows:
-        on_enter = scopeAction_sb_view_row if has_tabs else ScopeActions.open_transaction
+        on_enter = scopeAction_open_pattern_bundles if mode == 'patterns' else ScopeActions.open_transaction
         ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, None, False, pos,
                             UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                             keyboardState, on_enter, False, False, legend,
                             column_widths=widths)
-    elif (has_tabs and tab in (SB_TAB_PATTERNS, SB_TAB_SOLUTION_ACTIONS)) or (page is not None and page[0] == page_signature):
+    elif mode == 'patterns' or (page is not None and page[0] == page_signature):
         put_text(win, pos + UIgraph.Point(1, 1),
-                 "no watched bundle: w in a bundle view adds it" if watched and not search
+                 "no watched bundle: w in a bundle view adds it" if watched and not search and not filters
                  else "nothing found",
                  P_text)
-    if has_tabs:
-        titles = [f" {name} " for name in SB_VIEW_TABS]
-        ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, width)
+
+    for draw in sorted(menus, key=lambda draw: draw(True) is screenState.activeScope):
+        draw(False)
 
 
 def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -8885,70 +9011,9 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
     pos += UIgraph.Point(0, 3)
 
     if data.get('show_filters'):
-        # the panel: one background under all its buttons, the color of a boolean button that is
-        # on (the filters button), as high as the buttons
-        C_panel = screenState.colors["dark_green"]
-        P_panel = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], C_panel), screenState.cursesColors)
-        if not filters_button.selected():
-            # the button goes on into the panel: its lower row in the panel color (when it is
-            # selected, its selection line stays there)
-            button_width = len('filters') + 2 * 2 + 3 + 1
-            put_text(win, pos + UIgraph.Point(0, -1), ' ' * button_width, P_panel)
-        P_panel_field = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], screenState.colors["background"]),
-                                                    screenState.cursesColors)
-        panel_width = main_win_size.x - 2
-        for i in range(3):
-            put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
-        panel_buttons = dict(C_background=C_panel, C_button=screenState.colors["chia_green"],
-                             C_text=screenState.colors["white"], C_selection=screenState.colors["gray"])
-        row = pos + UIgraph.Point(2, 0)
-        field_labels = [label for _, label in PUZZLE_FILTER_FIELDS]
-        field_width = max(len(label) for label in field_labels)
-        draw_field = lambda only_init, row=row: ELEMENTS.create_button_menu(win, screenState, main_scope, 'filter',
-                                                                            field_labels, row, only_init,
-                                                                            value_width=field_width,
-                                                                            C_background=C_panel)
-        field_scope = draw_field(True)
-        menus.append(draw_field)
-        field = PUZZLE_FILTER_FIELDS[field_scope.cursor][0]
-        x = row.x + len('filter') + 2 + field_width + 7 + 2
-        if field in PUZZLE_TEXT_FILTERS:
-            text_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'filter_text',
-                                                UIgraph.Point(x, row.y + 1), "text: ", 30, P_panel, True, False,
-                                                custom_scope_function=ScopeActions.press_enter,
-                                                P_text_field=P_panel_field)
-            add_value = text_scope.data.get('prompt', '').strip().lower()
-            add_pressed = text_scope.data.pop('pressed_enter', False)
-            x += len("text: ") + 30 + 4
-        else:
-            values = puzzle_filter_values(field)
-            value_labels = [label for _, label in values] or ['-']
-            value_width = max(len(label) for label in value_labels)
-            draw_value = lambda only_init, value_labels=value_labels, point=UIgraph.Point(x, row.y), \
-                value_width=value_width: ELEMENTS.create_button_menu(win, screenState, main_scope, 'value',
-                                                                     value_labels, point, only_init,
-                                                                     value_width=value_width,
-                                                                     C_background=C_panel)
-            value_scope = draw_value(True)
-            menus.append(draw_value)
-            add_value = values[value_scope.cursor % len(values)][0] if values else ''
-            add_pressed = False
-            x += len('value') + 2 + value_width + 7 + 2
-        add_button = ELEMENTS.create_button(win, screenState, main_scope, 'add', UIgraph.Point(x, row.y),
-                                            custom_scope_function=ScopeActions.press_enter, button_type='execution',
-                                            **panel_buttons)
-        if add_button.data.pop('pressed_enter', False) or add_pressed:
-            if add_value and (field, add_value) not in filters:
-                filters.append((field, add_value))
-        x += len('add') + 4 + 3 + 4
-        for name, action in (('remove last', lambda: filters.pop() if filters else None), ('clear', filters.clear)):
-            button = ELEMENTS.create_button(win, screenState, main_scope, name, UIgraph.Point(x, row.y),
-                                            custom_scope_function=ScopeActions.press_enter, button_type='execution',
-                                            **panel_buttons)
-            if button.data.pop('pressed_enter', False):
-                action()
-            x += len(name) + 4 + 3 + 4
-        pos += UIgraph.Point(0, 3)
+        pos = _draw_filter_panel(win, stdscr, screenState, keyboardState, main_scope, pos, main_win_size,
+                                 filters_button, filters, PUZZLE_FILTER_FIELDS, PUZZLE_TEXT_FILTERS,
+                                 puzzle_filter_values, menus)
     pos += UIgraph.Point(0, 1)
 
     # the rows: cached until the catalog, the window, the filters or the counts change
