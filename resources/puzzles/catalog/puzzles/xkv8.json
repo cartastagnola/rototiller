@@ -2,6 +2,8 @@
     "ba58ca4aa9ce0e279360857e41faa31c1c98e96cd0dcb7bdf34db874eebeb47f": {
         "file_name": "puzzle.clsp",
         "name": "--xkv8-puzzle",
+        "short_name": "puzzle",
+        "folders": [],
         "puzzle_hash": "ba58ca4aa9ce0e279360857e41faa31c1c98e96cd0dcb7bdf34db874eebeb47f",
         "build": {
             "date": "2026-01-15",
@@ -30,6 +32,8 @@
     "6bf273ca68dabedb9017b67340dea5270fc7309bb3679c55750949bfcaea70b4": {
         "file_name": "puzzle.clsp",
         "name": "--xkv8-puzzle",
+        "short_name": "puzzle",
+        "folders": [],
         "puzzle_hash": "6bf273ca68dabedb9017b67340dea5270fc7309bb3679c55750949bfcaea70b4",
         "build": {
             "date": "2026-03-25",

@@ -2,6 +2,8 @@
     "a66014fd969e095ce6fcc6e0a81f7e20f43a2e746f17fb160087c70afa373416": {
         "file_name": "authorized_writers.clsp",
         "name": "--dig_datalayer-authorized_writers",
+        "short_name": "authorized_writers",
+        "folders": [],
         "puzzle_hash": "a66014fd969e095ce6fcc6e0a81f7e20f43a2e746f17fb160087c70afa373416",
         "build": {
             "date": "2024-06-08",
@@ -30,6 +32,8 @@
     "4a61554a90c96554040cc810ffa83cc422eb82a02b6ca6b4067fb7790b6ee049": {
         "file_name": "authorized_writers.clsp",
         "name": "--dig_datalayer-authorized_writers",
+        "short_name": "authorized_writers",
+        "folders": [],
         "puzzle_hash": "4a61554a90c96554040cc810ffa83cc422eb82a02b6ca6b4067fb7790b6ee049",
         "build": {
             "date": "2024-06-09",
@@ -58,6 +62,8 @@
     "32640144040cf6ee5e6c82834800d6194cd3e7613ecf4096b4c2f9c4628d90d6": {
         "file_name": "authorized_writers.clsp",
         "name": "--dig_datalayer-authorized_writers",
+        "short_name": "authorized_writers",
+        "folders": [],
         "puzzle_hash": "32640144040cf6ee5e6c82834800d6194cd3e7613ecf4096b4c2f9c4628d90d6",
         "build": {
             "date": "2024-06-09",
@@ -86,6 +92,8 @@
     "913fa5e1a677405c860ca95619ab2fab715821436d1d72f07052d4596505845e": {
         "file_name": "authorized_writers.clsp",
         "name": "--dig_datalayer-authorized_writers",
+        "short_name": "authorized_writers",
+        "folders": [],
         "puzzle_hash": "913fa5e1a677405c860ca95619ab2fab715821436d1d72f07052d4596505845e",
         "build": {
             "date": "2024-06-09",
@@ -114,6 +122,10 @@
     "bed24e1858e32a6aea9fe7bc879b81ec472c69bab59b7d3615bd5cd1a119b913": {
         "file_name": "authorized_writer_filter_2.clsp",
         "name": "--dig_datalayer-authorized_writers-authorized_writer_filter_2",
+        "short_name": "authorized_writer_filter_2",
+        "folders": [
+            "authorized_writers"
+        ],
         "puzzle_hash": "bed24e1858e32a6aea9fe7bc879b81ec472c69bab59b7d3615bd5cd1a119b913",
         "build": {
             "date": "2024-06-10",
@@ -142,6 +154,8 @@
     "6b417f2076ab8e3a41da8c67211daefde68cb2fea6967154fe6705c95c4f67a5": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "6b417f2076ab8e3a41da8c67211daefde68cb2fea6967154fe6705c95c4f67a5",
         "build": {
             "date": "2024-06-10",
@@ -170,6 +184,8 @@
     "85d60788742d57bd416d03ffa7e12faef37b067c1dd84a924da54e618960b300": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "85d60788742d57bd416d03ffa7e12faef37b067c1dd84a924da54e618960b300",
         "build": {
             "date": "2024-06-10",
@@ -198,6 +214,8 @@
     "2f1ecd047430f1d358298bc50edcb03c095d105b3fd30d4a2e5611db6eeaae2c": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "2f1ecd047430f1d358298bc50edcb03c095d105b3fd30d4a2e5611db6eeaae2c",
         "build": {
             "date": "2024-06-10",
@@ -237,6 +255,8 @@
     "d16015fcbfeb76bc2f962c571837c71e40ce6ceecc1fc583ae80483403f03182": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "d16015fcbfeb76bc2f962c571837c71e40ce6ceecc1fc583ae80483403f03182",
         "build": {
             "date": "2024-06-10",
@@ -265,6 +285,8 @@
     "f777f3e115ccc5899de8cd92b1549c5c7f6e1895008445d12cf625073c6d5ff5": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "f777f3e115ccc5899de8cd92b1549c5c7f6e1895008445d12cf625073c6d5ff5",
         "build": {
             "date": "2024-06-12",
@@ -293,6 +315,8 @@
     "298f8ff883c8c672a28ac5940ab3e4ea3a1e4675c7364a362308fa57901a1321": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "298f8ff883c8c672a28ac5940ab3e4ea3a1e4675c7364a362308fa57901a1321",
         "build": {
             "date": "2024-06-18",
@@ -321,6 +345,8 @@
     "2a53d425e438b238358d8b9351c3847b2f1b4a4dcb42420550e012a6b5a213bf": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "2a53d425e438b238358d8b9351c3847b2f1b4a4dcb42420550e012a6b5a213bf",
         "build": {
             "date": "2024-06-18",
@@ -349,6 +375,8 @@
     "acedec639683bb8d7ec77917ae5b2f07a8fc714a5f045b23de0b529d86baa5b6": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "acedec639683bb8d7ec77917ae5b2f07a8fc714a5f045b23de0b529d86baa5b6",
         "build": {
             "date": "2024-06-24",
@@ -377,6 +405,8 @@
     "0aca8728f9bc6c1a0cce8f3ac5650ffbd53eba32b181301aad8985a39e20cb07": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "0aca8728f9bc6c1a0cce8f3ac5650ffbd53eba32b181301aad8985a39e20cb07",
         "build": {
             "date": "2024-06-25",
@@ -405,6 +435,8 @@
     "b8285eb41ad8934a5d8651d14d5fb68916f0f1d91019d0a3e1a3b1ff8a65861e": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "b8285eb41ad8934a5d8651d14d5fb68916f0f1d91019d0a3e1a3b1ff8a65861e",
         "build": {
             "date": "2024-07-10",
@@ -433,6 +465,8 @@
     "02fe2a3e9d53dd0c1e0ed3eccc61886403076c61e1d5eec1ceb2f2e3f13345cb": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "02fe2a3e9d53dd0c1e0ed3eccc61886403076c61e1d5eec1ceb2f2e3f13345cb",
         "build": {
             "date": "2024-07-12",
@@ -461,6 +495,8 @@
     "f5ecc72012675d5b9c7beafc1d0c81b17e7a557dfe99d24cda801da5ae75459c": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "f5ecc72012675d5b9c7beafc1d0c81b17e7a557dfe99d24cda801da5ae75459c",
         "build": {
             "date": "2024-07-20",
@@ -489,6 +525,8 @@
     "d053f930c54454dbe3336a9e98ec058c95dbcecc26a3fc8c32983e260e338f6a": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "d053f930c54454dbe3336a9e98ec058c95dbcecc26a3fc8c32983e260e338f6a",
         "build": {
             "date": "2024-07-20",
@@ -517,6 +555,8 @@
     "b7daa55b7b829563a07fdef43f65695a3b9a2a538f68b3c66dfeffdc514fabd1": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "b7daa55b7b829563a07fdef43f65695a3b9a2a538f68b3c66dfeffdc514fabd1",
         "build": {
             "date": "2024-07-21",
@@ -545,6 +585,8 @@
     "36892238de330efe47affdf8ba1f28413bf3d6f40c815e9411f24fc4c51f782c": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "36892238de330efe47affdf8ba1f28413bf3d6f40c815e9411f24fc4c51f782c",
         "build": {
             "date": "2024-07-22",
@@ -573,6 +615,8 @@
     "47e4730242fa170711c55668c7304a6ee6dc203371297b283b4a4e457df0fcd9": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "47e4730242fa170711c55668c7304a6ee6dc203371297b283b4a4e457df0fcd9",
         "build": {
             "date": "2024-08-16",
@@ -601,6 +645,8 @@
     "e5752c7e5f85b5ae5b7627a3fcb3eacfae9687fed36423f9f00023bd288a821f": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "e5752c7e5f85b5ae5b7627a3fcb3eacfae9687fed36423f9f00023bd288a821f",
         "build": {
             "date": "2024-08-16",
@@ -629,6 +675,8 @@
     "c3b249466cb15c51e5abb5c54ef5077c1624ae2e6a0f8f7a3fa197a943a5d62e": {
         "file_name": "delegation_layer.clsp",
         "name": "--dig_datalayer-delegation_layer",
+        "short_name": "delegation_layer",
+        "folders": [],
         "puzzle_hash": "c3b249466cb15c51e5abb5c54ef5077c1624ae2e6a0f8f7a3fa197a943a5d62e",
         "build": {
             "date": "2024-08-17",
@@ -657,6 +705,8 @@
     "22fe5c650d89cafd72661abf8a505017ef86537c9ac4e674347a5327f684e334": {
         "file_name": "delegation_layer_2.clsp",
         "name": "--dig_datalayer-delegation_layer_2",
+        "short_name": "delegation_layer_2",
+        "folders": [],
         "puzzle_hash": "22fe5c650d89cafd72661abf8a505017ef86537c9ac4e674347a5327f684e334",
         "build": {
             "date": "2024-07-10",
@@ -685,6 +735,8 @@
     "655a8f8d6c8b9a1540cd730097defe766f5ce18979c714986f2d205891b1c76e": {
         "file_name": "delegation_layer_II.clsp",
         "name": "--dig_datalayer-delegation_layer_II",
+        "short_name": "delegation_layer_II",
+        "folders": [],
         "puzzle_hash": "655a8f8d6c8b9a1540cd730097defe766f5ce18979c714986f2d205891b1c76e",
         "build": {
             "date": "2024-07-01",
@@ -713,6 +765,8 @@
     "ea28562308d55c9583250fddd2d5e3bd6543a2ec99607d27ca18222b9f7ba709": {
         "file_name": "delegation_layer_candidate_2.clsp",
         "name": "--dig_datalayer-delegation_layer_candidate_2",
+        "short_name": "delegation_layer_candidate_2",
+        "folders": [],
         "puzzle_hash": "ea28562308d55c9583250fddd2d5e3bd6543a2ec99607d27ca18222b9f7ba709",
         "build": {
             "date": "2024-06-25",
@@ -741,6 +795,10 @@
     "176e0c2aaa0691239c7b9ab48aa22db1735d5a51b02ebabfaa6f206c61aeebcf": {
         "file_name": "dl_oracle.clsp",
         "name": "--dig_datalayer-drafts-dl_oracle",
+        "short_name": "dl_oracle",
+        "folders": [
+            "drafts"
+        ],
         "puzzle_hash": "176e0c2aaa0691239c7b9ab48aa22db1735d5a51b02ebabfaa6f206c61aeebcf",
         "build": {
             "date": "2024-06-09",
@@ -767,6 +825,10 @@
     "a07f48896e38c3d6d3c588fca9c7ef0fc780de645968401c2c51cefce87cb0a1": {
         "file_name": "dl_oracle.clsp",
         "name": "--dig_datalayer-drafts-dl_oracle",
+        "short_name": "dl_oracle",
+        "folders": [
+            "drafts"
+        ],
         "puzzle_hash": "a07f48896e38c3d6d3c588fca9c7ef0fc780de645968401c2c51cefce87cb0a1",
         "build": {
             "date": "2024-06-10",
@@ -793,6 +855,10 @@
     "c282a5da70800f3ed3695e58eb41476cc2bb714d2316ec5080408c7783629c3f": {
         "file_name": "dl_oracle.clsp",
         "name": "--dig_datalayer-drafts-dl_oracle",
+        "short_name": "dl_oracle",
+        "folders": [
+            "drafts"
+        ],
         "puzzle_hash": "c282a5da70800f3ed3695e58eb41476cc2bb714d2316ec5080408c7783629c3f",
         "build": {
             "date": "2024-06-10",
@@ -819,6 +885,10 @@
     "6332f1941eb746501c02026c711d9cacf20e8372d33cf558b360055b602aa471": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "6332f1941eb746501c02026c711d9cacf20e8372d33cf558b360055b602aa471",
         "build": {
             "date": "2024-06-12",
@@ -847,6 +917,10 @@
     "24caae81bf7b3d3daff71342afbd4cf4c0bb8807c9025ff6f598ab8c171c53b0": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "24caae81bf7b3d3daff71342afbd4cf4c0bb8807c9025ff6f598ab8c171c53b0",
         "build": {
             "date": "2024-06-25",
@@ -875,6 +949,10 @@
     "ae2d0ca2e3a95223f9e79937a903e3411d3024136fbc716d14e74f0c4661817b": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "ae2d0ca2e3a95223f9e79937a903e3411d3024136fbc716d14e74f0c4661817b",
         "build": {
             "date": "2024-06-25",
@@ -903,6 +981,10 @@
     "a90ba82e82aa2b89da818acaf80e06795bc79b5e314631dc774e8ea0e0362a69": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "a90ba82e82aa2b89da818acaf80e06795bc79b5e314631dc774e8ea0e0362a69",
         "build": {
             "date": "2024-06-26",
@@ -931,6 +1013,10 @@
     "c8c657bbcb1af0b7ef7855cb35490ec703c034a2b085213c1463d2865a434ed1": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "c8c657bbcb1af0b7ef7855cb35490ec703c034a2b085213c1463d2865a434ed1",
         "build": {
             "date": "2024-07-10",
@@ -959,6 +1045,10 @@
     "49ee3090dfe0e0cdbe49095f60ff62ec355ac99a6dba1497aaa2405ec4bdb026": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "49ee3090dfe0e0cdbe49095f60ff62ec355ac99a6dba1497aaa2405ec4bdb026",
         "build": {
             "date": "2024-07-20",
@@ -987,6 +1077,10 @@
     "ff41e0759732ab08adc419b265cfcdc2dc18115c3a6930f47f0157c5c0caa61b": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "ff41e0759732ab08adc419b265cfcdc2dc18115c3a6930f47f0157c5c0caa61b",
         "build": {
             "date": "2024-07-20",
@@ -1015,6 +1109,10 @@
     "bcbe12fb659f887b1a7e9abade6911dab2db00c4b7614fb10af1ca48b906d6c4": {
         "file_name": "admin_filter.clsp",
         "name": "--dig_datalayer-filters-admin_filter",
+        "short_name": "admin_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "bcbe12fb659f887b1a7e9abade6911dab2db00c4b7614fb10af1ca48b906d6c4",
         "build": {
             "date": "2024-07-20",
@@ -1043,6 +1141,10 @@
     "9688e0d7d2329ca72fac7bae7ea1c7831cb1d3d75af8e513761c91f73bdbb285": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "9688e0d7d2329ca72fac7bae7ea1c7831cb1d3d75af8e513761c91f73bdbb285",
         "build": {
             "date": "2024-06-10",
@@ -1071,6 +1173,10 @@
     "388c29aac5007720a2b125b5a813addba880242a4e84bff4e7f9a517838fda70": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "388c29aac5007720a2b125b5a813addba880242a4e84bff4e7f9a517838fda70",
         "build": {
             "date": "2024-06-10",
@@ -1099,6 +1205,10 @@
     "964e71163cd206795769a083c7ec17efabe86afad1391e3d68e837125564e8d9": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "964e71163cd206795769a083c7ec17efabe86afad1391e3d68e837125564e8d9",
         "build": {
             "date": "2024-06-12",
@@ -1127,6 +1237,10 @@
     "db508bfd0dba412fe607269466e6743453b9410c92a4fa3a1f1d6f2c582c53ca": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "db508bfd0dba412fe607269466e6743453b9410c92a4fa3a1f1d6f2c582c53ca",
         "build": {
             "date": "2024-06-25",
@@ -1155,6 +1269,10 @@
     "fd27b8315b799fb22e6010b696e5bac4c0695be259f236d1aad5b578da9d02c9": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "fd27b8315b799fb22e6010b696e5bac4c0695be259f236d1aad5b578da9d02c9",
         "build": {
             "date": "2024-06-25",
@@ -1183,6 +1301,10 @@
     "a523826bfccfc93e88b69fcdda09431633c4605c4eacabb9d6dabc08d2eb02f0": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "a523826bfccfc93e88b69fcdda09431633c4605c4eacabb9d6dabc08d2eb02f0",
         "build": {
             "date": "2024-06-25",
@@ -1211,6 +1333,10 @@
     "c140988dcc9b676fc338b956e307d810a8a9fda95e23cce07f27a8297f6962d5": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "c140988dcc9b676fc338b956e307d810a8a9fda95e23cce07f27a8297f6962d5",
         "build": {
             "date": "2024-06-26",
@@ -1239,6 +1365,10 @@
     "a2418beeba739e93a139c895c58d813de0bab2a7dc27ee4fe73927b5a6690205": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "a2418beeba739e93a139c895c58d813de0bab2a7dc27ee4fe73927b5a6690205",
         "build": {
             "date": "2024-07-10",
@@ -1267,6 +1397,10 @@
     "0f3e06290983010f0c1f748a58a1d7daa4354d2298c6df7f115966881aebb0f2": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-filters-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "0f3e06290983010f0c1f748a58a1d7daa4354d2298c6df7f115966881aebb0f2",
         "build": {
             "date": "2024-07-20",
@@ -1295,6 +1429,8 @@
     "eaeb28ff534db324da14eccfda873e583b16f89cd8558707a6223560a09402ea": {
         "file_name": "test.clsp",
         "name": "--dig_datalayer-test",
+        "short_name": "test",
+        "folders": [],
         "puzzle_hash": "eaeb28ff534db324da14eccfda873e583b16f89cd8558707a6223560a09402ea",
         "build": {
             "date": "2024-06-08",
@@ -1323,6 +1459,8 @@
     "407f70ea751c25052708219ae148b45db2f61af2287da53d600b2486f12b3ca6": {
         "file_name": "writer_filter.clsp",
         "name": "--dig_datalayer-writer_filter",
+        "short_name": "writer_filter",
+        "folders": [],
         "puzzle_hash": "407f70ea751c25052708219ae148b45db2f61af2287da53d600b2486f12b3ca6",
         "build": {
             "date": "2024-07-22",

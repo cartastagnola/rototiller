@@ -2,6 +2,8 @@
     "d3563f1cc4715306348c67c36d58490dd37a0eb08385c8f4cba9b1773025821b": {
         "file_name": "htlc.clsp",
         "name": "--nightspire-htlc",
+        "short_name": "htlc",
+        "folders": [],
         "puzzle_hash": "d3563f1cc4715306348c67c36d58490dd37a0eb08385c8f4cba9b1773025821b",
         "build": {
             "date": "2026-09-23",
@@ -30,6 +32,8 @@
     "e3785fc81748a903148e8131950b8dd48dbe4a9be8df2135138c8d825ce69b16": {
         "file_name": "htlc.clsp",
         "name": "--nightspire-htlc",
+        "short_name": "htlc",
+        "folders": [],
         "puzzle_hash": "e3785fc81748a903148e8131950b8dd48dbe4a9be8df2135138c8d825ce69b16",
         "build": {
             "date": "2026-10-07",
@@ -58,6 +62,8 @@
     "2cc04fae136de9c2b139beb605acd1437f1786e4f41cec5d2c2f1933e9f33cf6": {
         "file_name": "htlc_noarb.clsp",
         "name": "--nightspire-htlc_noarb",
+        "short_name": "htlc_noarb",
+        "folders": [],
         "puzzle_hash": "2cc04fae136de9c2b139beb605acd1437f1786e4f41cec5d2c2f1933e9f33cf6",
         "build": {
             "date": "2026-09-23",
@@ -86,6 +92,8 @@
     "aea28df54cd677e4b55dc482ee34337ae660b3180e775cf14f7ab052f3a867ee": {
         "file_name": "htlc_noarb.clsp",
         "name": "--nightspire-htlc_noarb",
+        "short_name": "htlc_noarb",
+        "folders": [],
         "puzzle_hash": "aea28df54cd677e4b55dc482ee34337ae660b3180e775cf14f7ab052f3a867ee",
         "build": {
             "date": "2026-10-07",

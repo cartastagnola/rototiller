@@ -15,6 +15,10 @@ name, the entry says so.
     puzzles": the catalog has not been renamed yet.
   - **lineage**: one puzzle file of a source followed through the history of its repo, renames
     included. Its builds share one catalog name, from its newest path.
+  - **short name**: the end of a catalog name, what the screens show: the file stem
+    (`genesis-by-coin-id-with-0`), field `short_name`. The catalog name is
+    `--<project tag>-<folders>-<short name>`; the **folders** (field `folders`) are the
+    subfolders of the file in its source.
   - **build**: one version of a lineage, a puzzle hash: the catalog has every build of every
     lineage (field `build`: date, commit, number). The **current build** is the one in the
     lineage's last commit; the screens show an old build with its date, `slot (2025-07-26)`.
@@ -54,7 +58,8 @@ name, the entry says so.
     puzzle (`clvm`, `sdk`). A source is its own project unless a project of
     `catalog/puzzle_types.json` groups it with others (`cni` and `chia_blockchain` are `chia`).
   - **hand fields**: the fields a person sets on a catalog puzzle (`family`, `puzzle_type`,
-    `custody`, `issuance`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`; and the names and
+    `custody`, `issuance`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`, by
+    lineage (the catalog name: every build) and by puzzle hash (one build); and the names and
     overrides of layered puzzles, in `catalog/layered_puzzle_hand_fields.json`. The builder
     never writes them. Each entry says who wrote it (`by`: a person, an AI's model id, or
     `unknown`) and, once a person confirmed it, when (`checked`).

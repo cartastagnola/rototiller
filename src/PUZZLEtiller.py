@@ -161,7 +161,7 @@ def code_fingerprint_name(fingerprint: str):
 # Family, puzzle type, custody and project come from fields set by hand on the base puzzles
 # (catalog/puzzle_hand_fields.json, merged into the catalog: family on the family layers, puzzle_type on the purpose layers,
 # custody on the p2 puzzles, inner_arg on the layers that wrap an inner puzzle, project where
-# the sources give no single one), read by hash; an entry of layered_puzzle_hand_fields.json can
+# the sources give no single one), set by lineage or by puzzle hash and read by hash; an entry of layered_puzzle_hand_fields.json can
 # override them. The names, types and families are for people: no code decides from them.
 
 HELD_CUSTODIES = ('KEY', 'KEYS', 'OFFER', 'SINGLETON', 'ANYONE')  # someone holds the coin
@@ -731,7 +731,7 @@ def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
         start = 1 if fields and 'family' in fields[0] and 'inner_arg' in fields[0] else 0
         core = next((h for h in layers[start:] if h in CONF.KNOWN_PUZZLES), None)
         if core:
-            label = CONF.KNOWN_PUZZLES[core]['name'].lstrip('-').split('-')[-1]
+            label = catalog_name_parts(core)[1]
             dates = [build_date(core)]
         else:
             family = c['family'][0]
@@ -1665,13 +1665,24 @@ def parse_tree_fingerprint(text: str):
     return node(0)[0]
 
 
-def catalog_short_name(puzzle_hash: str, separator: str = None) -> str:
-    """The short name of a catalog puzzle (the last part of its name), with the date of its build
-    when it is an old one of its lineage: 'slot', 'slot (2025-07-26)', or with a separator
-    'slot 2025-07-26'. A lineage is one file of a source followed through its history, its
-    builds share the name (catalog field "build")"""
+def catalog_name_parts(puzzle_hash: str) -> tuple:
+    """(folders, short name) of a catalog puzzle, the parts of its name
+    --<project tag>-<folders>-<short name>, as the builder wrote them (fields "folders",
+    "short_name": a file stem may have a -, genesis-by-coin-id-with-0); split from the name for a
+    catalog written before those fields"""
     entry = CONF.KNOWN_PUZZLES[puzzle_hash]
-    name = entry['name'].lstrip('-').split('-')[-1]
+    if 'short_name' in entry:
+        return entry.get('folders') or [], entry['short_name']
+    *folders, short_name = entry['name'].lstrip('-').split('-')[1:]
+    return folders, short_name
+
+
+def catalog_short_name(puzzle_hash: str, separator: str = None) -> str:
+    """The short name of a catalog puzzle (field "short_name": the file stem), with the date of
+    its build when it is an old one of its lineage: 'slot', 'slot (2025-07-26)', or with a
+    separator 'slot 2025-07-26'. A lineage is one file of a source followed through its history,
+    its builds share the name (catalog field "build")"""
+    name = catalog_name_parts(puzzle_hash)[1]
     date = build_date(puzzle_hash)
     if date and separator is not None:
         return f"{name}{separator}{date}"

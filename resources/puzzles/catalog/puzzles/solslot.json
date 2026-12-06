@@ -2,6 +2,11 @@
     "8d3f524a4837d943d9734df0f01add9d81808b0c72ee017a4e01c5d91699f807": {
         "file_name": "p2_vault.clsp",
         "name": "--solslot-release-manifests-alpha-draft46-predecessor-p2_vault",
+        "short_name": "p2_vault",
+        "folders": [
+            "release-manifests",
+            "alpha-draft46-predecessor"
+        ],
         "puzzle_hash": "8d3f524a4837d943d9734df0f01add9d81808b0c72ee017a4e01c5d91699f807",
         "build": {
             "date": "2026-09-15",
@@ -41,6 +46,11 @@
     "1d4be5fec4d196e6920d8e04f7680e813e310040348ce153b49191e633650768": {
         "file_name": "pool_singleton_inner_v4.clsp",
         "name": "--solslot-release-manifests-alpha-draft46-predecessor-pool_singleton_inner_v4",
+        "short_name": "pool_singleton_inner_v4",
+        "folders": [
+            "release-manifests",
+            "alpha-draft46-predecessor"
+        ],
         "puzzle_hash": "1d4be5fec4d196e6920d8e04f7680e813e310040348ce153b49191e633650768",
         "build": {
             "date": "2026-09-15",
@@ -80,6 +90,11 @@
     "34a8ecbe7aa044ca809c04438ad084c439fbfba1714dabaec0e52d206640eb1e": {
         "file_name": "vault_singleton_inner_v2.clsp",
         "name": "--solslot-release-manifests-alpha-draft46-predecessor-vault_singleton_inner_v2",
+        "short_name": "vault_singleton_inner_v2",
+        "folders": [
+            "release-manifests",
+            "alpha-draft46-predecessor"
+        ],
         "puzzle_hash": "34a8ecbe7aa044ca809c04438ad084c439fbfba1714dabaec0e52d206640eb1e",
         "build": {
             "date": "2026-09-15",
@@ -119,6 +134,10 @@
     "e4115ef7c8bafff1490657637af6f9fb2df7cf7265dd5b8e9aab2557617e5a2f": {
         "file_name": "admin_authority_action_v1.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_action_v1",
+        "short_name": "admin_authority_action_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "e4115ef7c8bafff1490657637af6f9fb2df7cf7265dd5b8e9aab2557617e5a2f",
         "build": {
             "date": "2026-07-29",
@@ -147,6 +166,10 @@
     "ce10f14945934dbc5d68027466752147e68efe2a1d2c8cc5fbc019a6c9a079be": {
         "file_name": "admin_authority_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_inner",
+        "short_name": "admin_authority_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ce10f14945934dbc5d68027466752147e68efe2a1d2c8cc5fbc019a6c9a079be",
         "build": {
             "date": "2026-05-02",
@@ -175,6 +198,10 @@
     "156665b711047a7e20c539ba09d235a3d4d2664c0365850f2cf5cca528a692d7": {
         "file_name": "admin_authority_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_inner",
+        "short_name": "admin_authority_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "156665b711047a7e20c539ba09d235a3d4d2664c0365850f2cf5cca528a692d7",
         "build": {
             "date": "2026-05-03",
@@ -203,6 +230,10 @@
     "aee60ab7431aa9abab461146ca3c29a5cbe6b0d0ffac444a79335dbd83ba76e7": {
         "file_name": "admin_authority_v2_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v2_inner",
+        "short_name": "admin_authority_v2_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "aee60ab7431aa9abab461146ca3c29a5cbe6b0d0ffac444a79335dbd83ba76e7",
         "build": {
             "date": "2026-05-03",
@@ -231,6 +262,10 @@
     "5eea0c4db9332d36443a3041f5ea5654123cb85a87f3ae19f7c6a28ff529af28": {
         "file_name": "admin_authority_v2_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v2_inner",
+        "short_name": "admin_authority_v2_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "5eea0c4db9332d36443a3041f5ea5654123cb85a87f3ae19f7c6a28ff529af28",
         "build": {
             "date": "2026-05-10",
@@ -259,6 +294,10 @@
     "55ec3eb4563844beb4deb2753fd177012d6ca0aaec336cf867ae9a4b8e0a8fbc": {
         "file_name": "admin_authority_v2_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v2_inner",
+        "short_name": "admin_authority_v2_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "55ec3eb4563844beb4deb2753fd177012d6ca0aaec336cf867ae9a4b8e0a8fbc",
         "build": {
             "date": "2026-05-15",
@@ -287,6 +326,10 @@
     "811b1ca1ecdf87bdf47aafd4e3f653dc18159b9014f9c76daa42cae76e7a7f3a": {
         "file_name": "admin_authority_v2_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v2_inner",
+        "short_name": "admin_authority_v2_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "811b1ca1ecdf87bdf47aafd4e3f653dc18159b9014f9c76daa42cae76e7a7f3a",
         "build": {
             "date": "2026-07-12",
@@ -315,6 +358,10 @@
     "2a43121d71655697b5c37f6cbd00beafa0e9a1145933aabc2fbc765ae7edeec4": {
         "file_name": "admin_authority_v2_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v2_inner",
+        "short_name": "admin_authority_v2_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "2a43121d71655697b5c37f6cbd00beafa0e9a1145933aabc2fbc765ae7edeec4",
         "build": {
             "date": "2026-07-18",
@@ -343,6 +390,10 @@
     "9842657d7ecb74760e5cce485d2ea4e22afb24b213e22279f272b932e28985d2": {
         "file_name": "admin_authority_v2_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v2_inner",
+        "short_name": "admin_authority_v2_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "9842657d7ecb74760e5cce485d2ea4e22afb24b213e22279f272b932e28985d2",
         "build": {
             "date": "2026-07-18",
@@ -371,6 +422,10 @@
     "8530ef99b5f3f0e9b61505a56e1f57447f9dd326688a007a4ae6f2e656433061": {
         "file_name": "admin_authority_v3_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v3_inner",
+        "short_name": "admin_authority_v3_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8530ef99b5f3f0e9b61505a56e1f57447f9dd326688a007a4ae6f2e656433061",
         "build": {
             "date": "2026-07-29",
@@ -399,6 +454,10 @@
     "a8f01fcd5869ce286d4504531d786e055ebca36fcb9ecd1b8aaf118564c286ae": {
         "file_name": "admin_authority_v3_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v3_inner",
+        "short_name": "admin_authority_v3_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a8f01fcd5869ce286d4504531d786e055ebca36fcb9ecd1b8aaf118564c286ae",
         "build": {
             "date": "2026-07-29",
@@ -427,6 +486,10 @@
     "84e403582322e3f05df52bde4e179ab6b9968413647a3e0667ec2c365b09aaa1": {
         "file_name": "admin_authority_v4_inner.clsp",
         "name": "--solslot-solslot_puzzles-admin_authority_v4_inner",
+        "short_name": "admin_authority_v4_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "84e403582322e3f05df52bde4e179ab6b9968413647a3e0667ec2c365b09aaa1",
         "build": {
             "date": "2026-09-20",
@@ -455,6 +518,10 @@
     "37d216ee6ed5a4488e73fe3e8eb4294f19a1154faacb17c095220b40df972b94": {
         "file_name": "admin_identity_action_v1.clsp",
         "name": "--solslot-solslot_puzzles-admin_identity_action_v1",
+        "short_name": "admin_identity_action_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "37d216ee6ed5a4488e73fe3e8eb4294f19a1154faacb17c095220b40df972b94",
         "build": {
             "date": "2026-07-29",
@@ -483,6 +550,10 @@
     "1af3093179c445ddd6ce89c8e3b14b0c0f39044fa79b6aada79f7d5f920a9e65": {
         "file_name": "admin_identity_prepare_announcement_v1.clsp",
         "name": "--solslot-solslot_puzzles-admin_identity_prepare_announcement_v1",
+        "short_name": "admin_identity_prepare_announcement_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "1af3093179c445ddd6ce89c8e3b14b0c0f39044fa79b6aada79f7d5f920a9e65",
         "build": {
             "date": "2026-07-29",
@@ -511,6 +582,10 @@
     "ccb501bd5b482d0df0580d9fb5b50f9e6ae823977caa4e50ad454cb7dc3af11e": {
         "file_name": "admin_identity_terminal_action_v1.clsp",
         "name": "--solslot-solslot_puzzles-admin_identity_terminal_action_v1",
+        "short_name": "admin_identity_terminal_action_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ccb501bd5b482d0df0580d9fb5b50f9e6ae823977caa4e50ad454cb7dc3af11e",
         "build": {
             "date": "2026-07-29",
@@ -539,6 +614,10 @@
     "97b890c0282ef249feaa31689ca9b996b0cfe7af8e70cc5abed710c29b556629": {
         "file_name": "admin_recovery_authority_member_v1.clsp",
         "name": "--solslot-solslot_puzzles-admin_recovery_authority_member_v1",
+        "short_name": "admin_recovery_authority_member_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "97b890c0282ef249feaa31689ca9b996b0cfe7af8e70cc5abed710c29b556629",
         "build": {
             "date": "2026-08-23",
@@ -567,6 +646,10 @@
     "37ee69d130159cf716199c06e455f42d5afeb553029b5aa7e2bde7e1908de898": {
         "file_name": "admin_recovery_authority_member_v1.clsp",
         "name": "--solslot-solslot_puzzles-admin_recovery_authority_member_v1",
+        "short_name": "admin_recovery_authority_member_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "37ee69d130159cf716199c06e455f42d5afeb553029b5aa7e2bde7e1908de898",
         "build": {
             "date": "2026-08-24",
@@ -595,6 +678,10 @@
     "4dbba666faeae6d9281153d6734a67a694a3a9246dfed85c676a56d2b1b13349": {
         "file_name": "collection_nav_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-collection_nav_registry_inner",
+        "short_name": "collection_nav_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4dbba666faeae6d9281153d6734a67a694a3a9246dfed85c676a56d2b1b13349",
         "build": {
             "date": "2026-07-02",
@@ -623,6 +710,10 @@
     "4258e4dc7cc52b00985476d5001e83121cceff6b229acafff260fb9363f881e2": {
         "file_name": "collection_nav_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-collection_nav_registry_inner",
+        "short_name": "collection_nav_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4258e4dc7cc52b00985476d5001e83121cceff6b229acafff260fb9363f881e2",
         "build": {
             "date": "2026-07-12",
@@ -651,6 +742,10 @@
     "ece0bc9183193a0d17fd62ef41c68a900e6481c13a5dff5b708b17b3a7e0923b": {
         "file_name": "generation_admin_action_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_admin_action_v1",
+        "short_name": "generation_admin_action_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ece0bc9183193a0d17fd62ef41c68a900e6481c13a5dff5b708b17b3a7e0923b",
         "build": {
             "date": "2026-10-13",
@@ -679,6 +774,10 @@
     "ae7c406cee3433e51683e2a8e15d22ba79f87f2c4464c62b75288c0c25def3b3": {
         "file_name": "generation_backing_custody_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_backing_custody_v1",
+        "short_name": "generation_backing_custody_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ae7c406cee3433e51683e2a8e15d22ba79f87f2c4464c62b75288c0c25def3b3",
         "build": {
             "date": "2026-10-16",
@@ -707,6 +806,10 @@
     "f1aba30809cf49355f4cba861792029f44454f8fe48180f9ce4fce1ffb866ca3": {
         "file_name": "generation_batch_payout_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_batch_payout_v1",
+        "short_name": "generation_batch_payout_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f1aba30809cf49355f4cba861792029f44454f8fe48180f9ce4fce1ffb866ca3",
         "build": {
             "date": "2026-10-13",
@@ -735,6 +838,10 @@
     "0d340ec504244cbacb28218a81f144009cc2b66f14c2a6fe64320c44749b7f82": {
         "file_name": "generation_component_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_component_v1",
+        "short_name": "generation_component_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0d340ec504244cbacb28218a81f144009cc2b66f14c2a6fe64320c44749b7f82",
         "build": {
             "date": "2026-10-13",
@@ -763,6 +870,10 @@
     "96404180ccdf522ce8d915a524b8e0c2c72c135057752d1d231b153b39b48379": {
         "file_name": "generation_delay_ticket_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_delay_ticket_v1",
+        "short_name": "generation_delay_ticket_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "96404180ccdf522ce8d915a524b8e0c2c72c135057752d1d231b153b39b48379",
         "build": {
             "date": "2026-10-13",
@@ -791,6 +902,10 @@
     "7f6b034da88342eb111684fb03144b3cf4637edde44e522dd0d4caf2d4a69d58": {
         "file_name": "generation_extension_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_extension_v1",
+        "short_name": "generation_extension_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7f6b034da88342eb111684fb03144b3cf4637edde44e522dd0d4caf2d4a69d58",
         "build": {
             "date": "2026-10-13",
@@ -819,6 +934,10 @@
     "13800cce50435ae930c73138489094f3f3f48074e26819a9e3aa59457a5c0b7d": {
         "file_name": "generation_extension_v2.clsp",
         "name": "--solslot-solslot_puzzles-generation_extension_v2",
+        "short_name": "generation_extension_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "13800cce50435ae930c73138489094f3f3f48074e26819a9e3aa59457a5c0b7d",
         "build": {
             "date": "2026-10-13",
@@ -847,6 +966,10 @@
     "8eea33ddbad8e7a92aa7132052d8bfee14b3aa51feb19f2164d58833e293b9e7": {
         "file_name": "generation_governance_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_governance_v1",
+        "short_name": "generation_governance_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8eea33ddbad8e7a92aa7132052d8bfee14b3aa51feb19f2164d58833e293b9e7",
         "build": {
             "date": "2026-10-13",
@@ -875,6 +998,10 @@
     "b5cae8cf3352ee2b5a02b2a23e6d63509c984b0d133831ee9505d466e006be31": {
         "file_name": "generation_holdings_ledger_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_holdings_ledger_v1",
+        "short_name": "generation_holdings_ledger_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "b5cae8cf3352ee2b5a02b2a23e6d63509c984b0d133831ee9505d466e006be31",
         "build": {
             "date": "2026-10-13",
@@ -903,6 +1030,10 @@
     "91a809cda212fbeeb683cc820d5ac1eaacddf8a09df2f60e49e837600a65f6ff": {
         "file_name": "generation_mint_logic_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_mint_logic_v1",
+        "short_name": "generation_mint_logic_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "91a809cda212fbeeb683cc820d5ac1eaacddf8a09df2f60e49e837600a65f6ff",
         "build": {
             "date": "2026-10-13",
@@ -931,6 +1062,10 @@
     "d2dabffe6ba6accfe8641f66af1d480cb79bf758463675faa90773326a29d1c6": {
         "file_name": "generation_mint_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_mint_v1",
+        "short_name": "generation_mint_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d2dabffe6ba6accfe8641f66af1d480cb79bf758463675faa90773326a29d1c6",
         "build": {
             "date": "2026-10-13",
@@ -959,6 +1094,10 @@
     "514e2bdab07186a72615f50c36ff773fbf0377019322ed84e61896ff8222098c": {
         "file_name": "generation_parameter_logic_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_parameter_logic_v1",
+        "short_name": "generation_parameter_logic_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "514e2bdab07186a72615f50c36ff773fbf0377019322ed84e61896ff8222098c",
         "build": {
             "date": "2026-10-13",
@@ -987,6 +1126,10 @@
     "f6b0cd7a5e742a838eea100e9d38c4832153b615c72fbaf46ebcd873bcd67864": {
         "file_name": "generation_parameters_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_parameters_v1",
+        "short_name": "generation_parameters_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f6b0cd7a5e742a838eea100e9d38c4832153b615c72fbaf46ebcd873bcd67864",
         "build": {
             "date": "2026-10-13",
@@ -1015,6 +1158,10 @@
     "54a2ef0758fab4713aed30be1f95e6c0373c6f6a6600a6d121d5a8e1082100fb": {
         "file_name": "generation_pool_logic_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_pool_logic_v1",
+        "short_name": "generation_pool_logic_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "54a2ef0758fab4713aed30be1f95e6c0373c6f6a6600a6d121d5a8e1082100fb",
         "build": {
             "date": "2026-10-13",
@@ -1043,6 +1190,10 @@
     "725ad03bc8ee4ab5de6f85d1cde62b4e13702d01e0e14355384d41e18791d52b": {
         "file_name": "generation_pool_logic_v2.clsp",
         "name": "--solslot-solslot_puzzles-generation_pool_logic_v2",
+        "short_name": "generation_pool_logic_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "725ad03bc8ee4ab5de6f85d1cde62b4e13702d01e0e14355384d41e18791d52b",
         "build": {
             "date": "2026-10-13",
@@ -1071,6 +1222,10 @@
     "626ae2f065d98b4520b8a17e1ba889eca9ef2d53c42d3605897727702f4129ba": {
         "file_name": "generation_pool_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_pool_v1",
+        "short_name": "generation_pool_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "626ae2f065d98b4520b8a17e1ba889eca9ef2d53c42d3605897727702f4129ba",
         "build": {
             "date": "2026-10-13",
@@ -1099,6 +1254,10 @@
     "bfccee31bf0a4bf0ffa9522707a06c9f510f4f445ce18a9f8121bd1d37853a96": {
         "file_name": "generation_pool_v2.clsp",
         "name": "--solslot-solslot_puzzles-generation_pool_v2",
+        "short_name": "generation_pool_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "bfccee31bf0a4bf0ffa9522707a06c9f510f4f445ce18a9f8121bd1d37853a96",
         "build": {
             "date": "2026-10-16",
@@ -1127,6 +1286,10 @@
     "3304dfc9d4facd533a678bb4846c3b797f32c7461688b2de2c77780826b50d0a": {
         "file_name": "generation_primary_fee_split_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_primary_fee_split_v1",
+        "short_name": "generation_primary_fee_split_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3304dfc9d4facd533a678bb4846c3b797f32c7461688b2de2c77780826b50d0a",
         "build": {
             "date": "2026-10-16",
@@ -1155,6 +1318,10 @@
     "305d4f84e3fa2b816e3d2a7e1064286ca84790d33644e0f2915866d116e1084c": {
         "file_name": "generation_primary_inventory_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_primary_inventory_v1",
+        "short_name": "generation_primary_inventory_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "305d4f84e3fa2b816e3d2a7e1064286ca84790d33644e0f2915866d116e1084c",
         "build": {
             "date": "2026-10-13",
@@ -1183,6 +1350,10 @@
     "697551584dfafa24be600dfe0b32edf9688a3e1c4e5e969d0cf41880109dbd5e": {
         "file_name": "generation_primary_inventory_v2.clsp",
         "name": "--solslot-solslot_puzzles-generation_primary_inventory_v2",
+        "short_name": "generation_primary_inventory_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "697551584dfafa24be600dfe0b32edf9688a3e1c4e5e969d0cf41880109dbd5e",
         "build": {
             "date": "2026-10-16",
@@ -1211,6 +1382,10 @@
     "f7a3acd861a492c043344f9316284fd5ed45c99ca49684593fe0ff6630714c4e": {
         "file_name": "generation_primary_payment_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_primary_payment_v1",
+        "short_name": "generation_primary_payment_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f7a3acd861a492c043344f9316284fd5ed45c99ca49684593fe0ff6630714c4e",
         "build": {
             "date": "2026-10-13",
@@ -1239,6 +1414,10 @@
     "7cccf5398699c981864c35f2eab93e6a437b84d5343b4effcd6b776d312e32e1": {
         "file_name": "generation_primary_proceeds_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_primary_proceeds_v1",
+        "short_name": "generation_primary_proceeds_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7cccf5398699c981864c35f2eab93e6a437b84d5343b4effcd6b776d312e32e1",
         "build": {
             "date": "2026-11-02",
@@ -1267,6 +1446,10 @@
     "df97cfa290aa092f6b2d725ff5fb4c883e9d2b5201043a25af925d9bd4d723a9": {
         "file_name": "generation_redemption_treasury_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_redemption_treasury_v1",
+        "short_name": "generation_redemption_treasury_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "df97cfa290aa092f6b2d725ff5fb4c883e9d2b5201043a25af925d9bd4d723a9",
         "build": {
             "date": "2026-10-13",
@@ -1295,6 +1478,10 @@
     "cf7b559d0b3f3e177c6c53d5124515b589de5824bf59a561a2661c427933e97a": {
         "file_name": "generation_registry_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_registry_v1",
+        "short_name": "generation_registry_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "cf7b559d0b3f3e177c6c53d5124515b589de5824bf59a561a2661c427933e97a",
         "build": {
             "date": "2026-10-13",
@@ -1323,6 +1510,10 @@
     "eb6cc05207d8b242317d48049dfd653cae159e960a5af8850bcc751c4b74c5b4": {
         "file_name": "generation_revenue_action_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_revenue_action_v1",
+        "short_name": "generation_revenue_action_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "eb6cc05207d8b242317d48049dfd653cae159e960a5af8850bcc751c4b74c5b4",
         "build": {
             "date": "2026-10-16",
@@ -1351,6 +1542,10 @@
     "0e903f37c7761a8959a24e2f76506cf2e197e10b0b38b31ea75aae1f53211c52": {
         "file_name": "generation_revenue_custody_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_revenue_custody_v1",
+        "short_name": "generation_revenue_custody_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0e903f37c7761a8959a24e2f76506cf2e197e10b0b38b31ea75aae1f53211c52",
         "build": {
             "date": "2026-10-16",
@@ -1379,6 +1574,10 @@
     "fef1b4d1f34778903c84a03447d6b8c2d5e1691bd4c7b81001942fa66c947174": {
         "file_name": "generation_reward_custody_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_reward_custody_v1",
+        "short_name": "generation_reward_custody_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "fef1b4d1f34778903c84a03447d6b8c2d5e1691bd4c7b81001942fa66c947174",
         "build": {
             "date": "2026-10-13",
@@ -1407,6 +1606,10 @@
     "dec2998e1c4f2f3ccd5b5fdbd110f3eb62c176d91d8e3fec667bc61370245e6b": {
         "file_name": "generation_reward_epoch_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_reward_epoch_v1",
+        "short_name": "generation_reward_epoch_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "dec2998e1c4f2f3ccd5b5fdbd110f3eb62c176d91d8e3fec667bc61370245e6b",
         "build": {
             "date": "2026-10-13",
@@ -1435,6 +1638,10 @@
     "9fad23942a69acc637618629c22da692cb95d759f545a54c2c0ed47e9901f468": {
         "file_name": "generation_reward_leaf_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_reward_leaf_v1",
+        "short_name": "generation_reward_leaf_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "9fad23942a69acc637618629c22da692cb95d759f545a54c2c0ed47e9901f468",
         "build": {
             "date": "2026-10-13",
@@ -1463,6 +1670,10 @@
     "0537018f04af79a19f31767276b671291038e17e26a265be9df2411bb9b342af": {
         "file_name": "generation_reward_resume_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_reward_resume_v1",
+        "short_name": "generation_reward_resume_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0537018f04af79a19f31767276b671291038e17e26a265be9df2411bb9b342af",
         "build": {
             "date": "2026-10-13",
@@ -1491,6 +1702,10 @@
     "a5be3ebb8efad8c257cf57f5bd7270fdfb5588f15c93619c7a56858d36f30068": {
         "file_name": "generation_sgt_coin_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sgt_coin_v1",
+        "short_name": "generation_sgt_coin_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a5be3ebb8efad8c257cf57f5bd7270fdfb5588f15c93619c7a56858d36f30068",
         "build": {
             "date": "2026-10-13",
@@ -1519,6 +1734,10 @@
     "c19a35ce609ffc691a4352a26322cbb0f8acb2fee76b46b7f33bbd562002220e": {
         "file_name": "generation_sgt_eve_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sgt_eve_v1",
+        "short_name": "generation_sgt_eve_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c19a35ce609ffc691a4352a26322cbb0f8acb2fee76b46b7f33bbd562002220e",
         "build": {
             "date": "2026-10-13",
@@ -1547,6 +1766,10 @@
     "d4c6d122a846213d90434a8682c8bbfaa064d87635196318fae829f2dd8eb6ce": {
         "file_name": "generation_sgt_tail_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sgt_tail_v1",
+        "short_name": "generation_sgt_tail_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d4c6d122a846213d90434a8682c8bbfaa064d87635196318fae829f2dd8eb6ce",
         "build": {
             "date": "2026-10-13",
@@ -1575,6 +1798,10 @@
     "b4581c25ba000f6531d65ef5ec66814bdcf89f163776b03a45314f68bbe0edc7": {
         "file_name": "generation_sgt_vault_owner_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sgt_vault_owner_v1",
+        "short_name": "generation_sgt_vault_owner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "b4581c25ba000f6531d65ef5ec66814bdcf89f163776b03a45314f68bbe0edc7",
         "build": {
             "date": "2026-10-13",
@@ -1603,6 +1830,10 @@
     "ab84a5a8a5550620ae526a5557721ce08a9b3fb975b8ac4a54e6f8c9b63d5696": {
         "file_name": "generation_sols_eve_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sols_eve_v1",
+        "short_name": "generation_sols_eve_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ab84a5a8a5550620ae526a5557721ce08a9b3fb975b8ac4a54e6f8c9b63d5696",
         "build": {
             "date": "2026-10-13",
@@ -1631,6 +1862,10 @@
     "9267562d8a4de635aa476562005822c17f8a71003b331bc4aaf3b195c48449ca": {
         "file_name": "generation_sols_reserve_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sols_reserve_v1",
+        "short_name": "generation_sols_reserve_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "9267562d8a4de635aa476562005822c17f8a71003b331bc4aaf3b195c48449ca",
         "build": {
             "date": "2026-10-13",
@@ -1659,6 +1894,10 @@
     "d371a2cb9b7b8c33199e16e5592dabc0c4622f42b7f546f8cb195d64f1ad66d3": {
         "file_name": "generation_sols_tail_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_sols_tail_v1",
+        "short_name": "generation_sols_tail_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d371a2cb9b7b8c33199e16e5592dabc0c4622f42b7f546f8cb195d64f1ad66d3",
         "build": {
             "date": "2026-10-13",
@@ -1687,6 +1926,10 @@
     "d3b98f623627775f2a1e359553bb70dcc372106589e8abc90ed6d9a8db81c6d9": {
         "file_name": "generation_statutes_logic_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_statutes_logic_v1",
+        "short_name": "generation_statutes_logic_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d3b98f623627775f2a1e359553bb70dcc372106589e8abc90ed6d9a8db81c6d9",
         "build": {
             "date": "2026-10-13",
@@ -1715,6 +1958,10 @@
     "cb45745fbb12777187b239a200abbb8420c38ed168021ac5cbe266c15c04448e": {
         "file_name": "generation_statutes_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_statutes_v1",
+        "short_name": "generation_statutes_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "cb45745fbb12777187b239a200abbb8420c38ed168021ac5cbe266c15c04448e",
         "build": {
             "date": "2026-10-13",
@@ -1743,6 +1990,10 @@
     "e0f8994c20153f4916a2e01d6f52550e3b3c477507e442fcb29782af673bd149": {
         "file_name": "generation_vote_clock_v1.clsp",
         "name": "--solslot-solslot_puzzles-generation_vote_clock_v1",
+        "short_name": "generation_vote_clock_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "e0f8994c20153f4916a2e01d6f52550e3b3c477507e442fcb29782af673bd149",
         "build": {
             "date": "2026-10-13",
@@ -1771,6 +2022,10 @@
     "04fce99610fc9f91a21b847aba5016c48e5c2ee274323b77e6456736025b5962": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "04fce99610fc9f91a21b847aba5016c48e5c2ee274323b77e6456736025b5962",
         "build": {
             "date": "2026-04-10",
@@ -1799,6 +2054,10 @@
     "5be601b4cf82235c2a2a538566a784ab1f760fba2ae3f9f63ab7d3b65472621f": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "5be601b4cf82235c2a2a538566a784ab1f760fba2ae3f9f63ab7d3b65472621f",
         "build": {
             "date": "2026-04-26",
@@ -1827,6 +2086,10 @@
     "e630c3b3aaf7e7a8f58d3812f72db840b014068229c38526ecab81d5d598dbc8": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "e630c3b3aaf7e7a8f58d3812f72db840b014068229c38526ecab81d5d598dbc8",
         "build": {
             "date": "2026-06-21",
@@ -1855,6 +2118,10 @@
     "52ab762f043036c3c35cb3f3ee952a44292c06d8e903aa6f0b20b125521fe810": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "52ab762f043036c3c35cb3f3ee952a44292c06d8e903aa6f0b20b125521fe810",
         "build": {
             "date": "2026-07-02",
@@ -1883,6 +2150,10 @@
     "ae8c4e339f9f65c2772459ec9dbe792f9ea51c929345fdc6f74a26cefe0a1dd4": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ae8c4e339f9f65c2772459ec9dbe792f9ea51c929345fdc6f74a26cefe0a1dd4",
         "build": {
             "date": "2026-07-12",
@@ -1911,6 +2182,10 @@
     "7f8b97229d0a47a5245d69ea5a8e4c5269c5652c9a32bb117a9149ebf63ad57d": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7f8b97229d0a47a5245d69ea5a8e4c5269c5652c9a32bb117a9149ebf63ad57d",
         "build": {
             "date": "2026-07-16",
@@ -1939,6 +2214,10 @@
     "a343a3552dd76330f4592bddf5de4800936b0c55181e94196785271230dc2082": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a343a3552dd76330f4592bddf5de4800936b0c55181e94196785271230dc2082",
         "build": {
             "date": "2026-07-19",
@@ -1967,6 +2246,10 @@
     "f03566a8c4f210b9128b9e7b2d717444218a8dc7f6f09b5c163dbcde03adbf51": {
         "file_name": "governance_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner",
+        "short_name": "governance_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f03566a8c4f210b9128b9e7b2d717444218a8dc7f6f09b5c163dbcde03adbf51",
         "build": {
             "date": "2026-07-20",
@@ -1995,6 +2278,10 @@
     "08577e23488ff23d717d4e004c1a0dcbe436eaa30dbcb4d3472730330c61803f": {
         "file_name": "governance_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner_v2",
+        "short_name": "governance_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "08577e23488ff23d717d4e004c1a0dcbe436eaa30dbcb4d3472730330c61803f",
         "build": {
             "date": "2026-07-27",
@@ -2023,6 +2310,10 @@
     "4bd0d2cdd90235596ae11608a3d76443c306de9ec3a202a422c5f5d25b8e5bbd": {
         "file_name": "governance_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner_v2",
+        "short_name": "governance_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4bd0d2cdd90235596ae11608a3d76443c306de9ec3a202a422c5f5d25b8e5bbd",
         "build": {
             "date": "2026-07-27",
@@ -2051,6 +2342,10 @@
     "cbaeb3ee2cd21386668402c02471fd1f12453e72c01becf10674d6a465cc3b03": {
         "file_name": "governance_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner_v2",
+        "short_name": "governance_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "cbaeb3ee2cd21386668402c02471fd1f12453e72c01becf10674d6a465cc3b03",
         "build": {
             "date": "2026-07-27",
@@ -2079,6 +2374,10 @@
     "a62b3955fe9ded542cc478c74fe8cb81bf12e1bfb7b153f69e4a1b5a84dc7291": {
         "file_name": "governance_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner_v2",
+        "short_name": "governance_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a62b3955fe9ded542cc478c74fe8cb81bf12e1bfb7b153f69e4a1b5a84dc7291",
         "build": {
             "date": "2026-07-27",
@@ -2107,6 +2406,10 @@
     "14380db3a00acd31031a2ff5137cacff975800301358499d90ebaa29c08bc193": {
         "file_name": "governance_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-governance_singleton_inner_v2",
+        "short_name": "governance_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "14380db3a00acd31031a2ff5137cacff975800301358499d90ebaa29c08bc193",
         "build": {
             "date": "2026-08-02",
@@ -2135,6 +2438,10 @@
     "7692d8bfd920dd68a4d68b25c8d0ce3f725b1ad116af69989bb4cca9d38fa818": {
         "file_name": "mint_offer_delegate.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate",
+        "short_name": "mint_offer_delegate",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7692d8bfd920dd68a4d68b25c8d0ce3f725b1ad116af69989bb4cca9d38fa818",
         "build": {
             "date": "2026-04-10",
@@ -2163,6 +2470,10 @@
     "3f2cbb847fa3079575b47a31dd5b713867c07926b4dec7af3143c19929e6c07b": {
         "file_name": "mint_offer_delegate.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate",
+        "short_name": "mint_offer_delegate",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3f2cbb847fa3079575b47a31dd5b713867c07926b4dec7af3143c19929e6c07b",
         "build": {
             "date": "2026-07-12",
@@ -2191,6 +2502,10 @@
     "425a84e941ac1b8e2597876a0ff2dcbe0da7a3f5246d121c6faf2e237b478d28": {
         "file_name": "mint_offer_delegate_v2.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v2",
+        "short_name": "mint_offer_delegate_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "425a84e941ac1b8e2597876a0ff2dcbe0da7a3f5246d121c6faf2e237b478d28",
         "build": {
             "date": "2026-07-20",
@@ -2219,6 +2534,10 @@
     "7092272c2c7ca2fd74d85c6aa3e5c11e792925ffc56a43ea8487a9d21b4ea0af": {
         "file_name": "mint_offer_delegate_v2.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v2",
+        "short_name": "mint_offer_delegate_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7092272c2c7ca2fd74d85c6aa3e5c11e792925ffc56a43ea8487a9d21b4ea0af",
         "build": {
             "date": "2026-07-22",
@@ -2247,6 +2566,10 @@
     "94a85ab601cd57c5c1553fc47d9b2fd195b4766c1c7f69f7418f042f63cc088e": {
         "file_name": "mint_offer_delegate_v3.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v3",
+        "short_name": "mint_offer_delegate_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "94a85ab601cd57c5c1553fc47d9b2fd195b4766c1c7f69f7418f042f63cc088e",
         "build": {
             "date": "2026-07-23",
@@ -2275,6 +2598,10 @@
     "3c5d3a6cd206d742fbb4ec1cca334580e646dff958b77953c722b6c5a9aa4598": {
         "file_name": "mint_offer_delegate_v4.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v4",
+        "short_name": "mint_offer_delegate_v4",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3c5d3a6cd206d742fbb4ec1cca334580e646dff958b77953c722b6c5a9aa4598",
         "build": {
             "date": "2026-07-23",
@@ -2303,6 +2630,10 @@
     "6e6eb04a9afdb0b6fa8eaa4ab5a020c3d8554356e0516e9e4f47711a564a91a5": {
         "file_name": "mint_offer_delegate_v5.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v5",
+        "short_name": "mint_offer_delegate_v5",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "6e6eb04a9afdb0b6fa8eaa4ab5a020c3d8554356e0516e9e4f47711a564a91a5",
         "build": {
             "date": "2026-07-31",
@@ -2331,6 +2662,10 @@
     "b535d2644fd584436c0533ee5b92cf3bd442a057738824f95fd53f1be21444df": {
         "file_name": "mint_offer_delegate_v5.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v5",
+        "short_name": "mint_offer_delegate_v5",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "b535d2644fd584436c0533ee5b92cf3bd442a057738824f95fd53f1be21444df",
         "build": {
             "date": "2026-08-02",
@@ -2359,6 +2694,10 @@
     "c779d3786c8c2f898784f4031f873e81fb785442a5e8fd8dd6dfb9446328a972": {
         "file_name": "mint_offer_delegate_v5.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v5",
+        "short_name": "mint_offer_delegate_v5",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c779d3786c8c2f898784f4031f873e81fb785442a5e8fd8dd6dfb9446328a972",
         "build": {
             "date": "2026-08-02",
@@ -2387,6 +2726,10 @@
     "0e22dc5f2b60ee0081d37ac836c2520729727e2e45ecbef752a02f9c0e776774": {
         "file_name": "mint_offer_delegate_v6.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_delegate_v6",
+        "short_name": "mint_offer_delegate_v6",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0e22dc5f2b60ee0081d37ac836c2520729727e2e45ecbef752a02f9c0e776774",
         "build": {
             "date": "2026-09-20",
@@ -2415,6 +2758,10 @@
     "86666fa2b8b4e49efb4e020d0e289270f946e6f6e54c82d58c2b9abb87073775": {
         "file_name": "mint_offer_inventory_available_v1.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_inventory_available_v1",
+        "short_name": "mint_offer_inventory_available_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "86666fa2b8b4e49efb4e020d0e289270f946e6f6e54c82d58c2b9abb87073775",
         "build": {
             "date": "2026-07-31",
@@ -2443,6 +2790,10 @@
     "c00a76ec5f2f825b73822047273f6362fc2298a0634e24269e7e806ce263c18a": {
         "file_name": "mint_offer_inventory_available_v1.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_inventory_available_v1",
+        "short_name": "mint_offer_inventory_available_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c00a76ec5f2f825b73822047273f6362fc2298a0634e24269e7e806ce263c18a",
         "build": {
             "date": "2026-08-02",
@@ -2471,6 +2822,10 @@
     "3e4a9f59c0851d717bda68d52b75527659a9712b0f39de4851f09b01b00d8f2e": {
         "file_name": "mint_offer_inventory_available_v1.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_inventory_available_v1",
+        "short_name": "mint_offer_inventory_available_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3e4a9f59c0851d717bda68d52b75527659a9712b0f39de4851f09b01b00d8f2e",
         "build": {
             "date": "2026-08-02",
@@ -2499,6 +2854,10 @@
     "137867495c47434d2293368b4a1fe265967bde49e0a34aaf45a6a84a4bb3d515": {
         "file_name": "mint_offer_inventory_available_v2.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_inventory_available_v2",
+        "short_name": "mint_offer_inventory_available_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "137867495c47434d2293368b4a1fe265967bde49e0a34aaf45a6a84a4bb3d515",
         "build": {
             "date": "2026-09-13",
@@ -2527,6 +2886,10 @@
     "49630bc2068d26bf2cc37f5ae69b29349b49a56707d6fd4f93a7ea44c4a0492c": {
         "file_name": "mint_offer_inventory_available_v3.clsp",
         "name": "--solslot-solslot_puzzles-mint_offer_inventory_available_v3",
+        "short_name": "mint_offer_inventory_available_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "49630bc2068d26bf2cc37f5ae69b29349b49a56707d6fd4f93a7ea44c4a0492c",
         "build": {
             "date": "2026-09-20",
@@ -2555,6 +2918,10 @@
     "f30a63d7fd6a4f8e6f4442df47914a33def9315b60871bc86ef603420a0058f0": {
         "file_name": "mint_proposal_inner.clsp",
         "name": "--solslot-solslot_puzzles-mint_proposal_inner",
+        "short_name": "mint_proposal_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f30a63d7fd6a4f8e6f4442df47914a33def9315b60871bc86ef603420a0058f0",
         "build": {
             "date": "2026-05-03",
@@ -2583,6 +2950,10 @@
     "6bbf560b9e4094b9702e31656732e429a418d21702c5deda2c83bbf9bcf9867c": {
         "file_name": "mint_proposal_inner.clsp",
         "name": "--solslot-solslot_puzzles-mint_proposal_inner",
+        "short_name": "mint_proposal_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "6bbf560b9e4094b9702e31656732e429a418d21702c5deda2c83bbf9bcf9867c",
         "build": {
             "date": "2026-05-03",
@@ -2611,6 +2982,10 @@
     "1d3838f04de2d8b864c0b96f7f14d7fc8ec6bd39940806e2fa4087b520138517": {
         "file_name": "mint_proposal_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-mint_proposal_inner_v2",
+        "short_name": "mint_proposal_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "1d3838f04de2d8b864c0b96f7f14d7fc8ec6bd39940806e2fa4087b520138517",
         "build": {
             "date": "2026-05-08",
@@ -2639,6 +3014,10 @@
     "a21505befe18b82a51a5644a184aad514b86a1c7e86fce04594e83bf376329d6": {
         "file_name": "mint_proposal_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-mint_proposal_inner_v2",
+        "short_name": "mint_proposal_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a21505befe18b82a51a5644a184aad514b86a1c7e86fce04594e83bf376329d6",
         "build": {
             "date": "2026-07-12",
@@ -2667,6 +3046,10 @@
     "bb1379bc24f0a02ca27de58e2200ae4cd1fc1e58d53a49d1119600108741d37e": {
         "file_name": "mint_proposal_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-mint_proposal_inner_v2",
+        "short_name": "mint_proposal_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "bb1379bc24f0a02ca27de58e2200ae4cd1fc1e58d53a49d1119600108741d37e",
         "build": {
             "date": "2026-07-16",
@@ -2695,6 +3078,10 @@
     "78a759362ae12e73aee1986043fb6e8e0df21ed6e104ed0dc0bd2831c10816dc": {
         "file_name": "p2_deed_redemption_v1.clsp",
         "name": "--solslot-solslot_puzzles-p2_deed_redemption_v1",
+        "short_name": "p2_deed_redemption_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "78a759362ae12e73aee1986043fb6e8e0df21ed6e104ed0dc0bd2831c10816dc",
         "build": {
             "date": "2026-07-27",
@@ -2723,6 +3110,10 @@
     "3b097c9b20114de75c1bec5abfc1013e5974b7e81211f7a785ab83661979a977": {
         "file_name": "p2_deed_settlement.clsp",
         "name": "--solslot-solslot_puzzles-p2_deed_settlement",
+        "short_name": "p2_deed_settlement",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3b097c9b20114de75c1bec5abfc1013e5974b7e81211f7a785ab83661979a977",
         "build": {
             "date": "2026-04-10",
@@ -2751,6 +3142,10 @@
     "cc2609c0e5f2044fa0b0dd7ef1d3ef4a0d7a2f212b2a229eefec9eadb622a500": {
         "file_name": "p2_deed_settlement.clsp",
         "name": "--solslot-solslot_puzzles-p2_deed_settlement",
+        "short_name": "p2_deed_settlement",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "cc2609c0e5f2044fa0b0dd7ef1d3ef4a0d7a2f212b2a229eefec9eadb622a500",
         "build": {
             "date": "2026-07-02",
@@ -2779,6 +3174,10 @@
     "a053104870b5d74ca5db52a1a7ae18907ca091c05fa852948516a3eafefdd12d": {
         "file_name": "p2_deed_settlement.clsp",
         "name": "--solslot-solslot_puzzles-p2_deed_settlement",
+        "short_name": "p2_deed_settlement",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a053104870b5d74ca5db52a1a7ae18907ca091c05fa852948516a3eafefdd12d",
         "build": {
             "date": "2026-07-12",
@@ -2807,6 +3206,10 @@
     "83e8addd99cc14b19abcdb1c2eeba95ff54a847c9783813f4e9387ffe4cc1bd7": {
         "file_name": "p2_deed_settlement.clsp",
         "name": "--solslot-solslot_puzzles-p2_deed_settlement",
+        "short_name": "p2_deed_settlement",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "83e8addd99cc14b19abcdb1c2eeba95ff54a847c9783813f4e9387ffe4cc1bd7",
         "build": {
             "date": "2026-07-18",
@@ -2835,6 +3238,10 @@
     "9b7a8216d08ccabaeefe5140497759b29095b8554ea7fe86440b8573f492f147": {
         "file_name": "p2_pool_v2.clsp",
         "name": "--solslot-solslot_puzzles-p2_pool_v2",
+        "short_name": "p2_pool_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "9b7a8216d08ccabaeefe5140497759b29095b8554ea7fe86440b8573f492f147",
         "build": {
             "date": "2026-07-12",
@@ -2863,6 +3270,10 @@
     "1c77cbe76e24d78add3b70a0f1c5431ff58b46aa1a397399a51e4da18df1a423": {
         "file_name": "p2_pool_v2.clsp",
         "name": "--solslot-solslot_puzzles-p2_pool_v2",
+        "short_name": "p2_pool_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "1c77cbe76e24d78add3b70a0f1c5431ff58b46aa1a397399a51e4da18df1a423",
         "build": {
             "date": "2026-07-12",
@@ -2891,6 +3302,10 @@
     "a871d51b4a5b97dd34076fccb3123dc339c7fb60d317b8f04a2ce203760609c0": {
         "file_name": "p2_pool_v2.clsp",
         "name": "--solslot-solslot_puzzles-p2_pool_v2",
+        "short_name": "p2_pool_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a871d51b4a5b97dd34076fccb3123dc339c7fb60d317b8f04a2ce203760609c0",
         "build": {
             "date": "2026-07-28",
@@ -2919,6 +3334,10 @@
     "d832fcb1da90cda80a03baa88b895b37e8181e71e310717ebd9e2b57babe89c4": {
         "file_name": "p2_vault.clsp",
         "name": "--solslot-solslot_puzzles-p2_vault",
+        "short_name": "p2_vault",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d832fcb1da90cda80a03baa88b895b37e8181e71e310717ebd9e2b57babe89c4",
         "build": {
             "date": "2026-04-10",
@@ -2958,6 +3377,10 @@
     "57d52cc4d6fd6c2af5d67cd61e919ecaa1460ec1697d53e08013d3b910ba2f08": {
         "file_name": "p2_vault.clsp",
         "name": "--solslot-solslot_puzzles-p2_vault",
+        "short_name": "p2_vault",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "57d52cc4d6fd6c2af5d67cd61e919ecaa1460ec1697d53e08013d3b910ba2f08",
         "build": {
             "date": "2026-07-12",
@@ -2986,6 +3409,10 @@
     "5c4a02ae4fe1021d5d30cd0332ee3abdd3a83b6fdc110a526c44eff6325c2d08": {
         "file_name": "p2_vault.clsp",
         "name": "--solslot-solslot_puzzles-p2_vault",
+        "short_name": "p2_vault",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "5c4a02ae4fe1021d5d30cd0332ee3abdd3a83b6fdc110a526c44eff6325c2d08",
         "build": {
             "date": "2026-09-15",
@@ -3014,6 +3441,10 @@
     "fcb83cc6661e18d958acbb1de9bc5cc25022a1d2db7a6d5698199549402a3fe3": {
         "file_name": "payment_escrow_v1.clsp",
         "name": "--solslot-solslot_puzzles-payment_escrow_v1",
+        "short_name": "payment_escrow_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "fcb83cc6661e18d958acbb1de9bc5cc25022a1d2db7a6d5698199549402a3fe3",
         "build": {
             "date": "2026-07-20",
@@ -3042,6 +3473,10 @@
     "4fd36459e76545cdfd74ffc51422d4711c904cf656138b32c7864948a9e3c729": {
         "file_name": "pool_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner",
+        "short_name": "pool_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4fd36459e76545cdfd74ffc51422d4711c904cf656138b32c7864948a9e3c729",
         "build": {
             "date": "2026-04-10",
@@ -3070,6 +3505,10 @@
     "d5e1b165f0394f45291bc58ff21e7c13963862f7e8280d732ef030d304e20389": {
         "file_name": "pool_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner",
+        "short_name": "pool_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d5e1b165f0394f45291bc58ff21e7c13963862f7e8280d732ef030d304e20389",
         "build": {
             "date": "2026-04-26",
@@ -3098,6 +3537,10 @@
     "355a1bd36a9163641a5e05e81c407f2adc9f7a6338e4b9c6c48427e541ece247": {
         "file_name": "pool_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner",
+        "short_name": "pool_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "355a1bd36a9163641a5e05e81c407f2adc9f7a6338e4b9c6c48427e541ece247",
         "build": {
             "date": "2026-05-03",
@@ -3126,6 +3569,10 @@
     "8b5ecf9e797a1b4317316c775341a08bd1c7aeb3bc27012dc2f3ebfd95b77db7": {
         "file_name": "pool_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner",
+        "short_name": "pool_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8b5ecf9e797a1b4317316c775341a08bd1c7aeb3bc27012dc2f3ebfd95b77db7",
         "build": {
             "date": "2026-05-03",
@@ -3154,6 +3601,10 @@
     "b1c9bc753631a13aaca57232a39c0ebf2e4040aa95931205ee3b597a946c0a87": {
         "file_name": "pool_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner",
+        "short_name": "pool_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "b1c9bc753631a13aaca57232a39c0ebf2e4040aa95931205ee3b597a946c0a87",
         "build": {
             "date": "2026-07-02",
@@ -3182,6 +3633,10 @@
     "1141f618d7c71297df2fdf22e8d0ee69e8c33d918bdbd267021bacee1c3f3ec0": {
         "file_name": "pool_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner",
+        "short_name": "pool_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "1141f618d7c71297df2fdf22e8d0ee69e8c33d918bdbd267021bacee1c3f3ec0",
         "build": {
             "date": "2026-07-11",
@@ -3210,6 +3665,10 @@
     "8be94ee753523e3dfa05f8e90036a0ac9de839b13ca0f1cd66de0908fe99f092": {
         "file_name": "pool_singleton_inner_v3.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v3",
+        "short_name": "pool_singleton_inner_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8be94ee753523e3dfa05f8e90036a0ac9de839b13ca0f1cd66de0908fe99f092",
         "build": {
             "date": "2026-07-12",
@@ -3238,6 +3697,10 @@
     "4de5e894a5c4d7cf57cd53332b71e8be652cc8e7c135430e0c2eb83b40828e61": {
         "file_name": "pool_singleton_inner_v3.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v3",
+        "short_name": "pool_singleton_inner_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4de5e894a5c4d7cf57cd53332b71e8be652cc8e7c135430e0c2eb83b40828e61",
         "build": {
             "date": "2026-07-12",
@@ -3266,6 +3729,10 @@
     "dbe5426a2fc544884b8abee2145a46341dbfdf7cdbb79068ef229063bccabe31": {
         "file_name": "pool_singleton_inner_v3.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v3",
+        "short_name": "pool_singleton_inner_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "dbe5426a2fc544884b8abee2145a46341dbfdf7cdbb79068ef229063bccabe31",
         "build": {
             "date": "2026-07-18",
@@ -3294,6 +3761,10 @@
     "1a3041db26d9ae5c02f75efd710df789311711db66b880a97f751f169b499302": {
         "file_name": "pool_singleton_inner_v3.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v3",
+        "short_name": "pool_singleton_inner_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "1a3041db26d9ae5c02f75efd710df789311711db66b880a97f751f169b499302",
         "build": {
             "date": "2026-07-18",
@@ -3322,6 +3793,10 @@
     "4736e4e79d80cd96164667ddb47d6ce1929abfcda42e6991e947d9e21f40be26": {
         "file_name": "pool_singleton_inner_v4.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v4",
+        "short_name": "pool_singleton_inner_v4",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4736e4e79d80cd96164667ddb47d6ce1929abfcda42e6991e947d9e21f40be26",
         "build": {
             "date": "2026-07-27",
@@ -3350,6 +3825,10 @@
     "c9adc5be8c0260a9ea37eeb6407c4f510b77bfee32d474eaad6701a54572f38e": {
         "file_name": "pool_singleton_inner_v4.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v4",
+        "short_name": "pool_singleton_inner_v4",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c9adc5be8c0260a9ea37eeb6407c4f510b77bfee32d474eaad6701a54572f38e",
         "build": {
             "date": "2026-07-27",
@@ -3378,6 +3857,10 @@
     "f6704dc71b171811a142c1a3ed92867880db3bad1e8e49f0f7c5cdf6d246739f": {
         "file_name": "pool_singleton_inner_v4.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v4",
+        "short_name": "pool_singleton_inner_v4",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f6704dc71b171811a142c1a3ed92867880db3bad1e8e49f0f7c5cdf6d246739f",
         "build": {
             "date": "2026-07-27",
@@ -3406,6 +3889,10 @@
     "e01e8cb71b9612ba01ac9678e45e6cae6915cebffff6795f6809c081d973e27d": {
         "file_name": "pool_singleton_inner_v4.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v4",
+        "short_name": "pool_singleton_inner_v4",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "e01e8cb71b9612ba01ac9678e45e6cae6915cebffff6795f6809c081d973e27d",
         "build": {
             "date": "2026-09-15",
@@ -3434,6 +3921,10 @@
     "6abf69f8793c4ff34f3c9fc6975760f0fba7d372e60d6f45bd8639ace1c08b31": {
         "file_name": "pool_singleton_inner_v5.clsp",
         "name": "--solslot-solslot_puzzles-pool_singleton_inner_v5",
+        "short_name": "pool_singleton_inner_v5",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "6abf69f8793c4ff34f3c9fc6975760f0fba7d372e60d6f45bd8639ace1c08b31",
         "build": {
             "date": "2026-09-18",
@@ -3462,6 +3953,10 @@
     "404b6286899f7d6998f9679415140274348e824e814e6dd91b42cbc6c07436bc": {
         "file_name": "pool_token_tail.clsp",
         "name": "--solslot-solslot_puzzles-pool_token_tail",
+        "short_name": "pool_token_tail",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "404b6286899f7d6998f9679415140274348e824e814e6dd91b42cbc6c07436bc",
         "build": {
             "date": "2026-04-10",
@@ -3490,6 +3985,10 @@
     "eecbfc59b0db88fe559e0414b5d7e97de60e2d7cec4fcac8dbd8aa0349d56e49": {
         "file_name": "pool_token_tail.clsp",
         "name": "--solslot-solslot_puzzles-pool_token_tail",
+        "short_name": "pool_token_tail",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "eecbfc59b0db88fe559e0414b5d7e97de60e2d7cec4fcac8dbd8aa0349d56e49",
         "build": {
             "date": "2026-07-02",
@@ -3518,6 +4017,10 @@
     "e4b8384e1a1fb7e17661aee11c67b115def7a5dc81e7437ba7ae5b344bdd2db8": {
         "file_name": "pool_token_tail.clsp",
         "name": "--solslot-solslot_puzzles-pool_token_tail",
+        "short_name": "pool_token_tail",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "e4b8384e1a1fb7e17661aee11c67b115def7a5dc81e7437ba7ae5b344bdd2db8",
         "build": {
             "date": "2026-07-02",
@@ -3546,6 +4049,10 @@
     "0f6b32263b2cb8241de93ad20bf857219f4912dbb07de011a8ef2489f1dbcd53": {
         "file_name": "pool_token_tail.clsp",
         "name": "--solslot-solslot_puzzles-pool_token_tail",
+        "short_name": "pool_token_tail",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0f6b32263b2cb8241de93ad20bf857219f4912dbb07de011a8ef2489f1dbcd53",
         "build": {
             "date": "2026-07-11",
@@ -3574,6 +4081,10 @@
     "28648fedc879e3dbbde6d269bae3df923b8566b5a666f6e075772e338f1c89ed": {
         "file_name": "pool_token_tail.clsp",
         "name": "--solslot-solslot_puzzles-pool_token_tail",
+        "short_name": "pool_token_tail",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "28648fedc879e3dbbde6d269bae3df923b8566b5a666f6e075772e338f1c89ed",
         "build": {
             "date": "2026-07-12",
@@ -3602,6 +4113,10 @@
     "ec6485b6e9eb5584a7bb4822d3b1dbf6e289496f83e06f05b33e9fcbb9c40022": {
         "file_name": "property_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-property_registry_inner",
+        "short_name": "property_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ec6485b6e9eb5584a7bb4822d3b1dbf6e289496f83e06f05b33e9fcbb9c40022",
         "build": {
             "date": "2026-05-03",
@@ -3630,6 +4145,10 @@
     "3a785328833824f8c0b1c5359ead2c9b02b6fbd1b7def3b1ad2f8c79ea6f9bc2": {
         "file_name": "property_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-property_registry_inner",
+        "short_name": "property_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3a785328833824f8c0b1c5359ead2c9b02b6fbd1b7def3b1ad2f8c79ea6f9bc2",
         "build": {
             "date": "2026-05-03",
@@ -3658,6 +4177,10 @@
     "c03a55c6c7bcb90ac625a423753768cef74c23f399eb980aff0a366a7a924258": {
         "file_name": "property_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-property_registry_inner",
+        "short_name": "property_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c03a55c6c7bcb90ac625a423753768cef74c23f399eb980aff0a366a7a924258",
         "build": {
             "date": "2026-07-02",
@@ -3686,6 +4209,10 @@
     "a8f1ee7f135950140e8e02a3e948e5ba78d8ffe64cc327767da114884acee16c": {
         "file_name": "property_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-property_registry_inner",
+        "short_name": "property_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a8f1ee7f135950140e8e02a3e948e5ba78d8ffe64cc327767da114884acee16c",
         "build": {
             "date": "2026-07-12",
@@ -3714,6 +4241,10 @@
     "6f88916240c341874f2cf43f50a4ad6c42e9422da5fa725e29c125b23b0690cf": {
         "file_name": "protocol_config_inner.clsp",
         "name": "--solslot-solslot_puzzles-protocol_config_inner",
+        "short_name": "protocol_config_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "6f88916240c341874f2cf43f50a4ad6c42e9422da5fa725e29c125b23b0690cf",
         "build": {
             "date": "2026-05-02",
@@ -3742,6 +4273,10 @@
     "9d383bb7b0b8a252b2469c2e513e8a1e6b3141545917993d78e0eec1294a6c5c": {
         "file_name": "protocol_config_inner.clsp",
         "name": "--solslot-solslot_puzzles-protocol_config_inner",
+        "short_name": "protocol_config_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "9d383bb7b0b8a252b2469c2e513e8a1e6b3141545917993d78e0eec1294a6c5c",
         "build": {
             "date": "2026-05-03",
@@ -3770,6 +4305,10 @@
     "51a6b2f51313dd6c27fe1323baf0e0603d5c5f44a2982a0e7ce56e7d0e89673e": {
         "file_name": "protocol_config_inner.clsp",
         "name": "--solslot-solslot_puzzles-protocol_config_inner",
+        "short_name": "protocol_config_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "51a6b2f51313dd6c27fe1323baf0e0603d5c5f44a2982a0e7ce56e7d0e89673e",
         "build": {
             "date": "2026-07-12",
@@ -3798,6 +4337,10 @@
     "449dab6d5ed9275e03d113108548e267a559c97ec28030b7bdf70bd9617e8b95": {
         "file_name": "protocol_config_inner.clsp",
         "name": "--solslot-solslot_puzzles-protocol_config_inner",
+        "short_name": "protocol_config_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "449dab6d5ed9275e03d113108548e267a559c97ec28030b7bdf70bd9617e8b95",
         "build": {
             "date": "2026-07-19",
@@ -3826,6 +4369,10 @@
     "826e302e23c80b186537bc0106534e878d67b19604158efd100a89bd11a2650e": {
         "file_name": "protocol_statutes_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-protocol_statutes_inner_v1",
+        "short_name": "protocol_statutes_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "826e302e23c80b186537bc0106534e878d67b19604158efd100a89bd11a2650e",
         "build": {
             "date": "2026-07-27",
@@ -3854,6 +4401,10 @@
     "aa4ef5b2090e4e3fd73a008619dbf5c2833f17d3c7f6d6ac9103c81d5b138ed6": {
         "file_name": "protocol_statutes_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-protocol_statutes_inner_v1",
+        "short_name": "protocol_statutes_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "aa4ef5b2090e4e3fd73a008619dbf5c2833f17d3c7f6d6ac9103c81d5b138ed6",
         "build": {
             "date": "2026-07-27",
@@ -3882,6 +4433,10 @@
     "4dad67134bfa399715b69dfe2c9d51b4436ab48261448b2d69f5249f05c09da2": {
         "file_name": "protocol_statutes_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-protocol_statutes_inner_v1",
+        "short_name": "protocol_statutes_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4dad67134bfa399715b69dfe2c9d51b4436ab48261448b2d69f5249f05c09da2",
         "build": {
             "date": "2026-07-27",
@@ -3910,6 +4465,10 @@
     "1862f5f4301fe00a4f1801f412774b5514b03b6c528b3783b0ebc61cd451e11d": {
         "file_name": "protocol_statutes_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-protocol_statutes_inner_v1",
+        "short_name": "protocol_statutes_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "1862f5f4301fe00a4f1801f412774b5514b03b6c528b3783b0ebc61cd451e11d",
         "build": {
             "date": "2026-07-27",
@@ -3938,6 +4497,10 @@
     "16ffd80e85712a55e8064adf19df1f6a9e1f85ed4f5336a8eff151e2d141e4c9": {
         "file_name": "purchase_batch_settlement_receipt_v1.clsp",
         "name": "--solslot-solslot_puzzles-purchase_batch_settlement_receipt_v1",
+        "short_name": "purchase_batch_settlement_receipt_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "16ffd80e85712a55e8064adf19df1f6a9e1f85ed4f5336a8eff151e2d141e4c9",
         "build": {
             "date": "2026-08-02",
@@ -3966,6 +4529,10 @@
     "eb88dbdba9f651ba24c1724d003ab67040c150ff72205fbcefab5ed416c9fa44": {
         "file_name": "purchase_payment.clsp",
         "name": "--solslot-solslot_puzzles-purchase_payment",
+        "short_name": "purchase_payment",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "eb88dbdba9f651ba24c1724d003ab67040c150ff72205fbcefab5ed416c9fa44",
         "build": {
             "date": "2026-04-10",
@@ -3994,6 +4561,10 @@
     "84a915d06f33ca60a53ca7e82706d1c7ccdef38bde2a36897e1f99da47108a12": {
         "file_name": "purchase_payment.clsp",
         "name": "--solslot-solslot_puzzles-purchase_payment",
+        "short_name": "purchase_payment",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "84a915d06f33ca60a53ca7e82706d1c7ccdef38bde2a36897e1f99da47108a12",
         "build": {
             "date": "2026-07-12",
@@ -4022,6 +4593,10 @@
     "4ba53e3afb6b1b63bb050c44d1685b85b1eacb9ff14bf5043538ae5815359d5b": {
         "file_name": "quorum_did_inner.clsp",
         "name": "--solslot-solslot_puzzles-quorum_did_inner",
+        "short_name": "quorum_did_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4ba53e3afb6b1b63bb050c44d1685b85b1eacb9ff14bf5043538ae5815359d5b",
         "build": {
             "date": "2026-04-10",
@@ -4050,6 +4625,10 @@
     "93517b6f3fe6ed6e11d2e441454a7474243395a512a4e2c9027825354643da39": {
         "file_name": "quorum_did_inner.clsp",
         "name": "--solslot-solslot_puzzles-quorum_did_inner",
+        "short_name": "quorum_did_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "93517b6f3fe6ed6e11d2e441454a7474243395a512a4e2c9027825354643da39",
         "build": {
             "date": "2026-07-12",
@@ -4078,6 +4657,10 @@
     "e399673edc9237f5ade3f6240992ed71d974cb125fd2609b2b7795e3bc691ef4": {
         "file_name": "quorum_did_inner.clsp",
         "name": "--solslot-solslot_puzzles-quorum_did_inner",
+        "short_name": "quorum_did_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "e399673edc9237f5ade3f6240992ed71d974cb125fd2609b2b7795e3bc691ef4",
         "build": {
             "date": "2026-07-16",
@@ -4106,6 +4689,10 @@
     "0d25b689b7c5abdb6e2d882abd70afbd4c025aad0f21ba178c0dddc210090377": {
         "file_name": "redemption_treasury_v1.clsp",
         "name": "--solslot-solslot_puzzles-redemption_treasury_v1",
+        "short_name": "redemption_treasury_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0d25b689b7c5abdb6e2d882abd70afbd4c025aad0f21ba178c0dddc210090377",
         "build": {
             "date": "2026-07-27",
@@ -4134,6 +4721,10 @@
     "d8df03ac432c0b6cfc404a3b07ddd4143c6a33cfb9a4c2fce0ba95ff2cbb6e05": {
         "file_name": "sgt_free_inner.clsp",
         "name": "--solslot-solslot_puzzles-sgt_free_inner",
+        "short_name": "sgt_free_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d8df03ac432c0b6cfc404a3b07ddd4143c6a33cfb9a4c2fce0ba95ff2cbb6e05",
         "build": {
             "date": "2026-04-26",
@@ -4162,6 +4753,10 @@
     "df22dc45fb795ce3392ac003ea78fb7d9fc1a13c366933341bcde43187df8e1e": {
         "file_name": "sgt_free_inner.clsp",
         "name": "--solslot-solslot_puzzles-sgt_free_inner",
+        "short_name": "sgt_free_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "df22dc45fb795ce3392ac003ea78fb7d9fc1a13c366933341bcde43187df8e1e",
         "build": {
             "date": "2026-04-26",
@@ -4190,6 +4785,10 @@
     "5b565ff4565b31f8fe351972dd58dd1e1f159b8ec39424db459ea3aa5cdd372c": {
         "file_name": "sgt_free_inner.clsp",
         "name": "--solslot-solslot_puzzles-sgt_free_inner",
+        "short_name": "sgt_free_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "5b565ff4565b31f8fe351972dd58dd1e1f159b8ec39424db459ea3aa5cdd372c",
         "build": {
             "date": "2026-07-12",
@@ -4218,6 +4817,10 @@
     "397658ed0de137d97e850c5c7ef18ed95ed36d799c3b2a799f2f8f1f0554112d": {
         "file_name": "sgt_free_inner.clsp",
         "name": "--solslot-solslot_puzzles-sgt_free_inner",
+        "short_name": "sgt_free_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "397658ed0de137d97e850c5c7ef18ed95ed36d799c3b2a799f2f8f1f0554112d",
         "build": {
             "date": "2026-08-02",
@@ -4246,6 +4849,10 @@
     "961017e40fd469933e8afb64c5ea38ac252f0749afa2c8ef8c0b3278f6c525c0": {
         "file_name": "sgt_locked_inner.clsp",
         "name": "--solslot-solslot_puzzles-sgt_locked_inner",
+        "short_name": "sgt_locked_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "961017e40fd469933e8afb64c5ea38ac252f0749afa2c8ef8c0b3278f6c525c0",
         "build": {
             "date": "2026-04-26",
@@ -4274,6 +4881,10 @@
     "8092b7bb3f6c9d7d9e355ebc883afe2c0ef2b89336f8ef3ffb3f0716ef7c18c1": {
         "file_name": "sgt_locked_inner.clsp",
         "name": "--solslot-solslot_puzzles-sgt_locked_inner",
+        "short_name": "sgt_locked_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8092b7bb3f6c9d7d9e355ebc883afe2c0ef2b89336f8ef3ffb3f0716ef7c18c1",
         "build": {
             "date": "2026-07-12",
@@ -4302,6 +4913,10 @@
     "f5ff2492b60f5d049ad91f3ac4822fb54e8815fd67b6fefea172f017526f6c32": {
         "file_name": "sgt_reserve_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-sgt_reserve_inner_v1",
+        "short_name": "sgt_reserve_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f5ff2492b60f5d049ad91f3ac4822fb54e8815fd67b6fefea172f017526f6c32",
         "build": {
             "date": "2026-08-02",
@@ -4330,6 +4945,10 @@
     "99c0d9313f1e6f3f7f938a45bc14b1d04127a2b468cbfe915242e12755f0f830": {
         "file_name": "sgt_reserve_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-sgt_reserve_inner_v1",
+        "short_name": "sgt_reserve_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "99c0d9313f1e6f3f7f938a45bc14b1d04127a2b468cbfe915242e12755f0f830",
         "build": {
             "date": "2026-08-03",
@@ -4358,6 +4977,10 @@
     "3d1cbeffba6456c70d2732da94d2c5d9b149a5776095897fe97e40aaa2c47acf": {
         "file_name": "sgt_sale_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-sgt_sale_inner_v1",
+        "short_name": "sgt_sale_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3d1cbeffba6456c70d2732da94d2c5d9b149a5776095897fe97e40aaa2c47acf",
         "build": {
             "date": "2026-08-02",
@@ -4386,6 +5009,10 @@
     "7dee0963bf040a2610eaf0c70a3df4a92022652a3e1eae92a3a1493887d1704c": {
         "file_name": "singleton_launcher_with_did.clsp",
         "name": "--solslot-solslot_puzzles-singleton_launcher_with_did",
+        "short_name": "singleton_launcher_with_did",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7dee0963bf040a2610eaf0c70a3df4a92022652a3e1eae92a3a1493887d1704c",
         "build": {
             "date": "2026-04-10",
@@ -4414,6 +5041,10 @@
     "8f16f2c750d17e5b894923aa0bce4fb17ca03eb4127acd38e23bccfbc094aca2": {
         "file_name": "smart_deed_inner.clsp",
         "name": "--solslot-solslot_puzzles-smart_deed_inner",
+        "short_name": "smart_deed_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8f16f2c750d17e5b894923aa0bce4fb17ca03eb4127acd38e23bccfbc094aca2",
         "build": {
             "date": "2026-04-10",
@@ -4442,6 +5073,10 @@
     "a7bdc669f648ebe98ab86fba06d51e39e80f4c9536937a4a9a8b0b6d2c62f263": {
         "file_name": "smart_deed_inner.clsp",
         "name": "--solslot-solslot_puzzles-smart_deed_inner",
+        "short_name": "smart_deed_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a7bdc669f648ebe98ab86fba06d51e39e80f4c9536937a4a9a8b0b6d2c62f263",
         "build": {
             "date": "2026-04-21",
@@ -4470,6 +5105,10 @@
     "c6437ac122c0972c3486df15f5311d594100f18465fc4823bd2e565671d0ff20": {
         "file_name": "smart_deed_inner.clsp",
         "name": "--solslot-solslot_puzzles-smart_deed_inner",
+        "short_name": "smart_deed_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c6437ac122c0972c3486df15f5311d594100f18465fc4823bd2e565671d0ff20",
         "build": {
             "date": "2026-07-02",
@@ -4498,6 +5137,10 @@
     "cd3a6121bb82aeae424030671a9a68c06c7619a2e62349c5f07584aa9f7c872b": {
         "file_name": "smart_deed_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-smart_deed_inner_v2",
+        "short_name": "smart_deed_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "cd3a6121bb82aeae424030671a9a68c06c7619a2e62349c5f07584aa9f7c872b",
         "build": {
             "date": "2026-07-12",
@@ -4526,6 +5169,10 @@
     "3652342e9b6848aae9d5cd8e9b1284992f8cea97fd3877613a319e7fd2da743c": {
         "file_name": "smart_deed_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-smart_deed_inner_v2",
+        "short_name": "smart_deed_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3652342e9b6848aae9d5cd8e9b1284992f8cea97fd3877613a319e7fd2da743c",
         "build": {
             "date": "2026-07-12",
@@ -4554,6 +5201,10 @@
     "66b8c1098f6953b20496a84a17653b3e0ab200b0c6049f3e383e0e3709bd190b": {
         "file_name": "smart_deed_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-smart_deed_inner_v2",
+        "short_name": "smart_deed_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "66b8c1098f6953b20496a84a17653b3e0ab200b0c6049f3e383e0e3709bd190b",
         "build": {
             "date": "2026-07-18",
@@ -4582,6 +5233,10 @@
     "fc5f6671112050018a23abf3a2660982a5d83ce8ff168bf18f3bb56079ed764b": {
         "file_name": "stripe_settlement_receipt_v1.clsp",
         "name": "--solslot-solslot_puzzles-stripe_settlement_receipt_v1",
+        "short_name": "stripe_settlement_receipt_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "fc5f6671112050018a23abf3a2660982a5d83ce8ff168bf18f3bb56079ed764b",
         "build": {
             "date": "2026-07-31",
@@ -4610,6 +5265,10 @@
     "f8a8e54b751adb4a569431d9f70b78f9ffa990696faba1fc8525f5917dee7898": {
         "file_name": "stripe_settlement_receipt_v1.clsp",
         "name": "--solslot-solslot_puzzles-stripe_settlement_receipt_v1",
+        "short_name": "stripe_settlement_receipt_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f8a8e54b751adb4a569431d9f70b78f9ffa990696faba1fc8525f5917dee7898",
         "build": {
             "date": "2026-08-02",
@@ -4638,6 +5297,10 @@
     "7d44a0b6c6168287239ad5b63d20bc1d863e49418af6820e6bde97edd6243548": {
         "file_name": "test_fixture_eip712_member.clsp",
         "name": "--solslot-solslot_puzzles-test_fixture_eip712_member",
+        "short_name": "test_fixture_eip712_member",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7d44a0b6c6168287239ad5b63d20bc1d863e49418af6820e6bde97edd6243548",
         "build": {
             "date": "2026-05-03",
@@ -4666,6 +5329,10 @@
     "a4e89eb26ab54e071ece89cc43084d1b5c2725730c4692e436ed5fa5aed39206": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a4e89eb26ab54e071ece89cc43084d1b5c2725730c4692e436ed5fa5aed39206",
         "build": {
             "date": "2026-04-10",
@@ -4694,6 +5361,10 @@
     "d1c7c0bfa470eba1d27691910d67f41ea9c685af3b93398c67ba6ef94dc734c7": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d1c7c0bfa470eba1d27691910d67f41ea9c685af3b93398c67ba6ef94dc734c7",
         "build": {
             "date": "2026-04-21",
@@ -4722,6 +5393,10 @@
     "24d6a217ef5a6132ebc735e72ec4c2741023a0b2f1109679fc5994b9ff5b84e8": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "24d6a217ef5a6132ebc735e72ec4c2741023a0b2f1109679fc5994b9ff5b84e8",
         "build": {
             "date": "2026-04-26",
@@ -4750,6 +5425,10 @@
     "29ce1acca1da3f3af5ab9df4f7a21b2063fb00ba544c470fd02db37301548f9e": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "29ce1acca1da3f3af5ab9df4f7a21b2063fb00ba544c470fd02db37301548f9e",
         "build": {
             "date": "2026-04-26",
@@ -4778,6 +5457,10 @@
     "09838f058403facd1494059cb694fc6db491ba7a4089de993b17a87b0ed3b00a": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "09838f058403facd1494059cb694fc6db491ba7a4089de993b17a87b0ed3b00a",
         "build": {
             "date": "2026-05-08",
@@ -4806,6 +5489,10 @@
     "18a28f0fa5904f31c2011621fbd939b2ab3c6c92b608e6a19fcb9f3b5f4f395a": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "18a28f0fa5904f31c2011621fbd939b2ab3c6c92b608e6a19fcb9f3b5f4f395a",
         "build": {
             "date": "2026-05-08",
@@ -4834,6 +5521,10 @@
     "4bc23a04a0ea0dfa2fb1de602f5ca2b869e33df432b1269fe2b9f748ecf48936": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4bc23a04a0ea0dfa2fb1de602f5ca2b869e33df432b1269fe2b9f748ecf48936",
         "build": {
             "date": "2026-05-08",
@@ -4862,6 +5553,10 @@
     "04b8a1ec0b942b8b6d55df25d4153a3cc5ee90392121c9a432122d5619f3ccd9": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "04b8a1ec0b942b8b6d55df25d4153a3cc5ee90392121c9a432122d5619f3ccd9",
         "build": {
             "date": "2026-05-08",
@@ -4890,6 +5585,10 @@
     "af321c6a531ff04f7d151f6ccb6c9b900f253703ce7f439be7c7077bffb5df32": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "af321c6a531ff04f7d151f6ccb6c9b900f253703ce7f439be7c7077bffb5df32",
         "build": {
             "date": "2026-06-14",
@@ -4918,6 +5617,10 @@
     "4176b7fa966f4c4a0fe2609d69e0411046228b3fac7335e6695402bbf926fd4c": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4176b7fa966f4c4a0fe2609d69e0411046228b3fac7335e6695402bbf926fd4c",
         "build": {
             "date": "2026-06-16",
@@ -4946,6 +5649,10 @@
     "7ad993ae356861362f64bd93ae93a69cc0f14286859c8b9e2e183d0328c09b98": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "7ad993ae356861362f64bd93ae93a69cc0f14286859c8b9e2e183d0328c09b98",
         "build": {
             "date": "2026-07-12",
@@ -4974,6 +5681,10 @@
     "81f11be807b668455ce4139dbd71e1303bb1048259cd1416c2a8bc88e27c9c87": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "81f11be807b668455ce4139dbd71e1303bb1048259cd1416c2a8bc88e27c9c87",
         "build": {
             "date": "2026-07-12",
@@ -5002,6 +5713,10 @@
     "b9165548667a296c6ecf4921f4a0ba54bb98104810fd539abd7416417eb39b45": {
         "file_name": "vault_singleton_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner",
+        "short_name": "vault_singleton_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "b9165548667a296c6ecf4921f4a0ba54bb98104810fd539abd7416417eb39b45",
         "build": {
             "date": "2026-07-18",
@@ -5030,6 +5745,10 @@
     "c55e91c53fe81e4838b2c89426a19f44ea8105703e80bd12a67a555f4cd44bc5": {
         "file_name": "vault_singleton_inner_generation_v1.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner_generation_v1",
+        "short_name": "vault_singleton_inner_generation_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "c55e91c53fe81e4838b2c89426a19f44ea8105703e80bd12a67a555f4cd44bc5",
         "build": {
             "date": "2026-10-13",
@@ -5058,6 +5777,10 @@
     "444f1fe2941d58459a3a134145c391e074538b5bf2da57b531485782314a274d": {
         "file_name": "vault_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner_v2",
+        "short_name": "vault_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "444f1fe2941d58459a3a134145c391e074538b5bf2da57b531485782314a274d",
         "build": {
             "date": "2026-07-27",
@@ -5086,6 +5809,10 @@
     "51886cdab8b1d8219f6fc006ff3ade838fff77244865e0858827faf76dc7b981": {
         "file_name": "vault_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner_v2",
+        "short_name": "vault_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "51886cdab8b1d8219f6fc006ff3ade838fff77244865e0858827faf76dc7b981",
         "build": {
             "date": "2026-07-27",
@@ -5114,6 +5841,10 @@
     "eeb1d13717cae2c62553f50e9a47d2ca9999bdfecbd3a2c81fe4ae30f8e4592a": {
         "file_name": "vault_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner_v2",
+        "short_name": "vault_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "eeb1d13717cae2c62553f50e9a47d2ca9999bdfecbd3a2c81fe4ae30f8e4592a",
         "build": {
             "date": "2026-07-28",
@@ -5142,6 +5873,10 @@
     "104a7d0356d628b9073bf39f550a3b41163008381e2db3b8d2327ffe20216903": {
         "file_name": "vault_singleton_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-vault_singleton_inner_v2",
+        "short_name": "vault_singleton_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "104a7d0356d628b9073bf39f550a3b41163008381e2db3b8d2327ffe20216903",
         "build": {
             "date": "2026-09-15",
@@ -5170,6 +5905,10 @@
     "423c540a1dd3111e8371e55b5f44a157d44de58b9b4abba5a493b3d1e9a177d9": {
         "file_name": "vault_sols_generation_v1.clsp",
         "name": "--solslot-solslot_puzzles-vault_sols_generation_v1",
+        "short_name": "vault_sols_generation_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "423c540a1dd3111e8371e55b5f44a157d44de58b9b4abba5a493b3d1e9a177d9",
         "build": {
             "date": "2026-10-13",
@@ -5198,6 +5937,10 @@
     "bbb8d654c79d65e931135c7f7e576dd6b2c3b1f6cc93b9bcf5bf1bd924285500": {
         "file_name": "vault_sols_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-vault_sols_inner_v1",
+        "short_name": "vault_sols_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "bbb8d654c79d65e931135c7f7e576dd6b2c3b1f6cc93b9bcf5bf1bd924285500",
         "build": {
             "date": "2026-08-03",
@@ -5226,6 +5969,10 @@
     "5cf39809296ad31bf906f7610912ac56fb8c339e0e98444f821f9e363df60d29": {
         "file_name": "vault_version_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_version_registry_inner",
+        "short_name": "vault_version_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "5cf39809296ad31bf906f7610912ac56fb8c339e0e98444f821f9e363df60d29",
         "build": {
             "date": "2026-06-15",
@@ -5254,6 +6001,10 @@
     "bf738533c11b19498e2384ef3ad84daa0f1411827dd01ead744a16aea13fbb7d": {
         "file_name": "vault_version_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_version_registry_inner",
+        "short_name": "vault_version_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "bf738533c11b19498e2384ef3ad84daa0f1411827dd01ead744a16aea13fbb7d",
         "build": {
             "date": "2026-07-12",
@@ -5282,6 +6033,10 @@
     "4da782b97ac91bd620bf721bc6d04c291a8c35505ea2d7b86ef9a4b808dac09e": {
         "file_name": "vault_version_registry_inner.clsp",
         "name": "--solslot-solslot_puzzles-vault_version_registry_inner",
+        "short_name": "vault_version_registry_inner",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "4da782b97ac91bd620bf721bc6d04c291a8c35505ea2d7b86ef9a4b808dac09e",
         "build": {
             "date": "2026-07-19",
@@ -5310,6 +6065,10 @@
     "845405b5536bf5def384dcc07194287c8ae0cd37cbb8a1e726d508806c434942": {
         "file_name": "voucher_base_result_authorization_v2.clsp",
         "name": "--solslot-solslot_puzzles-voucher_base_result_authorization_v2",
+        "short_name": "voucher_base_result_authorization_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "845405b5536bf5def384dcc07194287c8ae0cd37cbb8a1e726d508806c434942",
         "build": {
             "date": "2026-07-23",
@@ -5338,6 +6097,10 @@
     "d6c6216928eeff14af9a32a9b9cfe0cf2b780dfd6b0c1cdc775abd460ec32905": {
         "file_name": "voucher_external_escrow_receipt_v2.clsp",
         "name": "--solslot-solslot_puzzles-voucher_external_escrow_receipt_v2",
+        "short_name": "voucher_external_escrow_receipt_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d6c6216928eeff14af9a32a9b9cfe0cf2b780dfd6b0c1cdc775abd460ec32905",
         "build": {
             "date": "2026-07-23",
@@ -5366,6 +6129,10 @@
     "f48655ef99f5b014ae19e040d0049214b83ae8e128df2cad912e99f9c92c6f86": {
         "file_name": "voucher_nft_inner_v1.clsp",
         "name": "--solslot-solslot_puzzles-voucher_nft_inner_v1",
+        "short_name": "voucher_nft_inner_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "f48655ef99f5b014ae19e040d0049214b83ae8e128df2cad912e99f9c92c6f86",
         "build": {
             "date": "2026-07-21",
@@ -5394,6 +6161,10 @@
     "3cf32fc6d24806af751c1606fe7e4a356df6179ccb4744a3c76cb85e51f03670": {
         "file_name": "voucher_nft_inner_v2.clsp",
         "name": "--solslot-solslot_puzzles-voucher_nft_inner_v2",
+        "short_name": "voucher_nft_inner_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "3cf32fc6d24806af751c1606fe7e4a356df6179ccb4744a3c76cb85e51f03670",
         "build": {
             "date": "2026-07-23",
@@ -5422,6 +6193,10 @@
     "871110df60084f9ddb699ed481f26dd6cfe2882b92e7e4a3de5366f759d41b24": {
         "file_name": "voucher_nft_inner_v3.clsp",
         "name": "--solslot-solslot_puzzles-voucher_nft_inner_v3",
+        "short_name": "voucher_nft_inner_v3",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "871110df60084f9ddb699ed481f26dd6cfe2882b92e7e4a3de5366f759d41b24",
         "build": {
             "date": "2026-07-31",
@@ -5450,6 +6225,10 @@
     "a8526fb172c7c233d8cd54084e6bea2eeeca0640ad45e775f1f6b5a92738f6d0": {
         "file_name": "voucher_payment_escrow_v2.clsp",
         "name": "--solslot-solslot_puzzles-voucher_payment_escrow_v2",
+        "short_name": "voucher_payment_escrow_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "a8526fb172c7c233d8cd54084e6bea2eeeca0640ad45e775f1f6b5a92738f6d0",
         "build": {
             "date": "2026-07-23",
@@ -5478,6 +6257,10 @@
     "cf4a01e66544860781bad056aa8a45703afc5615677174a61b8093381670f3e1": {
         "file_name": "voucher_presale_series_v1.clsp",
         "name": "--solslot-solslot_puzzles-voucher_presale_series_v1",
+        "short_name": "voucher_presale_series_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "cf4a01e66544860781bad056aa8a45703afc5615677174a61b8093381670f3e1",
         "build": {
             "date": "2026-07-21",
@@ -5506,6 +6289,10 @@
     "73617d396b2fc0af0e37131e92626a5ae9effea0f5cd6ca6775a0f1917910be5": {
         "file_name": "voucher_presale_series_v2.clsp",
         "name": "--solslot-solslot_puzzles-voucher_presale_series_v2",
+        "short_name": "voucher_presale_series_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "73617d396b2fc0af0e37131e92626a5ae9effea0f5cd6ca6775a0f1917910be5",
         "build": {
             "date": "2026-07-23",
@@ -5534,6 +6321,10 @@
     "ed9e8bac59006774ae640467e5daf7a33888cfb80a1990a8e58ae1decf571e9a": {
         "file_name": "voucher_purchase_launcher_v2.clsp",
         "name": "--solslot-solslot_puzzles-voucher_purchase_launcher_v2",
+        "short_name": "voucher_purchase_launcher_v2",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "ed9e8bac59006774ae640467e5daf7a33888cfb80a1990a8e58ae1decf571e9a",
         "build": {
             "date": "2026-07-23",
@@ -5562,6 +6353,10 @@
     "fa0b83da26c7a05797e203ef7217b3cf03aad37a3aabd3f14d26e8e13616a7e3": {
         "file_name": "voucher_stripe_receipt_v1.clsp",
         "name": "--solslot-solslot_puzzles-voucher_stripe_receipt_v1",
+        "short_name": "voucher_stripe_receipt_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "fa0b83da26c7a05797e203ef7217b3cf03aad37a3aabd3f14d26e8e13616a7e3",
         "build": {
             "date": "2026-07-31",
@@ -5590,6 +6385,10 @@
     "d2b81c056deff3bae52a626e88d441e049b30983b09e88b5dfd7e04125290b72": {
         "file_name": "zkpassport_bridge_message.clsp",
         "name": "--solslot-solslot_puzzles-zkpassport_bridge_message",
+        "short_name": "zkpassport_bridge_message",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "d2b81c056deff3bae52a626e88d441e049b30983b09e88b5dfd7e04125290b72",
         "build": {
             "date": "2026-05-09",
@@ -5618,6 +6417,10 @@
     "0c9cc37324d0d454cc010f274e7cd5dc17e02a40ad7b887311a43b51b5c08b13": {
         "file_name": "zkpassport_bridge_message.clsp",
         "name": "--solslot-solslot_puzzles-zkpassport_bridge_message",
+        "short_name": "zkpassport_bridge_message",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "0c9cc37324d0d454cc010f274e7cd5dc17e02a40ad7b887311a43b51b5c08b13",
         "build": {
             "date": "2026-05-10",
@@ -5646,6 +6449,10 @@
     "8fb4acd38cd2b0c0ac99bda0a7a4891c46b1b8eb5e531fbcf5c1e1a05b96afd1": {
         "file_name": "zkpassport_bridge_message.clsp",
         "name": "--solslot-solslot_puzzles-zkpassport_bridge_message",
+        "short_name": "zkpassport_bridge_message",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "8fb4acd38cd2b0c0ac99bda0a7a4891c46b1b8eb5e531fbcf5c1e1a05b96afd1",
         "build": {
             "date": "2026-07-12",
@@ -5674,6 +6481,10 @@
     "341151935b773901c3f31db323372c88953d96f44a06345cfab9bba2f06ac5fa": {
         "file_name": "zkpassport_bridge_message.clsp",
         "name": "--solslot-solslot_puzzles-zkpassport_bridge_message",
+        "short_name": "zkpassport_bridge_message",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "341151935b773901c3f31db323372c88953d96f44a06345cfab9bba2f06ac5fa",
         "build": {
             "date": "2026-07-12",
@@ -5702,6 +6513,10 @@
     "2c8b1ddeb939570bbd9cd2e79ffe3787eb42ab28a3d661fae95354ec8a5eee38": {
         "file_name": "zkpassport_bridge_permit_v1.clsp",
         "name": "--solslot-solslot_puzzles-zkpassport_bridge_permit_v1",
+        "short_name": "zkpassport_bridge_permit_v1",
+        "folders": [
+            "solslot_puzzles"
+        ],
         "puzzle_hash": "2c8b1ddeb939570bbd9cd2e79ffe3787eb42ab28a3d661fae95354ec8a5eee38",
         "build": {
             "date": "2026-09-13",

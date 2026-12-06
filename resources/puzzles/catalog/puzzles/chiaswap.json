@@ -2,6 +2,8 @@
     "aa90e3be283bfe97d81f3dafa75a8967d0450c905adac7a390465f348384ae79": {
         "file_name": "p2_delayed_or_preimage.clsp",
         "name": "--chiaswap-p2_delayed_or_preimage",
+        "short_name": "p2_delayed_or_preimage",
+        "folders": [],
         "puzzle_hash": "aa90e3be283bfe97d81f3dafa75a8967d0450c905adac7a390465f348384ae79",
         "build": {
             "date": "2022-04-27",

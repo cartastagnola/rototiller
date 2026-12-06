@@ -397,7 +397,8 @@ def catalog_check(db):
     """The catalog puzzles with a hand set custody, each as spent on chain (its curried values
     and outer layers from the most spent tree that has it), or bare when no puzzle seen has
     it ('bare': no curried values, a weaker test)"""
-    hand = json.loads(HAND_FIELDS_PATH.read_text())["puzzles"]
+    hand = {h: dict(fields, name=CONF.KNOWN_PUZZLES[h]["name"])
+            for h, fields in CONF.hand_fields_by_hash(CONF.KNOWN_PUZZLES, HAND_FIELDS_PATH).items()}
     beh = json.loads(BEHAVIOUR_PATH.read_text())["fingerprints"] if BEHAVIOUR_PATH.exists() else {}
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     ok = tested = 0

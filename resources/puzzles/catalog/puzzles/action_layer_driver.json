@@ -2,6 +2,10 @@
     "0dd352f88166cf2779d129cb0cb05d9f2aa5f416617f27238c17334c3240a962": {
         "file_name": "action.rue",
         "name": "--action_layer_driver-src-action",
+        "short_name": "action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "0dd352f88166cf2779d129cb0cb05d9f2aa5f416617f27238c17334c3240a962",
         "build": {
             "date": "2026-01-12",
@@ -28,6 +32,10 @@
     "4d64c35216decfdc2b388b96dece1f6deb7bf0e8c1400f0d2b09f166e0c53170": {
         "file_name": "action.rue",
         "name": "--action_layer_driver-src-action",
+        "short_name": "action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "4d64c35216decfdc2b388b96dece1f6deb7bf0e8c1400f0d2b09f166e0c53170",
         "build": {
             "date": "2026-01-13",
@@ -56,6 +64,10 @@
     "c0836790a58c01a3b6882546101ab3b41144dcfc2916cef6a485b6bf02f3a098": {
         "file_name": "child_inner_puzzle.rue",
         "name": "--action_layer_driver-src-child_inner_puzzle",
+        "short_name": "child_inner_puzzle",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "c0836790a58c01a3b6882546101ab3b41144dcfc2916cef6a485b6bf02f3a098",
         "build": {
             "date": "2026-01-12",
@@ -82,6 +94,10 @@
     "e49d19385b7d2eb551e7bf8ef13792387fd2fefb2f3854eaf449cd09a0b63913": {
         "file_name": "child_inner_puzzle_2.rue",
         "name": "--action_layer_driver-src-child_inner_puzzle_2",
+        "short_name": "child_inner_puzzle_2",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "e49d19385b7d2eb551e7bf8ef13792387fd2fefb2f3854eaf449cd09a0b63913",
         "build": {
             "date": "2026-01-13",
@@ -110,6 +126,10 @@
     "f4620089c0bdbdbcc9cb628ab4172e80875119b1a2516aa1958d3b2e3c061387": {
         "file_name": "emit_child_action.rue",
         "name": "--action_layer_driver-src-emit_child_action",
+        "short_name": "emit_child_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "f4620089c0bdbdbcc9cb628ab4172e80875119b1a2516aa1958d3b2e3c061387",
         "build": {
             "date": "2026-01-13",
@@ -138,6 +158,10 @@
     "71c7806c14879dfa886009e87b141511a8f0b051030d37e50a4d093c55b8e4cd": {
         "file_name": "emit_child_action.rue",
         "name": "--action_layer_driver-src-emit_child_action",
+        "short_name": "emit_child_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "71c7806c14879dfa886009e87b141511a8f0b051030d37e50a4d093c55b8e4cd",
         "build": {
             "date": "2026-01-13",
@@ -166,6 +190,10 @@
     "3159c88f43ffa59291d3fdec7de1e12a8d914ae25a1359923111763e42349d69": {
         "file_name": "emitter_action.rue",
         "name": "--action_layer_driver-src-emitter_action",
+        "short_name": "emitter_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "3159c88f43ffa59291d3fdec7de1e12a8d914ae25a1359923111763e42349d69",
         "build": {
             "date": "2026-01-12",
@@ -192,6 +220,10 @@
     "bfaba0c71ac6373b4378f59632107cd8f81fd42948362a745bc9ad96017a8116": {
         "file_name": "emitter_action.rue",
         "name": "--action_layer_driver-src-emitter_action",
+        "short_name": "emitter_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "bfaba0c71ac6373b4378f59632107cd8f81fd42948362a745bc9ad96017a8116",
         "build": {
             "date": "2026-01-13",
@@ -220,6 +252,10 @@
     "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635": {
         "file_name": "emitter_action.rue",
         "name": "--action_layer_driver-src-emitter_action",
+        "short_name": "emitter_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "a6776c7a894d16526e9c1c0514575673007cfb3b38c544732d0054635f421635",
         "build": {
             "date": "2026-01-13",
@@ -248,6 +284,10 @@
     "e005d4abce90b39f5959ee278b707be5827a9fd2ec90f59b962a70cc43a9bbeb": {
         "file_name": "emitter_action.rue",
         "name": "--action_layer_driver-src-emitter_action",
+        "short_name": "emitter_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "e005d4abce90b39f5959ee278b707be5827a9fd2ec90f59b962a70cc43a9bbeb",
         "build": {
             "date": "2026-01-13",
@@ -276,6 +316,10 @@
     "882b6b5cf509cde7fde836a89e4be228cde2014e29bd91f8d1a46f00e455c593": {
         "file_name": "emitter_inner_puzzle.rue",
         "name": "--action_layer_driver-src-emitter_inner_puzzle",
+        "short_name": "emitter_inner_puzzle",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "882b6b5cf509cde7fde836a89e4be228cde2014e29bd91f8d1a46f00e455c593",
         "build": {
             "date": "2026-01-12",
@@ -302,6 +346,10 @@
     "95d39447d950c7410ba770b49d6e3687629f792cbd8d27a2634e8097e33eb782": {
         "file_name": "emitter_inner_puzzle.rue",
         "name": "--action_layer_driver-src-emitter_inner_puzzle",
+        "short_name": "emitter_inner_puzzle",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "95d39447d950c7410ba770b49d6e3687629f792cbd8d27a2634e8097e33eb782",
         "build": {
             "date": "2026-01-13",
@@ -330,6 +378,10 @@
     "00fd7df18f709fddb35219ed66b42e5a69f47b33f7c6e552f43d1995ec95609c": {
         "file_name": "finalizer.rue",
         "name": "--action_layer_driver-src-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "00fd7df18f709fddb35219ed66b42e5a69f47b33f7c6e552f43d1995ec95609c",
         "build": {
             "date": "2026-01-12",
@@ -356,6 +408,10 @@
     "03ae294476ac3657ff9e357f4f82b0955370da9f29bf0fef36b1b3de45a9c3dd": {
         "file_name": "p2_delegated_by_singleton.rue",
         "name": "--action_layer_driver-src-p2_delegated_by_singleton",
+        "short_name": "p2_delegated_by_singleton",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "03ae294476ac3657ff9e357f4f82b0955370da9f29bf0fef36b1b3de45a9c3dd",
         "build": {
             "date": "2026-01-12",
@@ -382,6 +438,10 @@
     "1ab7d132af4ff8f8e585fbdc63f158382e32bc5322bb0e98a6a4b02088a228a6": {
         "file_name": "simple_action.rue",
         "name": "--action_layer_driver-src-simple_action",
+        "short_name": "simple_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "1ab7d132af4ff8f8e585fbdc63f158382e32bc5322bb0e98a6a4b02088a228a6",
         "build": {
             "date": "2026-01-13",
@@ -410,6 +470,10 @@
     "5c93adb8d5ddaf393d7836bb35aeaf06563a77ba1d8df0ef931736ffb09fbb63": {
         "file_name": "slot.rue",
         "name": "--action_layer_driver-src-slot",
+        "short_name": "slot",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "5c93adb8d5ddaf393d7836bb35aeaf06563a77ba1d8df0ef931736ffb09fbb63",
         "build": {
             "date": "2026-01-12",
@@ -436,6 +500,10 @@
     "16da6c0c11738a4c20b1549704815ec1888e662e8259316adfdca56ffcf143ab": {
         "file_name": "test_action.rue",
         "name": "--action_layer_driver-src-test_action",
+        "short_name": "test_action",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "16da6c0c11738a4c20b1549704815ec1888e662e8259316adfdca56ffcf143ab",
         "build": {
             "date": "2026-01-13",

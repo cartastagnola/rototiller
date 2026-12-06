@@ -2,6 +2,8 @@
     "d5415713619e318bfa7820e06e2b163beef32d82294a5a7fcf9c3c69b0949c88": {
         "file_name": "p2_controller_puzzle.clsp",
         "name": "--chip_0037-p2_controller_puzzle",
+        "short_name": "p2_controller_puzzle",
+        "folders": [],
         "puzzle_hash": "d5415713619e318bfa7820e06e2b163beef32d82294a5a7fcf9c3c69b0949c88",
         "build": {
             "date": "2025-03-30",
@@ -30,6 +32,8 @@
     "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085": {
         "file_name": "p2_eip712_message.clsp",
         "name": "--chip_0037-p2_eip712_message",
+        "short_name": "p2_eip712_message",
+        "folders": [],
         "puzzle_hash": "aacce7b99db5b1e9eb16d676fa5f1a2e469ef589f29c4ab0010bac338a4df085",
         "build": {
             "date": "2025-03-30",

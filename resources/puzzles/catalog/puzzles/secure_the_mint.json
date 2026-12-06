@@ -2,6 +2,8 @@
     "d76d5a8d21e2413fcc1ac01a59093c00a01d4338cf7082beb47bc753228475c0": {
         "file_name": "secure_the_mint_direct_delegate.clsp",
         "name": "--secure_the_mint-secure_the_mint_direct_delegate",
+        "short_name": "secure_the_mint_direct_delegate",
+        "folders": [],
         "puzzle_hash": "d76d5a8d21e2413fcc1ac01a59093c00a01d4338cf7082beb47bc753228475c0",
         "build": {
             "date": "2024-02-21",
@@ -30,6 +32,8 @@
     "1e397a29753c03c5625f78680c955f330c5229428ba5cfc8a16ba736f3dfcad8": {
         "file_name": "secure_the_mint_dynamic_launcher.clsp",
         "name": "--secure_the_mint-secure_the_mint_dynamic_launcher",
+        "short_name": "secure_the_mint_dynamic_launcher",
+        "folders": [],
         "puzzle_hash": "1e397a29753c03c5625f78680c955f330c5229428ba5cfc8a16ba736f3dfcad8",
         "build": {
             "date": "2024-03-27",
@@ -58,6 +62,8 @@
     "2948439fa5e69d8d084a0d0a9e8636c0835d219beaf5b340d622af9d625166ea": {
         "file_name": "secure_the_mint_dynamic_launcher.clsp",
         "name": "--secure_the_mint-secure_the_mint_dynamic_launcher",
+        "short_name": "secure_the_mint_dynamic_launcher",
+        "folders": [],
         "puzzle_hash": "2948439fa5e69d8d084a0d0a9e8636c0835d219beaf5b340d622af9d625166ea",
         "build": {
             "date": "2024-03-28",
@@ -86,6 +92,8 @@
     "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7": {
         "file_name": "secure_the_mint_launcher.clsp",
         "name": "--secure_the_mint-secure_the_mint_launcher",
+        "short_name": "secure_the_mint_launcher",
+        "folders": [],
         "puzzle_hash": "271f800560b069fbb515427945f0a0de4e4b4e75c2e28526fe22989b145443d7",
         "build": {
             "date": "2024-02-21",
@@ -114,6 +122,8 @@
     "97c9335d13be9927812e5a07607cbb2415fd92d33fd9202bf4f311ee7bdab936": {
         "file_name": "secure_the_mint_launcher.clsp",
         "name": "--secure_the_mint-secure_the_mint_launcher",
+        "short_name": "secure_the_mint_launcher",
+        "folders": [],
         "puzzle_hash": "97c9335d13be9927812e5a07607cbb2415fd92d33fd9202bf4f311ee7bdab936",
         "build": {
             "date": "2024-02-21",
@@ -142,6 +152,8 @@
     "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c": {
         "file_name": "secure_the_mint_launcher.clsp",
         "name": "--secure_the_mint-secure_the_mint_launcher",
+        "short_name": "secure_the_mint_launcher",
+        "folders": [],
         "puzzle_hash": "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c",
         "build": {
             "date": "2024-02-21",
@@ -170,6 +182,8 @@
     "79955b44a8ce8326de7c5277dd2b64f4c5e0d00b6707b7f612c1ca9f4f604da5": {
         "file_name": "secure_the_mint_offer_delegate.clsp",
         "name": "--secure_the_mint-secure_the_mint_offer_delegate",
+        "short_name": "secure_the_mint_offer_delegate",
+        "folders": [],
         "puzzle_hash": "79955b44a8ce8326de7c5277dd2b64f4c5e0d00b6707b7f612c1ca9f4f604da5",
         "build": {
             "date": "2024-02-21",
@@ -198,6 +212,8 @@
     "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308": {
         "file_name": "secure_the_mint_p2_delegated_puzzle.clsp",
         "name": "--secure_the_mint-secure_the_mint_p2_delegated_puzzle",
+        "short_name": "secure_the_mint_p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308",
         "build": {
             "date": "2024-02-21",

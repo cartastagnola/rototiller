@@ -2,6 +2,8 @@
     "55adf0b73134d7d8e487a5f2d577f42452bca5417180c41db5ae62919b80c0de": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "55adf0b73134d7d8e487a5f2d577f42452bca5417180c41db5ae62919b80c0de",
         "build": {
             "date": "2025-01-24",
@@ -28,6 +30,8 @@
     "3dbd86c0b4b09e4767adf8d8d149539480b7fbf38381acb326c03898d5d73233": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "3dbd86c0b4b09e4767adf8d8d149539480b7fbf38381acb326c03898d5d73233",
         "build": {
             "date": "2025-01-24",
@@ -54,6 +58,8 @@
     "1bf3089e47799e4cd8f24c41fd5024831260fde4e4781a1b63f8786e20f145bb": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "1bf3089e47799e4cd8f24c41fd5024831260fde4e4781a1b63f8786e20f145bb",
         "build": {
             "date": "2025-01-24",
@@ -80,6 +86,8 @@
     "f47f0cb63d03cda32291a60779f4e30a3a270325b9c0647c2192665640a50753": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "f47f0cb63d03cda32291a60779f4e30a3a270325b9c0647c2192665640a50753",
         "build": {
             "date": "2025-01-24",
@@ -115,6 +123,8 @@
     "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "763dc6d36bd4313d17c6faadf5560783be4b65032788b375f9695703d7d249e9",
         "build": {
             "date": "2025-01-29",
@@ -152,6 +162,8 @@
     "20810ec1164983a2024567933db2aaca5672005e05e9bf9fbc73eaa73de80842": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "20810ec1164983a2024567933db2aaca5672005e05e9bf9fbc73eaa73de80842",
         "build": {
             "date": "2025-01-29",
@@ -180,6 +192,8 @@
     "fb1d2cd040e46ba16f134804d319cfbafb7c736a3c57968e10059b9a5d868773": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "fb1d2cd040e46ba16f134804d319cfbafb7c736a3c57968e10059b9a5d868773",
         "build": {
             "date": "2025-01-30",
@@ -208,6 +222,8 @@
     "68bdae089c871b1be27f6bacc9b7b32fc6677ff20cd275af26b62b1c5d07bb54": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "68bdae089c871b1be27f6bacc9b7b32fc6677ff20cd275af26b62b1c5d07bb54",
         "build": {
             "date": "2025-01-31",
@@ -236,6 +252,8 @@
     "c81333c640bb703199346a4696674607fa66ed571b79c597fdae24766bd73047": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "c81333c640bb703199346a4696674607fa66ed571b79c597fdae24766bd73047",
         "build": {
             "date": "2025-01-31",
@@ -264,6 +282,8 @@
     "262bdc6b4dfdf82af2ae7a0ea0aae8e52cf4f684841663a4edef37f118d48f34": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "262bdc6b4dfdf82af2ae7a0ea0aae8e52cf4f684841663a4edef37f118d48f34",
         "build": {
             "date": "2025-01-31",
@@ -292,6 +312,8 @@
     "e0e312a612aa14357e225c0dc21d351610c2377efab14406da6c7424d48feff8": {
         "file_name": "stream.clsp",
         "name": "--streaming-stream",
+        "short_name": "stream",
+        "folders": [],
         "puzzle_hash": "e0e312a612aa14357e225c0dc21d351610c2377efab14406da6c7424d48feff8",
         "build": {
             "date": "2025-02-03",
@@ -320,6 +342,8 @@
     "a70d8ea288db850706a57a9e900d064cc8469a44856964825c1617e18a42fb51": {
         "file_name": "stream_v2.clsp",
         "name": "--streaming-stream_v2",
+        "short_name": "stream_v2",
+        "folders": [],
         "puzzle_hash": "a70d8ea288db850706a57a9e900d064cc8469a44856964825c1617e18a42fb51",
         "build": {
             "date": "2025-01-24",
@@ -346,6 +370,8 @@
     "590e1317e52d2ae4d1e41c691e84820c24e4ef86fed749c1d481e616baf482eb": {
         "file_name": "stream_v2.clsp",
         "name": "--streaming-stream_v2",
+        "short_name": "stream_v2",
+        "folders": [],
         "puzzle_hash": "590e1317e52d2ae4d1e41c691e84820c24e4ef86fed749c1d481e616baf482eb",
         "build": {
             "date": "2025-01-27",
@@ -372,6 +398,8 @@
     "d14164994ba91ed112ba8e352c2628e77d44ba94a1e89ae38d72a01564795bd4": {
         "file_name": "stream_v3.clsp",
         "name": "--streaming-stream_v3",
+        "short_name": "stream_v3",
+        "folders": [],
         "puzzle_hash": "d14164994ba91ed112ba8e352c2628e77d44ba94a1e89ae38d72a01564795bd4",
         "build": {
             "date": "2025-01-24",
@@ -398,6 +426,8 @@
     "2e3e39981bdeee34bbd1b135d3809ebb2e903bc0db28010efb2ca5a31ada964b": {
         "file_name": "stream_v4.clsp",
         "name": "--streaming-stream_v4",
+        "short_name": "stream_v4",
+        "folders": [],
         "puzzle_hash": "2e3e39981bdeee34bbd1b135d3809ebb2e903bc0db28010efb2ca5a31ada964b",
         "build": {
             "date": "2025-01-24",

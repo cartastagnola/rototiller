@@ -2,6 +2,8 @@
     "5a084d1786fc0fe43c30bc5fc0233cc1a791cfde3a25580a9ca4883878f0ba63": {
         "file_name": "chip-0045.md",
         "name": "--chip_0045-option_contract",
+        "short_name": "option_contract",
+        "folders": [],
         "puzzle_hash": "5a084d1786fc0fe43c30bc5fc0233cc1a791cfde3a25580a9ca4883878f0ba63",
         "build": {
             "date": "2025-10-15",

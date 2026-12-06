@@ -2,6 +2,8 @@
     "30ff7a09896446a98412ffecf671e64160ccea85845841c96aa48da51101078b": {
         "file_name": "ownable_singleton_v1.clsp",
         "name": "--nft_companion-ownable_singleton_v1",
+        "short_name": "ownable_singleton_v1",
+        "folders": [],
         "puzzle_hash": "30ff7a09896446a98412ffecf671e64160ccea85845841c96aa48da51101078b",
         "build": {
             "date": "2021-11-12",
@@ -29,6 +31,8 @@
     "7071c350eac36e6c6c5ab8dc558db695ffbf1d66f65689f64dd48a079c41c4b9": {
         "file_name": "ownable_singleton_v2.clsp",
         "name": "--nft_companion-ownable_singleton_v2",
+        "short_name": "ownable_singleton_v2",
+        "folders": [],
         "puzzle_hash": "7071c350eac36e6c6c5ab8dc558db695ffbf1d66f65689f64dd48a079c41c4b9",
         "build": {
             "date": "2022-01-05",
@@ -56,6 +60,8 @@
     "cb6e46cb687b071a52bc4751c9b9157fed762cbf4a5e21cab601150b0adc54c6": {
         "file_name": "p2_singleton_or_cancel.clsp",
         "name": "--nft_companion-p2_singleton_or_cancel",
+        "short_name": "p2_singleton_or_cancel",
+        "folders": [],
         "puzzle_hash": "cb6e46cb687b071a52bc4751c9b9157fed762cbf4a5e21cab601150b0adc54c6",
         "build": {
             "date": "2021-11-12",

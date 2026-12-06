@@ -2,6 +2,8 @@
     "8b5b948a4c0e713bcb0b28ddb85cc1609d799b40c6fb65b2372de96976ad277a": {
         "file_name": "forge_lp_melt_inner_FORGE.clsp",
         "name": "--forge_clsp-forge_lp_melt_inner_FORGE",
+        "short_name": "forge_lp_melt_inner_FORGE",
+        "folders": [],
         "puzzle_hash": "8b5b948a4c0e713bcb0b28ddb85cc1609d799b40c6fb65b2372de96976ad277a",
         "build": {
             "date": "2026-09-10",
@@ -28,6 +30,8 @@
     "20f01870e46592c9f0fda2561fbb92c46b15c26120af80ae4ee782e1bcaf1593": {
         "file_name": "forge_lp_mint_inner_FORGE.clsp",
         "name": "--forge_clsp-forge_lp_mint_inner_FORGE",
+        "short_name": "forge_lp_mint_inner_FORGE",
+        "folders": [],
         "puzzle_hash": "20f01870e46592c9f0fda2561fbb92c46b15c26120af80ae4ee782e1bcaf1593",
         "build": {
             "date": "2026-09-10",
@@ -54,6 +58,11 @@
     "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6": {
         "file_name": "forge_lp_mint_inner.clsp",
         "name": "--forge_clsp-v14-clsp-forge_lp_mint_inner",
+        "short_name": "forge_lp_mint_inner",
+        "folders": [
+            "v14",
+            "clsp"
+        ],
         "puzzle_hash": "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6",
         "build": {
             "date": "2026-09-10",

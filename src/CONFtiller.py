@@ -183,18 +183,40 @@ for _old_path, _new_path in (('./resources/puzzles/unknown_puzzles.json', UNKNOW
 # the keys of a hand entry (catalog/puzzle_hand_fields.json, layered_puzzle_hand_fields.json)
 # that describe the entry, not the puzzle: "name" a copy for people, "by" who wrote it
 # (HAND_BY_PERSON, the model id of an AI, or HAND_BY_UNKNOWN), "checked" the date a person
-# confirmed it (missing: nobody did)
-HAND_ENTRY_NOTES = ('name', 'by', 'checked')
+# confirmed it (missing: nobody did), "builds_seen" (a lineage entry) how many builds the
+# lineage had when its fields were last looked at
+HAND_ENTRY_NOTES = ('name', 'by', 'checked', 'builds_seen')
 HAND_BY_PERSON = 'person'
 HAND_BY_UNKNOWN = 'unknown'
 
 
+def hand_fields_by_hash(catalog: dict, hand_fields_path=PUZZLE_HAND_FIELDS_PATH) -> dict:
+    """The hand fields of each catalog puzzle, puzzle hash -> fields (HAND_ENTRY_NOTES left out),
+    from catalog/puzzle_hand_fields.json: the entry of "lineages" keyed by the puzzle's catalog
+    name (every build of the file, the new ones too), then the entry of "puzzles" keyed by its
+    puzzle hash on top (one build that differs). Only the catalog name counts, not the names of
+    the other sources that build the same puzzle hash (sources[].name): one lineage entry at
+    most, no conflict. A puzzle hash the catalog does not have is skipped"""
+    if not hand_fields_path or not Path(hand_fields_path).exists():
+        return {}
+    with open(hand_fields_path, 'r') as f:
+        hand = json.load(f)
+    lineages, puzzles = hand.get('lineages', {}), hand.get('puzzles', {})
+    fields_of = lambda entry: {k: v for k, v in entry.items() if k not in HAND_ENTRY_NOTES}
+    out = {}
+    for puzzle_hash, entry in catalog.items():
+        fields = fields_of(lineages.get(entry.get('name'), {}))
+        fields.update(fields_of(puzzles.get(puzzle_hash, {})))
+        if fields:
+            out[puzzle_hash] = fields
+    return out
+
+
 def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, hand_fields_path=PUZZLE_HAND_FIELDS_PATH) -> dict:
     """The catalog: every <project>.json of folder in one dict, puzzle hash -> entry, the files
-    in name order, with the hand fields of hand_fields_path merged in (HAND_ENTRY_NOTES are not
-    merged; a puzzle hash the catalog does not have is skipped). A puzzle hash is in
-    one file only (its entry lists every source that builds it): in two, the catalog is broken,
-    and the error names both files"""
+    in name order, with the hand fields of hand_fields_path merged in (hand_fields_by_hash: by
+    lineage, then by puzzle hash). A puzzle hash is in one file only (its entry lists every
+    source that builds it): in two, the catalog is broken, and the error names both files"""
     known, file_of = {}, {}
     for path in sorted(Path(folder).glob('*.json')):
         with open(path, 'r') as f:
@@ -205,12 +227,8 @@ def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, hand_fields_path=PUZZLE_HAND_FI
                                  f"{file_of[puzzle_hash].name} and {path.name}")
             known[puzzle_hash] = entry
             file_of[puzzle_hash] = path
-    if hand_fields_path and Path(hand_fields_path).exists():
-        with open(hand_fields_path, 'r') as f:
-            hand = json.load(f).get('puzzles', {})
-        for puzzle_hash, fields in hand.items():
-            if puzzle_hash in known:
-                known[puzzle_hash].update({k: v for k, v in fields.items() if k not in HAND_ENTRY_NOTES})
+    for puzzle_hash, fields in hand_fields_by_hash(known, hand_fields_path).items():
+        known[puzzle_hash].update(fields)
     return known
 
 

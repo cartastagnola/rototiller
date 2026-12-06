@@ -2,6 +2,8 @@
     "58cb18caa0bae33731d2b154c08df9118a9e22a6075733e313239efcc47f1987": {
         "file_name": "p2_delegated_or_hidden_passkey.clsp",
         "name": "--passkey_wallet-p2_delegated_or_hidden_passkey",
+        "short_name": "p2_delegated_or_hidden_passkey",
+        "folders": [],
         "puzzle_hash": "58cb18caa0bae33731d2b154c08df9118a9e22a6075733e313239efcc47f1987",
         "build": {
             "date": "2024-05-01",
@@ -30,6 +32,8 @@
     "fc5e5fc8ba0ff4623c26d60dcfc7ddbe7b5a644ac0d95b85e5d60b9392679298": {
         "file_name": "p2_delegated_or_hidden_passkey.clsp",
         "name": "--passkey_wallet-p2_delegated_or_hidden_passkey",
+        "short_name": "p2_delegated_or_hidden_passkey",
+        "folders": [],
         "puzzle_hash": "fc5e5fc8ba0ff4623c26d60dcfc7ddbe7b5a644ac0d95b85e5d60b9392679298",
         "build": {
             "date": "2024-05-02",

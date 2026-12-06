@@ -2,6 +2,8 @@
     "b55719a82a2633d89900148ac48db2ab244911a32597309fb476040bfc27b7e2": {
         "file_name": "ach_clawback.clsp",
         "name": "--clawback_primitive-ach_clawback",
+        "short_name": "ach_clawback",
+        "folders": [],
         "puzzle_hash": "b55719a82a2633d89900148ac48db2ab244911a32597309fb476040bfc27b7e2",
         "build": {
             "date": "2022-10-31",
@@ -30,6 +32,8 @@
     "a3521c5c275fbdc597758d8699fb0c1df2ca5b2577c5e8fd255863bc8a44269f": {
         "file_name": "ach_clawback.clsp",
         "name": "--clawback_primitive-ach_clawback",
+        "short_name": "ach_clawback",
+        "folders": [],
         "puzzle_hash": "a3521c5c275fbdc597758d8699fb0c1df2ca5b2577c5e8fd255863bc8a44269f",
         "build": {
             "date": "2022-12-10",
@@ -58,6 +62,8 @@
     "9983cf5959b130030369c6aa1fc787fb8e31137cf1291b62d153767e6ebede25": {
         "file_name": "ach_clawback.clsp",
         "name": "--clawback_primitive-ach_clawback",
+        "short_name": "ach_clawback",
+        "folders": [],
         "puzzle_hash": "9983cf5959b130030369c6aa1fc787fb8e31137cf1291b62d153767e6ebede25",
         "build": {
             "date": "2023-01-04",
@@ -86,6 +92,8 @@
     "ed9728fda1d596e76a31a496fdd552a2ee78aac8eda0cfc1408010a224069fcc": {
         "file_name": "ach_completion.clsp",
         "name": "--clawback_primitive-ach_completion",
+        "short_name": "ach_completion",
+        "folders": [],
         "puzzle_hash": "ed9728fda1d596e76a31a496fdd552a2ee78aac8eda0cfc1408010a224069fcc",
         "build": {
             "date": "2022-10-31",
@@ -114,6 +122,8 @@
     "ee7031312d3fefb4ce5ce0d0000976cf2107256973682a58d33f24e36f36db76": {
         "file_name": "ach_completion.clsp",
         "name": "--clawback_primitive-ach_completion",
+        "short_name": "ach_completion",
+        "folders": [],
         "puzzle_hash": "ee7031312d3fefb4ce5ce0d0000976cf2107256973682a58d33f24e36f36db76",
         "build": {
             "date": "2023-01-04",
@@ -142,6 +152,8 @@
     "ae7a146f8b13291d8a863eebabea2720a432364a3f8ca376630262d56481a7fd": {
         "file_name": "augmented_condition.clsp",
         "name": "--clawback_primitive-augmented_condition",
+        "short_name": "augmented_condition",
+        "folders": [],
         "puzzle_hash": "ae7a146f8b13291d8a863eebabea2720a432364a3f8ca376630262d56481a7fd",
         "build": {
             "date": "2023-03-14",
@@ -170,6 +182,8 @@
     "857674a6953a7535a1a98e99b62d2250fbca46e46fef8ff8bf7de971f5f80ff3": {
         "file_name": "cb_outer.clsp",
         "name": "--clawback_primitive-cb_outer",
+        "short_name": "cb_outer",
+        "folders": [],
         "puzzle_hash": "857674a6953a7535a1a98e99b62d2250fbca46e46fef8ff8bf7de971f5f80ff3",
         "build": {
             "date": "2022-10-31",
@@ -198,6 +212,8 @@
     "07961b36c3dc53f472e06034a391704dff2c0f3088d3b1600f822e834280bfdc": {
         "file_name": "p2_1_of_n.clsp",
         "name": "--clawback_primitive-p2_1_of_n",
+        "short_name": "p2_1_of_n",
+        "folders": [],
         "puzzle_hash": "07961b36c3dc53f472e06034a391704dff2c0f3088d3b1600f822e834280bfdc",
         "build": {
             "date": "2022-10-31",
@@ -226,6 +242,8 @@
     "77d2bde8d208ed5a01d2e86890452605b9258360008343c5b5a141dfa1b6d970": {
         "file_name": "p2_merkle_validator.clsp",
         "name": "--clawback_primitive-p2_merkle_validator",
+        "short_name": "p2_merkle_validator",
+        "folders": [],
         "puzzle_hash": "77d2bde8d208ed5a01d2e86890452605b9258360008343c5b5a141dfa1b6d970",
         "build": {
             "date": "2022-12-10",
@@ -254,6 +272,8 @@
     "f4047c5bc70b5b2d17fa57863ccb75ab5824c4270561f1b4f126f8615254004e": {
         "file_name": "p2_merkle_validator.clsp",
         "name": "--clawback_primitive-p2_merkle_validator",
+        "short_name": "p2_merkle_validator",
+        "folders": [],
         "puzzle_hash": "f4047c5bc70b5b2d17fa57863ccb75ab5824c4270561f1b4f126f8615254004e",
         "build": {
             "date": "2022-12-12",
@@ -282,6 +302,8 @@
     "b92d9371a1792e4ab861ccd483c00f22633220558a2adb42975da0b1aeb936bc": {
         "file_name": "p2_merkle_validator.clsp",
         "name": "--clawback_primitive-p2_merkle_validator",
+        "short_name": "p2_merkle_validator",
+        "folders": [],
         "puzzle_hash": "b92d9371a1792e4ab861ccd483c00f22633220558a2adb42975da0b1aeb936bc",
         "build": {
             "date": "2022-12-12",
@@ -310,6 +332,8 @@
     "9b341161d97cb3f8facdf089549f6ffcd5910b7043782b86929e336a138d973b": {
         "file_name": "p2_merkle_validator.clsp",
         "name": "--clawback_primitive-p2_merkle_validator",
+        "short_name": "p2_merkle_validator",
+        "folders": [],
         "puzzle_hash": "9b341161d97cb3f8facdf089549f6ffcd5910b7043782b86929e336a138d973b",
         "build": {
             "date": "2023-01-04",
@@ -338,6 +362,8 @@
     "594bec1d1e7e3e9473f013c24ea262397ad7d8241d4bc71bbbdebe3306dd0771": {
         "file_name": "p2_merkle_validator.clsp",
         "name": "--clawback_primitive-p2_merkle_validator",
+        "short_name": "p2_merkle_validator",
+        "folders": [],
         "puzzle_hash": "594bec1d1e7e3e9473f013c24ea262397ad7d8241d4bc71bbbdebe3306dd0771",
         "build": {
             "date": "2023-01-11",
@@ -366,6 +392,8 @@
     "628aedba1f64507e32f8236bc73ab5fc25cf5c3d56dd7612890dfae75361e9ce": {
         "file_name": "validator.clsp",
         "name": "--clawback_primitive-validator",
+        "short_name": "validator",
+        "folders": [],
         "puzzle_hash": "628aedba1f64507e32f8236bc73ab5fc25cf5c3d56dd7612890dfae75361e9ce",
         "build": {
             "date": "2022-12-10",
@@ -394,6 +422,8 @@
     "2117aca03ebdab075f98005d19fd6f00e94d45a8f74999c1a836a87ffb37d41b": {
         "file_name": "validator.clsp",
         "name": "--clawback_primitive-validator",
+        "short_name": "validator",
+        "folders": [],
         "puzzle_hash": "2117aca03ebdab075f98005d19fd6f00e94d45a8f74999c1a836a87ffb37d41b",
         "build": {
             "date": "2022-12-12",

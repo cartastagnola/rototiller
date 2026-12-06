@@ -2,6 +2,8 @@
     "d9787a5d06351bd3942821c0265a73b94f5485b2a5f0bc324e76c4176c72ec29": {
         "file_name": "potato.rue",
         "name": "--pot_potato-potato",
+        "short_name": "potato",
+        "folders": [],
         "puzzle_hash": "d9787a5d06351bd3942821c0265a73b94f5485b2a5f0bc324e76c4176c72ec29",
         "build": {
             "date": "2026-07-18",
@@ -28,6 +30,8 @@
     "85c2a1c6e734db836a74b59144c7f0bb1bb3eab5be542a32d22f33d7b5ea93cd": {
         "file_name": "potato.rue",
         "name": "--pot_potato-potato",
+        "short_name": "potato",
+        "folders": [],
         "puzzle_hash": "85c2a1c6e734db836a74b59144c7f0bb1bb3eab5be542a32d22f33d7b5ea93cd",
         "build": {
             "date": "2026-11-12",

@@ -2,6 +2,8 @@
     "7618f65fc5f2f1d7be038c9ff349a0f90246c1c3490fbfb3e1fb6714dab07dfd": {
         "file_name": "fee.clsp",
         "name": "--partial_cli-fee",
+        "short_name": "fee",
+        "folders": [],
         "puzzle_hash": "7618f65fc5f2f1d7be038c9ff349a0f90246c1c3490fbfb3e1fb6714dab07dfd",
         "build": {
             "date": "2024-08-29",
@@ -28,6 +30,8 @@
     "f1089b7a7afae50397f63966098938b42f9c55f49c094340f03a6f98153a2a20": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "f1089b7a7afae50397f63966098938b42f9c55f49c094340f03a6f98153a2a20",
         "build": {
             "date": "2024-07-28",
@@ -54,6 +58,8 @@
     "472759ef5afbac95c3e2027385340afa25e34e94affde12ed7dbf3d11a744b03": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "472759ef5afbac95c3e2027385340afa25e34e94affde12ed7dbf3d11a744b03",
         "build": {
             "date": "2024-08-02",
@@ -80,6 +86,8 @@
     "052bdc6058df02eb63369dfac9ac0e8d816cf38ca47a3d897525d9d3f8e7438a": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "052bdc6058df02eb63369dfac9ac0e8d816cf38ca47a3d897525d9d3f8e7438a",
         "build": {
             "date": "2024-08-16",
@@ -106,6 +114,8 @@
     "d595c98deb966c30962b8236457312f263c974021e712f904eec60b0090090f2": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "d595c98deb966c30962b8236457312f263c974021e712f904eec60b0090090f2",
         "build": {
             "date": "2024-08-24",
@@ -132,6 +142,8 @@
     "b364c86484f1eb22476778d2a2323822fa0ddcf542445c31028a280e8f272fd8": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "b364c86484f1eb22476778d2a2323822fa0ddcf542445c31028a280e8f272fd8",
         "build": {
             "date": "2024-08-24",
@@ -158,6 +170,8 @@
     "5a3875e000ab384ac01cdf8c272509f02845ba0a87fe1b8d267ba7cd7e2c807b": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "5a3875e000ab384ac01cdf8c272509f02845ba0a87fe1b8d267ba7cd7e2c807b",
         "build": {
             "date": "2024-08-26",
@@ -184,6 +198,8 @@
     "8d05845bcd4472d45cec3b5d261e7a08f5cb6eb1562ef9654744ad35ec81c6d1": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "8d05845bcd4472d45cec3b5d261e7a08f5cb6eb1562ef9654744ad35ec81c6d1",
         "build": {
             "date": "2024-09-08",
@@ -210,6 +226,8 @@
     "4244a570f2e17a4175f44d54548cdc0947878ef2e7a62412dccc6c192843b729": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "4244a570f2e17a4175f44d54548cdc0947878ef2e7a62412dccc6c192843b729",
         "build": {
             "date": "2024-09-16",
@@ -236,6 +254,8 @@
     "e506255126ce71dccd6b5dac93d8950ecc863ba5f4aa68b123bfed59beccb03a": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "e506255126ce71dccd6b5dac93d8950ecc863ba5f4aa68b123bfed59beccb03a",
         "build": {
             "date": "2024-09-16",
@@ -262,6 +282,8 @@
     "89da88a775535d839785f2ab3f4f61202bcbf939dce12d6109d3196ef2fc4166": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "89da88a775535d839785f2ab3f4f61202bcbf939dce12d6109d3196ef2fc4166",
         "build": {
             "date": "2024-09-30",
@@ -288,6 +310,8 @@
     "b34580b25f23427e4d24a3d9f538573da4717a2a52904f7c45822fee63a16897": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "b34580b25f23427e4d24a3d9f538573da4717a2a52904f7c45822fee63a16897",
         "build": {
             "date": "2024-10-01",
@@ -314,6 +338,8 @@
     "59435712d680853d80bc10440d7c2b9b55b424e8ada383274686d7fddf038923": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "59435712d680853d80bc10440d7c2b9b55b424e8ada383274686d7fddf038923",
         "build": {
             "date": "2024-10-02",
@@ -340,6 +366,8 @@
     "467721d3194a7ba6cbb8b8bcd1fd9d75744cf6876233c5582b32f2c52de20dee": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "467721d3194a7ba6cbb8b8bcd1fd9d75744cf6876233c5582b32f2c52de20dee",
         "build": {
             "date": "2024-12-11",
@@ -375,6 +403,8 @@
     "af8391a7498456a724b151cdaff2d5670d691582b2a6440ef85c36fed1845bc1": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "af8391a7498456a724b151cdaff2d5670d691582b2a6440ef85c36fed1845bc1",
         "build": {
             "date": "2024-12-16",
@@ -401,6 +431,8 @@
     "91b807960e69360c8b9fe4458cf9426ac6a02fe41ee5bb9d501d1094ea76f99c": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "91b807960e69360c8b9fe4458cf9426ac6a02fe41ee5bb9d501d1094ea76f99c",
         "build": {
             "date": "2024-12-17",
@@ -427,6 +459,8 @@
     "85cd51da98e194894a7b7cd32b6a3d51c57b79fb2f990294c61ca8a7a96f1486": {
         "file_name": "partial.clsp",
         "name": "--partial_cli-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "85cd51da98e194894a7b7cd32b6a3d51c57b79fb2f990294c61ca8a7a96f1486",
         "build": {
             "date": "2024-12-18",
@@ -453,6 +487,8 @@
     "3b8f0630e5765929f444f58bdde7f043a7d909e347e56ed045b3818af52b8254": {
         "file_name": "partial-5.clsp",
         "name": "--partial_cli-partial-5",
+        "short_name": "partial-5",
+        "folders": [],
         "puzzle_hash": "3b8f0630e5765929f444f58bdde7f043a7d909e347e56ed045b3818af52b8254",
         "build": {
             "date": "2024-11-10",
@@ -479,6 +515,8 @@
     "478cd3ed8d36c64f0b5db5b21b35a99e9ea1f043cce9c7a64131216f4d85423e": {
         "file_name": "partial-5.clsp",
         "name": "--partial_cli-partial-5",
+        "short_name": "partial-5",
+        "folders": [],
         "puzzle_hash": "478cd3ed8d36c64f0b5db5b21b35a99e9ea1f043cce9c7a64131216f4d85423e",
         "build": {
             "date": "2024-11-10",
@@ -505,6 +543,8 @@
     "9a6674208072699c62f461ffde3157c6e11c75f168191fb85d14f85e9f752405": {
         "file_name": "partial-5.clsp",
         "name": "--partial_cli-partial-5",
+        "short_name": "partial-5",
+        "folders": [],
         "puzzle_hash": "9a6674208072699c62f461ffde3157c6e11c75f168191fb85d14f85e9f752405",
         "build": {
             "date": "2024-11-28",
@@ -531,6 +571,8 @@
     "ed75a6079939549108205427e3c2b5f0c99ec9756eb9e0d6dbcac1a937472423": {
         "file_name": "partial-5.clsp",
         "name": "--partial_cli-partial-5",
+        "short_name": "partial-5",
+        "folders": [],
         "puzzle_hash": "ed75a6079939549108205427e3c2b5f0c99ec9756eb9e0d6dbcac1a937472423",
         "build": {
             "date": "2024-12-07",
@@ -557,6 +599,8 @@
     "6253e19e3e524dbf71b659301ecf0d770fc505c6157c3f723c57c3d9d054801a": {
         "file_name": "partial-cat-to-xch.clsp",
         "name": "--partial_cli-partial-cat-to-xch",
+        "short_name": "partial-cat-to-xch",
+        "folders": [],
         "puzzle_hash": "6253e19e3e524dbf71b659301ecf0d770fc505c6157c3f723c57c3d9d054801a",
         "build": {
             "date": "2024-11-08",
@@ -583,6 +627,8 @@
     "2a8cabd2a89ba09eb8de6556c2fbd301492d4c103eaff869af10210b3f447963": {
         "file_name": "rate.clsp",
         "name": "--partial_cli-rate",
+        "short_name": "rate",
+        "folders": [],
         "puzzle_hash": "2a8cabd2a89ba09eb8de6556c2fbd301492d4c103eaff869af10210b3f447963",
         "build": {
             "date": "2024-09-12",
@@ -609,6 +655,8 @@
     "1700421ada4485b5d2ced718748aa766fe75ba657815fdca27768ca181e69091": {
         "file_name": "rate-5.clsp",
         "name": "--partial_cli-rate-5",
+        "short_name": "rate-5",
+        "folders": [],
         "puzzle_hash": "1700421ada4485b5d2ced718748aa766fe75ba657815fdca27768ca181e69091",
         "build": {
             "date": "2024-11-10",
@@ -635,6 +683,8 @@
     "2094d93984d5daf45127046cd33c72bb4c7222b17fbc2cebbb6f6d8d126a07a4": {
         "file_name": "request-mojos.clsp",
         "name": "--partial_cli-request-mojos",
+        "short_name": "request-mojos",
+        "folders": [],
         "puzzle_hash": "2094d93984d5daf45127046cd33c72bb4c7222b17fbc2cebbb6f6d8d126a07a4",
         "build": {
             "date": "2025-01-13",
@@ -661,6 +711,8 @@
     "a6f98903ff03f118b5ca0adf722d284b3d7d5537f403eeca1833cdd554a09888": {
         "file_name": "standard_partial_clawback.clsp",
         "name": "--partial_cli-standard_partial_clawback",
+        "short_name": "standard_partial_clawback",
+        "folders": [],
         "puzzle_hash": "a6f98903ff03f118b5ca0adf722d284b3d7d5537f403eeca1833cdd554a09888",
         "build": {
             "date": "2024-12-16",
@@ -687,6 +739,8 @@
     "6db2247460c6196ff36c5857752297459df0429aa10ffbad0b7f92f14369c90e": {
         "file_name": "standard_partial_clawback.clsp",
         "name": "--partial_cli-standard_partial_clawback",
+        "short_name": "standard_partial_clawback",
+        "folders": [],
         "puzzle_hash": "6db2247460c6196ff36c5857752297459df0429aa10ffbad0b7f92f14369c90e",
         "build": {
             "date": "2024-12-17",
