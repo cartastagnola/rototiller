@@ -94,11 +94,12 @@ def load_csv_no_comments(path: Path):
 
 
 def save_csv(path: Path, rows: list[tuple[str, str, str]]):
+    """Write the rows, quoted with ' like load_csv reads them (a note with a comma)"""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".tmp")
 
     with tmp_path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, quotechar="'")
         writer.writerows(rows)
         f.flush()
         os.fsync(f.fileno())

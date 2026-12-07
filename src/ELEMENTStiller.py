@@ -1725,11 +1725,13 @@ def draw_cell_frame(stdscr, screenState: ScreenState, pos: UIgraph.Point, width:
 
 
 def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
-                               address: str, what: str = 'address', save_action=None):
+                               address: str, what: str = 'address', save_action=None, kind: str = 'save',
+                               prefill: str = None):
     """The banner that saves a value to a watchlist with a name. what: the word for the value
-    ('address', 'coin'), its scope is save_{what}_banner; save_action: the save button
-    (ScopeActions.save_address by default)"""
-    scope_name = f"save_{what}_banner"
+    ('address', 'coin'), its scope is {kind}_{what}_banner; save_action: the save button
+    (ScopeActions.save_address by default). kind 'rename': the banner renames an entry, prefill
+    (given on the frame it opens) is its current name, put in the text field"""
+    scope_name = f"{kind}_{what}_banner"
 
     ### init scope and add to paren
     if scope_name not in screenState.scopes:
@@ -1778,7 +1780,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
         create_text(banner, UIgraph.Point(0, i), ' ' * ban_dim.x, P_banner, True)
 
     margin = UIgraph.Point(0,1)
-    text = f"Do you want to save the following {what}?"
+    text = f"Do you want to {kind} the following {what}?"
     create_text_aligned(banner, margin, text, P_banner, align_h=1)
     margin += UIgraph.Point(0,1)
     create_text_aligned(banner, margin, f"{address}", P_banner, bold=True, align_h=1)
@@ -1803,6 +1805,10 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
         prompt_scope.data["invalid_data_message"] = 'INV'
 
     prompt_scope = screenState.scopes[prompt_scope_name]
+    if prefill is not None:
+        prompt_scope.data["prompt"] = prefill
+        prompt_scope.data["cursor"] = len(prefill)
+        prompt_scope.data["valid_data"] = True
 
     pre_text = f"{what.capitalize()} name: "
     prompt_len = 40
@@ -1819,7 +1825,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     scope_exec_args.append(prompt_scope.data['prompt'])
     scope_exec_args.append(prompt_scope)
 
-    button_name = f"save {what}"
+    button_name = f"{kind} {what}"
     button_lenght = len(button_name) + 6
     bbox = UIgraph.Point(button_lenght, 1)
     margin += UIgraph.Point(0,2)

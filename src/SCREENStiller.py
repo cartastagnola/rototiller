@@ -2931,9 +2931,13 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
         add_loader_out = address_loaders.address_loader_outbound
         puzzle_unknown = address_loaders.puzzle_and_sol_rpc is None
     logging(debug_logger, "DEBUG", f"LOAD row count {add_loader_out.total_row_count}")
-    # also when the first spent coin appears after the first load (spent in a new block)
-    if uncurry_puzzle or (puzzle_unknown and add_loader_out.total_row_count > 0):
-        if add_loader_out.total_row_count > 0:
+    # also when the first spent coin appears after the first load (spent in a new block). Any
+    # spent coin: not the outbound rows, a spend that only pays the address itself has none
+    if uncurry_puzzle or puzzle_unknown:
+        with sqlite3.connect(CONF.DB_CACHED_BLOCKCHAIN, uri=True) as conn:
+            spent_coin: TYPES.CoinRecordRoto = WDB.FetchMaker.CACHE_one_spent_coin(conn, search_value)
+        conn.close()
+        if spent_coin is not None:
             try:
                 parent = None
                 puzzle = None
@@ -2942,12 +2946,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                 spent_height = None
                 logging(debug_logger, "DEBUG", f"LOAD pre coin: {search_value}")
 
-                # any spent coin has the puzzle reveal of the puzzle hash
-                conn = sqlite3.connect(CONF.DB_CACHED_BLOCKCHAIN, uri=True)
-                with conn:
-                    spent_coin: TYPES.CoinRecordRoto = WDB.FetchMaker.CACHE_one_spent_coin(conn, search_value)
-                conn.close()
-
+                # any spent coin has the puzzle reveal of the puzzle hash (read above)
                 logging(debug_logger, "DEBUG", f"LOAD i fetcher a check THIS: {spent_coin}")
                 #spent_height = int(spent_coin[1])
                 spent_height = spent_coin.spent_block_index
@@ -3305,7 +3304,7 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
         addx = WDB.load_csv_no_comments(path)
     else:
         # write and empty file
-        empty_line = [('#address', ' name', " 'some notes'")]
+        empty_line = [('#address', 'name', 'some notes')]
         WDB.save_csv(path, empty_line)
         addx = []
 
@@ -3391,8 +3390,9 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
     else:
         tab_scope = screenState.scopes[scope_name]
 
-    # make the tab active
-    screenState.activeScope = tab_scope
+    # make the tab active (not when the rename banner has the keys)
+    if screenState.activeScope is main_scope:
+        screenState.activeScope = tab_scope
     tab_scope = ELEMENTS.create_tab(win,
                                     screenState,
                                     main_scope,
@@ -3410,13 +3410,58 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
                                     tab_legend,
                                     prepped_scope=tab_scope)
 
+    # r: rename the selected entry, in a banner with its name (the banner of w in the address viewer)
+    banner_name = 'rename_address_banner'
+    rename_scope = screenState.scopes.get(banner_name)
+    prefill = None
+    if screenState.activeScope is tab_scope and addx:
+        screenState.footer_text += "| rename=r "
+        if 'r' in keyboardState.keys:
+            row = addx[tab_scope.cursor % len(addx)]
+            main_scope.data['rename_value'] = row[0]
+            prefill = row[1] if len(row) > 1 else ''
+            main_scope.data['rename_old_name'] = prefill
+            screenState.activeScope = rename_scope  # None the first time: the banner makes its scope
+        # d (or delete): remove the selected entry, after a confirmation (rule 5)
+        screenState.footer_text += "| delete=d "
+        if keyboardState.delete:
+            row = addx[tab_scope.cursor % len(addx)]
+            main_scope.data['entry_to_delete'] = (row[0], row[1] if len(row) > 1 else '')
+            banner_scope = ELEMENTS.confirm_banner_scope(screenState, tab_scope, 'delete_entry_banner')
+            banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+            screenState.activeScope = banner_scope
+    if prefill is not None or (rename_scope is not None and (screenState.activeScope is rename_scope or
+                                                             screenState.activeScope.name in rename_scope.sub_scopes)):
+        ELEMENTS.create_save_address_banner(win, screenState, tab_scope, main_scope.data['rename_value'],
+                                            'address', ScopeActions.rename_in_watchlist(path, 'address renamed...',
+                                                                                     main_scope.data['rename_old_name']),
+                                            kind='rename', prefill=prefill)
+    entry = main_scope.data.get('entry_to_delete')
+    if entry is not None:
+        lines = ["Delete this entry from the watchlist?", f"{entry[1] or '(no name)'}  {entry[0]}",
+                 "Only its line of the watchlist: the coins of the address saved in the cache DB stay."]
+        if ELEMENTS.create_confirm_banner(win, screenState, tab_scope, 'delete_entry_banner', lines, 'delete entry'):
+            remove_watchlist_entry(path, *entry)
+            main_scope.data['entry_to_delete'] = None
+            screenState.footer_message = 'entry deleted...'
+
+
+
+def remove_watchlist_entry(path, value: str, name: str):
+    """d in the watchlist: remove the line of value named name from the CSV at path (an address
+    can be in it twice, with two names: only that one), the comment lines stay"""
+    lines = WDB.load_csv(path)
+    for n, line in enumerate(lines):
+        if line and not line[0].startswith('#') and line[0] == value and (line[1] if len(line) > 1 else '') == name:
+            WDB.save_csv(path, lines[:n] + lines[n + 1:])
+            return
 
 
 def coin_watchlist_rows(path) -> tuple:
     """(rows, keys, colors) of the coin watchlist CSV: name, coin id, notes; key: the coin id with
     0x (None for a line that is not a coin id, shown in the error color)"""
     if not path.exists():
-        WDB.save_csv(path, [('#coin id', ' name', " 'some notes'")])
+        WDB.save_csv(path, [('#coin id', 'name', 'some notes')])
     rows, keys, colors = [], [], []
     for line in WDB.load_csv_no_comments(path):
         if not line:
@@ -4162,17 +4207,30 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 name = entry[1]
                 break
 
-    ##### title (rule 1): the watchlist name or "address", the address on its row when it fits
+    ##### title (rule 1): the watchlist name or "address", the address on its row when it fits,
+    # then the puzzle type in a box like the title's: from a spent coin of the address (or the
+    # hinted group it was opened from); none spent yet, it cannot be known
     title = name or "address"
+    with address_loaders.lock:
+        puzzle_type = address_loaders.layered_puzzle_type
+        total_coins = address_loaders.total_coin_count
+        unspent_coins = address_loaders.unspent_coin_count
+    if puzzle_type == 'No data':  # '...' while the counts or the puzzle of a spent coin load
+        puzzle_type = 'no spent coin' if 0 <= total_coins == unspent_coins else '...'
+    type_tag = f"type {puzzle_type}"
     ELEMENTS.create_text_double_space(add_viewer, screenState, pos_orig, title, P_title_selected, C_background,
                                       3, True)
     pos = pos_orig + UIgraph.Point(0, 3)
     address_x = pos_orig.x + len(title) + 4 + 2
-    if address_x + len(address) <= max_x:
+    if address_x + len(address) + 2 + len(type_tag) + 4 <= max_x:
         put_text(add_viewer, UIgraph.Point(address_x, pos_orig.y + 1), address, P_text, True)
-    else:
+        type_x = address_x + len(address) + 2
+    else:  # the address on its own row, the type after the title
         put_text(add_viewer, pos, address, P_text, True)
         pos += UIgraph.Point(0, 1)
+        type_x = address_x
+    ELEMENTS.create_text_double_space(add_viewer, screenState, UIgraph.Point(type_x, pos_orig.y), type_tag,
+                                      P_title_selected, C_background, 3, True)
 
     ##### status lines: the counts, the puzzle hash, to which address it is hinted
     def count(value):
@@ -4404,7 +4462,6 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
     pos = pos_tab_title
     with address_loaders.lock:
-        layered_puzzle_type = address_loaders.layered_puzzle_type
         hinted_progress = address_loaders.hinted_progress
         hinted_loading = address_loaders.hinted_groups is None
     hinted_rows = hinted_rows_by_tab(address_loaders)
@@ -4412,7 +4469,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     def hinted_count(tab):
         return '...' if hinted_loading else f"{len(hinted_rows[tab]):,}"
 
-    title_list = [" INBOUND coins ", " OUTBOUND coins ", f" PUZZLE [{layered_puzzle_type}] ",
+    title_list = [" INBOUND coins ", " OUTBOUND coins ", " PUZZLE ",
                   f" CAT ({hinted_count('CAT')}) ", f" NFT ({hinted_count('NFT')}) ",
                   f" OTHER ({hinted_count('OTHER')}) "]
     x_end = ELEMENTS.create_tab_titles(add_viewer, screenState, main_scope, pos, title_list, tab_selected,
