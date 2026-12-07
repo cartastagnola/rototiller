@@ -21,7 +21,8 @@ intro
     │   │   └── address viewer
     │   ├── coin watchlist                  saved coins
     │   │   └── coin record
-    │   ├── reorgs                          the forks seen by the node; enter one to open its live-log entry if available
+    │   ├── reorgs                          the forks seen by the node
+    │   │   └── live log                    enter on a fork: the chia log around its reorg (archive too), its lines on white
     │   ├── blocks and vdf chains           the blocks with their VDF chains
     │   ├── log heat map                    the chia log as a time heat map
     │   └── live log                        the chia log as it is written, like tail -F

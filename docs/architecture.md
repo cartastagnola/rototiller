@@ -260,7 +260,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |
-| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied and gzip compressed), the live log (`LogTail`) |
+| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied and gzip compressed), the live log (`LogTail`), the lines of a reorg in the whole log and its archive (`reorg_log_window`) |
 | `DEXtiller.py` | Dexie/Spacescan price and order book helpers (debug screens only) |
 | `HARVtiller.py` | Standalone plot-moving harvester tool, not wired into the UI |
 | `DBtiller.py`, `DEBUGtiller.py` | Debug helpers |

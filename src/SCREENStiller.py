@@ -10491,58 +10491,20 @@ def scopeAction_open_reorg_cell(scope: Scope, screenState: ScreenState, *args):
     return new_scope
 
 
-def live_log_reorg_match(lines: list, fork) -> int | None:
-    """The exact live-log line for a fork, using its hash or the heights in a reorg message"""
-    target_heights = {fork.tip_height}
-    if fork.fork_height is not None:
-        target_heights.add(fork.fork_height)
-        target_heights.add(fork.fork_height + 1)
-
-    scored = []
-    tip_hash = fork.tip_hash.hex().lower()
-    for i, row in enumerate(lines):
-        text = str(row[3] if len(row) > 3 else ' '.join(str(value) for value in row)).lower()
-        if tip_hash and tip_hash in text:
-            scored.append((3, i))
-            continue
-        if not any(word in text for word in ('reorg', 're-organ', 'fork')):
-            continue
-        heights = {int(value.replace(',', '')) for value in re.findall(r'(?<![\w])\d[\d,]*(?![\w])', text)}
-        found = target_heights & heights
-        if found:
-            # A message naming both ends of the orphaned range is more specific than one
-            # mentioning only its tip or fork height.
-            scored.append((len(found), i))
-
-    if not scored:
-        return None
-    best_score = max(score for score, _ in scored)
-    best = [i for score, i in scored if score == best_score]
-    return best[0] if len(best) == 1 else None
-
-
 def scopeAction_open_reorg_log(scope: Scope, screenState: ScreenState, tip_hash: str = None):
-    """Enter on a fork row: open the live log at its matching reorg line"""
+    """Enter on a fork row: the live log with the chia log lines around its reorg (screen_live_log
+    finds them, in a thread)"""
     if tip_hash is None:
         return scope
     fork = next((f for f in WDB.REORG_SCANNER.forks if f.tip_hash.hex() == tip_hash), None)
     if fork is None:
         return scope
-
     new_scope = Scope(f"reorg_live_log_{tip_hash}", screen_live_log, screenState)
     new_scope.parent_scope = scope
     new_scope.data['reorg_fork'] = fork
-    new_scope.cursor = 1  # the live-log table is the second row in its 2D layout
-
-    tab_name = f"{new_scope.id}_live_log"
-    tab_scope = Scope(tab_name, screen_live_log, screenState)
-    tab_scope.parent_scope = new_scope
-    tab_scope.main_scope = new_scope
-    tab_scope.exec = ScopeActions.activate_scope
-    tab_scope.exec_own = scopeAction_nothing
-    new_scope.sub_scopes[tab_name] = tab_scope
-    screenState.activeScope = tab_scope
-    return tab_scope
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return new_scope
 
 
 def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -11075,7 +11037,11 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     """The current chia log as it is written, like `tail -F` (CHIALOG.LIVE_LOG). The table follows
     the new lines while the screen is active; enter goes into it and stops it, to scroll and copy,
     esc follows again. At the top a filter: the column it looks in (all, time, service, level,
-    message) and the filter prompt; the table follows the text, enter in the prompt goes into it"""
+    message) and the filter prompt; the table follows the text, enter in the prompt goes into it.
+    Opened from a fork (main_scope.data['reorg_fork'], scopeAction_open_reorg_log): the lines
+    around its reorg, from the whole chia log and its archive (CHIALOG.reorg_log_window), fixed;
+    the lines of the reorg on white (the ones naming a block of the fork, and the reorg line), the table
+    scrolled to them"""
 
     height = screenState.screen_size.y
     width = screenState.screen_size.x
@@ -11101,8 +11067,31 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     pos += UIgraph.Point(0, 3)
 
     tail = CHIALOG.LIVE_LOG
-    tail.want()
-    lines, count = tail.snapshot()
+    fork = data.get('reorg_fork')
+    found = None
+    if fork is None:
+        tail.want()
+        lines, count = tail.snapshot()
+    else:
+        if 'reorg_search' not in data:  # the search reads the archive too: a few seconds
+            data['reorg_search'] = 'running'
+
+            def search():
+                try:
+                    data['reorg_found'] = CHIALOG.reorg_log_window(WDB.REORG_SCANNER.fork_blocks(fork))
+                    data['reorg_search'] = 'done'
+                except Exception as e:
+                    UTILS.logging_traceback("REORG LOG")
+                    data['reorg_search'] = f"reading the chia log: {e}"
+
+            thread = threading.Thread(target=search, daemon=True)
+            thread.start()
+            thread.setName("finding a reorg in the chia log")
+            with screenState.lock:
+                screenState.running_threads.append(thread)
+        found = data.get('reorg_found')
+        lines = found['lines'] if found else []
+        count = len(lines)
 
     # the filter: the prompt, on the text row of the button after it, the column it looks in (a
     # drop-down, drawn again at the end: its open list goes over the table)
@@ -11137,38 +11126,40 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     tab_scope = screenState.scopes[scope_name]
 
     # paused while the table is active: it keeps the lines it had when it was entered
-    paused = screenState.activeScope is tab_scope
+    paused = fork is None and screenState.activeScope is tab_scope
     if paused:
-        if 'paused' not in data or (data.get('reorg_waiting') and lines):
+        if 'paused' not in data:
             data['paused'] = (lines, count)
-            reorg_fork = data.get('reorg_fork') if not data.get('reorg_jump_attempted') else None
-            if reorg_fork and not lines:
-                data['reorg_waiting'] = True
-            else:
-                data.pop('reorg_waiting', None)
-                match = live_log_reorg_match(lines, reorg_fork) if reorg_fork else None
-                if match is not None:
-                    data['reorg_match_index'] = match
-                    data['reorg_match_found'] = True
-                elif reorg_fork:
-                    data['reorg_match_found'] = False
-                if match is not None:
-                    tab_scope.cursor = match
-                else:
-                    tab_scope.cursor = max(len(live_log_filter(lines, query, column)) - 1, 0)
-                if reorg_fork:
-                    data['reorg_jump_attempted'] = True
-                if reorg_fork and match is None:
-                    screenState.activeScope = main_scope  # don't highlight an unrelated line
+            tab_scope.cursor = max(len(live_log_filter(lines, query, column)) - 1, 0)
         lines, paused_count = data['paused']
 
-    text = fit_text(f"{tail.path} | {len(lines):,} lines", main_win_size.x - 2)
-    put_text(win, pos, text, P_text)
+    if fork is None:
+        text = f"{tail.path} | {len(lines):,} lines"
+    elif found:
+        text = f"{found['file']} | {len(lines):,} lines around the fork at height {fork.tip_height:,}"
+    else:
+        text = f"the fork at height {fork.tip_height:,}"
+    put_text(win, pos, fit_text(text, main_win_size.x - 2), P_text)
     pos += UIgraph.Point(0, 1)
-    if tail.error:
+    search = data.get('reorg_search')
+    if fork is not None:
+        if search == 'running':
+            put_text(win, pos, "searching the chia log and its archive...", P_text, bold=True)
+        elif search != 'done':
+            put_text(win, pos, fit_text(search, main_win_size.x - 2), P_error, bold=True)
+        elif found is None:
+            put_text(win, pos, fit_text("not in the chia log: no block of this fork was the peak of the node, or "
+                                        "the log has no INFO lines (peak lines) for that time", main_win_size.x - 2),
+                     P_text, bold=True)
+        else:
+            reorg = found['reorg']
+            put_text(win, pos, f"the reorg at {lines[reorg][0]}" if reorg is not None
+                     else "the fork became the peak, no reorg line after it", P_text, bold=True)
+            screenState.help_notes.append("the white rows: the lines that name a block of the fork (it becomes the "
+                                          "peak, why it is dropped) and the next peak forked under it, the switch "
+                                          "to the other chain")
+    elif tail.error:
         put_text(win, pos, fit_text(tail.error, main_win_size.x - 2), P_error, bold=True)
-    elif data.get('reorg_match_found') is False:
-        put_text(win, pos, "no matching reorg entry in the current live log", P_text, bold=True)
     elif paused:
         new = count - paused_count
         put_text(win, pos, f"stopped | {new:,} new lines" if new else "stopped", P_text, bold=True)
@@ -11179,7 +11170,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     if paused:
         screenState.footer_text += "| follow=esc "
     elif screenState.activeScope is main_scope and main_scope.sub_scope_selected is tab_scope:
-        screenState.footer_text += "| stop and scroll=enter "
+        screenState.footer_text += "| scroll=enter " if fork is not None else "| stop and scroll=enter "
 
     rows_key = (query, column)
     if 'rows' not in data or data['rows_of'] is not lines or data.get('rows_key') != rows_key:
@@ -11191,7 +11182,9 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         shown = live_log_filter(lines, query, column)
         data['rows'] = [list(lines[i]) for i in shown]
         data['colors'] = [[live_log_color(screenState, lines[i][2])] * len(lines[i]) for i in shown]
-    if not paused:
+        culprits = found['marked'] if found else set()
+        data['marked'] = {j for j, i in enumerate(shown) if i in culprits}
+    if fork is None and not paused:
         data.pop('paused', None)
         tab_scope.cursor = max(len(data['rows']) - 1, 0)  # the last line, so the table shows the end
     data['live_log_rows'] = len(data['rows'])
@@ -11204,6 +11197,13 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     table_width = main_win_size.x - 3
     widths = LIVE_LOG_WIDTHS + [max(table_width - sum(LIVE_LOG_WIDTHS) - 3 * (len(LIVE_LOG_LEGEND) + 1), 10)]
     tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
+    if found and not data.get('focused'):  # once: the cursor on the reorg line, the lines before it in view
+        data['focused'] = True
+        target = found['reorg'] if found['reorg'] is not None else found['peak']
+        tab_scope.cursor = target
+        first = min(found['marked'], default=target)  # from the first white row, when the cursor fits under it
+        top = first - 2 if target - first < tab_size.y - 8 else target - tab_size.y // 3
+        tab_scope.data['idx_first_element'] = max(top, 0)
     ELEMENTS.create_tab(win,
                         screenState,
                         main_scope,
@@ -11220,7 +11220,8 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                         False,
                         list(LIVE_LOG_LEGEND),
                         widths,
-                        prepped_scope=tab_scope)
+                        prepped_scope=tab_scope,
+                        marked_rows=data.get('marked'))
     draw_column(False)  # last: its open list goes over the table
     if not data.get('opened'):  # it opens on the table (the second row): enter stops it, as before
         data['opened'] = True

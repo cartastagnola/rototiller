@@ -1023,7 +1023,10 @@ class TableLook:
     the ends (None: on for a list, off for a chunk loader); row_height: the lines of a row, its
     text on the middle one; highlight: texts shown in the filter_match color where a cell has
     them, case-insensitive (filter_words: what a filter prompt found), or its <...> when they are
-    in the part of the cell cut away; not None, the table adds HIGHLIGHT_NOTE to the keys banner; half_rows: a row is 2 lines tall, its text line with half a
+    in the part of the cell cut away; not None, the table adds HIGHLIGHT_NOTE to the keys banner;
+    marked_rows: the rows (indexes) drawn dark on white, the filter_match color, the whole row
+    (e.g. the lines of a reorg in the live log), except the selected one while the table is active;
+    half_rows: a row is 2 lines tall, its text line with half a
     line above and half below (▄ and ▀, shared by two rows in a row), one more line after the
     last row (row_height is not used); the rows start on the dark shade, so the half lines of the
     first one show on the table background"""
@@ -1037,6 +1040,7 @@ class TableLook:
     row_height: int = 1
     cell_attrs: dict = None  # {(row, column): curses attribute}: the underline of a link (rule 17)
     highlight: list = None
+    marked_rows: set = None
     half_rows: bool = False
 
 
@@ -1385,10 +1389,14 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
         shade = first_shade + line + background_like.get(i + first_idx, i + first_idx) - (i + first_idx)
         C_row, P_row_n = C_bk[shade % 2], P_bk[shade % 2]
         section = is_table_section(row)
+        on_white = False
         if i == selected and not section:
             selected_row = row
             if active:
                 P_row_n = P_select
+        if look.marked_rows and (i + first_idx) in look.marked_rows and P_match is not None \
+                and not (i == selected and active):
+            P_row_n, on_white = P_match, True
         P_row = curses.color_pair(P_row_n)
         if look.half_rows:
             bg_row = curses.pair_content(P_row_n)[1]
@@ -1409,7 +1417,7 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
             continue
         for col, x, col_width in zip(columns.shown, columns.starts, columns.widths):
             color = colors[i][col] if colors and i < len(colors) and colors[i] else None
-            if color is not None and (i != selected or not active):
+            if color is not None and (i != selected or not active) and not on_white:
                 table.attron(curses.color_pair(UIgraph.addCustomColorTuple((color, C_row), screenState.cursesColors)))
             attr = (look.cell_attrs or {}).get((i + first_idx, col), 0)
             if attr:
@@ -1478,12 +1486,12 @@ def create_tab(scr, screenState: ScreenState, parent_scope: Scope, tab_name: str
                multipleSelection=False, data_table_legend=None, column_widths=None, formatters=None,
                chunk_loader: WDB.DataChunkLoader = None, chunk_data_parser=None, prepped_scope=None,
                no_cache=False, background_like=None, P_frame=None, P_row_select=None, cycle=None,
-               row_height=1):
+               row_height=1, marked_rows=None):
     """The old signature of create_table (the screens move to it one at a time). active and
     multipleSelection are not used"""
     source = TableSource(dataTable, data_table_keys, data_table_color, transpose, chunk_loader, chunk_data_parser)
     look = TableLook(data_table_legend, column_widths, formatters, background_like, P_frame, P_row_select, cycle,
-                     row_height)
+                     row_height, marked_rows=marked_rows)
     return create_table(scr, screenState, parent_scope, tab_name, source, look, position, size,
                         keyboardState, scope_activation_func, prepped_scope, no_cache)
 

@@ -16,6 +16,7 @@ import re
 import shutil
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 import src.CONFtiller as CONF
@@ -106,6 +107,148 @@ def start_archive_thread():
     thread.setName("chia log archive")
     thread.start()
     return thread
+
+
+PEAK_LINE = re.compile(rb'Updated peak to height (\d+),.* forked at (\d+),')
+REORG_LOOKAHEAD = 5000  # lines after the orphaned tip where the reorg line is looked for
+REORG_LOG_WINDOW = 120  # seconds of log kept before the tip line and after the reorg line
+REORG_LOG_MAX = 2000  # most lines kept on each side
+
+
+def log_sources(paths=CHIA_LOG_PATHS, folder=ARCHIVE_DIR) -> list:
+    """The whole chia log as files, oldest first: the archive files that chia no longer has, then
+    chia's files (an archive named like one of chia's rotated files is a copy of it)"""
+    plain = [p for p in reversed(list(paths)) if os.path.exists(p)]
+    copies = {archive_name(p) for p in plain if p != paths[0]}
+    archived = sorted(Path(folder).glob('debug_*.log.gz')) if Path(folder).exists() else []
+    return [str(a) for a in archived if a.name not in copies] + plain
+
+
+def read_log_file(path: str) -> bytes:
+    if path.endswith('.gz'):
+        with gzip.open(path, 'rb') as f:
+            return f.read()
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def line_time(line: bytes):
+    """Time (epoch) of a log line, None for a line without it (e.g. of a traceback)"""
+    m = LINE_TIME.match(line)
+    if m is None:
+        return None
+    end = 23 if m.group(5) else 19
+    try:
+        return datetime.fromisoformat(line[:end].decode()).timestamp()
+    except ValueError:
+        return None
+
+
+def reorg_log_window(blocks: list, sources: list = None,
+                     window: float = REORG_LOG_WINDOW, max_lines: int = REORG_LOG_MAX):
+    """The chia log lines around a reorg. blocks: the header hashes of the blocks of the fork
+    (ReorgScanner.fork_blocks). A block is logged when it becomes the peak ('Updated peak to
+    height H, ..., hh <hash>'); after the last block of the fork that did (not always its tip: the
+    node can switch at the tip's height), the next peak line forked under it ('forked at F',
+    F < H) is the switch to the other chain. sources: the log files, oldest first (log_sources),
+    searched as one stream from the newest. Return {'file': name of the file of the peak line,
+    'lines': [(time, service, level, message)] from window seconds before the peak line to window
+    seconds after the reorg line, 'peak': index of the peak line, 'reorg': index of the reorg line
+    or None, 'marked': the indexes of the lines of the reorg, the ones that name a block of the
+    fork (it becomes the peak, why it is dropped) and the reorg line}, or None when no block of
+    the fork is in the log (never the peak of the node, e.g. a block that lost the race, or older
+    than the log)"""
+    sources = log_sources() if sources is None else sources
+    hashes = [h.hex().encode() for h in blocks]
+    needles = [b'hh ' + h for h in hashes]
+    cache = {}
+
+    def lines_of(i, content=None):
+        if i not in cache:
+            lines = (read_log_file(sources[i]) if content is None else content).split(b'\n')
+            if lines and not lines[-1]:
+                lines.pop()
+            cache[i] = lines
+        return cache[i]
+
+    def step(pos, d):
+        """The line before (d=-1) or after (d=1) pos (file index, line index); None at the ends"""
+        i, k = pos[0], pos[1] + d
+        while 0 <= i < len(sources):
+            n = len(lines_of(i))
+            if 0 <= k < n:
+                return i, k
+            if k < 0:
+                i -= 1
+                if i >= 0:
+                    k += len(lines_of(i))
+            else:
+                i, k = i + 1, k - n
+        return None
+
+    tip = None  # the last line where a block of the fork became the peak
+    for i in reversed(range(len(sources))):
+        content = read_log_file(sources[i])
+        at = max(content.rfind(n) for n in needles)
+        if at >= 0:
+            tip = (i, content.count(b'\n', 0, at))
+            lines_of(i, content)
+            break
+    if tip is None:
+        return None
+
+    text = lambda pos: lines_of(pos[0])[pos[1]]
+    peak = PEAK_LINE.search(text(tip))
+    tip_height = int(peak.group(1)) if peak else 0
+    reorg, pos = None, tip
+    for _ in range(REORG_LOOKAHEAD):
+        pos = step(pos, 1)
+        if pos is None:
+            break
+        m = PEAK_LINE.search(text(pos))
+        if m and int(m.group(2)) < tip_height:
+            reorg = pos
+            break
+
+    before = []
+    t_low = (line_time(text(tip)) or 0) - window
+    pos = tip
+    while len(before) < max_lines:
+        pos = step(pos, -1)
+        if pos is None:
+            break
+        t = line_time(text(pos))
+        if t is not None and t < t_low:
+            break
+        before.append(pos)
+    before.reverse()
+    # every line from the tip to the reorg line, then the window after the last of them
+    last = reorg or tip
+    t_high = (line_time(text(last)) or 0) + window
+    after, pos, passed, extra = [], tip, reorg is None, 0
+    while True:
+        pos = step(pos, 1)
+        if pos is None:
+            break
+        if passed:
+            t = line_time(text(pos))
+            if (t is not None and t > t_high) or extra >= max_lines:
+                break
+            extra += 1
+        after.append(pos)
+        passed = passed or pos == last
+    positions = before + [tip] + after
+
+    rows, level, marked = [], '', set()
+    for i, p in enumerate(positions):
+        raw = text(p)
+        if p == reorg or any(h in raw for h in hashes):
+            marked.add(i)
+        row = parse_log_line(raw.decode('utf-8', 'replace').rstrip('\r'), level)
+        level = row[2]
+        rows.append(row)
+    return {'file': os.path.basename(sources[tip[0]]), 'lines': rows, 'peak': len(before),
+            'reorg': positions.index(reorg) if reorg is not None else None, 'marked': marked}
 
 
 LOG_TAIL_KEEP = 2000  # lines kept by the live log
