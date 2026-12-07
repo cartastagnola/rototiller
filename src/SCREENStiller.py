@@ -11,6 +11,7 @@ import traceback
 import json
 import os
 import textwrap
+import re
 from pathlib import Path
 
 #from chia.rpc.full_node_rpc_client import FullNodeRpcClient
@@ -10490,6 +10491,60 @@ def scopeAction_open_reorg_cell(scope: Scope, screenState: ScreenState, *args):
     return new_scope
 
 
+def live_log_reorg_match(lines: list, fork) -> int | None:
+    """The exact live-log line for a fork, using its hash or the heights in a reorg message"""
+    target_heights = {fork.tip_height}
+    if fork.fork_height is not None:
+        target_heights.add(fork.fork_height)
+        target_heights.add(fork.fork_height + 1)
+
+    scored = []
+    tip_hash = fork.tip_hash.hex().lower()
+    for i, row in enumerate(lines):
+        text = str(row[3] if len(row) > 3 else ' '.join(str(value) for value in row)).lower()
+        if tip_hash and tip_hash in text:
+            scored.append((3, i))
+            continue
+        if not any(word in text for word in ('reorg', 're-organ', 'fork')):
+            continue
+        heights = {int(value.replace(',', '')) for value in re.findall(r'(?<![\w])\d[\d,]*(?![\w])', text)}
+        found = target_heights & heights
+        if found:
+            # A message naming both ends of the orphaned range is more specific than one
+            # mentioning only its tip or fork height.
+            scored.append((len(found), i))
+
+    if not scored:
+        return None
+    best_score = max(score for score, _ in scored)
+    best = [i for score, i in scored if score == best_score]
+    return best[0] if len(best) == 1 else None
+
+
+def scopeAction_open_reorg_log(scope: Scope, screenState: ScreenState, tip_hash: str = None):
+    """Enter on a fork row: open the live log at its matching reorg line"""
+    if tip_hash is None:
+        return scope
+    fork = next((f for f in WDB.REORG_SCANNER.forks if f.tip_hash.hex() == tip_hash), None)
+    if fork is None:
+        return scope
+
+    new_scope = Scope(f"reorg_live_log_{tip_hash}", screen_live_log, screenState)
+    new_scope.parent_scope = scope
+    new_scope.data['reorg_fork'] = fork
+    new_scope.cursor = 1  # the live-log table is the second row in its 2D layout
+
+    tab_name = f"{new_scope.id}_live_log"
+    tab_scope = Scope(tab_name, screen_live_log, screenState)
+    tab_scope.parent_scope = new_scope
+    tab_scope.main_scope = new_scope
+    tab_scope.exec = ScopeActions.activate_scope
+    tab_scope.exec_own = scopeAction_nothing
+    new_scope.sub_scopes[tab_name] = tab_scope
+    screenState.activeScope = tab_scope
+    return tab_scope
+
+
 def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """Forks seen by the node, from the blocks of its DB that are not in the main chain"""
 
@@ -10572,22 +10627,25 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
         rows, keys = reorg_table_rows(forks, now)
         if rows:
             tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
-            ELEMENTS.create_tab(win,
-                                screenState,
-                                main_scope,
-                                tab_name,
-                                rows,
-                                keys,
-                                fresh_table_colors(rows),
-                                False,
-                                pos,
-                                tab_size,
-                                keyboardState,
-                                scopeAction_nothing,
-                                True,
-                                False,
-                                list(REORG_TABLE_LEGEND),
-                                column_widths=list(REORG_TABLE_WIDTHS))
+            tab_scope = ELEMENTS.create_tab(win,
+                                            screenState,
+                                            main_scope,
+                                            tab_name,
+                                            rows,
+                                            keys,
+                                            fresh_table_colors(rows),
+                                            False,
+                                            pos,
+                                            tab_size,
+                                            keyboardState,
+                                            scopeAction_open_reorg_log,
+                                            True,
+                                            False,
+                                            list(REORG_TABLE_LEGEND),
+                                            column_widths=list(REORG_TABLE_WIDTHS))
+            tab_scope.exec_own = scopeAction_open_reorg_log
+            if screenState.activeScope is tab_scope:
+                screenState.footer_text += "| open log entry=enter "
         else:
             put_text(win, pos + UIgraph.Point(0, 1), "no fork in the node DB", P_text)
 
@@ -10649,25 +10707,28 @@ def screen_reorg_cell(stdscr, keyboardState, screenState, fullNodeState: FullNod
     now = datetime.now().timestamp()
     rows, keys = reorg_table_rows(forks, now)
     tab_name = 'reorg_cell_forks'
-    tab_scope = list_tab_scope(screenState, main_scope, tab_name, scopeAction_nothing)
+    tab_scope = list_tab_scope(screenState, main_scope, tab_name, scopeAction_open_reorg_log)
+    tab_scope.exec_own = scopeAction_open_reorg_log
     if rows:
-        ELEMENTS.create_tab(win,
-                            screenState,
-                            main_scope,
-                            tab_name,
-                            rows,
-                            keys,
-                            fresh_table_colors(rows),
-                            False,
-                            pos,
-                            UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                            keyboardState,
-                            scopeAction_nothing,
-                            True,
-                            False,
-                            list(REORG_TABLE_LEGEND),
-                            column_widths=list(REORG_TABLE_WIDTHS),
-                            prepped_scope=tab_scope)
+        tab_scope = ELEMENTS.create_tab(win,
+                                        screenState,
+                                        main_scope,
+                                        tab_name,
+                                        rows,
+                                        keys,
+                                        fresh_table_colors(rows),
+                                        False,
+                                        pos,
+                                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                                        keyboardState,
+                                        scopeAction_open_reorg_log,
+                                        True,
+                                        False,
+                                        list(REORG_TABLE_LEGEND),
+                                        column_widths=list(REORG_TABLE_WIDTHS),
+                                        prepped_scope=tab_scope)
+        if screenState.activeScope is tab_scope:
+            screenState.footer_text += "| open log entry=enter "
     else:
         put_text(win, pos + UIgraph.Point(0, 1), "no fork in this cell", P_text)
 
@@ -11078,9 +11139,27 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     # paused while the table is active: it keeps the lines it had when it was entered
     paused = screenState.activeScope is tab_scope
     if paused:
-        if 'paused' not in data:
+        if 'paused' not in data or (data.get('reorg_waiting') and lines):
             data['paused'] = (lines, count)
-            tab_scope.cursor = max(len(live_log_filter(lines, query, column)) - 1, 0)
+            reorg_fork = data.get('reorg_fork') if not data.get('reorg_jump_attempted') else None
+            if reorg_fork and not lines:
+                data['reorg_waiting'] = True
+            else:
+                data.pop('reorg_waiting', None)
+                match = live_log_reorg_match(lines, reorg_fork) if reorg_fork else None
+                if match is not None:
+                    data['reorg_match_index'] = match
+                    data['reorg_match_found'] = True
+                elif reorg_fork:
+                    data['reorg_match_found'] = False
+                if match is not None:
+                    tab_scope.cursor = match
+                else:
+                    tab_scope.cursor = max(len(live_log_filter(lines, query, column)) - 1, 0)
+                if reorg_fork:
+                    data['reorg_jump_attempted'] = True
+                if reorg_fork and match is None:
+                    screenState.activeScope = main_scope  # don't highlight an unrelated line
         lines, paused_count = data['paused']
 
     text = fit_text(f"{tail.path} | {len(lines):,} lines", main_win_size.x - 2)
@@ -11088,6 +11167,8 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     pos += UIgraph.Point(0, 1)
     if tail.error:
         put_text(win, pos, fit_text(tail.error, main_win_size.x - 2), P_error, bold=True)
+    elif data.get('reorg_match_found') is False:
+        put_text(win, pos, "no matching reorg entry in the current live log", P_text, bold=True)
     elif paused:
         new = count - paused_count
         put_text(win, pos, f"stopped | {new:,} new lines" if new else "stopped", P_text, bold=True)
