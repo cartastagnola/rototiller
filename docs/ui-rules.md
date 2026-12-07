@@ -125,7 +125,10 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   layout; `update()` cycles through the elements in creation order.
 - In a table, ↑↓ move one row and go round at the ends (`TableLook(cycle=False)`: they stop
   there; a chunk loader stops by default); page up and page down move by the visible rows and
-  stop at the ends; 0 or home go to the first row; the title of a section is skipped (rule 16).
+  stop at the ends; 0 or home go to the first row (in a log, the newest line is the last one:
+  `TableLook(home_last=True)`, `0` goes there and the footer says `last=0`; its ↑↓ stop at the
+  ends, `cycle=False`, as in the live log); the title of a
+  section is skipped (rule 16).
   Home comes from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
 - A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
   screen, and the footer says `| search=/` while the focus is elsewhere (named after the
@@ -136,7 +139,8 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   the table, on its selected row, so ↑↓ move through the results
   (`custom_scope_function=scopeAction_search_to_table(tab_name)`, the screen keeps the row count
   in `main_scope.data[f"{tab_name}_rows"]`); without rows it goes back to the screen.
-- Every `filter:` prompt reads the same text (`ELEMENTS.parse_filter`, `filter_match`), case
+- Every `filter:` prompt reads the same text (`UTILS.parse_filter`, `filter_match`, imported by
+  ELEMENTS; in UTILS so the processes of the log search use them without curses), case
   insensitive: words separated by spaces must all be there (and); `|` splits the text in groups
   and one group is enough (or); `-word` must not be there (not), in its group; `"some words"` is
   one exact text, spaces included (an unclosed quote runs to the end). `warn | error -rpc` is
@@ -510,6 +514,7 @@ color in a new role, is a decision of the user: ask first.
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
 | Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |
+| Rows a screen points out, in a table | dark on `white`, the whole row (`filter_match`, `TableLook.marked_rows`: the lines of a reorg in the live log) |
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |

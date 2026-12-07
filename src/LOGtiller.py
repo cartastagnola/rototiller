@@ -35,11 +35,15 @@ def logging(logger: AsyncLogger, level: str, message: str):
 def writeLoggerToFile(logger: AsyncLogger, string: str):
     """Write the queue of the logger to a file."""
 
+    import sys
     timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-    with open(logger.file_path, "a") as f:
-        f.write("\n\n///////////////////////////////\n")
-        f.write(f"NEW SESSION {timestamp}\n")
-        f.write("///////////////////////////////\n\n\n")
+    # not in a process of a pool (the log search, the prices): 'spawn' renames its __main__ before
+    # it imports anything (multiprocessing.parent_process() is set only later)
+    if getattr(sys.modules.get('__main__'), '__name__', '__main__') != '__mp_main__':
+        with open(logger.file_path, "a") as f:
+            f.write("\n\n///////////////////////////////\n")
+            f.write(f"NEW SESSION {timestamp}\n")
+            f.write("///////////////////////////////\n\n\n")
 
     while True:
         if not logger.queue.empty():

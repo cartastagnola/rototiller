@@ -4537,6 +4537,14 @@ class ReorgScanner:
         self.scanned_height = peak
         return from_height
 
+    def fork_blocks(self, fork: Fork) -> list:
+        """The header hashes of the blocks of a fork, from its tip down to the first one"""
+        blocks, block = [], fork.tip_hash
+        while block in self.orphans and len(blocks) < fork.orphaned_blocks:
+            blocks.append(block)
+            block = self.orphans[block][1]
+        return blocks or [fork.tip_hash]
+
     @staticmethod
     def _main_chain_hash(db_conn, height):
         row = db_conn.execute("SELECT header_hash FROM full_blocks WHERE height = ? AND in_main_chain = 1",

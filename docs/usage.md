@@ -21,10 +21,11 @@ intro
     │   │   └── address viewer
     │   ├── coin watchlist                  saved coins
     │   │   └── coin record
-    │   ├── reorgs                          the forks seen by the node; enter one to open its live-log entry if available
+    │   ├── reorgs                          the forks seen by the node
+    │   │   └── live log                    enter on a fork: the whole chia log and its archive, on its reorg (lines on white)
     │   ├── blocks and vdf chains           the blocks with their VDF chains
     │   ├── log heat map                    the chia log as a time heat map
-    │   └── live log                        the chia log as it is written, like tail -F
+    │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     ├── storage                             the space roto uses, and its maintenance (being explored)
     │   ├── cache DB                        addresses saved in the cache DB, their size
     │   ├── disk use                        every DB and folder: size, waste, last compacting; c compacts a DB
@@ -271,7 +272,8 @@ the background (balance, coin counts, memos). See [Data and storage](data.md).
 
 ## Live log
 
-The current chia log (`debug.log`) as it is written, like `tail -F`: time, service, level and
+The current chia log (`debug.log`) as it is written, like `tail -F`: time (with its date, as
+chia writes it: `2026-12-03T11:02:43.564`, so a filter finds a day), service, level and
 message, errors in red and warnings in yellow. It opens on the last lines of the file and keeps
 the last 2,000. When chia rotates the file, it goes on in the new one.
 
@@ -280,8 +282,15 @@ counts the lines written since. `Esc` follows again.
 
 At the top, a filter: the `filter:` prompt (`/` from anywhere in the screen, see
 [Filters](#filters)), then the **column** drop-down, where it looks (`all`, `time`, `service`,
-`level`, `message`). The table follows the text and counts the lines found; `Enter` in the
-prompt goes into the table (which stops it), as in trading.
+`level`, `message`). `Enter` in the prompt goes into the table, as in trading.
+
+The filter searches the **whole log and its archive**, so typing one stops the table (`Esc` in
+the empty prompt follows again). The search runs in background processes, a fraction of a
+second after you stop typing: a bar beside the column drop-down
+fills while the pieces are read, then `N found` (with `the newest 10,000 shown` when there are
+more). The `all` column looks in the whole line as chia wrote it. The newest lines found come
+first in view, at the bottom; `Enter` on one clears the filter and opens the log on that line,
+on white.
 
 ## Coin record
 

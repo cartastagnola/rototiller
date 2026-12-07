@@ -28,6 +28,7 @@ from src.CONFtiller import (
 
 from src.TYPEStiller import Scope, ScopeActions, ScreenState, KeyboardState, TableSection
 from src.UTILStiller import time_ago, human_mojo, human_int, Timer, truncate
+from src.UTILStiller import parse_filter, filter_match  # the filter text (FILTER_HELP), also for the log search processes
 import src.PLATFORMtiller as PLAT
 import src.WDBtiller as WDB
 import src.DEXtiller as DEX
@@ -410,56 +411,6 @@ def prompt_dropdown_keyboard_exec(screen_state: ScreenState, keyboard_state: Key
 # there (and), | splits the query in groups and one group is enough (or), -word must not be
 # there (not), "some words" is one exact text, spaces included. Case-insensitive
 FILTER_HELP = '| and=space or=| not=-word exact="words" '
-
-
-def parse_filter(query: str) -> list:
-    """The groups of a filter text (FILTER_HELP): a list of groups, each a list of (negated, text),
-    casefolded. An unclosed quote runs to the end; a lone - is ignored; empty groups are dropped"""
-    groups, group = [], []
-    i, n = 0, len(query)
-    while i < n:
-        ch = query[i]
-        if ch.isspace():
-            i += 1
-            continue
-        if ch == '|':
-            if group:
-                groups.append(group)
-            group = []
-            i += 1
-            continue
-        negated = ch == '-'
-        if negated:
-            i += 1
-        if i < n and query[i] == '"':
-            end = query.find('"', i + 1)
-            end = n if end == -1 else end
-            text = query[i + 1:end]
-            i = end + 1
-        else:
-            start = i
-            while i < n and not query[i].isspace() and query[i] not in '|"':
-                i += 1
-            text = query[start:i]
-        if text:
-            group.append((negated, text.casefold()))
-    if group:
-        groups.append(group)
-    return groups
-
-
-def filter_match(groups: list, texts) -> bool:
-    """Whether the texts (a string or a list of strings) match the parsed filter (parse_filter): a
-    word is found when it is in one of the texts. No groups: everything matches"""
-    if not groups:
-        return True
-    if isinstance(texts, str):
-        texts = [texts]
-    texts = [t.casefold() for t in texts]
-    for group in groups:
-        if all(any(text in t for t in texts) != negated for negated, text in group):
-            return True
-    return False
 
 
 # the note of a table that highlights what a filter found (TableLook.highlight, ui rule 19): it
@@ -1023,7 +974,10 @@ class TableLook:
     the ends (None: on for a list, off for a chunk loader); row_height: the lines of a row, its
     text on the middle one; highlight: texts shown in the filter_match color where a cell has
     them, case-insensitive (filter_words: what a filter prompt found), or its <...> when they are
-    in the part of the cell cut away; not None, the table adds HIGHLIGHT_NOTE to the keys banner; half_rows: a row is 2 lines tall, its text line with half a
+    in the part of the cell cut away; not None, the table adds HIGHLIGHT_NOTE to the keys banner;
+    marked_rows: the rows (indexes) drawn dark on white, the filter_match color, the whole row
+    (e.g. the lines of a reorg in the live log), except the selected one while the table is active;
+    half_rows: a row is 2 lines tall, its text line with half a
     line above and half below (▄ and ▀, shared by two rows in a row), one more line after the
     last row (row_height is not used); the rows start on the dark shade, so the half lines of the
     first one show on the table background"""
@@ -1037,6 +991,8 @@ class TableLook:
     row_height: int = 1
     cell_attrs: dict = None  # {(row, column): curses attribute}: the underline of a link (rule 17)
     highlight: list = None
+    marked_rows: set = None
+    home_last: bool = False  # 0 or home go to the last row (the newest line of a log), not the first
     half_rows: bool = False
 
 
@@ -1171,17 +1127,18 @@ def table_window(cursor: int, first: int, visible: int, total: int):
     return first, last
 
 
-def table_move(scope: Scope, keyboardState, rows, total: int, first_idx: int, page: int, cycle: bool):
-    """The cursor of an active table: page up and down by page, 0 or home to the first row (they
-    stop at the ends, only ↑↓ go round when cycle); a section row is skipped, in the direction
-    of the move"""
+def table_move(scope: Scope, keyboardState, rows, total: int, first_idx: int, page: int, cycle: bool,
+               home_last: bool = False):
+    """The cursor of an active table: page up and down by page, 0 or home to the first row, or the
+    last one with home_last (they stop at the ends, only ↑↓ go round when cycle); a section row is
+    skipped, in the direction of the move"""
     # the direction of the move, before the cursor goes round: ↑↓ move it after the screen is
     # drawn (from where it was in the last frame, -1 above the first row), the page keys here
     step = -1 if scope.cursor < scope.data.get('table_last_cursor', scope.cursor) else 1
     if total and (keyboardState.pageUp or keyboardState.pageDown or keyboardState.home):
-        step = -1 if keyboardState.pageUp else 1
+        step = -1 if keyboardState.pageUp or (keyboardState.home and home_last) else 1
         if keyboardState.home:
-            scope.cursor = 0
+            scope.cursor = total - 1 if home_last else 0
         elif keyboardState.pageUp:
             scope.cursor = max(0, scope.cursor - page)
         else:
@@ -1246,9 +1203,9 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
         page_height = min(size.y, scr.getmaxyx()[0] - position.y - 1)
         pitch, extra = table_pitch(look)
         page = max(1, (page_height - 1 - extra - (TABLE_LEGEND_ROWS if legend is not None else 0)) // pitch)
-        table_move(scope, keyboardState, rows, total, first_idx, page, cycle)
+        table_move(scope, keyboardState, rows, total, first_idx, page, cycle, look.home_last)
         screenState.scope_exec_args = exec_args
-        screenState.footer_text += "| copy=y | page=pgup pgdn | top=0 "
+        screenState.footer_text += f"| copy=y | page=pgup pgdn | {'last' if look.home_last else 'top'}=0 "
     cursor = scope.cursor
     if source.loader:
         source.loader.update_offset(cursor)
@@ -1341,14 +1298,36 @@ def draw_table_legend(table, screenState: ScreenState, titles: list, columns: Ta
 CUT_MARK = "<...>"  # where cut_cell_text took a part of a cell away
 
 
+def char_width(ch: str) -> int:
+    """Columns of one character (text_width)"""
+    if ch in '‍︎️' or unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
+
+
+def take_width(text: str, width: int, from_end: bool = False) -> str:
+    """The start (or the end) of text in at most width columns"""
+    taken, used = [], 0
+    for ch in (reversed(text) if from_end else text):
+        used += char_width(ch)
+        if used > width:
+            break
+        taken.append(ch)
+    return ''.join(reversed(taken) if from_end else taken)
+
+
 def cut_cell_text(text: str, room: int) -> str:
-    """The text of a cell in room columns: the start and the end with <...> between"""
-    if len(text) <= room:
+    """The text of a cell in room columns (text_width: an emoji takes 2): the start and the end
+    with <...> between. Without the emoji selectors, as pad_text: ncurses counts ⏲️ as 1 column, the
+    terminal draws it in 2, and the rest of the row (the frame of the table) would move by one"""
+    text = text.replace('️', '').replace('︎', '')
+    width = len(text) if text.isascii() else text_width(text)
+    if width <= room:
         return text
     if room > 10:
-        return text[:room - 10] + CUT_MARK + text[len(text) - 5:]
-    if room > 4:
-        return text[:room - 4] + CUT_MARK
+        return take_width(text, room - 10) + CUT_MARK + take_width(text, 5, from_end=True)
+    if room > len(CUT_MARK):
+        return take_width(text, room - len(CUT_MARK)) + CUT_MARK
     return "." * room
 
 
@@ -1385,10 +1364,14 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
         shade = first_shade + line + background_like.get(i + first_idx, i + first_idx) - (i + first_idx)
         C_row, P_row_n = C_bk[shade % 2], P_bk[shade % 2]
         section = is_table_section(row)
+        on_white = False
         if i == selected and not section:
             selected_row = row
             if active:
                 P_row_n = P_select
+        if look.marked_rows and (i + first_idx) in look.marked_rows and P_match is not None \
+                and not (i == selected and active):
+            P_row_n, on_white = P_match, True
         P_row = curses.color_pair(P_row_n)
         if look.half_rows:
             bg_row = curses.pair_content(P_row_n)[1]
@@ -1409,7 +1392,7 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
             continue
         for col, x, col_width in zip(columns.shown, columns.starts, columns.widths):
             color = colors[i][col] if colors and i < len(colors) and colors[i] else None
-            if color is not None and (i != selected or not active):
+            if color is not None and (i != selected or not active) and not on_white:
                 table.attron(curses.color_pair(UIgraph.addCustomColorTuple((color, C_row), screenState.cursesColors)))
             attr = (look.cell_attrs or {}).get((i + first_idx, col), 0)
             if attr:
@@ -1478,12 +1461,12 @@ def create_tab(scr, screenState: ScreenState, parent_scope: Scope, tab_name: str
                multipleSelection=False, data_table_legend=None, column_widths=None, formatters=None,
                chunk_loader: WDB.DataChunkLoader = None, chunk_data_parser=None, prepped_scope=None,
                no_cache=False, background_like=None, P_frame=None, P_row_select=None, cycle=None,
-               row_height=1):
+               row_height=1, marked_rows=None, home_last=False):
     """The old signature of create_table (the screens move to it one at a time). active and
     multipleSelection are not used"""
     source = TableSource(dataTable, data_table_keys, data_table_color, transpose, chunk_loader, chunk_data_parser)
     look = TableLook(data_table_legend, column_widths, formatters, background_like, P_frame, P_row_select, cycle,
-                     row_height)
+                     row_height, marked_rows=marked_rows, home_last=home_last)
     return create_table(scr, screenState, parent_scope, tab_name, source, look, position, size,
                         keyboardState, scope_activation_func, prepped_scope, no_cache)
 
