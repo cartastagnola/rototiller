@@ -37,7 +37,8 @@ flowchart LR
 
 ## Startup
 
-1. `rototiller` replaces `sys.stdout`/`sys.stderr` with an in-memory buffer, then calls
+1. `rototiller` (its `main()`, only under `if __name__ == '__main__'`: a `spawn` process of a
+   pool imports the script without starting a second roto) replaces `sys.stdout`/`sys.stderr` with an in-memory buffer, then calls
    `curses_main_loop()` in `src/UItiller.py`. When it returns, the buffer goes to
    `logs/debug.log`, and the terminal gets the traceback of a crash (`UI.CRASH`) and the
    figlet and the message of `UI.quit_figlet` and `UI.quit_message` (is the service still running in
@@ -152,7 +153,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Cache queue | `interFace()` | `WDB.CacheUpdater`: the addresses to build, a chunk at a time, and the followed ones, one pass per new block |
 | Splash offer receiver | the service (`SERVICES.SplashJob`) | A managed Splash process posts incoming offers to a localhost-only HTTP hook in the service; the receiver deduplicates them in `DBiller_splash_offers.db`, also while roto is closed |
 | Reorg glitch | `interFace()` | `UI.glitch_on_reorg`: every 2 s reads the new events (`WDB.events_after`); a `reorg` starts the déjà vu effect (`screenState.glitch_start`) |
-| Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip compressed |
+| Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip members of 1 MB with an index (`<name>.idx`), so a part can be read alone |
 | Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
@@ -252,7 +253,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `COLORStiller.py`, `UIgraph.py` | Every color, by use: the palette (`COLORS.RGB`, each with its role), graphs, block band, heat maps; the color pairs. `Point`, line and chart drawing |
 | `HEATMAPtiller.py` | Time heat map logic: column scales and buckets, color ramps from seed colors, cursor and zoom (`HeatmapView`), events from log files (`LogFileSource`) |
 | `TEXTtiller.py` | Figlet font loader and renderer |
-| `UTILStiller.py` | Conversions, amount formatting, binary search, `Timer` |
+| `UTILStiller.py` | Conversions, amount formatting, binary search, `Timer`, the filter text (`parse_filter`, `filter_match`) |
 | `LOGtiller.py` | Async rotating file logger |
 | `PLATFORMtiller.py` | Picks the clipboard module: `LINUXtiller`, `MACtiller` or `WINtiller` |
 | `SCANtiller.py` | Puzzle scanners: the live chain scanner, the full scan, the mempool scanner, the puzzle catalog of what was seen; the trees of the puzzles and the code index (`tree_index`) |
@@ -260,7 +261,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |
-| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied and gzip compressed), the live log (`LogTail`), the lines of a reorg in the whole log and its archive (`reorg_log_window`) |
+| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied in gzip members, with an index), the whole log in pieces for a table (`LogLoader`, and the lines of a reorg: `find_reorg`), a filter over the whole log in a pool of `spawn` processes (`LogSearch`, `search_piece`; the pool stops 30 s after the last search), the live log (`LogTail`) |
 | `DEXtiller.py` | Dexie/Spacescan price and order book helpers (debug screens only) |
 | `HARVtiller.py` | Standalone plot-moving harvester tool, not wired into the UI |
 | `DBtiller.py`, `DEBUGtiller.py` | Debug helpers |
