@@ -7,12 +7,13 @@
     },
     "types": {
         "XCH": {"label": "XCH", "description": "XCH held by someone (a key, keys, an offer, a singleton, anyone)"},
-        "CAT": {"label": "CAT", "description": "a CAT held by someone"},
-        "REVOCABLE_CAT": {"label": "revocable CAT", "description": "a CAT with the revocation layer"},
+        "CAT1": {"label": "CAT1", "description": "a CAT1 held by someone (the first CAT standard, before 2022-07)"},
+        "CAT2": {"label": "CAT2", "description": "a CAT2 held by someone"},
+        "REVOCABLE_CAT": {"label": "rCAT", "description": "a revocable CAT (a CAT2 around the revocation layer) held by someone"},
         "NFT": {"label": "NFT", "description": "a singleton with the NFT state layer"},
         "DID": {"label": "DID", "description": "a singleton with the DID inner puzzle"},
         "PLOTNFT": {"label": "plot NFT", "description": "a pool singleton (plot NFT)"},
-        "VAULT": {"label": "vault", "description": "a singleton whose inner puzzle is a MIPS custody tree"},
+        "VAULT": {"label": "vault", "description": "a singleton whose inner puzzle is a MIPS custody tree (the vault rule)"},
         "VERIFIED_CREDENTIAL": {"label": "verified credential", "description": "a verified credential"},
         "OPTION": {"label": "option", "description": "an option contract (CHIP-45)"},
         "LIQUIDITY_POOL": {"label": "liquidity pool", "description": "a TibetSwap pair"},
@@ -31,6 +32,15 @@
         "CONTRACT": {"label": "contract", "description": "the puzzle's own rules"},
         "HIDDEN": {"label": "hidden", "description": "only the inner puzzle's hash is curried: it shows in the solution"},
         "UNKNOWN": {"label": "unknown", "description": "the walk met an unknown layer"}
+    },
+    "assets": {
+        "XCH": {"label": "XCH", "description": "XCH: a coin with no family layer"},
+        "CAT1": {"label": "CAT1", "description": "a CAT1 (outer layer cat_v1)"},
+        "CAT2": {"label": "CAT2", "description": "a CAT2 (outer layer cat_v2)"},
+        "REVOCABLE_CAT": {"label": "rCAT", "description": "a revocable CAT (cat_v2 around the revocation layer)"}
+    },
+    "holders": {
+        "VAULT": {"label": "vault", "description": "a vault: the vault's MIPS custody around singleton_member"}
     },
     "issuances": {
         "SINGLE": {"label": "single mint", "description": "minted once, from one genesis coin or puzzle hash: the supply is fixed"},

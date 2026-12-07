@@ -287,7 +287,10 @@ Three tabs (`←`/`→`, `Enter` goes into the table):
   COINS REMOVED, the coin selected), the parent its coin record, a puzzle hash or an address
   (the hint, the owner) the address viewer.
 - **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
-  section: its path, its puzzle and its curried arguments.
+  section: its path, its puzzle and its curried arguments. Under the name, **auto name** (for
+  debugging): the label the code makes from the layers alone, without the name and the
+  overrides a person saved (`PUZ.auto_label`); it differs from the name only when a person
+  set them.
 - **SOLUTION**: the data given to the puzzle as it is: its clvm, disassembled, and its items
   (`arg 0`, `arg 1`, ...).
 

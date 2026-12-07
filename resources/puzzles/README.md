@@ -127,7 +127,7 @@ removes `checked`, a person sets it. The end-of-run list counts the entries with
 | Field | On | Values |
 | --- | --- | --- |
 | `family` | the family layers (singleton top layers, CAT layers) | SINGLETON, CAT |
-| `puzzle_type` | the purpose layers, the launchers and the TAIL mods | NFT, DID, PLOTNFT, VERIFIED_CREDENTIAL, OPTION, LIQUIDITY_POOL, ROUTER, REVOCABLE_CAT, LAUNCHER, TAIL |
+| `puzzle_type` | the purpose layers, the launchers and the TAIL mods | NFT, DID, PLOTNFT, VERIFIED_CREDENTIAL, OPTION, LIQUIDITY_POOL, ROUTER, LAUNCHER, TAIL |
 | `issuance` | the TAIL mods (being explored) | SINGLE, KEY, SINGLETON, GENESIS_OR_SINGLETON, CONTRACT |
 | `custody` | the p2 puzzles | KEY, KEYS, OFFER, SINGLETON, ANYONE |
 | `inner_arg`, `inner_arg_from` | the layers that wrap an inner puzzle | which curried argument it is (from 1), and where the position comes from |
@@ -140,24 +140,28 @@ member` / `waiting room`), a version that is its own file (tibet `v1` / `v2r`, F
 `v18`), a role (`finalizer` / `reserve finalizer`, `direct delegate` / `offer delegate`), a
 rule (`1 of n` / `m of n`). Set it on the layer that differs, on its lineage entry (every build
 of its file), on both sides; short, lowercase, the words of the source's file or
-folder names. Not for what the label already says (the custody, the project, an old build's
+folder names, or what the puzzle is for when the file name says only how it works
+(`p2_singleton_or_delayed_puzhash` is `pool reward`). The plain one of a group can stay
+without one (`p2_singleton`: `XCH singleton`, beside `XCH singleton · pool reward` and
+`XCH singleton · delegated puzzle`). Not for what the label already says (the custody, the project, an old build's
 date), nor for puzzles that are the same thing for a person (`XCH key`: three key puzzles).
 Check the change with `chain_scan/name_check.py` (no merge).
 
 ### `layered_puzzle_hand_fields.json` entry
 
 ```json
-"7faa3253...7c9f|<index_wrapper>|<delegated_puzzle_feeder>|<1_of_n>": {
-    "puzzle_type": "VAULT",
+"7faa3253...7c9f|<layer 2>|<layer 3>": {
+    "puzzle_type": "DATALAYER",
     "by": "person",
     "checked": "2026-11-23",
-    "sub_puzzle_hashes": ["7faa3253...7c9f", "...", "...", "..."],
+    "sub_puzzle_hashes": ["7faa3253...7c9f", "...", "..."],
     "sub_puzzle_names": ["--cni-singleton_top_layer_v1_1", "..."]
 }
 ```
 
 Every field is optional: `name`, and the overrides `family`, `puzzle_type`, `custody`,
-`project`. `sub_puzzle_names` is a readable copy, the code never reads it. `by` and
+`project`. Not `asset` nor `held_by`: the code sets them from the mod hashes. A vault needs no
+override: the vault rule gives VAULT (the two overrides it replaced were removed on 2026-12-06). `sub_puzzle_names` is a readable copy, the code never reads it. `by` and
 `checked` as in `puzzle_hand_fields.json`: a save in roto (`SCAN.save_known_puzzle`) is
 `by: person`, checked that day; `apply_review.py` writes `person` too, or the model id given
 with `--by` for verdicts an AI made, without `checked`. Rototiller
@@ -236,9 +240,17 @@ that holds it.
   `inferred`; being explored, see `docs/classification.md`); when the code tells nothing, or it
   wraps a curried inner puzzle, go on with its last argument that is a program (origin
   `guessed`);
-- **puzzle type**: the outermost layer inside the family layer with a `puzzle_type`; else,
-  for a coin held by someone (KEY, KEYS, OFFER, SINGLETON, ANYONE), its family's asset (XCH,
-  CAT, SINGLETON); else none (an app contract);
+- **asset**: the code, from the outer layer's mod hash (`PUZ.layers_asset`): `cat_v1` CAT1,
+  `cat_v2` CAT2, `cat_v2` around the revocation layer REVOCABLE_CAT (label rCAT), no family
+  layer XCH, a singleton none. Never a hand field or an override;
+- **puzzle type**: the outermost layer inside the family layer with a `puzzle_type`; else the
+  vault rule (a singleton whose inner puzzle starts with `index_wrapper |
+  delegated_puzzle_feeder`: VAULT, origin `vault rule`); else, for a coin held by someone (KEY,
+  KEYS, OFFER, SINGLETON, ANYONE, HIDDEN), its asset (origin `held`), SINGLETON for a singleton;
+  else none (an app contract);
+- **held_by**: the code: VAULT when the last three layers are `index_wrapper |
+  delegated_puzzle_feeder | singleton_member` (a coin of a vault: XCH, a CAT, an NFT); else none.
+  Never a hand field or an override;
 - **project**: the lead, of the projects of the layers (`PUZ.owner_projects`) the ones with the strongest role (app >
   framework > base): one, that one; more, undecided (set it by hand); only the base and an
   unknown layer, unknown;
@@ -248,7 +260,7 @@ that holds it.
 
 A combination without a name is labelled from its classification (`PUZ.classification_label`,
 the rules in [How puzzles are classified](../../docs/classification.md), "The label"):
-`cni/CAT offer (auto)`, `circuit/atom_announcer (auto)`, `slot_machine/slot 2025-07-26 (auto)`,
+`cni/CAT2 offer (auto)`, `circuit/atom_announcer (auto)`, `slot_machine/slot 2025-07-26 (auto)`,
 `cni/plot NFT contract · pool member (auto)`, `NFT offer + ?30b4e407 ?0964de17 (guess)`,
 `singleton + ~julia_did (guess)` (an unknown layer named by its code match: the code guesses,
 `SCAN.load_code_guesses` from the code index, at each load of the puzzles and when `tree_index`

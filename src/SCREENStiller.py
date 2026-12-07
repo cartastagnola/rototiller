@@ -3060,7 +3060,7 @@ def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_va
     return new_scope
 
 
-HINTED_TAB_TYPES = {'CAT': ('CAT', 'REVOCABLE_CAT'), 'NFT': ('NFT',)}  # the rest goes in OTHER
+HINTED_TAB_TYPES = {'CAT': PUZ.TOKEN_ASSETS, 'NFT': ('NFT',)}  # the rest goes in OTHER
 
 
 def load_hinted_groups(address_loaders: AddressLoaders):
@@ -4816,6 +4816,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         reveal = puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'] if puzzle_record.puzzle_and_sol_rpc else None
         puzzle_rows = [["puzzle type", puzzle_record.layered_puzzle_type],
                        ["puzzle name", puzzle_record.layered_puzzle_name],
+                       ["auto name", puzzle_record.layered_puzzle_auto_name],
                        ["puzzle status", puzzle_record.layered_puzzle_status],
                        ["layers", ', '.join(f"({n}) {p['puzz_name']}" for n, p in enumerate(puzzle_record.unrolled_puzzles))],
                        ["clvm", reveal],
@@ -9766,6 +9767,8 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
                                       3, True, inv_color=False)
     values = ' · '.join(PUZ.value_label(field, c[field][0]) or '-'
                         for field in ('family', 'puzzle_type', 'custody', 'project'))
+    if c.get('held_by', (None,))[0]:
+        values += f" · held by {PUZ.value_label('held_by', c['held_by'][0])}"
     put_text(win, pos + UIgraph.Point(len('puzzle') + 4, 1), f"{c['label']} | {c['status']} | {values}", P_text)
     pos += UIgraph.Point(0, 4)
 

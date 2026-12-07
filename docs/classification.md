@@ -10,17 +10,22 @@ its shape is final.
 
 ## What we want to know
 
-Four values, plus a name:
+Six values, plus a name:
 
 | Value | The question | Examples |
 | --- | --- | --- |
 | **family** | How does the coin live? | XCH (a plain coin), CAT (every child is the same token), SINGLETON (one coin that goes on, its lineage checked) |
-| **puzzle type** | What is the coin? | NFT, DID, plot NFT, vault, liquidity pool, launcher; with none, the asset held: XCH or CAT |
-| **custody** | Who can spend it? | KEY (one key), KEYS (a vault), SINGLETON (another singleton), OFFER (whoever takes the offer), ANYONE, CONTRACT (its own rules) |
+| **asset** | What token does it carry? | XCH, CAT1, CAT2, rCAT (a revocable CAT); none for a singleton. Set by the code only |
+| **puzzle type** | What is the coin? | NFT, DID, plot NFT, vault, liquidity pool, launcher; with none, its asset: XCH, CAT1, CAT2, rCAT (a singleton: singleton) |
+| **custody** | What does a spend need? | KEY (a signature), KEYS (several: m of n), SINGLETON (a singleton's approval), OFFER (whoever takes the offer), ANYONE, CONTRACT (its own rules) |
+| **held by** | Who owns it, when the layers show it? | VAULT (a coin of a vault); none when the layers do not say. Set by the code only |
 | **project** | Who wrote it? | chia, tibet, warp, circuit, forge, slot machine |
 | **name** | What does it do, in a few words? | "standard transaction", "pool reward", "XCH reserve" |
 
 An NFT held in a normal wallet is family SINGLETON, puzzle type NFT, custody KEY, project chia.
+A CAT2 in a vault is family CAT, asset CAT2, puzzle type CAT2, custody SINGLETON (the vault
+singleton approves its spends), held by VAULT. Custody is how a coin is spent, held by is who
+owns it: the two differ for the coins of a vault.
 
 ## The idea: layers
 
@@ -118,6 +123,11 @@ layer means:
 - the layers that wrap an inner puzzle say which argument it is (`inner_arg`), so the walk
   can go in.
 
+The **asset**, the **vault rule** and **held by** are not hand fields: the code reads them from
+the mod hashes of a few layers, fixed facts of puzzles deployed on chain (`PUZZLEtiller`:
+`CAT_V1_MOD_HASH`, `CAT_V2_MOD_HASH`, `REVOCATION_LAYER_MOD_HASH`, the `MIPS_*` hashes of the
+vault's custody).
+
 If a layer is not in the catalog, the fingerprint is **unknown** and that layer shows as
 `?abcd1234` (the start of its hash).
 
@@ -127,7 +137,18 @@ When every layer is known, the values come from the layers alone, with no person
 
 - **family**: from the outer layer; a known outer layer without a family means a plain XCH
   coin; an outer layer not in the catalog gives UNKNOWN;
-- **puzzle type**: the outermost purpose layer inside the family layer; with none, the asset held;
+- **asset**: from the outer layer: `cat_v1` CAT1, `cat_v2` CAT2, `cat_v2` around the
+  revocation layer rCAT; a coin with no family layer XCH; a singleton none;
+- **puzzle type**: the outermost purpose layer inside the family layer; else **the vault
+  rule**: a singleton whose inner puzzle starts with the MIPS layers (`index_wrapper`,
+  `delegated_puzzle_feeder`) is a VAULT, whatever its members; else, for a coin someone holds
+  (custody KEY, KEYS, OFFER, SINGLETON, ANYONE, or HIDDEN: someone holds it, its inner puzzle
+  is only a hash), its asset (origin `held`), and SINGLETON for a singleton with no purpose;
+- **held by**: VAULT when the innermost layers are the vault's MIPS custody around
+  `singleton_member` (`index_wrapper | delegated_puzzle_feeder | singleton_member`), wherever
+  they are: XCH, a CAT, an NFT inside its NFT layers. It assumes that singleton is a vault (its
+  launcher id is not followed). The vault itself ends with its members (`1_of_n`, `m_of_n`),
+  so it is not held by itself;
 - **custody**: walk from the outside in, through each layer's inner puzzle, to the center; the
   center's custody, else CONTRACT. If the inner puzzle is only a hash (revealed only when
   spent), HIDDEN. If it is a quoted list of conditions (a CAT melt, an NFT spent by a quoted
@@ -167,13 +188,13 @@ same thing for a person can share a label; a label says what tells two puzzles a
 matters.
 
 1. **A name set by a person** is the label as it is: `standard transaction`.
-2. Else **what it is**: the puzzle type and the custody (`CAT offer`); with no type, the first
+2. Else **what it is**: the puzzle type and the custody (`CAT2 offer`); with no type, the first
    known layer inside the family layer (`atom_announcer`); with nothing known, the family
    (`CAT`). After it, the date of an old build (one not in its file's last commit:
    `slot 2025-07-26`; when the source publishes a new build, the one that was current gets its
    date at the next catalog run) and the **subtype** a person set on a layer
    (`plot NFT contract · pool member`).
-3. **The project** in front: `cni/CAT offer` (chia's project is labelled `cni`). Not when a
+3. **The project** in front: `cni/CAT2 offer` (chia's project is labelled `cni`). Not when a
    layer is unknown: the unknown layer may be an app's.
 4. **The unknown layers** after a `+`, by the start of their hash:
    `NFT offer + ?30b4e407 ?0964de17`; with nothing known, only them: `?1b08dc6c ?f992d595`.

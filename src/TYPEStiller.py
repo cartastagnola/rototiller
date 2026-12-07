@@ -125,6 +125,7 @@ class PuzzleRecord:
     layered_puzzle_type: str  # the puzzle type text of the catalog, shown only
     layered_puzzle_name: str
     layered_puzzle_status: PuzzleStatus
+    layered_puzzle_auto_name: str = ''  # the label from the layers only (PUZ.auto_label), for debugging
 
 
 @dataclass

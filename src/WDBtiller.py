@@ -705,8 +705,9 @@ def classify_hinted_group(hint, group: dict) -> HintedPuzzle:
        FetchMaker.get_hinted_groups), with one RPC call: the puzzle of a spent coin of the group,
        else the puzzle of the parent of one of its coins (a CAT comes from a CAT, an NFT from its
        previous state: of_parent). metadata: the CAT tail or the NFT launcher id; verified: True
-       when the CAT hash rebuilt from the tail and the hint is the puzzle hash"""
-    from chia.wallet.cat_wallet.cat_utils import CAT_MOD_HASH, CAT_MOD_HASH_HASH
+       when the CAT hash rebuilt from the tail and the hint is the puzzle hash (CAT1, CAT2: the
+       hint is the inner puzzle hash; not a revocable CAT, whose inner puzzle is the revocation
+       layer)"""
     from chia.wallet.util.curry_and_treehash import (curry_and_treehash, calculate_hash_of_quoted_mod_hash,
                                                      shatree_atom)
     of_parent = group['spent_coin'] is None
@@ -714,16 +715,18 @@ def classify_hinted_group(hint, group: dict) -> HintedPuzzle:
     out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=coin_id.hex(), height=height)
     program = PyProgram.fromhex(out['puzzle_reveal'])
     names, hashes = PUZ.puzzle_layers(program)
-    puzzle_type = PUZ.classify_fingerprint('|'.join(hashes), program)['puzzle_type'][0] or None
+    c = PUZ.classify_fingerprint('|'.join(hashes), program)
+    puzzle_type, asset = c['puzzle_type'][0] or None, c['asset'][0]
 
     metadata, verified = None, False
     try:
         _, args = program.uncurry()
-        if puzzle_type in ('CAT', 'REVOCABLE_CAT'):
+        if asset in PUZ.TOKEN_ASSETS:
             metadata = args.at('rf').as_atom()  # (MOD_HASH TAIL_HASH INNER_PUZZLE)
-            if puzzle_type == 'CAT':
-                rebuilt = curry_and_treehash(calculate_hash_of_quoted_mod_hash(CAT_MOD_HASH), CAT_MOD_HASH_HASH,
-                                             shatree_atom(metadata), bytes32(bytes(hint)))
+            mod_hash = next((bytes.fromhex(h) for h, a in PUZ.CAT_ASSETS.items() if a == asset), None)
+            if mod_hash is not None:
+                rebuilt = curry_and_treehash(calculate_hash_of_quoted_mod_hash(bytes32(mod_hash)),
+                                             shatree_atom(mod_hash), shatree_atom(metadata), bytes32(bytes(hint)))
                 verified = bytes(rebuilt) == bytes(group['puzzle_hash'])
         elif puzzle_type == 'NFT':
             metadata = args.first().at('rf').as_atom()  # SINGLETON_STRUCT (MOD_HASH LAUNCHER_ID . LAUNCHER_PH)
