@@ -2,6 +2,10 @@
     "0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c": {
         "file_name": "ZeroTokenT11.clsp",
         "name": "--zeros_token-Testnet-ZeroTokenT11",
+        "short_name": "ZeroTokenT11",
+        "folders": [
+            "Testnet"
+        ],
         "puzzle_hash": "0000000062fccdc5df5dc44770a614f85154c27298e22bdcedbcb76af5056e5c",
         "build": {
             "date": "2024-03-02",
@@ -30,6 +34,10 @@
     "00000000024e1fb9fc47c7ec72854c6a987c4cc99f6535a4caca6154220eeda5": {
         "file_name": "ZeroToken.clsp",
         "name": "--zeros_token-src-ZeroToken",
+        "short_name": "ZeroToken",
+        "folders": [
+            "src"
+        ],
         "puzzle_hash": "00000000024e1fb9fc47c7ec72854c6a987c4cc99f6535a4caca6154220eeda5",
         "build": {
             "date": "2024-02-18",

@@ -2,6 +2,11 @@
     "96d818294183b3534a45592740b854b7521b76774a69d2e5fcd5e0e33af80e88": {
         "file_name": "add_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-add_incentives",
+        "short_name": "add_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "96d818294183b3534a45592740b854b7521b76774a69d2e5fcd5e0e33af80e88",
         "build": {
             "date": "2025-09-14",
@@ -30,6 +35,11 @@
     "8ca8bbf2f007208783cedbe2a552548b2aba68cf64b077d7f96cd824e29fc97f": {
         "file_name": "add_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-add_incentives",
+        "short_name": "add_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "8ca8bbf2f007208783cedbe2a552548b2aba68cf64b077d7f96cd824e29fc97f",
         "build": {
             "date": "2026-01-25",
@@ -58,6 +68,11 @@
     "1bb4d88edde2a03d91e83fb9dbb0124786c3b7fe03e2a054e8c1727355496fd8": {
         "file_name": "add_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-add_incentives",
+        "short_name": "add_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "1bb4d88edde2a03d91e83fb9dbb0124786c3b7fe03e2a054e8c1727355496fd8",
         "build": {
             "date": "2026-04-27",
@@ -86,6 +101,11 @@
     "54f50fce54ba2bb77571c639221fa8ce3965560f2f89b6866dc00e5fc587b13e": {
         "file_name": "commit_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "54f50fce54ba2bb77571c639221fa8ce3965560f2f89b6866dc00e5fc587b13e",
         "build": {
             "date": "2026-01-25",
@@ -114,6 +134,11 @@
     "50f4986a4e7b9f7a7be3b2ff6e78abddc5a0d92ffde213c832df7ebccc1c9798": {
         "file_name": "commit_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "50f4986a4e7b9f7a7be3b2ff6e78abddc5a0d92ffde213c832df7ebccc1c9798",
         "build": {
             "date": "2026-06-17",
@@ -142,6 +167,11 @@
     "fa66364e84040e61475cce8f29692b7f84d319349e73d792a6b0fa4eaf2b8419": {
         "file_name": "initiate_payout.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout",
+        "short_name": "initiate_payout",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "fa66364e84040e61475cce8f29692b7f84d319349e73d792a6b0fa4eaf2b8419",
         "build": {
             "date": "2025-09-14",
@@ -170,6 +200,11 @@
     "91b77f2799bafa052d376d5e81170a2381e5106b8d62b8c1e8f6a3644b78d91b": {
         "file_name": "initiate_payout.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout",
+        "short_name": "initiate_payout",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "91b77f2799bafa052d376d5e81170a2381e5106b8d62b8c1e8f6a3644b78d91b",
         "build": {
             "date": "2025-11-25",
@@ -198,6 +233,11 @@
     "eec656be6a7938ecd6051bd1bb060140ee3fd66bbcffacd1545a8d1658473baf": {
         "file_name": "initiate_payout_with_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "eec656be6a7938ecd6051bd1bb060140ee3fd66bbcffacd1545a8d1658473baf",
         "build": {
             "date": "2026-01-18",
@@ -226,6 +266,11 @@
     "5bdb22c8dfea49632dbc999dc224dd956b05f57d16c57d545732451f961454ff": {
         "file_name": "initiate_payout_with_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "5bdb22c8dfea49632dbc999dc224dd956b05f57d16c57d545732451f961454ff",
         "build": {
             "date": "2026-01-18",
@@ -265,6 +310,11 @@
     "a80537d109668e8880fdf79cca4f5a8060f46ccf32d7261e9310642e3684bc7c": {
         "file_name": "initiate_payout_with_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "a80537d109668e8880fdf79cca4f5a8060f46ccf32d7261e9310642e3684bc7c",
         "build": {
             "date": "2026-01-26",
@@ -293,6 +343,11 @@
     "0a6e6a57dde7e3ceb6e68efd953d1907bfeeac1936511bffec9cb1f99f95588e": {
         "file_name": "initiate_payout_with_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "0a6e6a57dde7e3ceb6e68efd953d1907bfeeac1936511bffec9cb1f99f95588e",
         "build": {
             "date": "2026-01-29",
@@ -321,6 +376,11 @@
     "f569e6983f2a2a07675d74b85e718963281f84df2aa3d928546e5e95b2f095a4": {
         "file_name": "initiate_payout_with_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "f569e6983f2a2a07675d74b85e718963281f84df2aa3d928546e5e95b2f095a4",
         "build": {
             "date": "2026-06-17",
@@ -349,6 +409,11 @@
     "0a5fba9c74c4d5c3a473b69e430667d44020396828cf1e35d0a1be1dcd64afa3": {
         "file_name": "initiate_payout_without_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "0a5fba9c74c4d5c3a473b69e430667d44020396828cf1e35d0a1be1dcd64afa3",
         "build": {
             "date": "2026-01-18",
@@ -388,6 +453,11 @@
     "5e2730f03dc1c06ba55499e2091cae832b5078ee3b7731e9e9426beffcc7a6b7": {
         "file_name": "initiate_payout_without_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "5e2730f03dc1c06ba55499e2091cae832b5078ee3b7731e9e9426beffcc7a6b7",
         "build": {
             "date": "2026-01-26",
@@ -416,6 +486,11 @@
     "254b4e495191fd56c6eabcd7bb1f8602cda1b952bc7c337aaf8d8811923dade5": {
         "file_name": "initiate_payout_without_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "254b4e495191fd56c6eabcd7bb1f8602cda1b952bc7c337aaf8d8811923dade5",
         "build": {
             "date": "2026-01-29",
@@ -444,6 +519,11 @@
     "4dcb59ceccaaee7af893e68f10cc706ecaaee42f9cfe537fcefda41710f1b110": {
         "file_name": "initiate_payout_without_approval.clsp",
         "name": "--reward_distributor-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "4dcb59ceccaaee7af893e68f10cc706ecaaee42f9cfe537fcefda41710f1b110",
         "build": {
             "date": "2026-06-17",
@@ -472,6 +552,12 @@
     "4197b2e680564f5f2740691ae93d1a833338224dbe3c3c1bfc9b19e9dddd6531": {
         "file_name": "add_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-add_entry",
+        "short_name": "add_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "4197b2e680564f5f2740691ae93d1a833338224dbe3c3c1bfc9b19e9dddd6531",
         "build": {
             "date": "2026-01-25",
@@ -500,6 +586,12 @@
     "2674326f7f9fd76a08980466edec6b26b4a20e98d4c56a82d1938500835cde60": {
         "file_name": "add_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-add_entry",
+        "short_name": "add_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "2674326f7f9fd76a08980466edec6b26b4a20e98d4c56a82d1938500835cde60",
         "build": {
             "date": "2026-01-25",
@@ -528,6 +620,12 @@
     "97e8be8687939bae67d544af47e85c323d963ea9f404cbde4b54d5ffbd9bcf0e": {
         "file_name": "add_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-add_entry",
+        "short_name": "add_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "97e8be8687939bae67d544af47e85c323d963ea9f404cbde4b54d5ffbd9bcf0e",
         "build": {
             "date": "2026-06-17",
@@ -556,6 +654,12 @@
     "c529e505c71d330ad80ca1fa7f3892520e6a7325bec861ec9e0b5278164823cb": {
         "file_name": "remove_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "c529e505c71d330ad80ca1fa7f3892520e6a7325bec861ec9e0b5278164823cb",
         "build": {
             "date": "2025-09-14",
@@ -584,6 +688,12 @@
     "d071e2ab9406bbc4d4369868138b403142591bb0a2ed0c24395ff0961545923b": {
         "file_name": "remove_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "d071e2ab9406bbc4d4369868138b403142591bb0a2ed0c24395ff0961545923b",
         "build": {
             "date": "2026-01-25",
@@ -612,6 +722,12 @@
     "42c156e3abebdb45588393b485f74f34a6dd24c89d618fc5df5216aa5ea939b4": {
         "file_name": "remove_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "42c156e3abebdb45588393b485f74f34a6dd24c89d618fc5df5216aa5ea939b4",
         "build": {
             "date": "2026-01-25",
@@ -640,6 +756,12 @@
     "2ded48530bd00c27fa8dce6c697e5ff5332a634cb3eefd5a5e9713b434c3a3e6": {
         "file_name": "remove_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "2ded48530bd00c27fa8dce6c697e5ff5332a634cb3eefd5a5e9713b434c3a3e6",
         "build": {
             "date": "2026-01-25",
@@ -668,6 +790,12 @@
     "fb7a44f4bc4bebefa4f0893b969713c53fe9b53679391ff11ba11f43be150000": {
         "file_name": "remove_entry.clsp",
         "name": "--reward_distributor-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "fb7a44f4bc4bebefa4f0893b969713c53fe9b53679391ff11ba11f43be150000",
         "build": {
             "date": "2026-06-17",
@@ -696,6 +824,11 @@
     "22e3603c648fdd6bada6e92468af996d809f60cf4b2bb2bcb3bd082b36daeeb7": {
         "file_name": "new_epoch.clsp",
         "name": "--reward_distributor-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "22e3603c648fdd6bada6e92468af996d809f60cf4b2bb2bcb3bd082b36daeeb7",
         "build": {
             "date": "2025-09-14",
@@ -724,6 +857,11 @@
     "4468ce0fff308d5048a94d1da0ca3d7a95e033f6f816bc0b80642f529cc8005b": {
         "file_name": "new_epoch.clsp",
         "name": "--reward_distributor-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "4468ce0fff308d5048a94d1da0ca3d7a95e033f6f816bc0b80642f529cc8005b",
         "build": {
             "date": "2026-01-26",
@@ -752,6 +890,11 @@
     "b8a19410b5818300c0738a5f4837fbb36fb3c7dd8c5f3cbb0669b216a0832097": {
         "file_name": "new_epoch.clsp",
         "name": "--reward_distributor-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "b8a19410b5818300c0738a5f4837fbb36fb3c7dd8c5f3cbb0669b216a0832097",
         "build": {
             "date": "2026-06-17",
@@ -780,6 +923,11 @@
     "9d134b545096649503798bbd973a75e396ad2c1671fb71d745bf8a17a7f8c8c7": {
         "file_name": "new_epoch.clsp",
         "name": "--reward_distributor-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "9d134b545096649503798bbd973a75e396ad2c1671fb71d745bf8a17a7f8c8c7",
         "build": {
             "date": "2026-07-12",
@@ -808,6 +956,12 @@
     "156f602e915dce73b83dde0dc324be98dc98273b2e268bc5a73c8bb14aa0a0aa": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-nft-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "nft"
+        ],
         "puzzle_hash": "156f602e915dce73b83dde0dc324be98dc98273b2e268bc5a73c8bb14aa0a0aa",
         "build": {
             "date": "2025-09-14",
@@ -836,6 +990,13 @@
     "79d7ed195f419e93a831216216dc68e9f9c8af56d48beef1510c6fb382258bb8": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "79d7ed195f419e93a831216216dc68e9f9c8af56d48beef1510c6fb382258bb8",
         "build": {
             "date": "2025-09-14",
@@ -862,6 +1023,13 @@
     "d1a68f1e4b5ef0cb1fe0d49ab8dca23fe807dfce5e29626b094a8df87943bdc3": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "d1a68f1e4b5ef0cb1fe0d49ab8dca23fe807dfce5e29626b094a8df87943bdc3",
         "build": {
             "date": "2025-11-26",
@@ -890,6 +1058,13 @@
     "614190050c503354a1223aa5168bd2ea1ceb7ae2e8f8a69f2f59974544d71e3d": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "614190050c503354a1223aa5168bd2ea1ceb7ae2e8f8a69f2f59974544d71e3d",
         "build": {
             "date": "2026-01-20",
@@ -918,6 +1093,13 @@
     "bd7f2f4b418ef9534da23fbb32225002f825a39d107fb8f03f6f7b6d98db8ea7": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "bd7f2f4b418ef9534da23fbb32225002f825a39d107fb8f03f6f7b6d98db8ea7",
         "build": {
             "date": "2026-07-09",
@@ -946,6 +1128,13 @@
     "57a5aa681cb7ca4bbbacd3f51f59c2819f83d9428fa1427c9eb6a184eee15504": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "57a5aa681cb7ca4bbbacd3f51f59c2819f83d9428fa1427c9eb6a184eee15504",
         "build": {
             "date": "2026-08-28",
@@ -974,6 +1163,13 @@
     "1afcb4f1b1ba99238c0fd1b438b1514ee290d33a91d1043b0fa41d92b25003fa": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "1afcb4f1b1ba99238c0fd1b438b1514ee290d33a91d1043b0fa41d92b25003fa",
         "build": {
             "date": "2025-09-14",
@@ -1009,6 +1205,13 @@
     "97bc6936ad6c21bda8e33fc35bcc178a87843cc54f1d0da9c4bb548bd00f7a42": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "97bc6936ad6c21bda8e33fc35bcc178a87843cc54f1d0da9c4bb548bd00f7a42",
         "build": {
             "date": "2025-09-14",
@@ -1035,6 +1238,13 @@
     "4d5fe819aa0cf64456b3e8d5207a3808452c4ccc935195858f8cbc8f59594fac": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "4d5fe819aa0cf64456b3e8d5207a3808452c4ccc935195858f8cbc8f59594fac",
         "build": {
             "date": "2025-09-14",
@@ -1061,6 +1271,13 @@
     "e172b5d1dde63f64b5f7dc181e54a5b49fed0987f83ddc9dfe2bfbefdba5b5bc": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "e172b5d1dde63f64b5f7dc181e54a5b49fed0987f83ddc9dfe2bfbefdba5b5bc",
         "build": {
             "date": "2025-09-15",
@@ -1089,6 +1306,13 @@
     "65404cb39cded6e3795ae72c898408cd5421fd672c0d51a15cd5c04076b8aef9": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "65404cb39cded6e3795ae72c898408cd5421fd672c0d51a15cd5c04076b8aef9",
         "build": {
             "date": "2025-11-09",
@@ -1117,6 +1341,13 @@
     "41d1a1591392fd801f64bbbcbf8373843c75f1b2f6926e5e4bb5da94c5d9c8a2": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "41d1a1591392fd801f64bbbcbf8373843c75f1b2f6926e5e4bb5da94c5d9c8a2",
         "build": {
             "date": "2026-01-20",
@@ -1145,6 +1376,13 @@
     "6ba5983216cd08f74a0e2036b878bf00a1daa49ef0a39f84c43b67248010fb09": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "6ba5983216cd08f74a0e2036b878bf00a1daa49ef0a39f84c43b67248010fb09",
         "build": {
             "date": "2026-02-16",
@@ -1173,6 +1411,13 @@
     "45f7dfd9d708826a42f4be19f3d671ccc13b949a65ba8a516f5a25c3f9b57c6a": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "45f7dfd9d708826a42f4be19f3d671ccc13b949a65ba8a516f5a25c3f9b57c6a",
         "build": {
             "date": "2026-07-08",
@@ -1201,6 +1446,13 @@
     "8a90eaf1ff36b57526f2b83a69cbeb8446deea08b70dae9c06e8b90a127719e4": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "8a90eaf1ff36b57526f2b83a69cbeb8446deea08b70dae9c06e8b90a127719e4",
         "build": {
             "date": "2026-07-09",
@@ -1229,6 +1481,13 @@
     "9d075e12a21e68e9ff068b37f648f6a2e1bc35e6d371b54393e9941f4c5dd4dd": {
         "file_name": "nfts_from_did.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "9d075e12a21e68e9ff068b37f648f6a2e1bc35e6d371b54393e9941f4c5dd4dd",
         "build": {
             "date": "2026-08-28",
@@ -1257,6 +1516,13 @@
     "8353f46809310b6e21a246131ed8866afca58c70ab91db5017c3bdabe39c5e3b": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "8353f46809310b6e21a246131ed8866afca58c70ab91db5017c3bdabe39c5e3b",
         "build": {
             "date": "2025-09-14",
@@ -1283,6 +1549,13 @@
     "45b789b4c6daa1de2399c7f09b0bd157523059f3740b65a137d1e5b7d1c5f361": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "45b789b4c6daa1de2399c7f09b0bd157523059f3740b65a137d1e5b7d1c5f361",
         "build": {
             "date": "2025-09-15",
@@ -1311,6 +1584,13 @@
     "6c32f047c518d98bdaa0865d39f6f1d6d5a81a3e8bec8b0f50d7ff11d8b7c923": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "6c32f047c518d98bdaa0865d39f6f1d6d5a81a3e8bec8b0f50d7ff11d8b7c923",
         "build": {
             "date": "2025-11-09",
@@ -1339,6 +1619,13 @@
     "327c366d9f96cf893dd5b6c0fc7014f50d6e7c3059e522bb9c9ce24b55e388d0": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "327c366d9f96cf893dd5b6c0fc7014f50d6e7c3059e522bb9c9ce24b55e388d0",
         "build": {
             "date": "2025-11-09",
@@ -1367,6 +1654,13 @@
     "0c0a3f85f307e1c0b653c6033ba8f994f9845ce0aacd3e864065fd8db66f900b": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "0c0a3f85f307e1c0b653c6033ba8f994f9845ce0aacd3e864065fd8db66f900b",
         "build": {
             "date": "2025-11-26",
@@ -1395,6 +1689,13 @@
     "002c8ca2a7b78d94cbbec169751ad5b71379b22d6d01b89bf6082e4cabd55514": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "002c8ca2a7b78d94cbbec169751ad5b71379b22d6d01b89bf6082e4cabd55514",
         "build": {
             "date": "2025-11-26",
@@ -1423,6 +1724,13 @@
     "f7c308010f1cc99e32d7a6faf9264656cb4d5663e487dc5127253e9dfaa54543": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "f7c308010f1cc99e32d7a6faf9264656cb4d5663e487dc5127253e9dfaa54543",
         "build": {
             "date": "2026-01-20",
@@ -1451,6 +1759,13 @@
     "f07e5f6e3d89b63bcd8884b11be4aff47678c009241bf78f8833dfbbeb9c20d9": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "f07e5f6e3d89b63bcd8884b11be4aff47678c009241bf78f8833dfbbeb9c20d9",
         "build": {
             "date": "2026-07-09",
@@ -1479,6 +1794,13 @@
     "42733dba7b67de3544332840e6c00e9db4097c47c125ffa94f87ff0b086ead4c": {
         "file_name": "nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "42733dba7b67de3544332840e6c00e9db4097c47c125ffa94f87ff0b086ead4c",
         "build": {
             "date": "2026-08-28",
@@ -1507,6 +1829,12 @@
     "3a1272e0471dfe0d638d0ce65a2df335daaa22af468483c7b1b10187a99dfbfc": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "3a1272e0471dfe0d638d0ce65a2df335daaa22af468483c7b1b10187a99dfbfc",
         "build": {
             "date": "2026-01-17",
@@ -1533,6 +1861,12 @@
     "25fb0d6bdd25a98ab54657944c7d3e92efa97ed3bc9320cef359c0fbae2766a6": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "25fb0d6bdd25a98ab54657944c7d3e92efa97ed3bc9320cef359c0fbae2766a6",
         "build": {
             "date": "2026-01-17",
@@ -1559,6 +1893,12 @@
     "51637cf76f3b993e7329e523231bc13017159855182240757d3e59ad4e961830": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "51637cf76f3b993e7329e523231bc13017159855182240757d3e59ad4e961830",
         "build": {
             "date": "2026-01-18",
@@ -1585,6 +1925,12 @@
     "f42acdbbde2b35e838ab213a085a9535c74807f3bb02e24d7c5e87c206cc844b": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "f42acdbbde2b35e838ab213a085a9535c74807f3bb02e24d7c5e87c206cc844b",
         "build": {
             "date": "2026-01-18",
@@ -1611,6 +1957,12 @@
     "9ff9ccc9563715db02aa263e9fa90d5631fb71175d44f360617c61dac4a31bfc": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "9ff9ccc9563715db02aa263e9fa90d5631fb71175d44f360617c61dac4a31bfc",
         "build": {
             "date": "2026-01-18",
@@ -1637,6 +1989,12 @@
     "2b776d5cf31063c8e1717616046df3b020e0596138f7f7d30aec7d15b590dca7": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "2b776d5cf31063c8e1717616046df3b020e0596138f7f7d30aec7d15b590dca7",
         "build": {
             "date": "2026-01-18",
@@ -1663,6 +2021,12 @@
     "2dd0469058c8030d4e234a6614ecd54d5d195c9cfd47966f529b1807a74ebb61": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "2dd0469058c8030d4e234a6614ecd54d5d195c9cfd47966f529b1807a74ebb61",
         "build": {
             "date": "2026-01-18",
@@ -1691,6 +2055,12 @@
     "47ea405b404f6211986801fd70614d0a14ad667efa2622075b5e9d05fe8aa16e": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "47ea405b404f6211986801fd70614d0a14ad667efa2622075b5e9d05fe8aa16e",
         "build": {
             "date": "2026-01-18",
@@ -1719,6 +2089,12 @@
     "873c42b68ac48c7764976d181057a5085958bc156c04691538bf6036ec66beda": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "873c42b68ac48c7764976d181057a5085958bc156c04691538bf6036ec66beda",
         "build": {
             "date": "2026-01-18",
@@ -1747,6 +2123,12 @@
     "c79ba2ca839a7d937134932f38913e42226cb79e9cae53c2110e251cad216dad": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "c79ba2ca839a7d937134932f38913e42226cb79e9cae53c2110e251cad216dad",
         "build": {
             "date": "2026-01-18",
@@ -1775,6 +2157,12 @@
     "84025dc1c596873c3392ac68590b9a17375cf1a94367ba320742ef35844b6e1f": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "84025dc1c596873c3392ac68590b9a17375cf1a94367ba320742ef35844b6e1f",
         "build": {
             "date": "2026-01-18",
@@ -1803,6 +2191,12 @@
     "65d4372efa6c354f9f7c6dc22f64b2a4d7aaa9457f1008cb0c57252153257d83": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "65d4372efa6c354f9f7c6dc22f64b2a4d7aaa9457f1008cb0c57252153257d83",
         "build": {
             "date": "2026-01-18",
@@ -1831,6 +2225,12 @@
     "bb2f77da22a0165317788415dad4fbae4bcc603c1069e70845e76e3fb9425571": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "bb2f77da22a0165317788415dad4fbae4bcc603c1069e70845e76e3fb9425571",
         "build": {
             "date": "2026-01-25",
@@ -1859,6 +2259,12 @@
     "4f3d5c90c8e41b4ac128de08c4f515e22358aa483a4fdc1ba7af33438d74e98a": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "4f3d5c90c8e41b4ac128de08c4f515e22358aa483a4fdc1ba7af33438d74e98a",
         "build": {
             "date": "2026-01-25",
@@ -1887,6 +2293,12 @@
     "77a286dd18a66c17c7e8d60b8cfb4be187d1b6bf0e66fccd6915f340096ff565": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "77a286dd18a66c17c7e8d60b8cfb4be187d1b6bf0e66fccd6915f340096ff565",
         "build": {
             "date": "2026-01-25",
@@ -1915,6 +2327,12 @@
     "9b06b2e6eb37688eda9cab053f513d972a7e32e183facd94450d6a4e6a131a34": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "9b06b2e6eb37688eda9cab053f513d972a7e32e183facd94450d6a4e6a131a34",
         "build": {
             "date": "2026-06-10",
@@ -1943,6 +2361,12 @@
     "36990c6641aacfa8b8d1ffca441cf27bed73d942773c15f8ef1fff1b2776aedc": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "36990c6641aacfa8b8d1ffca441cf27bed73d942773c15f8ef1fff1b2776aedc",
         "build": {
             "date": "2026-06-17",
@@ -1971,6 +2395,12 @@
     "d07b80af2c5b80950c7b2f24728ef1484d36dd94c3e633e6b4154ea0cf3ac3a8": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "d07b80af2c5b80950c7b2f24728ef1484d36dd94c3e633e6b4154ea0cf3ac3a8",
         "build": {
             "date": "2026-07-12",
@@ -1999,6 +2429,12 @@
     "bfe5b92e9e2702f4e2b8fdcddb1cbc8f44afeb43fd31969b47be70641605c4f8": {
         "file_name": "refresh_nfts_from_dl.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "bfe5b92e9e2702f4e2b8fdcddb1cbc8f44afeb43fd31969b47be70641605c4f8",
         "build": {
             "date": "2026-08-28",
@@ -2027,6 +2463,12 @@
     "aac936bc43c11e1aadd166cdcbe796281e5c55ec527c9412956d4f2e83ddc357": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "aac936bc43c11e1aadd166cdcbe796281e5c55ec527c9412956d4f2e83ddc357",
         "build": {
             "date": "2025-09-14",
@@ -2053,6 +2495,12 @@
     "60ce952659fc0d1bffa99e9576e8cf353a9419f1d04cd4ac8bf168a9210c35a7": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "60ce952659fc0d1bffa99e9576e8cf353a9419f1d04cd4ac8bf168a9210c35a7",
         "build": {
             "date": "2025-09-14",
@@ -2079,6 +2527,12 @@
     "09ae1e89277f0c39513363ebcabe85cf1434ffeff264cfb9b501e36d00b5b53a": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "09ae1e89277f0c39513363ebcabe85cf1434ffeff264cfb9b501e36d00b5b53a",
         "build": {
             "date": "2025-11-09",
@@ -2107,6 +2561,12 @@
     "54922214fe3163a5dbfa986bd857850b4addddd213b66e69f29debf2cea6706a": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "54922214fe3163a5dbfa986bd857850b4addddd213b66e69f29debf2cea6706a",
         "build": {
             "date": "2025-11-25",
@@ -2135,6 +2595,12 @@
     "77fa8b77490e26e882ba723395e63dbf6dd401d239735f25beba7dfd7aa410f2": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "77fa8b77490e26e882ba723395e63dbf6dd401d239735f25beba7dfd7aa410f2",
         "build": {
             "date": "2026-01-25",
@@ -2163,6 +2629,12 @@
     "b0886ee342f7e63c1ac0c68616901d5b6baa25bb98bfb294e8f62c593bef85f4": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "b0886ee342f7e63c1ac0c68616901d5b6baa25bb98bfb294e8f62c593bef85f4",
         "build": {
             "date": "2026-01-25",
@@ -2191,6 +2663,12 @@
     "ec8507b294daba499dcb1031f6eb26d0f4ab565d2b76cb1d8ae0464957fb770e": {
         "file_name": "stake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "ec8507b294daba499dcb1031f6eb26d0f4ab565d2b76cb1d8ae0464957fb770e",
         "build": {
             "date": "2026-06-17",
@@ -2219,6 +2697,13 @@
     "fca43ea7bb146208a670bf123bcd7be255a80af67948ba2218fc40e901590168": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "fca43ea7bb146208a670bf123bcd7be255a80af67948ba2218fc40e901590168",
         "build": {
             "date": "2025-09-14",
@@ -2245,6 +2730,13 @@
     "5a8dad52a999697addddb35aaca0a5e3be25c438d5aa5e89ad95d3a7564f9ea2": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "5a8dad52a999697addddb35aaca0a5e3be25c438d5aa5e89ad95d3a7564f9ea2",
         "build": {
             "date": "2025-11-09",
@@ -2273,6 +2765,13 @@
     "402c5390423408191049f0a7b3f68c268859ec5dcfc3aa7494cca69d1a8d67d0": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "402c5390423408191049f0a7b3f68c268859ec5dcfc3aa7494cca69d1a8d67d0",
         "build": {
             "date": "2025-11-26",
@@ -2301,6 +2800,13 @@
     "eac4e4f4a3e57626a42c486446c35b23fb5e7044aec6b8e41ca67201b7c06c5c": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "eac4e4f4a3e57626a42c486446c35b23fb5e7044aec6b8e41ca67201b7c06c5c",
         "build": {
             "date": "2026-06-22",
@@ -2329,6 +2835,13 @@
     "b01796e7cd5487c98a19ffd2a3c8882a8bd882c4d765a05e477d062b3b9f29a4": {
         "file_name": "cat.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "b01796e7cd5487c98a19ffd2a3c8882a8bd882c4d765a05e477d062b3b9f29a4",
         "build": {
             "date": "2026-08-28",
@@ -2357,6 +2870,13 @@
     "126b2f20d0d8ee2bf1aad7e3ba884a10942b3b2219478defa5bfb82f66088b0a": {
         "file_name": "nfts.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "126b2f20d0d8ee2bf1aad7e3ba884a10942b3b2219478defa5bfb82f66088b0a",
         "build": {
             "date": "2025-09-14",
@@ -2392,6 +2912,13 @@
     "d5bcd58154df81559ea3c9f3666060485ff5bf4ddee469309e8249d2bd5be55a": {
         "file_name": "nfts.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "d5bcd58154df81559ea3c9f3666060485ff5bf4ddee469309e8249d2bd5be55a",
         "build": {
             "date": "2025-09-14",
@@ -2418,6 +2945,13 @@
     "dc54c83ce61284c97434e81faeee4982e5e318e2208846d889a119b0a8818ef5": {
         "file_name": "nfts.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "dc54c83ce61284c97434e81faeee4982e5e318e2208846d889a119b0a8818ef5",
         "build": {
             "date": "2025-09-15",
@@ -2446,6 +2980,13 @@
     "a515fc039812314bdbf490b940dc3de5e07a1165463c4bd2f647d4d21e628312": {
         "file_name": "nfts.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "a515fc039812314bdbf490b940dc3de5e07a1165463c4bd2f647d4d21e628312",
         "build": {
             "date": "2025-11-25",
@@ -2474,6 +3015,13 @@
     "570354f33a5088583023537afc55b40c2e2d0700bdda7ee1246588a0bc5c3400": {
         "file_name": "nfts.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "570354f33a5088583023537afc55b40c2e2d0700bdda7ee1246588a0bc5c3400",
         "build": {
             "date": "2026-06-22",
@@ -2502,6 +3050,13 @@
     "0b5e446bbee1fcf8af364eee31df21cdf153cb0dec55c7db77ee9d5ce4eeca42": {
         "file_name": "nfts.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "0b5e446bbee1fcf8af364eee31df21cdf153cb0dec55c7db77ee9d5ce4eeca42",
         "build": {
             "date": "2026-08-28",
@@ -2530,6 +3085,12 @@
     "04a837cfb2dd816950492d9a7f7a1126c6591962f483021c43774901134bf1a4": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "04a837cfb2dd816950492d9a7f7a1126c6591962f483021c43774901134bf1a4",
         "build": {
             "date": "2025-09-14",
@@ -2567,6 +3128,12 @@
     "18fd5aead8995b1026cc230d51ec97733c3196e00a9bf0cb7841273bb74c780b": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "18fd5aead8995b1026cc230d51ec97733c3196e00a9bf0cb7841273bb74c780b",
         "build": {
             "date": "2025-09-14",
@@ -2593,6 +3160,12 @@
     "3356550fe1908fe89d5a6f75f143f80e484c8b05df85dccfafbe15b1283acede": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "3356550fe1908fe89d5a6f75f143f80e484c8b05df85dccfafbe15b1283acede",
         "build": {
             "date": "2025-09-15",
@@ -2621,6 +3194,12 @@
     "38b556e0225207587c7da6f547adfffd3dfa9b04f4a868df08b674f502da487c": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "38b556e0225207587c7da6f547adfffd3dfa9b04f4a868df08b674f502da487c",
         "build": {
             "date": "2025-11-25",
@@ -2649,6 +3228,12 @@
     "f1ed1beb1cea9822067c2b5b68f89ddfe3f3b4c6f4bdc79933f363747e77a643": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "f1ed1beb1cea9822067c2b5b68f89ddfe3f3b4c6f4bdc79933f363747e77a643",
         "build": {
             "date": "2025-11-25",
@@ -2677,6 +3262,12 @@
     "884749a3cb046f6a53cf1bd42231bedf91f43fabfd3fdb27471a2237b73aaf37": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "884749a3cb046f6a53cf1bd42231bedf91f43fabfd3fdb27471a2237b73aaf37",
         "build": {
             "date": "2025-11-25",
@@ -2705,6 +3296,12 @@
     "2c333f9ec64aa94d53c1b4a94ff43a507ccb6339a20434bdc3491ef15d672c13": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "2c333f9ec64aa94d53c1b4a94ff43a507ccb6339a20434bdc3491ef15d672c13",
         "build": {
             "date": "2026-01-25",
@@ -2733,6 +3330,12 @@
     "4fcd686d7238ab740b534bd3260806b071f711544a39c25cad4370a8507e4ce3": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "4fcd686d7238ab740b534bd3260806b071f711544a39c25cad4370a8507e4ce3",
         "build": {
             "date": "2026-01-25",
@@ -2761,6 +3364,12 @@
     "08fc0fa9e2494fb176b4020813986a624a4775a6d185365b6cecb3550ce0ec8f": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "08fc0fa9e2494fb176b4020813986a624a4775a6d185365b6cecb3550ce0ec8f",
         "build": {
             "date": "2026-06-17",
@@ -2789,6 +3398,12 @@
     "b3ab249c97ad9347dc52d7a1681c584f303d9f275b9dba0b7264ffea838bf288": {
         "file_name": "unstake.clsp",
         "name": "--reward_distributor-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "b3ab249c97ad9347dc52d7a1681c584f303d9f275b9dba0b7264ffea838bf288",
         "build": {
             "date": "2026-07-10",
@@ -2817,6 +3432,11 @@
     "8df5ceda958718d75f83be7f522365c7a6a1c6b8a7147a004faa536e55f2e7b9": {
         "file_name": "sync.clsp",
         "name": "--reward_distributor-actions-reward_distributor-sync",
+        "short_name": "sync",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "8df5ceda958718d75f83be7f522365c7a6a1c6b8a7147a004faa536e55f2e7b9",
         "build": {
             "date": "2026-01-26",
@@ -2845,6 +3465,11 @@
     "59387c69dded24826bc6040a9dc8ea1e9cdc940c34ca47dc48561ea30da3f098": {
         "file_name": "sync.clsp",
         "name": "--reward_distributor-actions-reward_distributor-sync",
+        "short_name": "sync",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "59387c69dded24826bc6040a9dc8ea1e9cdc940c34ca47dc48561ea30da3f098",
         "build": {
             "date": "2026-01-29",
@@ -2873,6 +3498,11 @@
     "f3ace366c8c62badc17eef6343886ec20c1e01684ab001135184ac3d46525fb9": {
         "file_name": "sync.clsp",
         "name": "--reward_distributor-actions-reward_distributor-sync",
+        "short_name": "sync",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "f3ace366c8c62badc17eef6343886ec20c1e01684ab001135184ac3d46525fb9",
         "build": {
             "date": "2026-06-10",
@@ -2901,6 +3531,11 @@
     "62d3bc75681188c4ad39bfa6c2ae548a1b4190a5c3e3b848a44b1933d165f135": {
         "file_name": "withdraw_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "62d3bc75681188c4ad39bfa6c2ae548a1b4190a5c3e3b848a44b1933d165f135",
         "build": {
             "date": "2025-09-14",
@@ -2927,6 +3562,11 @@
     "934c0da44da945cf719eefa22da82258a575eb3798a4ed77b9239130bf38397b": {
         "file_name": "withdraw_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "934c0da44da945cf719eefa22da82258a575eb3798a4ed77b9239130bf38397b",
         "build": {
             "date": "2025-11-25",
@@ -2955,6 +3595,11 @@
     "fe0bf3bdab042a51e848f813098e322be1e394f469032c3efa00a14b96bdfd6e": {
         "file_name": "withdraw_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "fe0bf3bdab042a51e848f813098e322be1e394f469032c3efa00a14b96bdfd6e",
         "build": {
             "date": "2026-01-26",
@@ -2983,6 +3628,11 @@
     "bd252703107fe2badd6785eb47ae8b4ee573bbb17e1db5feb7e3d8cb20e8f835": {
         "file_name": "withdraw_incentives.clsp",
         "name": "--reward_distributor-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "bd252703107fe2badd6785eb47ae8b4ee573bbb17e1db5feb7e3d8cb20e8f835",
         "build": {
             "date": "2026-06-17",
@@ -3011,6 +3661,8 @@
     "638181aa0cd6ea9f042a69e578690513385e8531b361ffc26f03cc35f51018c2": {
         "file_name": "p2_parent_v2.clsp",
         "name": "--reward_distributor-p2_parent_v2",
+        "short_name": "p2_parent_v2",
+        "folders": [],
         "puzzle_hash": "638181aa0cd6ea9f042a69e578690513385e8531b361ffc26f03cc35f51018c2",
         "build": {
             "date": "2025-09-26",

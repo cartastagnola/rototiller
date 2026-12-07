@@ -2,6 +2,8 @@
     "7a14e148193d5666b2c77b15f44fcd9314649603e1c443adbbc8dea8173662e8": {
         "file_name": "bridge_sender.clsp",
         "name": "--warp-bridge_sender",
+        "short_name": "bridge_sender",
+        "folders": [],
         "puzzle_hash": "7a14e148193d5666b2c77b15f44fcd9314649603e1c443adbbc8dea8173662e8",
         "build": {
             "date": "2024-01-20",
@@ -28,6 +30,8 @@
     "d66a7465bb001c2fad262f03e549e4ce619b276928a8415a88203dd778c45096": {
         "file_name": "bridge_sender.clsp",
         "name": "--warp-bridge_sender",
+        "short_name": "bridge_sender",
+        "folders": [],
         "puzzle_hash": "d66a7465bb001c2fad262f03e549e4ce619b276928a8415a88203dd778c45096",
         "build": {
             "date": "2024-01-20",
@@ -54,6 +58,8 @@
     "23e09107d5e7469582abc432886dc4a9e399ab6ed6ebe80e5efea37467ba9d07": {
         "file_name": "bridge_sender.clsp",
         "name": "--warp-bridge_sender",
+        "short_name": "bridge_sender",
+        "folders": [],
         "puzzle_hash": "23e09107d5e7469582abc432886dc4a9e399ab6ed6ebe80e5efea37467ba9d07",
         "build": {
             "date": "2024-01-20",
@@ -80,6 +86,8 @@
     "c7413ee95fddbdd555ead334fd2d1eca82bc9089e05cbe7a6102bde20c0d7ebd": {
         "file_name": "bridge_sender.clsp",
         "name": "--warp-bridge_sender",
+        "short_name": "bridge_sender",
+        "folders": [],
         "puzzle_hash": "c7413ee95fddbdd555ead334fd2d1eca82bc9089e05cbe7a6102bde20c0d7ebd",
         "build": {
             "date": "2024-01-20",
@@ -106,6 +114,8 @@
     "26ce5611dba725c4b971b7543ac5d790010e2add7a24f76dc97de8f741830b67": {
         "file_name": "bridge_sender.clsp",
         "name": "--warp-bridge_sender",
+        "short_name": "bridge_sender",
+        "folders": [],
         "puzzle_hash": "26ce5611dba725c4b971b7543ac5d790010e2add7a24f76dc97de8f741830b67",
         "build": {
             "date": "2024-01-20",
@@ -132,6 +142,8 @@
     "a09eb1ea8c6e83c0166801dabcf4a70d361cc7f6d89c4a46bcd400ac57719037": {
         "file_name": "bridging_puzzle.clsp",
         "name": "--warp-bridging_puzzle",
+        "short_name": "bridging_puzzle",
+        "folders": [],
         "puzzle_hash": "a09eb1ea8c6e83c0166801dabcf4a70d361cc7f6d89c4a46bcd400ac57719037",
         "build": {
             "date": "2024-04-14",
@@ -160,6 +172,8 @@
     "55ce8f5766d33d5afa63cc87652d7329f20ec9a42144b48c6482404a73f76540": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "55ce8f5766d33d5afa63cc87652d7329f20ec9a42144b48c6482404a73f76540",
         "build": {
             "date": "2024-01-20",
@@ -186,6 +200,8 @@
     "c255597544cc5817ee3511319ea2453f5c19bc073e18a3a3881eddb7d8717ea5": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "c255597544cc5817ee3511319ea2453f5c19bc073e18a3a3881eddb7d8717ea5",
         "build": {
             "date": "2024-01-21",
@@ -214,6 +230,8 @@
     "32ae61ccdca3df4f1477912dbdcc07aa575433d1c77c47bf124d60b631953e84": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "32ae61ccdca3df4f1477912dbdcc07aa575433d1c77c47bf124d60b631953e84",
         "build": {
             "date": "2024-01-22",
@@ -242,6 +260,8 @@
     "58ce7c9d128f8651e3f5d6467b6fb1e004cadee4af9883fb86afe2c03e05bb57": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "58ce7c9d128f8651e3f5d6467b6fb1e004cadee4af9883fb86afe2c03e05bb57",
         "build": {
             "date": "2024-01-22",
@@ -270,6 +290,8 @@
     "935fc7e89344a6b0b2d6505085e58088f5bd41e2dc4c7135e4fd75f13c1891d7": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "935fc7e89344a6b0b2d6505085e58088f5bd41e2dc4c7135e4fd75f13c1891d7",
         "build": {
             "date": "2024-01-22",
@@ -298,6 +320,8 @@
     "81d9d73f0a2e30378c93fcafb5e4fa28fafe38d74769159c501289ebbcc7c7fe": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "81d9d73f0a2e30378c93fcafb5e4fa28fafe38d74769159c501289ebbcc7c7fe",
         "build": {
             "date": "2024-01-25",
@@ -326,6 +350,8 @@
     "d2a1da45225044bc1eaaddbb78981959a29bc2f766ff8357c49ff594761cad56": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "d2a1da45225044bc1eaaddbb78981959a29bc2f766ff8357c49ff594761cad56",
         "build": {
             "date": "2024-01-25",
@@ -354,6 +380,8 @@
     "90436899cf5de69ca662d080e992268810920e43435f45209393ea2c185f9009": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "90436899cf5de69ca662d080e992268810920e43435f45209393ea2c185f9009",
         "build": {
             "date": "2024-02-03",
@@ -382,6 +410,8 @@
     "0c032bab06a99d39501eba21f9a7136be5ef189ed473f11bf7bff6a43f0d16db": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "0c032bab06a99d39501eba21f9a7136be5ef189ed473f11bf7bff6a43f0d16db",
         "build": {
             "date": "2024-02-03",
@@ -410,6 +440,8 @@
     "851318c19e67b774fc25d74dab26a031bed353151aac759da5297f67d22ea0b1": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "851318c19e67b774fc25d74dab26a031bed353151aac759da5297f67d22ea0b1",
         "build": {
             "date": "2024-02-03",
@@ -438,6 +470,8 @@
     "b42ebb0d3d09cccfa41a38b682d28803f3490e47333a14abb430352a2c7d3008": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "b42ebb0d3d09cccfa41a38b682d28803f3490e47333a14abb430352a2c7d3008",
         "build": {
             "date": "2024-02-03",
@@ -466,6 +500,8 @@
     "c517919df81c37afa4185bf20aaa60c6b1e9f8acd82fbdd758d0e8e931691db4": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "c517919df81c37afa4185bf20aaa60c6b1e9f8acd82fbdd758d0e8e931691db4",
         "build": {
             "date": "2024-02-03",
@@ -494,6 +530,8 @@
     "331e8775ee22bbb793b411071ba6d49739d8d496dff7d9eb059ac787ef7e89fc": {
         "file_name": "message_coin.clsp",
         "name": "--warp-message_coin",
+        "short_name": "message_coin",
+        "folders": [],
         "puzzle_hash": "331e8775ee22bbb793b411071ba6d49739d8d496dff7d9eb059ac787ef7e89fc",
         "build": {
             "date": "2024-02-19",
@@ -522,6 +560,8 @@
     "f21e0fa67e276cd27ff66ae9412e308f84faf98ed203e05d7e01f7dd007fb197": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "f21e0fa67e276cd27ff66ae9412e308f84faf98ed203e05d7e01f7dd007fb197",
         "build": {
             "date": "2024-01-20",
@@ -548,6 +588,8 @@
     "d4abd5a9898daf58dcc53484f5b1f213e4506932ab7de9f91afa08dcb9017566": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "d4abd5a9898daf58dcc53484f5b1f213e4506932ab7de9f91afa08dcb9017566",
         "build": {
             "date": "2024-01-20",
@@ -574,6 +616,8 @@
     "900e9e6ddbe9a9c7d7ce6253b1b1af1423e378dfa1c2668d7c542a39218961c4": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "900e9e6ddbe9a9c7d7ce6253b1b1af1423e378dfa1c2668d7c542a39218961c4",
         "build": {
             "date": "2024-01-21",
@@ -600,6 +644,8 @@
     "2f004c77e4fa80a4497b9e872624c3e1ed60e9fb62ac915d4043c6cc459106f7": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "2f004c77e4fa80a4497b9e872624c3e1ed60e9fb62ac915d4043c6cc459106f7",
         "build": {
             "date": "2024-01-21",
@@ -628,6 +674,8 @@
     "0b34edd950635b09947e02390d307b06e4b9552825e3bdc7fa9c4b4ebcd01f57": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "0b34edd950635b09947e02390d307b06e4b9552825e3bdc7fa9c4b4ebcd01f57",
         "build": {
             "date": "2024-01-22",
@@ -656,6 +704,8 @@
     "78846e747f118b5101689ba1a49d56034a51f6e9d8040270c6db3bd1d315058c": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "78846e747f118b5101689ba1a49d56034a51f6e9d8040270c6db3bd1d315058c",
         "build": {
             "date": "2024-01-24",
@@ -684,6 +734,8 @@
     "d1713bcbc31f1e98a5217741a40593a8a12c239b4c925037e2774d2f66e6471c": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "d1713bcbc31f1e98a5217741a40593a8a12c239b4c925037e2774d2f66e6471c",
         "build": {
             "date": "2024-01-25",
@@ -712,6 +764,8 @@
     "89de89d31eeb35a27705d32ff534cd4af666762e9ebb578ae63b9d3f4dfa840d": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "89de89d31eeb35a27705d32ff534cd4af666762e9ebb578ae63b9d3f4dfa840d",
         "build": {
             "date": "2024-01-28",
@@ -740,6 +794,8 @@
     "935663e96b6985a233463224cdc8724a9af173c01d2d7157bcd073185970d174": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "935663e96b6985a233463224cdc8724a9af173c01d2d7157bcd073185970d174",
         "build": {
             "date": "2024-01-28",
@@ -768,6 +824,8 @@
     "d2df9bb504a310d5e52482b45594ad4270fa7a3493a39beca060215c6bb52428": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "d2df9bb504a310d5e52482b45594ad4270fa7a3493a39beca060215c6bb52428",
         "build": {
             "date": "2024-01-28",
@@ -796,6 +854,8 @@
     "92fd5c61f6c0d9e90f1913de7e5e38fd0ad7e9b92d7c2e77dc5646a95c2b58b4": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "92fd5c61f6c0d9e90f1913de7e5e38fd0ad7e9b92d7c2e77dc5646a95c2b58b4",
         "build": {
             "date": "2024-02-03",
@@ -824,6 +884,8 @@
     "8696a063a612015d32d7416935f34f550c8e3845486ee2388aeeb6ee4bb96384": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "8696a063a612015d32d7416935f34f550c8e3845486ee2388aeeb6ee4bb96384",
         "build": {
             "date": "2024-02-03",
@@ -852,6 +914,8 @@
     "60caed7e5e7fcbed3e46772af933b167408c7060e3d83c9c1e0bd6c2779e1c26": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "60caed7e5e7fcbed3e46772af933b167408c7060e3d83c9c1e0bd6c2779e1c26",
         "build": {
             "date": "2024-02-03",
@@ -880,6 +944,8 @@
     "f2ec145ad8cdeff25db9cb66d326112f367c64d316fc8955ea2d997510a4510a": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "f2ec145ad8cdeff25db9cb66d326112f367c64d316fc8955ea2d997510a4510a",
         "build": {
             "date": "2024-02-06",
@@ -908,6 +974,8 @@
     "6a91ad29cc7d8d16514316d20e154a393faa35d6474cec7c597a15fd017101d9": {
         "file_name": "portal_receiver.clsp",
         "name": "--warp-portal_receiver",
+        "short_name": "portal_receiver",
+        "folders": [],
         "puzzle_hash": "6a91ad29cc7d8d16514316d20e154a393faa35d6474cec7c597a15fd017101d9",
         "build": {
             "date": "2024-02-24",
@@ -936,6 +1004,8 @@
     "23a0a3bdcffd2f6991623520043962793eb786da3e6eb68fd4cf3b294f3900a7": {
         "file_name": "rekey_portal.clsp",
         "name": "--warp-rekey_portal",
+        "short_name": "rekey_portal",
+        "folders": [],
         "puzzle_hash": "23a0a3bdcffd2f6991623520043962793eb786da3e6eb68fd4cf3b294f3900a7",
         "build": {
             "date": "2024-03-02",
@@ -964,6 +1034,8 @@
     "687475a8c028aa9bc5d5e95c3bbc4f0a23066c675180c132244405a5fbf60a4d": {
         "file_name": "rekey_portal.clsp",
         "name": "--warp-rekey_portal",
+        "short_name": "rekey_portal",
+        "folders": [],
         "puzzle_hash": "687475a8c028aa9bc5d5e95c3bbc4f0a23066c675180c132244405a5fbf60a4d",
         "build": {
             "date": "2024-03-02",
@@ -992,6 +1064,8 @@
     "53536340f3539383988167d3bf98ea6353a6f981a6f9721aa9f6c739e8f88b27": {
         "file_name": "rekey_portal.clsp",
         "name": "--warp-rekey_portal",
+        "short_name": "rekey_portal",
+        "folders": [],
         "puzzle_hash": "53536340f3539383988167d3bf98ea6353a6f981a6f9721aa9f6c739e8f88b27",
         "build": {
             "date": "2024-03-02",
@@ -1020,6 +1094,8 @@
     "fca14d46fe8aa44f0a984ee810916c483759b5891f765ab5290e0678aad860bd": {
         "file_name": "upgrade_puzzle.clsp",
         "name": "--warp-upgrade_puzzle",
+        "short_name": "upgrade_puzzle",
+        "folders": [],
         "puzzle_hash": "fca14d46fe8aa44f0a984ee810916c483759b5891f765ab5290e0678aad860bd",
         "build": {
             "date": "2024-01-20",
@@ -1046,6 +1122,8 @@
     "bb5e680fc38194b5468edc36592e6b05a5b4999c5385706a76ba9b9ded468694": {
         "file_name": "upgrade_puzzle.clsp",
         "name": "--warp-upgrade_puzzle",
+        "short_name": "upgrade_puzzle",
+        "folders": [],
         "puzzle_hash": "bb5e680fc38194b5468edc36592e6b05a5b4999c5385706a76ba9b9ded468694",
         "build": {
             "date": "2024-01-21",
@@ -1074,6 +1152,10 @@
     "55b93af814366bac3193a465a6c9068087a7ea1e581d6581cf563323f19638c8": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "55b93af814366bac3193a465a6c9068087a7ea1e581d6581cf563323f19638c8",
         "build": {
             "date": "2024-01-20",
@@ -1100,6 +1182,10 @@
     "eeae04b69d4fdf44d24e243ed68c7b47ea6d9b322bf5d9f2dfd6316fbf112f73": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "eeae04b69d4fdf44d24e243ed68c7b47ea6d9b322bf5d9f2dfd6316fbf112f73",
         "build": {
             "date": "2024-01-21",
@@ -1126,6 +1212,10 @@
     "6abde2614e3280ca4cbc92efccfda6b7c280518c8b725231a326b839edcfa75b": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "6abde2614e3280ca4cbc92efccfda6b7c280518c8b725231a326b839edcfa75b",
         "build": {
             "date": "2024-01-21",
@@ -1154,6 +1244,10 @@
     "4d691f29f873d5798039effdb51029837af07517882c7a2474bf30ce5e813f36": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "4d691f29f873d5798039effdb51029837af07517882c7a2474bf30ce5e813f36",
         "build": {
             "date": "2024-01-22",
@@ -1181,6 +1275,10 @@
     "59543efc39b4f199126cc0b5439f5f27a0c6908af610f6d8f8e5c5f172db690a": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "59543efc39b4f199126cc0b5439f5f27a0c6908af610f6d8f8e5c5f172db690a",
         "build": {
             "date": "2024-01-22",
@@ -1209,6 +1307,10 @@
     "e4801b8b5d3e67fd244729333398b1970f44c6a7f15d96cccf693465258eb528": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "e4801b8b5d3e67fd244729333398b1970f44c6a7f15d96cccf693465258eb528",
         "build": {
             "date": "2024-01-22",
@@ -1237,6 +1339,10 @@
     "7833a2e9b1afc6a8417352d82576370dba160cf90beeb2f717ad63c8df87e8d2": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "7833a2e9b1afc6a8417352d82576370dba160cf90beeb2f717ad63c8df87e8d2",
         "build": {
             "date": "2024-01-24",
@@ -1265,6 +1371,10 @@
     "297447a39363c0c5cc38fdbf7b9a400868ec03906d4c2eec53fd34b000d9899a": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "297447a39363c0c5cc38fdbf7b9a400868ec03906d4c2eec53fd34b000d9899a",
         "build": {
             "date": "2024-01-25",
@@ -1293,6 +1403,10 @@
     "7fcec8a34f6bbacbc5ec467a9c8853967dbace748a9c17c9023c3dae3811e9ec": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "7fcec8a34f6bbacbc5ec467a9c8853967dbace748a9c17c9023c3dae3811e9ec",
         "build": {
             "date": "2024-02-03",
@@ -1321,6 +1435,10 @@
     "69b9ac68db61a9941ff537cbb69158a7e1015ad44c42cff905159909cd8e1f90": {
         "file_name": "burn_inner_puzzle.clsp",
         "name": "--warp-wrapped_assets-burn_inner_puzzle",
+        "short_name": "burn_inner_puzzle",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "69b9ac68db61a9941ff537cbb69158a7e1015ad44c42cff905159909cd8e1f90",
         "build": {
             "date": "2024-02-03",
@@ -1349,6 +1467,10 @@
     "736fa43564a6b58c2575d3254e8b91f5527ddeb646c38c28f6fd8a2d9d7b0bcc": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "736fa43564a6b58c2575d3254e8b91f5527ddeb646c38c28f6fd8a2d9d7b0bcc",
         "build": {
             "date": "2024-01-21",
@@ -1375,6 +1497,10 @@
     "53b4da909649308ed11e77bc1ae0221143b6c56eeda5547d3d1d8481a307272d": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "53b4da909649308ed11e77bc1ae0221143b6c56eeda5547d3d1d8481a307272d",
         "build": {
             "date": "2024-01-21",
@@ -1401,6 +1527,10 @@
     "0cf819c6449841f50cb24e81b611b6c4eb8e81c48b18c7b4ba9615627843d8ea": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "0cf819c6449841f50cb24e81b611b6c4eb8e81c48b18c7b4ba9615627843d8ea",
         "build": {
             "date": "2024-01-21",
@@ -1429,6 +1559,10 @@
     "50cb6dad338c9ae095cd088228c4c281c4272a0ff66ace41f018308bcce2e77c": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "50cb6dad338c9ae095cd088228c4c281c4272a0ff66ace41f018308bcce2e77c",
         "build": {
             "date": "2024-01-22",
@@ -1457,6 +1591,10 @@
     "9d545bec0f4a7a89adedaf41c742b6bf1ff64237353e31a6e2c64ef25a4eb41b": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "9d545bec0f4a7a89adedaf41c742b6bf1ff64237353e31a6e2c64ef25a4eb41b",
         "build": {
             "date": "2024-01-22",
@@ -1485,6 +1623,10 @@
     "53a3f4d2a20b8c30593ae41ecc93c921c4d388d718b160c0f411dac4a02a6a3d": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "53a3f4d2a20b8c30593ae41ecc93c921c4d388d718b160c0f411dac4a02a6a3d",
         "build": {
             "date": "2024-01-25",
@@ -1513,6 +1655,10 @@
     "3bb89000c7a57fe3047e6692875300712758fba62bb74b5373390d59d8c93ae3": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "3bb89000c7a57fe3047e6692875300712758fba62bb74b5373390d59d8c93ae3",
         "build": {
             "date": "2024-01-25",
@@ -1541,6 +1687,10 @@
     "9c0e98a4e758b6e4670b3a75d7858617c8b2ea9efe95701e6c8dc653810797c1": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "9c0e98a4e758b6e4670b3a75d7858617c8b2ea9efe95701e6c8dc653810797c1",
         "build": {
             "date": "2024-02-03",
@@ -1569,6 +1719,10 @@
     "1abf2169502bc36527453e80b3f0a88dd3b1a61d1f32e22663977953a75a9254": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "1abf2169502bc36527453e80b3f0a88dd3b1a61d1f32e22663977953a75a9254",
         "build": {
             "date": "2024-02-03",
@@ -1597,6 +1751,10 @@
     "2bde0c447a6c1c2eb514000fcd0e96d2f28bf9442d7785d12a4f33f3bada05b0": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "2bde0c447a6c1c2eb514000fcd0e96d2f28bf9442d7785d12a4f33f3bada05b0",
         "build": {
             "date": "2024-02-03",
@@ -1625,6 +1783,10 @@
     "cf5743483ed4d0f5536a11877f5b15629b04e6bf34943843c5cad97ce61f2505": {
         "file_name": "cat_burner.clsp",
         "name": "--warp-wrapped_assets-cat_burner",
+        "short_name": "cat_burner",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "cf5743483ed4d0f5536a11877f5b15629b04e6bf34943843c5cad97ce61f2505",
         "build": {
             "date": "2024-02-03",
@@ -1653,6 +1815,10 @@
     "b1ebd287b2244a6d9adcb7a82039f4226ba23626d00eda84f9d1a258e89d6cfa": {
         "file_name": "cat_mint_and_payout.clsp",
         "name": "--warp-wrapped_assets-cat_mint_and_payout",
+        "short_name": "cat_mint_and_payout",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "b1ebd287b2244a6d9adcb7a82039f4226ba23626d00eda84f9d1a258e89d6cfa",
         "build": {
             "date": "2024-01-20",
@@ -1679,6 +1845,10 @@
     "b7da6592ca3d94e4cd02cb83ca646e55e9b084a4e870db970d6b34b161116df8": {
         "file_name": "cat_mint_and_payout.clsp",
         "name": "--warp-wrapped_assets-cat_mint_and_payout",
+        "short_name": "cat_mint_and_payout",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "b7da6592ca3d94e4cd02cb83ca646e55e9b084a4e870db970d6b34b161116df8",
         "build": {
             "date": "2024-01-22",
@@ -1707,6 +1877,10 @@
     "2c78140b52765a1c063062775d31a33a452410e9777c01270c1001db6e821f37": {
         "file_name": "cat_mint_and_payout.clsp",
         "name": "--warp-wrapped_assets-cat_mint_and_payout",
+        "short_name": "cat_mint_and_payout",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "2c78140b52765a1c063062775d31a33a452410e9777c01270c1001db6e821f37",
         "build": {
             "date": "2024-02-24",
@@ -1735,6 +1909,10 @@
     "92c9ed568ae8cdf7ba5343095cc3147fc67cebd687d6cf15ee800b9ff4ac1d93": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "92c9ed568ae8cdf7ba5343095cc3147fc67cebd687d6cf15ee800b9ff4ac1d93",
         "build": {
             "date": "2024-01-20",
@@ -1770,6 +1948,10 @@
     "29af7f59cbb9f504f384aabe68689e84c4e883e787729454eadca383186189d4": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "29af7f59cbb9f504f384aabe68689e84c4e883e787729454eadca383186189d4",
         "build": {
             "date": "2024-01-20",
@@ -1796,6 +1978,10 @@
     "4b569c6e6c43c3051d48d313884f07983d317a8e0a5c9e14c4efd83e978cfeed": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "4b569c6e6c43c3051d48d313884f07983d317a8e0a5c9e14c4efd83e978cfeed",
         "build": {
             "date": "2024-01-21",
@@ -1822,6 +2008,10 @@
     "47874a19813d8bcbde600bcf1b5011883c669e230d26bc0b2fd08611ff7ea7d0": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "47874a19813d8bcbde600bcf1b5011883c669e230d26bc0b2fd08611ff7ea7d0",
         "build": {
             "date": "2024-01-21",
@@ -1850,6 +2040,10 @@
     "f2f83c5a0ebe3350fe1b529ace0fe93a501eb630d4a7dbfcd352906141204af7": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "f2f83c5a0ebe3350fe1b529ace0fe93a501eb630d4a7dbfcd352906141204af7",
         "build": {
             "date": "2024-01-22",
@@ -1878,6 +2072,10 @@
     "dc7c3eca9929ca8920f55c2f6c71dee8b662d4c0a5c57e3804b4f392fb6b8cc1": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "dc7c3eca9929ca8920f55c2f6c71dee8b662d4c0a5c57e3804b4f392fb6b8cc1",
         "build": {
             "date": "2024-01-22",
@@ -1906,6 +2104,10 @@
     "9c6c03fe54df8e07016c0e58316e11bce4bdb20d5754e0906b6a526438657c36": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "9c6c03fe54df8e07016c0e58316e11bce4bdb20d5754e0906b6a526438657c36",
         "build": {
             "date": "2024-01-25",
@@ -1934,6 +2136,10 @@
     "87dda9a8bbee9ecbe3e345d9f40163bba3a641588131a608114214f9623daada": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "87dda9a8bbee9ecbe3e345d9f40163bba3a641588131a608114214f9623daada",
         "build": {
             "date": "2024-01-25",
@@ -1962,6 +2168,10 @@
     "6bc2a13b2920741fcc4aa332a03c294ac06b54b7e420aa824c8bda5e6c6bd81f": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "6bc2a13b2920741fcc4aa332a03c294ac06b54b7e420aa824c8bda5e6c6bd81f",
         "build": {
             "date": "2024-02-03",
@@ -1990,6 +2200,10 @@
     "d38e2ffba15a70a16ed4b3b10b1c79a16182ef04155c1c61f755eb0dd2968f3b": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "d38e2ffba15a70a16ed4b3b10b1c79a16182ef04155c1c61f755eb0dd2968f3b",
         "build": {
             "date": "2024-02-03",
@@ -2018,6 +2232,10 @@
     "f58e5d3bfccb2f7b4b1a0ce97babd575595c2467a60c66513f74b5f61b9937df": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "f58e5d3bfccb2f7b4b1a0ce97babd575595c2467a60c66513f74b5f61b9937df",
         "build": {
             "date": "2024-02-03",
@@ -2046,6 +2264,10 @@
     "0613cb07f7e4007bee59718264f4fc217338eb1ebbd0d9474a853059bc3ab238": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "0613cb07f7e4007bee59718264f4fc217338eb1ebbd0d9474a853059bc3ab238",
         "build": {
             "date": "2024-02-03",
@@ -2074,6 +2296,10 @@
     "fdc3a999bf8436a4b20f71a6997ce6b604d44f8e7d32cadde0faf9f639a56c55": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "fdc3a999bf8436a4b20f71a6997ce6b604d44f8e7d32cadde0faf9f639a56c55",
         "build": {
             "date": "2024-02-03",
@@ -2102,6 +2328,10 @@
     "734c00af734a727537619551ea2720f70b79f5b6843e618b44438fc71e66c44e": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "734c00af734a727537619551ea2720f70b79f5b6843e618b44438fc71e66c44e",
         "build": {
             "date": "2024-02-24",
@@ -2130,6 +2360,10 @@
     "9e1c1ca30ea296accdbd046b91b40f7907f86e33d41b57102211c48a3f9aa0f1": {
         "file_name": "cat_minter.clsp",
         "name": "--warp-wrapped_assets-cat_minter",
+        "short_name": "cat_minter",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "9e1c1ca30ea296accdbd046b91b40f7907f86e33d41b57102211c48a3f9aa0f1",
         "build": {
             "date": "2024-02-24",
@@ -2158,6 +2392,10 @@
     "f8cc1b1cbdc37157876501b00e64b187b29d0dca67a19bc1fec9eddd3c08ba1c": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "f8cc1b1cbdc37157876501b00e64b187b29d0dca67a19bc1fec9eddd3c08ba1c",
         "build": {
             "date": "2024-01-20",
@@ -2184,6 +2422,10 @@
     "5d4505ba68b07e4c3545d0a6edb9a71c1a11d00a8449a5f50c0a0f722cde1bf3": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "5d4505ba68b07e4c3545d0a6edb9a71c1a11d00a8449a5f50c0a0f722cde1bf3",
         "build": {
             "date": "2024-01-20",
@@ -2210,6 +2452,10 @@
     "a022c95d0d1398640776886f0c14cbc8180354c1d86a139b6b28a1e4b9169a4b": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "a022c95d0d1398640776886f0c14cbc8180354c1d86a139b6b28a1e4b9169a4b",
         "build": {
             "date": "2024-01-22",
@@ -2238,6 +2484,10 @@
     "7e32e1b4ddf29d152b3e59808c945a567be127d9b753f5786aaaf21f7288e276": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "7e32e1b4ddf29d152b3e59808c945a567be127d9b753f5786aaaf21f7288e276",
         "build": {
             "date": "2024-01-22",
@@ -2266,6 +2516,10 @@
     "c70f3cdbb82303a1568b3abf8a8444b4743c608102b5b6ccf0eedf57309acdfd": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "c70f3cdbb82303a1568b3abf8a8444b4743c608102b5b6ccf0eedf57309acdfd",
         "build": {
             "date": "2024-01-22",
@@ -2294,6 +2548,10 @@
     "87501d900dd9a0d0bfa361dcc4c5905c7e16de7cc2351254cbd5977136f81d09": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "87501d900dd9a0d0bfa361dcc4c5905c7e16de7cc2351254cbd5977136f81d09",
         "build": {
             "date": "2024-01-25",
@@ -2322,6 +2580,10 @@
     "2d7e6fd2e8dd27536ebba2cf6b9fde09493fa10037aa64e14b201762c902f013": {
         "file_name": "wrapped_tail.clsp",
         "name": "--warp-wrapped_assets-wrapped_tail",
+        "short_name": "wrapped_tail",
+        "folders": [
+            "wrapped_assets"
+        ],
         "puzzle_hash": "2d7e6fd2e8dd27536ebba2cf6b9fde09493fa10037aa64e14b201762c902f013",
         "build": {
             "date": "2024-02-03",
@@ -2350,6 +2612,10 @@
     "53cadf71ab3e0f40486e0062a0285d0abd49d62268e1c086de49332f345f59c2": {
         "file_name": "locker.clsp",
         "name": "--warp-wrapped_cats-locker",
+        "short_name": "locker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "53cadf71ab3e0f40486e0062a0285d0abd49d62268e1c086de49332f345f59c2",
         "build": {
             "date": "2024-03-26",
@@ -2376,6 +2642,10 @@
     "7465dab99a3ae49298c0249110840cd68069433cd7f5084878d8b8bea48c8ca6": {
         "file_name": "locker.clsp",
         "name": "--warp-wrapped_cats-locker",
+        "short_name": "locker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "7465dab99a3ae49298c0249110840cd68069433cd7f5084878d8b8bea48c8ca6",
         "build": {
             "date": "2024-03-26",
@@ -2402,6 +2672,10 @@
     "1c09c8cf24b2452d3a5b8f8015d8ac10a766360b8685a5dbb41a582ef02b7ecc": {
         "file_name": "locker.clsp",
         "name": "--warp-wrapped_cats-locker",
+        "short_name": "locker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "1c09c8cf24b2452d3a5b8f8015d8ac10a766360b8685a5dbb41a582ef02b7ecc",
         "build": {
             "date": "2024-03-30",
@@ -2430,6 +2704,10 @@
     "69475cd8d5c28407feea9146f932d3b9971256436c7b6ff906d6b4b80d22187e": {
         "file_name": "locker.clsp",
         "name": "--warp-wrapped_cats-locker",
+        "short_name": "locker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "69475cd8d5c28407feea9146f932d3b9971256436c7b6ff906d6b4b80d22187e",
         "build": {
             "date": "2024-03-30",
@@ -2458,6 +2736,10 @@
     "ef20dc3f3f61387e207510c06733ff70087cc814b6cfd6048721cb2775d41e42": {
         "file_name": "p2_controller_puzzle_hash.clsp",
         "name": "--warp-wrapped_cats-p2_controller_puzzle_hash",
+        "short_name": "p2_controller_puzzle_hash",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "ef20dc3f3f61387e207510c06733ff70087cc814b6cfd6048721cb2775d41e42",
         "build": {
             "date": "2024-03-26",
@@ -2484,6 +2766,10 @@
     "a8082b5622ccb27e89f196f024f9851dee0bcb0f2d8afd395caa6d4432f6f85f": {
         "file_name": "p2_controller_puzzle_hash.clsp",
         "name": "--warp-wrapped_cats-p2_controller_puzzle_hash",
+        "short_name": "p2_controller_puzzle_hash",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "a8082b5622ccb27e89f196f024f9851dee0bcb0f2d8afd395caa6d4432f6f85f",
         "build": {
             "date": "2024-03-31",
@@ -2512,6 +2798,10 @@
     "bd922278692e8370cd34d3679f9a2a8f525456e4373b32f45ae87bd1abe91182": {
         "file_name": "p2_controller_puzzle_hash.clsp",
         "name": "--warp-wrapped_cats-p2_controller_puzzle_hash",
+        "short_name": "p2_controller_puzzle_hash",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "bd922278692e8370cd34d3679f9a2a8f525456e4373b32f45ae87bd1abe91182",
         "build": {
             "date": "2024-03-31",
@@ -2540,6 +2830,10 @@
     "7e65857fb6af5074adc3ac946f6881a4ba0fb8e5cb8e43cc8c4779926e4c8254": {
         "file_name": "p2_controller_puzzle_hash.clsp",
         "name": "--warp-wrapped_cats-p2_controller_puzzle_hash",
+        "short_name": "p2_controller_puzzle_hash",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "7e65857fb6af5074adc3ac946f6881a4ba0fb8e5cb8e43cc8c4779926e4c8254",
         "build": {
             "date": "2024-03-31",
@@ -2568,6 +2862,10 @@
     "91a3c333f293fa26da309b3839eeeb0f1d6db580725ff12e710eae213857cd44": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "91a3c333f293fa26da309b3839eeeb0f1d6db580725ff12e710eae213857cd44",
         "build": {
             "date": "2024-03-26",
@@ -2594,6 +2892,10 @@
     "6d6a40d68856af1ab08050fa700357ef29d38c147eee3958b9ae7bd7fa3ef66c": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "6d6a40d68856af1ab08050fa700357ef29d38c147eee3958b9ae7bd7fa3ef66c",
         "build": {
             "date": "2024-03-26",
@@ -2620,6 +2922,10 @@
     "b87d44eaa0dfd597430b16bc9a3c3ddcb5622ae9e8d878354d5e5b62272e20b0": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "b87d44eaa0dfd597430b16bc9a3c3ddcb5622ae9e8d878354d5e5b62272e20b0",
         "build": {
             "date": "2024-03-26",
@@ -2648,6 +2954,10 @@
     "aaba0625fba7c89709b6c4f891ce354f824af0b9e6131265c8da6df08109fa6d": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "aaba0625fba7c89709b6c4f891ce354f824af0b9e6131265c8da6df08109fa6d",
         "build": {
             "date": "2024-03-27",
@@ -2676,6 +2986,10 @@
     "f04a76b0c987c9e4adf0331c5b37bc79267cb0874abd3b49c8e5cd54bd5107e4": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "f04a76b0c987c9e4adf0331c5b37bc79267cb0874abd3b49c8e5cd54bd5107e4",
         "build": {
             "date": "2024-03-27",
@@ -2704,6 +3018,10 @@
     "7490d565c045f7ffa6b8cdea9f89911e1af1eda01a7a83202e0a1b977f52dbd9": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "7490d565c045f7ffa6b8cdea9f89911e1af1eda01a7a83202e0a1b977f52dbd9",
         "build": {
             "date": "2024-03-27",
@@ -2732,6 +3050,10 @@
     "5906c2ea6b8bfd7fbf41a25569c3326ae13c600d522af5ce3add85324fe5aa0f": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "5906c2ea6b8bfd7fbf41a25569c3326ae13c600d522af5ce3add85324fe5aa0f",
         "build": {
             "date": "2024-03-30",
@@ -2760,6 +3082,10 @@
     "35ea69a14355f3f071a55f8f3c38ce6cf376969f6026bfda51e238d61dbba3f9": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "35ea69a14355f3f071a55f8f3c38ce6cf376969f6026bfda51e238d61dbba3f9",
         "build": {
             "date": "2024-03-31",
@@ -2788,6 +3114,10 @@
     "58fddb037939057d97ee0e9e733d42efed9945e3bbaaf6cd91e2a647db90b21d": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "58fddb037939057d97ee0e9e733d42efed9945e3bbaaf6cd91e2a647db90b21d",
         "build": {
             "date": "2024-03-31",
@@ -2816,6 +3146,10 @@
     "61f627e64ae26d4f48cb09e53052556c86b0cf014dd05b542c4f0ef396fec2e0": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "61f627e64ae26d4f48cb09e53052556c86b0cf014dd05b542c4f0ef396fec2e0",
         "build": {
             "date": "2024-03-31",
@@ -2844,6 +3178,10 @@
     "c6b2304c4501a7af96b992f337382d84404b6d7d155e086e192957934d27d140": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "c6b2304c4501a7af96b992f337382d84404b6d7d155e086e192957934d27d140",
         "build": {
             "date": "2024-03-31",
@@ -2872,6 +3210,10 @@
     "c139f6bd5cc2aac233da5954455b4f82d4fe781ad95129a3b546e5e03e87528f": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "c139f6bd5cc2aac233da5954455b4f82d4fe781ad95129a3b546e5e03e87528f",
         "build": {
             "date": "2024-03-31",
@@ -2900,6 +3242,10 @@
     "0daf1969d492a6a14b62b0273dea82dff41aadb36dc82f78a88359eeea39c2cf": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "0daf1969d492a6a14b62b0273dea82dff41aadb36dc82f78a88359eeea39c2cf",
         "build": {
             "date": "2024-03-31",
@@ -2928,6 +3274,10 @@
     "535d92d3bea5358d9a8bcb7055f12be92ac27b2bff05717d3c2fd6d05c7a5c91": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "535d92d3bea5358d9a8bcb7055f12be92ac27b2bff05717d3c2fd6d05c7a5c91",
         "build": {
             "date": "2024-04-14",
@@ -2956,6 +3306,10 @@
     "71dcf765877bd0634f046876a182d04ab0170121032a0d6a83b0573ca1d24d0c": {
         "file_name": "unlocker.clsp",
         "name": "--warp-wrapped_cats-unlocker",
+        "short_name": "unlocker",
+        "folders": [
+            "wrapped_cats"
+        ],
         "puzzle_hash": "71dcf765877bd0634f046876a182d04ab0170121032a0d6a83b0573ca1d24d0c",
         "build": {
             "date": "2024-04-14",

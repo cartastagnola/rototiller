@@ -2,6 +2,8 @@
     "ee1b32f8e11d8f1126f8e43503a813e71625871e6825f47531932d03a61eaf94": {
         "file_name": "message.clsp",
         "name": "--singleton_example-message",
+        "short_name": "message",
+        "folders": [],
         "puzzle_hash": "ee1b32f8e11d8f1126f8e43503a813e71625871e6825f47531932d03a61eaf94",
         "build": {
             "date": "2022-11-28",
@@ -30,6 +32,8 @@
     "ddab730e2d9b0a30f005fb18385c4acfcbbb1e1feba9411cf42a6fbbf1d75fa8": {
         "file_name": "message.clsp",
         "name": "--singleton_example-message",
+        "short_name": "message",
+        "folders": [],
         "puzzle_hash": "ddab730e2d9b0a30f005fb18385c4acfcbbb1e1feba9411cf42a6fbbf1d75fa8",
         "build": {
             "date": "2022-11-29",

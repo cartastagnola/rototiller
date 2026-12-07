@@ -174,9 +174,12 @@ def build_hardcoded_puzzles():
         source.update({key: puzzle[key] for key in ("repo", "commit", "path") if key in puzzle})
         if "source_url" in puzzle:
             source["url"] = puzzle["source_url"]
+        folders, short_name = name_parts_of_name(name)
         store[puzzle_hash] = {
             "file_name": None,
             "name": name,
+            "short_name": short_name,
+            "folders": folders,
             "puzzle_hash": puzzle_hash,
             "bytecode": prog.to_json_dict(),
             "bytecode_disassembled": bu_disassemble(prog),
@@ -350,19 +353,20 @@ BUILD_DIR = DATA_DIR / "build"
 CODE_FIELDS = ("bytecode", "bytecode_disassembled", "clvm")
 
 
-# the fields set by hand on a puzzle, in catalog/puzzle_hand_fields.json (keyed by puzzle hash,
-# see resources/puzzles/README.md): roto merges them into the catalog when it loads it. The builder never
-# writes them: it lists the new builds of a lineage that has them (hand_fields_report)
+# the fields set by hand on a puzzle, in catalog/puzzle_hand_fields.json (by lineage, keyed by
+# the catalog name, and by puzzle hash: see resources/puzzles/README.md): roto merges them into
+# the catalog when it loads it. The builder never writes them: it lists what to check
+# (hand_fields_report)
 HAND_FIELDS_FILE = SCRIPT_DIR / "catalog" / "puzzle_hand_fields.json"
 HAND_FIELDS = ("family", "puzzle_type", "custody", "issuance", "project", "inner_arg", "inner_arg_from")
 # the keys of an entry about the entry itself, not fields (as CONFtiller.HAND_ENTRY_NOTES): the
-# name, who wrote it ("person", an AI's model id, "unknown") and the date a person checked it
-HAND_ENTRY_NOTES = ("name", "by", "checked")
+# name, who wrote it ("person", an AI's model id, "unknown"), the date a person checked it, and
+# for a lineage entry how many builds the lineage had when its fields were last looked at
+HAND_ENTRY_NOTES = ("name", "by", "checked", "builds_seen")
 
 
-# Not called since the hand fields left the catalog (2026-11-22): kept for a check to come, the
-# inner_arg of puzzle_hand_fields.json against the parameter names of the source (it agreed with
-# all 17 inner_arg set by hand). copy_hand_fields below is its only caller.
+# The parameters of a mod: hand_fields_report checks with it that the curried argument at a
+# lineage's inner_arg has the same name in every build (and copy_hand_fields, not called).
 def mod_parameters(source):
     """The parameters of the (mod ...) of a chialisp source, in order: the curried arguments
     are the first ones. A destructured parameter, (A B), is its text; a dotted rest ends the
@@ -1102,6 +1106,29 @@ class SourceBuilder:
         return self.builds(compiled, error, committed, hex_path)
 
 
+def lineage_name_parts(src: dict, newest_path: str, part) -> tuple:
+    """(folders, short_name) of a lineage, the parts of its catalog name
+    --<source>-<folders>-<short_name>: the folders of its newest path under the source's subdir
+    and the file stem (the export or section for a file of several puzzles); a markdown puzzle:
+    no folders and its name in markdown_puzzles. Kept apart in the entry because a file stem may
+    have a - (genesis-by-coin-id-with-0): the name alone does not say where the folders end"""
+    markdown = src.get("markdown_puzzles")
+    if markdown:
+        m = next(m for m in markdown if m["file"] == newest_path and m["section"] == part)
+        return [], m["name"]
+    subdir = subdir_of(newest_path, source_subdirs(src)) or ""
+    *folders, file_name = relative(newest_path, subdir).split("/")
+    return folders, part or file_name.rsplit(".", 1)[0]
+
+
+def name_parts_of_name(name: str) -> tuple:
+    """(folders, short_name) read from a catalog name, split at every -: a hardcoded puzzle
+    (its name in puzzle_sources.json writes folders with -: mips-index_wrapper), or an entry
+    kept from an old run without the fields"""
+    *folders, short_name = name.lstrip("-").split("-")[1:]
+    return folders, short_name
+
+
 def source_history(src: dict, pool=None) -> dict:
     """Every build of a source in the whole history of its repo:
     {"refs", "key", "lineages": [{"name", "newest_path", "part", "paths", "last_index",
@@ -1282,14 +1309,8 @@ def source_history(src: dict, pool=None) -> dict:
         # the newest path in the folders (a path moved in names the lineage from its new place)
         inside = [p for p in paths if subdir_of(p, subdirs) is not None] or paths
         newest = max(inside, key=lambda p: path_last[(p, part)])
-        if markdown:
-            m = next(m for m in markdown if m["file"] == newest and m["section"] == part)
-            name = f"--{src['name']}-{m['name']}"
-        else:
-            subdir = subdir_of(newest, subdirs) or ""
-            *folders, file_name = relative(newest, subdir).split("/")
-            stem = part or file_name.rsplit(".", 1)[0]
-            name = "-".join([f"--{src['name']}", *folders, stem])
+        folders, short_name = lineage_name_parts(src, newest, part)
+        name = "-".join([f"--{src['name']}", *folders, short_name])
         by_hash = {}
         for (path, p, h), (idx, sha, day) in first.items():
             if p != part or path not in paths:
@@ -1375,8 +1396,9 @@ def assemble_catalog(results: list, hardcoded: dict, old: dict, sources: list = 
         ranked = sorted(best.values(), key=lambda p: (-p[1].get("name_priority", 0), first_day[p[0]], p[0]))
         si, src, res, lineage, build = ranked[0]
         n = [b["hash"] for b in lineage["builds"]].index(puzzle_hash) + 1
+        folders, short_name = lineage_name_parts(src, lineage["newest_path"], lineage["part"])
         entry = {"file_name": lineage["newest_path"].rsplit("/", 1)[-1], "name": lineage["name"],
-                 "puzzle_hash": puzzle_hash,
+                 "short_name": short_name, "folders": folders, "puzzle_hash": puzzle_hash,
                  "build": {"date": build["date"], "commit": build["commit"], "n": n, "of": len(lineage["builds"]),
                            "current": build["last_index"] == lineage["last_index"]}}
         if not src.get("hashes_only"):
@@ -1409,10 +1431,12 @@ def assemble_catalog(results: list, hardcoded: dict, old: dict, sources: list = 
     for puzzle_hash, entry in old.items():
         if puzzle_hash not in catalog:  # kept as it was, without the fields of older formats
             entry = {k: v for k, v in entry.items() if k not in OLD_FIELDS}
+            if "short_name" not in entry:  # written before the field: split its name
+                entry["folders"], entry["short_name"] = name_parts_of_name(entry["name"])
             entry["sources"] = [{("source" if k == "project" else k): v for k, v in s.items()}
                                 for s in entry.get("sources", [])]
             catalog[puzzle_hash] = entry
-    renamed = [(old[h]["name"], e["name"]) for h, e in catalog.items() if h in old and old[h]["name"] != e["name"]]
+    renamed = {h: (old[h]["name"], e["name"]) for h, e in catalog.items() if h in old and old[h]["name"] != e["name"]}
     added = [e["name"] for h, e in catalog.items() if h not in old]
     return catalog, {"duplicates": duplicates, "kept": kept, "renamed": renamed, "added": added,
                      "lineages": [lin for res in results for lin in res["lineages"]]}
@@ -1436,55 +1460,97 @@ def print_report(results, catalog, report, sources=None):
         print(f"\n=== kept: no source builds them ({len(report['kept'])}) ===")
         for name in sorted(report["kept"]):
             print(f"  {name}")
-    for title, lines in hand_fields_report(catalog, report["lineages"], read_hand_fields()):
+    for title, lines in hand_fields_report(catalog, read_hand_fields(), report["renamed"]):
         print(f"\n=== {title} ({len(lines)}) ===")
         for line in lines:
             print(f"  {line}")
 
 
 def read_hand_fields(path=HAND_FIELDS_FILE) -> dict:
-    """The entries of catalog/puzzle_hand_fields.json, puzzle hash -> fields ({} without it)"""
-    if not pathlib.Path(path).exists():
-        return {}
-    with open(path, "r") as f:
-        return json.load(f).get("puzzles", {})
+    """catalog/puzzle_hand_fields.json: {"lineages": {catalog name: entry}, "puzzles": {puzzle
+    hash: entry}} (both empty without it)"""
+    hand = {}
+    if pathlib.Path(path).exists():
+        with open(path, "r") as f:
+            hand = json.load(f)
+    return {"lineages": hand.get("lineages", {}), "puzzles": hand.get("puzzles", {})}
 
 
-def hand_fields_report(catalog: dict, lineages: list, hand: dict) -> list:
+def hand_fields_by_hash(catalog: dict, hand: dict) -> dict:
+    """The hand fields of each catalog puzzle, as roto merges them (CONFtiller.hand_fields_by_hash):
+    the lineage entry of its catalog name, then its puzzle hash entry on top"""
+    fields_of = lambda entry: {k: v for k, v in entry.items() if k not in HAND_ENTRY_NOTES}
+    out = {}
+    for puzzle_hash, entry in catalog.items():
+        fields = fields_of(hand["lineages"].get(entry.get("name"), {}))
+        fields.update(fields_of(hand["puzzles"].get(puzzle_hash, {})))
+        if fields:
+            out[puzzle_hash] = fields
+    return out
+
+
+def hand_fields_report(catalog: dict, hand: dict, renamed: dict) -> list:
     """What a person checks in catalog/puzzle_hand_fields.json after a run, as (title, lines):
-    the builds of a lineage newer than its newest build with hand fields (copy the fields by
-    hand if they still fit the new code; a hardcoded puzzle is not a build of the files that
-    compile to it, a placeholder like 1 or (x), so its fields count for no lineage), the entries
-    the catalog does not have, the entries whose "name" is not the catalog name any more, and
-    how many entries have no "checked" date, by who wrote them"""
-    new_builds, seen = [], set()
-    hardcoded = {h for h, e in catalog.items() if any(s.get("hardcoded") for s in e.get("sources", []))}
-    for lineage in lineages:
-        builds = lineage["builds"]
-        with_fields = [i for i, b in enumerate(builds) if b["hash"] in hand and b["hash"] not in hardcoded]
-        if not with_fields:
-            continue
-        newest = builds[with_fields[-1]]
-        for n, b in enumerate(builds[with_fields[-1] + 1:], with_fields[-1] + 2):
-            if b["hash"] not in hand and b["hash"] not in seen:
-                seen.add(b["hash"])
-                fields = ", ".join(f"{k} {v}" for k, v in hand[newest["hash"]].items() if k not in HAND_ENTRY_NOTES)
-                new_builds.append(f"{lineage['name']} build {n} of {len(builds)} ({b['date']}) {b['hash']}: "
-                                  f"build {with_fields[-1] + 1} has {fields}")
-    missing = [f"{fields.get('name')} {h}" for h, fields in hand.items() if h not in catalog]
-    renamed = [f"{fields.get('name')} -> {catalog[h]['name']} {h}" for h, fields in hand.items()
-               if h in catalog and fields.get("name") != catalog[h]["name"]]
+    - the lineages with more builds than their entry's builds_seen: the new builds got the
+      lineage's fields without anyone reading them (read the new code; the fields fit: set
+      builds_seen; one build differs: add a "puzzles" entry for it);
+    - the inner_arg of a lineage whose curried argument at that position has another name in
+      some build (mod_parameters: chialisp with a (mod ...) only);
+    - the puzzle hashes whose catalog name changed (renamed: hash -> (old, new)) from or to a
+      lineage with an entry: their hand fields come from another lineage now, or none;
+    - the lineage entries no catalog puzzle has the name of, the puzzle hash entries the
+      catalog does not have, and those whose "name" is not the catalog name any more;
+    - how many entries have no "checked" date, by who wrote them"""
+    lineages, puzzles = hand["lineages"], hand["puzzles"]
+    by_name = {}
+    for puzzle_hash, entry in catalog.items():
+        by_name.setdefault(entry["name"], []).append(puzzle_hash)
+    build_order = lambda h: (catalog[h].get("build", {}).get("date", ""), catalog[h].get("build", {}).get("n", 0), h)
+    new_builds, inner_args = [], []
+    for name, entry in sorted(lineages.items()):
+        hashes = sorted(by_name.get(name, []), key=build_order)
+        seen = entry.get("builds_seen", 0)
+        if len(hashes) > seen:
+            for h in hashes[seen:]:
+                new_builds.append(f"{name}: {len(hashes)} builds, the entry has seen {seen}: "
+                                  f"{catalog[h].get('build', {}).get('date', '?')} {h}")
+        elif len(hashes) < seen:
+            new_builds.append(f"{name}: {len(hashes)} builds, fewer than builds_seen {seen}")
+    merged = hand_fields_by_hash(catalog, hand)
+    for name, hashes in sorted(by_name.items()):
+        at = {}
+        for h in hashes:
+            position = merged.get(h, {}).get("inner_arg")
+            params = mod_parameters(catalog[h].get("clvm")) if position else None
+            if params is not None:
+                at[h] = params[position - 1] if len(params) >= position else "(no such argument)"
+        if len(set(at.values())) > 1:
+            for h in sorted(at, key=build_order):
+                inner_args.append(f"{name} {catalog[h].get('build', {}).get('date', '?')} {h}: "
+                                  f"inner_arg {merged[h]['inner_arg']} is {at[h]}")
+    moved = []
+    for h, (old_name, new_name) in sorted(renamed.items()):
+        if old_name in lineages or new_name in lineages:
+            moved.append(f"{h}: {old_name} -> {new_name}: fields "
+                         f"{hand_fields_by_hash({h: {'name': old_name}}, hand).get(h, {})} -> {merged.get(h, {})}")
+    no_lineage = [name for name in sorted(lineages) if name not in by_name]
+    missing = [f"{fields.get('name')} {h}" for h, fields in puzzles.items() if h not in catalog]
+    renamed_entries = [f"{fields.get('name')} -> {catalog[h]['name']} {h}" for h, fields in puzzles.items()
+                       if h in catalog and fields.get("name") != catalog[h]["name"]]
     unchecked = {}
-    for fields in hand.values():
+    for fields in list(lineages.values()) + list(puzzles.values()):
         if not fields.get("checked"):
             by = fields.get("by", "unknown")
             unchecked[by] = unchecked.get(by, 0) + 1
     not_checked = [f"{n} by {by}" for by, n in sorted(unchecked.items(), key=lambda kv: -kv[1])]
     return [(title, lines) for title, lines in (
-        ("to check: new builds of a lineage with hand fields (puzzle_hand_fields.json)", new_builds),
-        ("hand fields of a puzzle the catalog does not have", missing),
-        ("hand fields whose name changed: update it in puzzle_hand_fields.json", renamed),
-        (f"hand entries no person has checked yet (of {len(hand)})", not_checked)) if lines]
+        ("to check: builds of a lineage with hand fields newer than its builds_seen (puzzle_hand_fields.json)", new_builds),
+        ("to check: inner_arg names another curried argument in some builds", inner_args),
+        ("puzzle hashes whose hand fields changed lineage (their catalog name changed)", moved),
+        ("lineage hand fields of a name the catalog does not have", no_lineage),
+        ("hand fields of a puzzle hash the catalog does not have", missing),
+        ("hand fields whose name changed: update it in puzzle_hand_fields.json", renamed_entries),
+        (f"hand entries no person has checked yet (of {len(lineages) + len(puzzles)})", not_checked)) if lines]
 
 
 # --- the steps of a run ------------------------------------------------------------------------

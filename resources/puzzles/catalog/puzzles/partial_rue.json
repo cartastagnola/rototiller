@@ -2,6 +2,8 @@
     "e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868": {
         "file_name": "partial.rue",
         "name": "--partial_rue-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868",
         "build": {
             "date": "2026-10-23",

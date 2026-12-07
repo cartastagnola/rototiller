@@ -2,6 +2,10 @@
     "55752cb85e7240be0314c71f7034e183b7199e98a9beedc298656c62833f65df": {
         "file_name": "announce_finalization.rue",
         "name": "--parallel_voting-ballot_coin-announce_finalization",
+        "short_name": "announce_finalization",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "55752cb85e7240be0314c71f7034e183b7199e98a9beedc298656c62833f65df",
         "build": {
             "date": "2026-05-02",
@@ -29,6 +33,10 @@
     "0872a19d9fafcf1430e9f788cc4e2e24fa262a653e814abc72166221a374b341": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ballot_coin-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "0872a19d9fafcf1430e9f788cc4e2e24fa262a653e814abc72166221a374b341",
         "build": {
             "date": "2026-05-02",
@@ -56,6 +64,10 @@
     "026eafb3888348e35c7245087e6eb892375e4efe65ceed16a33977eaa28dcc9c": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ballot_coin-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "026eafb3888348e35c7245087e6eb892375e4efe65ceed16a33977eaa28dcc9c",
         "build": {
             "date": "2026-05-04",
@@ -83,6 +95,10 @@
     "99c1490c8904bdcf71a3cb9ddf1c3f8bf1ec26c0ce519369dd374204fda008e2": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ballot_coin-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "99c1490c8904bdcf71a3cb9ddf1c3f8bf1ec26c0ce519369dd374204fda008e2",
         "build": {
             "date": "2026-06-07",
@@ -111,6 +127,10 @@
     "6fb2759fcd912397bc9b39f67b5ade34745ef0adfba449aec2932bfa63acf13f": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ballot_coin-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "6fb2759fcd912397bc9b39f67b5ade34745ef0adfba449aec2932bfa63acf13f",
         "build": {
             "date": "2026-06-08",
@@ -139,6 +159,10 @@
     "59f58341e903fcf80af97d3069220ae3dc6ba922c1a7476f4e2416020feff640": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ballot_coin-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "59f58341e903fcf80af97d3069220ae3dc6ba922c1a7476f4e2416020feff640",
         "build": {
             "date": "2026-06-08",
@@ -167,6 +191,10 @@
     "06aed32ff87bd9b98e5cc175dcb61a9fabf9e9be834e4b1cb867e4ea3eb3bcf7": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ballot_coin-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "06aed32ff87bd9b98e5cc175dcb61a9fabf9e9be834e4b1cb867e4ea3eb3bcf7",
         "build": {
             "date": "2026-06-09",
@@ -195,6 +223,10 @@
     "230a50bbbe0cd717c771a68b29a71548fc12096e8cb76d07452c8eedf50bf43b": {
         "file_name": "oracle.rue",
         "name": "--parallel_voting-ballot_coin-oracle",
+        "short_name": "oracle",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "230a50bbbe0cd717c771a68b29a71548fc12096e8cb76d07452c8eedf50bf43b",
         "build": {
             "date": "2026-05-02",
@@ -222,6 +254,10 @@
     "9cd1e6c8ec0d1fbcebd9ed935e0dcd30de61db54429c6c524f893c1f4706589c": {
         "file_name": "oracle.rue",
         "name": "--parallel_voting-ballot_coin-oracle",
+        "short_name": "oracle",
+        "folders": [
+            "ballot_coin"
+        ],
         "puzzle_hash": "9cd1e6c8ec0d1fbcebd9ed935e0dcd30de61db54429c6c524f893c1f4706589c",
         "build": {
             "date": "2026-05-17",
@@ -249,6 +285,10 @@
     "1e04ef72d41cbecc3f2262bdb016a2201693d58f293fd6c5c67bd72d9bc9662c": {
         "file_name": "ceremony_voucher.rue",
         "name": "--parallel_voting-ceremony_singleton-ceremony_voucher",
+        "short_name": "ceremony_voucher",
+        "folders": [
+            "ceremony_singleton"
+        ],
         "puzzle_hash": "1e04ef72d41cbecc3f2262bdb016a2201693d58f293fd6c5c67bd72d9bc9662c",
         "build": {
             "date": "2026-05-17",
@@ -276,6 +316,10 @@
     "0cb4f513549d84385f8bea7a8e7a6d5c69fc95169be89ac78d98888df99fa5b1": {
         "file_name": "contribute.rue",
         "name": "--parallel_voting-ceremony_singleton-contribute",
+        "short_name": "contribute",
+        "folders": [
+            "ceremony_singleton"
+        ],
         "puzzle_hash": "0cb4f513549d84385f8bea7a8e7a6d5c69fc95169be89ac78d98888df99fa5b1",
         "build": {
             "date": "2026-05-17",
@@ -303,6 +347,10 @@
     "53db4764aa3b9594aadba7c135299ac63d1477bfedf3b3fa47f54c6d013ad717": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-ceremony_singleton-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "ceremony_singleton"
+        ],
         "puzzle_hash": "53db4764aa3b9594aadba7c135299ac63d1477bfedf3b3fa47f54c6d013ad717",
         "build": {
             "date": "2026-05-17",
@@ -330,6 +378,10 @@
     "3466d70b6816b176da2618ecced9abd52e15efac64de48e3fe511befdfba7d6f": {
         "file_name": "announce_finalization.rue",
         "name": "--parallel_voting-election-announce_finalization",
+        "short_name": "announce_finalization",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "3466d70b6816b176da2618ecced9abd52e15efac64de48e3fe511befdfba7d6f",
         "build": {
             "date": "2026-04-30",
@@ -357,6 +409,10 @@
     "cbfb08c769292af13e3db6cb42de46fe013e918cc98a65b07a18997fb6ff1b2a": {
         "file_name": "attest_ballot.rue",
         "name": "--parallel_voting-election-attest_ballot",
+        "short_name": "attest_ballot",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "cbfb08c769292af13e3db6cb42de46fe013e918cc98a65b07a18997fb6ff1b2a",
         "build": {
             "date": "2026-06-08",
@@ -385,6 +441,10 @@
     "74b2aee5b2aef552ffdbe2a749dab5c97f25e55bbf764301003ae40f962ba889": {
         "file_name": "create_ballot.rue",
         "name": "--parallel_voting-election-create_ballot",
+        "short_name": "create_ballot",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "74b2aee5b2aef552ffdbe2a749dab5c97f25e55bbf764301003ae40f962ba889",
         "build": {
             "date": "2026-05-02",
@@ -412,6 +472,10 @@
     "ea1109484fa24fe0e1f3f525fc296dcfdf44e60a6fa5c4992e5e98d4996e9a85": {
         "file_name": "create_ballot.rue",
         "name": "--parallel_voting-election-create_ballot",
+        "short_name": "create_ballot",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "ea1109484fa24fe0e1f3f525fc296dcfdf44e60a6fa5c4992e5e98d4996e9a85",
         "build": {
             "date": "2026-05-03",
@@ -439,6 +503,10 @@
     "feeb1852857b52483b7e1d5bb4dcad609c31298052ab8429d439b27cf71e4262": {
         "file_name": "create_ballot.rue",
         "name": "--parallel_voting-election-create_ballot",
+        "short_name": "create_ballot",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "feeb1852857b52483b7e1d5bb4dcad609c31298052ab8429d439b27cf71e4262",
         "build": {
             "date": "2026-05-17",
@@ -466,6 +534,10 @@
     "b169842cbba0400f5d3acb84be0735e102fb92b8e48fb814a78290fab752c421": {
         "file_name": "deregister.rue",
         "name": "--parallel_voting-election-deregister",
+        "short_name": "deregister",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "b169842cbba0400f5d3acb84be0735e102fb92b8e48fb814a78290fab752c421",
         "build": {
             "date": "2026-05-02",
@@ -493,6 +565,10 @@
     "b61aab6f93960dcadfd537d6055f140295713078d42c893e97cc2cb0a75e1bcb": {
         "file_name": "deregister.rue",
         "name": "--parallel_voting-election-deregister",
+        "short_name": "deregister",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "b61aab6f93960dcadfd537d6055f140295713078d42c893e97cc2cb0a75e1bcb",
         "build": {
             "date": "2026-05-03",
@@ -520,6 +596,10 @@
     "05ffaebcdbe7bb47c24254f42cf8035e1b46ce0d873c3ef3dfb4095b9c2df2ae": {
         "file_name": "deregister.rue",
         "name": "--parallel_voting-election-deregister",
+        "short_name": "deregister",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "05ffaebcdbe7bb47c24254f42cf8035e1b46ce0d873c3ef3dfb4095b9c2df2ae",
         "build": {
             "date": "2026-05-17",
@@ -547,6 +627,10 @@
     "701fdbded4ab2668a1245ea88ee4affbccab4057e7ea63f7bec0ba48764d374c": {
         "file_name": "deregister.rue",
         "name": "--parallel_voting-election-deregister",
+        "short_name": "deregister",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "701fdbded4ab2668a1245ea88ee4affbccab4057e7ea63f7bec0ba48764d374c",
         "build": {
             "date": "2026-06-06",
@@ -574,6 +658,10 @@
     "ef01e4281f089b29da3c5d9245f9e96f43e0c3120922faa753c3993e311b6856": {
         "file_name": "deregister.rue",
         "name": "--parallel_voting-election-deregister",
+        "short_name": "deregister",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "ef01e4281f089b29da3c5d9245f9e96f43e0c3120922faa753c3993e311b6856",
         "build": {
             "date": "2026-06-07",
@@ -601,6 +689,10 @@
     "d7a7287181c28d4847a1bd4a9be44ad2272b74d79e54e771fe33ff586fb1133e": {
         "file_name": "deregister.rue",
         "name": "--parallel_voting-election-deregister",
+        "short_name": "deregister",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "d7a7287181c28d4847a1bd4a9be44ad2272b74d79e54e771fe33ff586fb1133e",
         "build": {
             "date": "2026-06-07",
@@ -628,6 +720,10 @@
     "60fbb684dec718944bf65446fb8eba06a2d84a71f4a427c6112f846d74aa6676": {
         "file_name": "finalize.rue",
         "name": "--parallel_voting-election-finalize",
+        "short_name": "finalize",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "60fbb684dec718944bf65446fb8eba06a2d84a71f4a427c6112f846d74aa6676",
         "build": {
             "date": "2026-04-30",
@@ -655,6 +751,10 @@
     "9121874f6da06e65efc5c4d07cb6693b09540b9d0c1aac756d8a39fd46c0a774": {
         "file_name": "finalizer.rue",
         "name": "--parallel_voting-election-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "9121874f6da06e65efc5c4d07cb6693b09540b9d0c1aac756d8a39fd46c0a774",
         "build": {
             "date": "2026-04-30",
@@ -682,6 +782,10 @@
     "435cf5acb84457ae179b3d165ce26d06c47601c6172caaf16dd10957baebe649": {
         "file_name": "oracle.rue",
         "name": "--parallel_voting-election-oracle",
+        "short_name": "oracle",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "435cf5acb84457ae179b3d165ce26d06c47601c6172caaf16dd10957baebe649",
         "build": {
             "date": "2026-04-30",
@@ -709,6 +813,10 @@
     "11227b6190b516e11c1c8df0e89344217b4abd5b6a122383964dd9ff8f2792e9": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "11227b6190b516e11c1c8df0e89344217b4abd5b6a122383964dd9ff8f2792e9",
         "build": {
             "date": "2026-04-30",
@@ -736,6 +844,10 @@
     "11d572a283c4ae229ad440e5a6c086f047a898ce2b40323e12a12821e90d84fc": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "11d572a283c4ae229ad440e5a6c086f047a898ce2b40323e12a12821e90d84fc",
         "build": {
             "date": "2026-05-02",
@@ -763,6 +875,10 @@
     "74d431f0359f60d90eccec77311ed4855d78f503abc04a6d2e3e9e0a77b7064f": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "74d431f0359f60d90eccec77311ed4855d78f503abc04a6d2e3e9e0a77b7064f",
         "build": {
             "date": "2026-05-03",
@@ -790,6 +906,10 @@
     "f1f651d4f93cbaefeebc0660d47ffbbd12708f4123cd6d853f67bf7b7b09eaf0": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "f1f651d4f93cbaefeebc0660d47ffbbd12708f4123cd6d853f67bf7b7b09eaf0",
         "build": {
             "date": "2026-05-17",
@@ -817,6 +937,10 @@
     "9b31df4857bb79ec209fcb3a703c97d8286e24ed347be425556c8b4e8686072c": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "9b31df4857bb79ec209fcb3a703c97d8286e24ed347be425556c8b4e8686072c",
         "build": {
             "date": "2026-06-06",
@@ -844,6 +968,10 @@
     "a062425be91884a2a2b0dae044335e3bd8855d66802a74d3313d38d63b9c7a5f": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "a062425be91884a2a2b0dae044335e3bd8855d66802a74d3313d38d63b9c7a5f",
         "build": {
             "date": "2026-06-07",
@@ -871,6 +999,10 @@
     "6b7b9d36b99cd1725ff91b8ec8fa304fcceed3ed03668cd5eab0bedc869110db": {
         "file_name": "register.rue",
         "name": "--parallel_voting-election-register",
+        "short_name": "register",
+        "folders": [
+            "election"
+        ],
         "puzzle_hash": "6b7b9d36b99cd1725ff91b8ec8fa304fcceed3ed03668cd5eab0bedc869110db",
         "build": {
             "date": "2026-06-07",
@@ -898,6 +1030,8 @@
     "0cbd9fdc314bb5fe6c4cd43bd5f05c19a78c5b6239f92a719666a4516347ba0f": {
         "file_name": "finalize_v2_probe.rue",
         "name": "--parallel_voting-finalize_v2_probe",
+        "short_name": "finalize_v2_probe",
+        "folders": [],
         "puzzle_hash": "0cbd9fdc314bb5fe6c4cd43bd5f05c19a78c5b6239f92a719666a4516347ba0f",
         "build": {
             "date": "2026-06-07",
@@ -925,6 +1059,8 @@
     "e3e34fb723c74e51e3c48b246c684c013b7a29f3267419431b41207c7b1ad215": {
         "file_name": "int32_probe.rue",
         "name": "--parallel_voting-int32_probe",
+        "short_name": "int32_probe",
+        "folders": [],
         "puzzle_hash": "e3e34fb723c74e51e3c48b246c684c013b7a29f3267419431b41207c7b1ad215",
         "build": {
             "date": "2026-06-07",
@@ -952,6 +1088,8 @@
     "3b1988c6951dd7bf346ab3cfbad7e2db8d04e6d668903e29320694e2b94262ca": {
         "file_name": "poseidon_probe.rue",
         "name": "--parallel_voting-poseidon_probe",
+        "short_name": "poseidon_probe",
+        "folders": [],
         "puzzle_hash": "3b1988c6951dd7bf346ab3cfbad7e2db8d04e6d668903e29320694e2b94262ca",
         "build": {
             "date": "2026-06-07",
@@ -979,6 +1117,10 @@
     "5b4289f53169aff1d842cb358ff479919454e79a741a96591d4be7c681e88c69": {
         "file_name": "finalizer.rue",
         "name": "--parallel_voting-registration_coin-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "5b4289f53169aff1d842cb358ff479919454e79a741a96591d4be7c681e88c69",
         "build": {
             "date": "2026-04-30",
@@ -1006,6 +1148,10 @@
     "63fff50f3392d10738a82a6180aa0fa15e402e25d874298db0d0a85645a1afd4": {
         "file_name": "finalizer.rue",
         "name": "--parallel_voting-registration_coin-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "63fff50f3392d10738a82a6180aa0fa15e402e25d874298db0d0a85645a1afd4",
         "build": {
             "date": "2026-05-02",
@@ -1033,6 +1179,10 @@
     "39a6c417ced855d443e7bc30d75e02f0c390ccdfddec0935637da47da24058c1": {
         "file_name": "finalizer.rue",
         "name": "--parallel_voting-registration_coin-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "39a6c417ced855d443e7bc30d75e02f0c390ccdfddec0935637da47da24058c1",
         "build": {
             "date": "2026-06-07",
@@ -1060,6 +1210,10 @@
     "8b02de9389c84d1398b321762f5330b6414bc3b82a962a7a35fea81185428116": {
         "file_name": "mint_voting_coin.rue",
         "name": "--parallel_voting-registration_coin-mint_voting_coin",
+        "short_name": "mint_voting_coin",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "8b02de9389c84d1398b321762f5330b6414bc3b82a962a7a35fea81185428116",
         "build": {
             "date": "2026-05-02",
@@ -1087,6 +1241,10 @@
     "f89783e8e6f21b1d74da573ca8a650fbd24ac3e23325dcf3dd718a1516953892": {
         "file_name": "mint_voting_coin.rue",
         "name": "--parallel_voting-registration_coin-mint_voting_coin",
+        "short_name": "mint_voting_coin",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "f89783e8e6f21b1d74da573ca8a650fbd24ac3e23325dcf3dd718a1516953892",
         "build": {
             "date": "2026-05-03",
@@ -1114,6 +1272,10 @@
     "9b205188c03d4ea3ce51503a008eff63a6f728c10924ac0e4abe69be2c7afdc6": {
         "file_name": "mint_voting_coin.rue",
         "name": "--parallel_voting-registration_coin-mint_voting_coin",
+        "short_name": "mint_voting_coin",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "9b205188c03d4ea3ce51503a008eff63a6f728c10924ac0e4abe69be2c7afdc6",
         "build": {
             "date": "2026-05-17",
@@ -1141,6 +1303,10 @@
     "5d0072543c2b99181946bb64852436c223846c3dc66f7066809d03beb947cdf5": {
         "file_name": "mint_voting_coin.rue",
         "name": "--parallel_voting-registration_coin-mint_voting_coin",
+        "short_name": "mint_voting_coin",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "5d0072543c2b99181946bb64852436c223846c3dc66f7066809d03beb947cdf5",
         "build": {
             "date": "2026-06-06",
@@ -1168,6 +1334,10 @@
     "c5749fc1f3b2f6380224f03f28c346efcb95fe70d585a9cc565ec127d43afed0": {
         "file_name": "mint_voting_coin.rue",
         "name": "--parallel_voting-registration_coin-mint_voting_coin",
+        "short_name": "mint_voting_coin",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "c5749fc1f3b2f6380224f03f28c346efcb95fe70d585a9cc565ec127d43afed0",
         "build": {
             "date": "2026-06-07",
@@ -1195,6 +1365,10 @@
     "4f9c2ef525422ee119672a8d239ecc2bc21bc91bc009e4e103087199b26f16d4": {
         "file_name": "mint_voting_coin.rue",
         "name": "--parallel_voting-registration_coin-mint_voting_coin",
+        "short_name": "mint_voting_coin",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "4f9c2ef525422ee119672a8d239ecc2bc21bc91bc009e4e103087199b26f16d4",
         "build": {
             "date": "2026-06-07",
@@ -1222,6 +1396,10 @@
     "44edf6cf66b9e1ffebdbcec6d8efad13b1ecd13d40872c0aeed21bef0e3f31b9": {
         "file_name": "release.rue",
         "name": "--parallel_voting-registration_coin-release",
+        "short_name": "release",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "44edf6cf66b9e1ffebdbcec6d8efad13b1ecd13d40872c0aeed21bef0e3f31b9",
         "build": {
             "date": "2026-04-30",
@@ -1249,6 +1427,10 @@
     "29d4b36dcd2c68b509e20a136e5975b4156bfd7cef09c5a04a85590a10fac9bf": {
         "file_name": "release.rue",
         "name": "--parallel_voting-registration_coin-release",
+        "short_name": "release",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "29d4b36dcd2c68b509e20a136e5975b4156bfd7cef09c5a04a85590a10fac9bf",
         "build": {
             "date": "2026-05-02",
@@ -1276,6 +1458,10 @@
     "ccdda4fa5036659acb9f7ec453256c667129e1342df08d3a045c8a3ef9e2de7f": {
         "file_name": "release.rue",
         "name": "--parallel_voting-registration_coin-release",
+        "short_name": "release",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "ccdda4fa5036659acb9f7ec453256c667129e1342df08d3a045c8a3ef9e2de7f",
         "build": {
             "date": "2026-06-07",
@@ -1303,6 +1489,10 @@
     "b0218563d9dcc260cf8c978b2c0c4a1e9bb9435b70360679e4ca47b18668dc24": {
         "file_name": "release.rue",
         "name": "--parallel_voting-registration_coin-release",
+        "short_name": "release",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "b0218563d9dcc260cf8c978b2c0c4a1e9bb9435b70360679e4ca47b18668dc24",
         "build": {
             "date": "2026-06-07",
@@ -1330,6 +1520,10 @@
     "e15a835c067ed05c0d8b7e9b64819641c439081072c103f57f52805b8bda7da0": {
         "file_name": "vote.rue",
         "name": "--parallel_voting-registration_coin-vote",
+        "short_name": "vote",
+        "folders": [
+            "registration_coin"
+        ],
         "puzzle_hash": "e15a835c067ed05c0d8b7e9b64819641c439081072c103f57f52805b8bda7da0",
         "build": {
             "date": "2026-04-30",
@@ -1357,6 +1551,10 @@
     "84c6b4f7e8b0a57dcbd78bc86cd196e6cac4a5ba50c2a3a9c212e1d061885efa": {
         "file_name": "finalizer.rue",
         "name": "--parallel_voting-voting_coin-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "voting_coin"
+        ],
         "puzzle_hash": "84c6b4f7e8b0a57dcbd78bc86cd196e6cac4a5ba50c2a3a9c212e1d061885efa",
         "build": {
             "date": "2026-05-02",
@@ -1384,6 +1582,10 @@
     "4b46bd7e9ace6a315e774777980248ee12fe8949cce8d6174817accd8843e0f7": {
         "file_name": "update_vote.rue",
         "name": "--parallel_voting-voting_coin-update_vote",
+        "short_name": "update_vote",
+        "folders": [
+            "voting_coin"
+        ],
         "puzzle_hash": "4b46bd7e9ace6a315e774777980248ee12fe8949cce8d6174817accd8843e0f7",
         "build": {
             "date": "2026-05-02",
@@ -1411,6 +1613,10 @@
     "c58fa841176ed40d72e055bc14444e554c5092dfccdf37c7b6bd6e1dcff190ed": {
         "file_name": "update_vote.rue",
         "name": "--parallel_voting-voting_coin-update_vote",
+        "short_name": "update_vote",
+        "folders": [
+            "voting_coin"
+        ],
         "puzzle_hash": "c58fa841176ed40d72e055bc14444e554c5092dfccdf37c7b6bd6e1dcff190ed",
         "build": {
             "date": "2026-05-03",
@@ -1438,6 +1644,10 @@
     "3113092d3ca5305aff71e1934684b50644a7ba9952810b9e4cdff787def1434d": {
         "file_name": "update_vote.rue",
         "name": "--parallel_voting-voting_coin-update_vote",
+        "short_name": "update_vote",
+        "folders": [
+            "voting_coin"
+        ],
         "puzzle_hash": "3113092d3ca5305aff71e1934684b50644a7ba9952810b9e4cdff787def1434d",
         "build": {
             "date": "2026-05-17",
@@ -1465,6 +1675,10 @@
     "04e5d23e5b07b00744f7478b4065f525956e0b1178b33f442bc352bd25ff0442": {
         "file_name": "update_vote.rue",
         "name": "--parallel_voting-voting_coin-update_vote",
+        "short_name": "update_vote",
+        "folders": [
+            "voting_coin"
+        ],
         "puzzle_hash": "04e5d23e5b07b00744f7478b4065f525956e0b1178b33f442bc352bd25ff0442",
         "build": {
             "date": "2026-06-06",

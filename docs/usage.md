@@ -228,6 +228,11 @@ in the top-right corner as `<task name> - loading...`.
 
 ## Address viewer
 
+The title row: the watchlist name (or `address`), the address, and its **type** in a box like
+the title's (`type XCH`, `type CAT2`, `type NFT`, `type vault`). It comes from any spent coin of
+the address (or from the hinted row it was opened from); with no coin spent yet it says
+`no spent coin`, `...` while it loads.
+
 Six tabs, switched with `←`/`→`: **inbound** and **outbound** coins, **puzzle** (its layers),
 and the coins hinted to the address: **CAT**, **NFT** and **other**. A hinted tab has a row per
 puzzle hash the hinted coins use. Its puzzle is read once from the node and kept in the cache
@@ -257,7 +262,9 @@ xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6, ACH, 'exchange w
 ```
 
 You can edit the file directly or add entries with `w` in the address viewer. `Enter`
-on a row opens the address viewer.
+on a row opens the address viewer; `r` renames it (a banner with its name, refused when
+empty or used by another entry); `d` or delete removes it, after a confirmation (only its
+line: the coins saved in the cache DB stay).
 
 The watchlist addresses are followed: on every new block the cache brings them up to date in
 the background (balance, coin counts, memos). See [Data and storage](data.md).
@@ -287,7 +294,10 @@ Three tabs (`←`/`→`, `Enter` goes into the table):
   COINS REMOVED, the coin selected), the parent its coin record, a puzzle hash or an address
   (the hint, the owner) the address viewer.
 - **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
-  section: its path, its puzzle and its curried arguments.
+  section: its path, its puzzle and its curried arguments. Under the name, **auto name** (for
+  debugging): the label the code makes from the layers alone, without the name and the
+  overrides a person saved (`PUZ.auto_label`); it differs from the name only when a person
+  set them.
 - **SOLUTION**: the data given to the puzzle as it is: its clvm, disassembled, and its items
   (`arg 0`, `arg 1`, ...).
 

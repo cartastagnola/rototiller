@@ -2,6 +2,10 @@
     "09bbd6fa7e24da0a65b4ac03376eac93347f1a5055e28ae1c462945a67a66724": {
         "file_name": "eip712_check.rue",
         "name": "--greenwood-puzzles-eip712_check",
+        "short_name": "eip712_check",
+        "folders": [
+            "puzzles"
+        ],
         "puzzle_hash": "09bbd6fa7e24da0a65b4ac03376eac93347f1a5055e28ae1c462945a67a66724",
         "build": {
             "date": "2026-09-10",
@@ -29,6 +33,10 @@
     "62e88fa4bcb3720ddc42d263e109a328dfc2f86875100bc29ee6d7eabe7aa68e": {
         "file_name": "hashlock_rotate.rue",
         "name": "--greenwood-puzzles-hashlock_rotate",
+        "short_name": "hashlock_rotate",
+        "folders": [
+            "puzzles"
+        ],
         "puzzle_hash": "62e88fa4bcb3720ddc42d263e109a328dfc2f86875100bc29ee6d7eabe7aa68e",
         "build": {
             "date": "2026-09-10",
@@ -56,6 +64,10 @@
     "1715047df39f655a569784806c42db976f1c60bf871b3f3c963f6a5612333e3c": {
         "file_name": "timed_rotate.rue",
         "name": "--greenwood-puzzles-timed_rotate",
+        "short_name": "timed_rotate",
+        "folders": [
+            "puzzles"
+        ],
         "puzzle_hash": "1715047df39f655a569784806c42db976f1c60bf871b3f3c963f6a5612333e3c",
         "build": {
             "date": "2026-09-10",

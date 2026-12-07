@@ -1,38 +1,4 @@
 {
-    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657|9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd|bcb9aa74893bebcfa2da87271b0330bf2773b6391144ae72262b6824d9c55939": {
-        "puzzle_type": "VAULT",
-        "by": "unknown",
-        "sub_puzzle_hashes": [
-            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
-            "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657",
-            "9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd",
-            "bcb9aa74893bebcfa2da87271b0330bf2773b6391144ae72262b6824d9c55939"
-        ],
-        "sub_puzzle_names": [
-            "--cni-singleton_top_layer_v1_1",
-            "--sdk-mips-index_wrapper",
-            "--cni-mips_puzzles-architecture_puzzles-delegated_puzzle_feeder",
-            "--cni-mips_puzzles-architecture_puzzles-1_of_n"
-        ],
-        "example_coin_id": "bb9bd3b8e675b1744b1c3a647dcb0d36af14fba801a7f9ffe178ed020313c489"
-    },
-    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657|9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd|de27deb2ebc7f1e1b77e1d38cc2f9d90fbd54d4b13dd4e6fa1f659177e36ed4f": {
-        "puzzle_type": "VAULT",
-        "by": "unknown",
-        "sub_puzzle_hashes": [
-            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
-            "847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657",
-            "9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd",
-            "de27deb2ebc7f1e1b77e1d38cc2f9d90fbd54d4b13dd4e6fa1f659177e36ed4f"
-        ],
-        "sub_puzzle_names": [
-            "--cni-singleton_top_layer_v1_1",
-            "--sdk-mips-index_wrapper",
-            "--cni-mips_puzzles-architecture_puzzles-delegated_puzzle_feeder",
-            "--cni-mips_puzzles-architecture_puzzles-m_of_n"
-        ],
-        "example_coin_id": "edd45f2debb974d3bb20a9b84cd0009da354ccda15659337b727dd5b54c6a525"
-    },
     "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c3b249466cb15c51e5abb5c54ef5077c1624ae2e6a0f8f7a3fa197a943a5d62e": {
         "puzzle_type": "DATALAYER",
         "by": "unknown",

@@ -2,6 +2,12 @@
     "fb0b46dc30cc0ed14a33b5d2ce1e0f474cd4d309571e27e865464bd73fccc09a": {
         "file_name": "curry_and_treehash.clsp",
         "name": "--crypto_utils-cat-puzzles-curry_and_treehash-curry_and_treehash",
+        "short_name": "curry_and_treehash",
+        "folders": [
+            "cat",
+            "puzzles",
+            "curry_and_treehash"
+        ],
         "puzzle_hash": "fb0b46dc30cc0ed14a33b5d2ce1e0f474cd4d309571e27e865464bd73fccc09a",
         "build": {
             "date": "2022-03-22",
@@ -30,6 +36,13 @@
     "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78": {
         "file_name": "meltable_genesis_by_coin_id.clsp",
         "name": "--crypto_utils-cat-puzzles-tails-meltable_genesis_by_coin_id-meltable_genesis_by_coin_id",
+        "short_name": "meltable_genesis_by_coin_id",
+        "folders": [
+            "cat",
+            "puzzles",
+            "tails",
+            "meltable_genesis_by_coin_id"
+        ],
         "puzzle_hash": "2f3cea400f966e753ed3c58a11721b5160973e2f3e29fa953bfe342f83f48b78",
         "build": {
             "date": "2022-04-07",
@@ -68,6 +81,13 @@
     "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2": {
         "file_name": "curried_condition.clsp",
         "name": "--crypto_utils-custom_coins-dependent_coin-puzzles-curried_condition-curried_condition",
+        "short_name": "curried_condition",
+        "folders": [
+            "custom_coins",
+            "dependent_coin",
+            "puzzles",
+            "curried_condition"
+        ],
         "puzzle_hash": "911d904fe4ac5f2d0af372e9d858d8d896310fe07ae86e9bf0f8474c19c942d2",
         "build": {
             "date": "2023-11-01",
@@ -105,6 +125,13 @@
     "b6703263d59745968e2020595cdf3fd24f10a1e054d2bd4ad91045255baca6a2": {
         "file_name": "p2_committed_with_fee.clsp",
         "name": "--crypto_utils-exchange-btc-puzzles-fee-p2_committed_with_fee",
+        "short_name": "p2_committed_with_fee",
+        "folders": [
+            "exchange",
+            "btc",
+            "puzzles",
+            "fee"
+        ],
         "puzzle_hash": "b6703263d59745968e2020595cdf3fd24f10a1e054d2bd4ad91045255baca6a2",
         "build": {
             "date": "2022-12-25",
@@ -131,6 +158,13 @@
     "1cfeaf3605bef52358e3ac19256d637b28fa0aefc707c4678a34b0584c97f69e": {
         "file_name": "p2_delayed_or_preimage.clsp",
         "name": "--crypto_utils-exchange-btc-puzzles-p2_delayed_or_preimage-p2_delayed_or_preimage",
+        "short_name": "p2_delayed_or_preimage",
+        "folders": [
+            "exchange",
+            "btc",
+            "puzzles",
+            "p2_delayed_or_preimage"
+        ],
         "puzzle_hash": "1cfeaf3605bef52358e3ac19256d637b28fa0aefc707c4678a34b0584c97f69e",
         "build": {
             "date": "2022-12-25",
@@ -159,6 +193,12 @@
     "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3": {
         "file_name": "singleton_output_inner_puzzle.clsp",
         "name": "--crypto_utils-singleton-puzzles-singleton_output_inner_puzzle-singleton_output_inner_puzzle",
+        "short_name": "singleton_output_inner_puzzle",
+        "folders": [
+            "singleton",
+            "puzzles",
+            "singleton_output_inner_puzzle"
+        ],
         "puzzle_hash": "bc5959f43bc6e47175374b6716e53c9a7d72c59424c821336995bad760d9aeb3",
         "build": {
             "date": "2023-11-02",
@@ -198,6 +238,12 @@
     "4b17d04204cf1c8f56a4add4761b15d5a10c1cda233f934f8543586418194d45": {
         "file_name": "singleton_top_layer_debugging.clsp",
         "name": "--crypto_utils-singleton-puzzles-singleton_top_layer-singleton_top_layer_debugging",
+        "short_name": "singleton_top_layer_debugging",
+        "folders": [
+            "singleton",
+            "puzzles",
+            "singleton_top_layer"
+        ],
         "puzzle_hash": "4b17d04204cf1c8f56a4add4761b15d5a10c1cda233f934f8543586418194d45",
         "build": {
             "date": "2023-11-02",

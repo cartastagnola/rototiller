@@ -2,6 +2,8 @@
     "1a9ba4490df5a4b3fab26333fa8e6149f0065be0a55e7ef400896b28c2af3480": {
         "file_name": "DIDdoc_announce.clsp",
         "name": "--jdid-DIDdoc_announce",
+        "short_name": "DIDdoc_announce",
+        "folders": [],
         "puzzle_hash": "1a9ba4490df5a4b3fab26333fa8e6149f0065be0a55e7ef400896b28c2af3480",
         "build": {
             "date": "2026-07-27",
@@ -28,6 +30,8 @@
     "127b9a2fb92f5386eb95ecd910567f4120eb4d9744101ac9e2a7d83f5265a336": {
         "file_name": "DIDdoc_set.clsp",
         "name": "--jdid-DIDdoc_set",
+        "short_name": "DIDdoc_set",
+        "folders": [],
         "puzzle_hash": "127b9a2fb92f5386eb95ecd910567f4120eb4d9744101ac9e2a7d83f5265a336",
         "build": {
             "date": "2026-07-27",
@@ -54,6 +58,8 @@
     "3ab82e8ce8ebc36a1464ae9106dd8766764d410b20ed8528e26fc7a855ec0ea6": {
         "file_name": "announcement_binding_test.clsp",
         "name": "--jdid-announcement_binding_test",
+        "short_name": "announcement_binding_test",
+        "folders": [],
         "puzzle_hash": "3ab82e8ce8ebc36a1464ae9106dd8766764d410b20ed8528e26fc7a855ec0ea6",
         "build": {
             "date": "2026-07-27",
@@ -80,6 +86,8 @@
     "f1beb3b2d0e030c9f806c94b5840715dd5847fbc03d258caef0fc77ef4364a3c": {
         "file_name": "bitfield_test.clsp",
         "name": "--jdid-bitfield_test",
+        "short_name": "bitfield_test",
+        "folders": [],
         "puzzle_hash": "f1beb3b2d0e030c9f806c94b5840715dd5847fbc03d258caef0fc77ef4364a3c",
         "build": {
             "date": "2026-07-27",
@@ -106,6 +114,8 @@
     "cbf39fdd6fbe207ec8e690b2e7ee3d3c04607196ecee9851f90c842b32b48537": {
         "file_name": "coin_control.clsp",
         "name": "--jdid-coin_control",
+        "short_name": "coin_control",
+        "folders": [],
         "puzzle_hash": "cbf39fdd6fbe207ec8e690b2e7ee3d3c04607196ecee9851f90c842b32b48537",
         "build": {
             "date": "2026-07-27",
@@ -132,6 +142,8 @@
     "6a6a53288bc5ae3c7d4cca8c0025d7fffc058c8610e6d1f28c6988830178a2f7": {
         "file_name": "custodian.clsp",
         "name": "--jdid-custodian",
+        "short_name": "custodian",
+        "folders": [],
         "puzzle_hash": "6a6a53288bc5ae3c7d4cca8c0025d7fffc058c8610e6d1f28c6988830178a2f7",
         "build": {
             "date": "2026-07-27",
@@ -158,6 +170,8 @@
     "597415b279e37b674f7c1712dcde98ff41525c6ca815716c9fdca5da6b630af1": {
         "file_name": "custody_minion.clsp",
         "name": "--jdid-custody_minion",
+        "short_name": "custody_minion",
+        "folders": [],
         "puzzle_hash": "597415b279e37b674f7c1712dcde98ff41525c6ca815716c9fdca5da6b630af1",
         "build": {
             "date": "2026-07-27",
@@ -184,6 +198,8 @@
     "4c807cb279560d62676ae3c236b784ae2688f7c24584aa105f57ad4a24198fae": {
         "file_name": "did_puzzles_test.clsp",
         "name": "--jdid-did_puzzles_test",
+        "short_name": "did_puzzles_test",
+        "folders": [],
         "puzzle_hash": "4c807cb279560d62676ae3c236b784ae2688f7c24584aa105f57ad4a24198fae",
         "build": {
             "date": "2026-07-27",
@@ -210,6 +226,8 @@
     "7a45acf0e1dd9c717ae4acb38473e66952a44b920cb56b95cd60dbc8a7dd24d4": {
         "file_name": "faucet_coin.clsp",
         "name": "--jdid-faucet_coin",
+        "short_name": "faucet_coin",
+        "folders": [],
         "puzzle_hash": "7a45acf0e1dd9c717ae4acb38473e66952a44b920cb56b95cd60dbc8a7dd24d4",
         "build": {
             "date": "2026-07-27",
@@ -236,6 +254,8 @@
     "f0d86e1b4c7c952b85d250eb92703b01020d52093b5d7a64acf07db87df9b2b4": {
         "file_name": "invalidate.clsp",
         "name": "--jdid-invalidate",
+        "short_name": "invalidate",
+        "folders": [],
         "puzzle_hash": "f0d86e1b4c7c952b85d250eb92703b01020d52093b5d7a64acf07db87df9b2b4",
         "build": {
             "date": "2026-07-27",
@@ -262,6 +282,8 @@
     "daf844849881c3fb389d829aaf8cd05001e8862d8a0dd26e304986b0590989ff": {
         "file_name": "issuer_key.clsp",
         "name": "--jdid-issuer_key",
+        "short_name": "issuer_key",
+        "folders": [],
         "puzzle_hash": "daf844849881c3fb389d829aaf8cd05001e8862d8a0dd26e304986b0590989ff",
         "build": {
             "date": "2026-07-27",
@@ -288,6 +310,8 @@
     "18c6998efbfcb3679219b2f62feebf3e9d7ad1c5c511cc8fe2d693f057915bf5": {
         "file_name": "issuer_key_control.clsp",
         "name": "--jdid-issuer_key_control",
+        "short_name": "issuer_key_control",
+        "folders": [],
         "puzzle_hash": "18c6998efbfcb3679219b2f62feebf3e9d7ad1c5c511cc8fe2d693f057915bf5",
         "build": {
             "date": "2026-07-27",
@@ -314,6 +338,8 @@
     "3305e5c61f4cde755109c5a5c2d92e2a0849f3f65babcae131714d3852779b2e": {
         "file_name": "issuer_key_functions.clsp",
         "name": "--jdid-issuer_key_functions",
+        "short_name": "issuer_key_functions",
+        "folders": [],
         "puzzle_hash": "3305e5c61f4cde755109c5a5c2d92e2a0849f3f65babcae131714d3852779b2e",
         "build": {
             "date": "2026-07-27",
@@ -340,6 +366,8 @@
     "86361d36c86f3eb892a39b09539fda6d424628a4c7e25d6a4375efa5c4923fa1": {
         "file_name": "julia_did.clsp",
         "name": "--jdid-julia_did",
+        "short_name": "julia_did",
+        "folders": [],
         "puzzle_hash": "86361d36c86f3eb892a39b09539fda6d424628a4c7e25d6a4375efa5c4923fa1",
         "build": {
             "date": "2026-07-27",
@@ -366,6 +394,8 @@
     "f7b881117107bc93c8dc089e4b7ab734f5456c447f3c89a4ac739031c08c7a42": {
         "file_name": "launch_issuer_key.clsp",
         "name": "--jdid-launch_issuer_key",
+        "short_name": "launch_issuer_key",
+        "folders": [],
         "puzzle_hash": "f7b881117107bc93c8dc089e4b7ab734f5456c447f3c89a4ac739031c08c7a42",
         "build": {
             "date": "2026-07-27",
@@ -392,6 +422,8 @@
     "aeabfaa469ea251e357b6fb8b3cf831a2ff91f3b38f97552fab422e8c746dcab": {
         "file_name": "multiclass_test.clsp",
         "name": "--jdid-multiclass_test",
+        "short_name": "multiclass_test",
+        "folders": [],
         "puzzle_hash": "aeabfaa469ea251e357b6fb8b3cf831a2ff91f3b38f97552fab422e8c746dcab",
         "build": {
             "date": "2026-07-27",
@@ -418,6 +450,8 @@
     "951e25e46a5c0322bfa252838337d50a7481e87362387d759ddf0d635741b328": {
         "file_name": "multisig.clsp",
         "name": "--jdid-multisig",
+        "short_name": "multisig",
+        "folders": [],
         "puzzle_hash": "951e25e46a5c0322bfa252838337d50a7481e87362387d759ddf0d635741b328",
         "build": {
             "date": "2026-07-27",
@@ -444,6 +478,8 @@
     "3c6263983ac621e0aede43d3aea2f140d6077aaa2f6b0a3a657abdc5aaaca230": {
         "file_name": "p2_JDID.clsp",
         "name": "--jdid-p2_JDID",
+        "short_name": "p2_JDID",
+        "folders": [],
         "puzzle_hash": "3c6263983ac621e0aede43d3aea2f140d6077aaa2f6b0a3a657abdc5aaaca230",
         "build": {
             "date": "2026-07-27",
@@ -470,6 +506,8 @@
     "3e2708fde7405f82d06121163533307b1c960b0b21da8f4f8c500a716c559a61": {
         "file_name": "p2_claim.clsp",
         "name": "--jdid-p2_claim",
+        "short_name": "p2_claim",
+        "folders": [],
         "puzzle_hash": "3e2708fde7405f82d06121163533307b1c960b0b21da8f4f8c500a716c559a61",
         "build": {
             "date": "2026-07-27",
@@ -496,6 +534,8 @@
     "9790a80092a5a22c5a911a1d37abcb4206c0c5c60fdadda1faca8958f24bef0c": {
         "file_name": "parse_merkle_path_test.clsp",
         "name": "--jdid-parse_merkle_path_test",
+        "short_name": "parse_merkle_path_test",
+        "folders": [],
         "puzzle_hash": "9790a80092a5a22c5a911a1d37abcb4206c0c5c60fdadda1faca8958f24bef0c",
         "build": {
             "date": "2026-07-27",
@@ -522,6 +562,8 @@
     "c6c7601f55b6a0bd282f8b26d4a6a3d4a99934e313c38918c5122e7e3c6a0aed": {
         "file_name": "pass_thru.clsp",
         "name": "--jdid-pass_thru",
+        "short_name": "pass_thru",
+        "folders": [],
         "puzzle_hash": "c6c7601f55b6a0bd282f8b26d4a6a3d4a99934e313c38918c5122e7e3c6a0aed",
         "build": {
             "date": "2026-07-27",
@@ -548,6 +590,8 @@
     "0ae8147842334ad8915e35ea63ba80a96b1179c43695afd6102954cd8f9d32d9": {
         "file_name": "prelauncher.clsp",
         "name": "--jdid-prelauncher",
+        "short_name": "prelauncher",
+        "folders": [],
         "puzzle_hash": "0ae8147842334ad8915e35ea63ba80a96b1179c43695afd6102954cd8f9d32d9",
         "build": {
             "date": "2026-07-27",
@@ -574,6 +618,8 @@
     "f88047ab666408d85eace413dd821be91221fbb51925ce6e3695b7bcdf0e376f": {
         "file_name": "present_claims.clsp",
         "name": "--jdid-present_claims",
+        "short_name": "present_claims",
+        "folders": [],
         "puzzle_hash": "f88047ab666408d85eace413dd821be91221fbb51925ce6e3695b7bcdf0e376f",
         "build": {
             "date": "2026-07-27",
@@ -600,6 +646,8 @@
     "bce2f713c9d65fd8055f729c32998d9b60e4079126ed82f7e54c7dd51a2f6019": {
         "file_name": "present_delegated.clsp",
         "name": "--jdid-present_delegated",
+        "short_name": "present_delegated",
+        "folders": [],
         "puzzle_hash": "bce2f713c9d65fd8055f729c32998d9b60e4079126ed82f7e54c7dd51a2f6019",
         "build": {
             "date": "2026-07-27",
@@ -626,6 +674,8 @@
     "26fe75f9a12ff36832f66c6e0cfb79421ab3e04cb4b212822899363c93f57f48": {
         "file_name": "puzzle_selector_test.clsp",
         "name": "--jdid-puzzle_selector_test",
+        "short_name": "puzzle_selector_test",
+        "folders": [],
         "puzzle_hash": "26fe75f9a12ff36832f66c6e0cfb79421ab3e04cb4b212822899363c93f57f48",
         "build": {
             "date": "2026-07-27",
@@ -652,6 +702,8 @@
     "87daba68c8db42790a554d7d2ad25f1c78320079ae9b767a15136dea50d2ae65": {
         "file_name": "recovery_authorize.clsp",
         "name": "--jdid-recovery_authorize",
+        "short_name": "recovery_authorize",
+        "folders": [],
         "puzzle_hash": "87daba68c8db42790a554d7d2ad25f1c78320079ae9b767a15136dea50d2ae65",
         "build": {
             "date": "2026-07-27",
@@ -678,6 +730,8 @@
     "32424505dc7e3b732c1f782c04f8cb1e72910f3cec6972affbc5371b6d1a8cc5": {
         "file_name": "recovery_cancel.clsp",
         "name": "--jdid-recovery_cancel",
+        "short_name": "recovery_cancel",
+        "folders": [],
         "puzzle_hash": "32424505dc7e3b732c1f782c04f8cb1e72910f3cec6972affbc5371b6d1a8cc5",
         "build": {
             "date": "2026-07-27",
@@ -704,6 +758,8 @@
     "2dbae5830eee754faaef0448e3db038f8145a033c21a4a15ee00b018a49f27d9": {
         "file_name": "recovery_complete.clsp",
         "name": "--jdid-recovery_complete",
+        "short_name": "recovery_complete",
+        "folders": [],
         "puzzle_hash": "2dbae5830eee754faaef0448e3db038f8145a033c21a4a15ee00b018a49f27d9",
         "build": {
             "date": "2026-07-27",
@@ -730,6 +786,8 @@
     "66043eaf12fd6a434efeefcdb3ac6b0ed91c0cb6159219dc73b72d94fea57df4": {
         "file_name": "recovery_initiate.clsp",
         "name": "--jdid-recovery_initiate",
+        "short_name": "recovery_initiate",
+        "folders": [],
         "puzzle_hash": "66043eaf12fd6a434efeefcdb3ac6b0ed91c0cb6159219dc73b72d94fea57df4",
         "build": {
             "date": "2026-07-27",
@@ -756,6 +814,8 @@
     "3aced81c44e5dccaaba10673ae127cf8d3f1f5d276c3fb3a92b24c6871046673": {
         "file_name": "recovery_prerotation.clsp",
         "name": "--jdid-recovery_prerotation",
+        "short_name": "recovery_prerotation",
+        "folders": [],
         "puzzle_hash": "3aced81c44e5dccaaba10673ae127cf8d3f1f5d276c3fb3a92b24c6871046673",
         "build": {
             "date": "2026-07-27",
@@ -782,6 +842,8 @@
     "47fc96435ef8f510457f70f5a2722208d6485168273eefd2eaf6565292b97cd3": {
         "file_name": "rekey.clsp",
         "name": "--jdid-rekey",
+        "short_name": "rekey",
+        "folders": [],
         "puzzle_hash": "47fc96435ef8f510457f70f5a2722208d6485168273eefd2eaf6565292b97cd3",
         "build": {
             "date": "2026-07-27",
@@ -808,6 +870,8 @@
     "2ddbdb3ce5461d9dfe7c92b04d84b145868f6b11139ff2dad090c81842854f18": {
         "file_name": "sign_message.clsp",
         "name": "--jdid-sign_message",
+        "short_name": "sign_message",
+        "folders": [],
         "puzzle_hash": "2ddbdb3ce5461d9dfe7c92b04d84b145868f6b11139ff2dad090c81842854f18",
         "build": {
             "date": "2026-07-27",
@@ -834,6 +898,8 @@
     "afff1fd5e7a0e0d36831c61c41063584816adbf40f0ebda91b47e33a360c9ece": {
         "file_name": "singlesig.clsp",
         "name": "--jdid-singlesig",
+        "short_name": "singlesig",
+        "folders": [],
         "puzzle_hash": "afff1fd5e7a0e0d36831c61c41063584816adbf40f0ebda91b47e33a360c9ece",
         "build": {
             "date": "2026-07-27",
@@ -860,6 +926,8 @@
     "fec689e74f994648dcd9b23a2de71346c70f684a9d5ded4775a471e59c5c43e5": {
         "file_name": "validate_claims_test.clsp",
         "name": "--jdid-validate_claims_test",
+        "short_name": "validate_claims_test",
+        "folders": [],
         "puzzle_hash": "fec689e74f994648dcd9b23a2de71346c70f684a9d5ded4775a471e59c5c43e5",
         "build": {
             "date": "2026-07-27",

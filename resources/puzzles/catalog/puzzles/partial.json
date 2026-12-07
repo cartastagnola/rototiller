@@ -2,6 +2,8 @@
     "3f99548f5c089cfb1f2b8f8b04a63787b46a0700e74fc926528807fc996d8432": {
         "file_name": "partial.clsp",
         "name": "--partial-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "3f99548f5c089cfb1f2b8f8b04a63787b46a0700e74fc926528807fc996d8432",
         "build": {
             "date": "2025-07-20",
@@ -28,6 +30,8 @@
     "2e0446b44e4522c767fd51a03ab39e792bd0a08b04ee65d50af6126ad8142228": {
         "file_name": "partial.clsp",
         "name": "--partial-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "2e0446b44e4522c767fd51a03ab39e792bd0a08b04ee65d50af6126ad8142228",
         "build": {
             "date": "2025-07-30",
@@ -54,6 +58,8 @@
     "83dc065cf7f261338123f8ec988d092aa577af1ab3d2ab9dd37edde13e709cd9": {
         "file_name": "partial.clsp",
         "name": "--partial-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "83dc065cf7f261338123f8ec988d092aa577af1ab3d2ab9dd37edde13e709cd9",
         "build": {
             "date": "2025-08-06",
@@ -80,6 +86,8 @@
     "0962ad16fcb5e9a609ac22f8c80b55976c86ef96d7c82291e1d7edcf99def8d8": {
         "file_name": "partial.clsp",
         "name": "--partial-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "0962ad16fcb5e9a609ac22f8c80b55976c86ef96d7c82291e1d7edcf99def8d8",
         "build": {
             "date": "2025-09-23",
@@ -106,6 +114,8 @@
     "fbae8af65e9a2854376cac792f02fa6b0d6a64ce3edf61a063d815a1db3d9e6c": {
         "file_name": "partial.clsp",
         "name": "--partial-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "fbae8af65e9a2854376cac792f02fa6b0d6a64ce3edf61a063d815a1db3d9e6c",
         "build": {
             "date": "2025-09-30",
@@ -132,6 +142,8 @@
     "91fe76d50effb3b2e7079770f3c309d7c0aa8022b5034457121f61ba38df4b12": {
         "file_name": "partial.clsp",
         "name": "--partial-partial",
+        "short_name": "partial",
+        "folders": [],
         "puzzle_hash": "91fe76d50effb3b2e7079770f3c309d7c0aa8022b5034457121f61ba38df4b12",
         "build": {
             "date": "2025-09-30",

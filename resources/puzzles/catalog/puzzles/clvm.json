@@ -2,6 +2,8 @@
     "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77": {
         "file_name": null,
         "name": "--clvm-fail",
+        "short_name": "fail",
+        "folders": [],
         "puzzle_hash": "044ebff3ad6d351856fd37d38c599ad0e416aa8a22621d8c13c27e24561f7f77",
         "bytecode": "0xff0880",
         "bytecode_disassembled": "(x)",
@@ -48,6 +50,8 @@
     "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2": {
         "file_name": null,
         "name": "--clvm-identity",
+        "short_name": "identity",
+        "folders": [],
         "puzzle_hash": "9dcf97a184f32623d11a73124ceb99a5709b083721e878a16d78f596718ba7b2",
         "bytecode": "0x01",
         "bytecode_disassembled": "1",
@@ -81,6 +85,8 @@
     "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288": {
         "file_name": null,
         "name": "--clvm-list_of_nil",
+        "short_name": "list_of_nil",
+        "folders": [],
         "puzzle_hash": "f3a579254623f8094e07af862df2e45c9db5592b4105d34a256dd6c498416288",
         "bytecode": "0xff01ff8080",
         "bytecode_disassembled": "(q ())",
@@ -127,6 +133,8 @@
     "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a": {
         "file_name": null,
         "name": "--clvm-nil",
+        "short_name": "nil",
+        "folders": [],
         "puzzle_hash": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
         "bytecode": "0x80",
         "bytecode_disassembled": "()",
@@ -179,6 +187,8 @@
     "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065": {
         "file_name": null,
         "name": "--clvm-run_self",
+        "short_name": "run_self",
+        "folders": [],
         "puzzle_hash": "6633fba552816a88cc1d1d42a333eb159f04c29ba7afe91c36896ac0d03d5065",
         "bytecode": "0xff02ff02ffff04ff02ff808080",
         "bytecode_disassembled": "(a 2 (c 2 ()))",
@@ -230,6 +240,8 @@
     "57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9": {
         "file_name": null,
         "name": "--clvm-third_argument",
+        "short_name": "third_argument",
+        "folders": [],
         "puzzle_hash": "57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9",
         "bytecode": "0x0b",
         "bytecode_disassembled": "11",

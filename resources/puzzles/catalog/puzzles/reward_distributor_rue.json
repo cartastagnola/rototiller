@@ -2,6 +2,11 @@
     "b696b29055d73c5f514eaff390c51d4e64adbc0ff13b8e9a280330b7be372de6": {
         "file_name": "add_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-add_incentives",
+        "short_name": "add_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "b696b29055d73c5f514eaff390c51d4e64adbc0ff13b8e9a280330b7be372de6",
         "build": {
             "date": "2026-01-29",
@@ -28,6 +33,11 @@
     "01146475a5ece9f0625beb4a82298e37dc864a3c162e7533585967517b37bee7": {
         "file_name": "add_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-add_incentives",
+        "short_name": "add_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "01146475a5ece9f0625beb4a82298e37dc864a3c162e7533585967517b37bee7",
         "build": {
             "date": "2026-04-27",
@@ -56,6 +66,11 @@
     "b4d6325d63ce2b4b118d4871c04f24ae865b92b92038657dde556f281bf88a04": {
         "file_name": "commit_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "b4d6325d63ce2b4b118d4871c04f24ae865b92b92038657dde556f281bf88a04",
         "build": {
             "date": "2026-01-29",
@@ -82,6 +97,11 @@
     "c31e384e34b6905da6bca3c7bb7e920d21b647f1d1d3cb7ec22436c878b7fc86": {
         "file_name": "commit_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "c31e384e34b6905da6bca3c7bb7e920d21b647f1d1d3cb7ec22436c878b7fc86",
         "build": {
             "date": "2026-02-01",
@@ -110,6 +130,11 @@
     "c9abc3edba829c1af181eb143634a5ef68ab29cf944a8032c6781183b8925c85": {
         "file_name": "commit_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "c9abc3edba829c1af181eb143634a5ef68ab29cf944a8032c6781183b8925c85",
         "build": {
             "date": "2026-06-17",
@@ -138,6 +163,11 @@
     "d55ae83d5d234b87e41fd703cd191d2d36f84a51dc3180dd657dc945f883ee3e": {
         "file_name": "commit_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "d55ae83d5d234b87e41fd703cd191d2d36f84a51dc3180dd657dc945f883ee3e",
         "build": {
             "date": "2026-07-12",
@@ -166,6 +196,11 @@
     "dd092298c7331f56f00b34cb68425a4f34bac28729a60daff7384a517087d3ec": {
         "file_name": "commit_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-commit_incentives",
+        "short_name": "commit_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "dd092298c7331f56f00b34cb68425a4f34bac28729a60daff7384a517087d3ec",
         "build": {
             "date": "2026-07-25",
@@ -194,6 +229,11 @@
     "03a98b9392f21d751043a880245558f06c348eeed8265bf09b94d6f2da693445": {
         "file_name": "initiate_payout_with_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "03a98b9392f21d751043a880245558f06c348eeed8265bf09b94d6f2da693445",
         "build": {
             "date": "2026-01-29",
@@ -220,6 +260,11 @@
     "a424af712119ead264299c7859db494764edf94815a648f98fb5d4c3ac38e38b": {
         "file_name": "initiate_payout_with_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "a424af712119ead264299c7859db494764edf94815a648f98fb5d4c3ac38e38b",
         "build": {
             "date": "2026-02-01",
@@ -248,6 +293,11 @@
     "4b405cbb838b10d4996816aa2b65d0f4a8add9fb7871f9aa8ccf3ba57a91ea5d": {
         "file_name": "initiate_payout_with_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "4b405cbb838b10d4996816aa2b65d0f4a8add9fb7871f9aa8ccf3ba57a91ea5d",
         "build": {
             "date": "2026-06-17",
@@ -276,6 +326,11 @@
     "af5655ab9e43acce002073b7efc9a9a4ce6a5c3aabd215d594d9ec999d6c0492": {
         "file_name": "initiate_payout_with_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_with_approval",
+        "short_name": "initiate_payout_with_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "af5655ab9e43acce002073b7efc9a9a4ce6a5c3aabd215d594d9ec999d6c0492",
         "build": {
             "date": "2026-07-12",
@@ -304,6 +359,11 @@
     "504b496d9e36ebcdae99c2dfdfbc0a7e6f3df4d3104eddc0debe8bcd8c6f96fc": {
         "file_name": "initiate_payout_without_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "504b496d9e36ebcdae99c2dfdfbc0a7e6f3df4d3104eddc0debe8bcd8c6f96fc",
         "build": {
             "date": "2026-01-29",
@@ -330,6 +390,11 @@
     "0ef50c990e1f4fb4faf6f22af91555ce5889eef155e1f8f0f8a3e4c66718b640": {
         "file_name": "initiate_payout_without_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "0ef50c990e1f4fb4faf6f22af91555ce5889eef155e1f8f0f8a3e4c66718b640",
         "build": {
             "date": "2026-02-01",
@@ -358,6 +423,11 @@
     "2936969bd12dde18486ea4cf8f8d8bb3f05d11170d445b5c1a046539449e1896": {
         "file_name": "initiate_payout_without_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "2936969bd12dde18486ea4cf8f8d8bb3f05d11170d445b5c1a046539449e1896",
         "build": {
             "date": "2026-06-17",
@@ -386,6 +456,11 @@
     "3ac00fa8db24e15d425af0624502a9ff7c588eeb2726bd5d7f83b39897484b66": {
         "file_name": "initiate_payout_without_approval.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-initiate_payout_without_approval",
+        "short_name": "initiate_payout_without_approval",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "3ac00fa8db24e15d425af0624502a9ff7c588eeb2726bd5d7f83b39897484b66",
         "build": {
             "date": "2026-07-12",
@@ -414,6 +489,12 @@
     "131c6e0e9bcb2071a281c6186403e51b5fa22635c90b406687ba99242a870823": {
         "file_name": "add_entry.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-add_entry",
+        "short_name": "add_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "131c6e0e9bcb2071a281c6186403e51b5fa22635c90b406687ba99242a870823",
         "build": {
             "date": "2026-01-29",
@@ -440,6 +521,12 @@
     "a0d70d0f2ba82613b43593b53b610abde3008661d0f1f90c90e23740229c3d96": {
         "file_name": "add_entry.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-add_entry",
+        "short_name": "add_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "a0d70d0f2ba82613b43593b53b610abde3008661d0f1f90c90e23740229c3d96",
         "build": {
             "date": "2026-06-17",
@@ -468,6 +555,12 @@
     "9a25633bc5b34abc08bf75b62ad5d44caa37270065161c1800189aabe2ae45ec": {
         "file_name": "add_entry.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-add_entry",
+        "short_name": "add_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "9a25633bc5b34abc08bf75b62ad5d44caa37270065161c1800189aabe2ae45ec",
         "build": {
             "date": "2026-07-12",
@@ -496,6 +589,12 @@
     "3007f9987445c9bd442b11231023627bf086b0f4410956d49e3874bcc85f9645": {
         "file_name": "remove_entry.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "3007f9987445c9bd442b11231023627bf086b0f4410956d49e3874bcc85f9645",
         "build": {
             "date": "2026-01-29",
@@ -522,6 +621,12 @@
     "6cdf7feefe369fa694e71ee9c40a383bfda5ef43eab52034195990d20086d2b9": {
         "file_name": "remove_entry.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-manager-remove_entry",
+        "short_name": "remove_entry",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "manager"
+        ],
         "puzzle_hash": "6cdf7feefe369fa694e71ee9c40a383bfda5ef43eab52034195990d20086d2b9",
         "build": {
             "date": "2026-06-17",
@@ -550,6 +655,11 @@
     "6dc911f4b4af06b922610ebd297bca8413ea7736d9c9abfcdca3422c08134684": {
         "file_name": "new_epoch.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "6dc911f4b4af06b922610ebd297bca8413ea7736d9c9abfcdca3422c08134684",
         "build": {
             "date": "2026-01-29",
@@ -576,6 +686,11 @@
     "2b18e5c69af11362bd7fe29c6ebbce78e51042a126de1a38148f9dcd7ad539b5": {
         "file_name": "new_epoch.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "2b18e5c69af11362bd7fe29c6ebbce78e51042a126de1a38148f9dcd7ad539b5",
         "build": {
             "date": "2026-06-17",
@@ -604,6 +719,11 @@
     "78874b22611a7975d9addf70854206845c716ca40630a44c5b0b8f1107d37a4f": {
         "file_name": "new_epoch.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "78874b22611a7975d9addf70854206845c716ca40630a44c5b0b8f1107d37a4f",
         "build": {
             "date": "2026-07-08",
@@ -632,6 +752,11 @@
     "1b2c758b5a4da560bf177ab23b9500dcdb302bc7724b39c82b641c214d13332f": {
         "file_name": "new_epoch.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-new_epoch",
+        "short_name": "new_epoch",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "1b2c758b5a4da560bf177ab23b9500dcdb302bc7724b39c82b641c214d13332f",
         "build": {
             "date": "2026-07-12",
@@ -660,6 +785,13 @@
     "857775fceed6d057afb1ef70861c5dc138d9a620f04fc6404a84c29fa50c11c8": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "857775fceed6d057afb1ef70861c5dc138d9a620f04fc6404a84c29fa50c11c8",
         "build": {
             "date": "2026-01-30",
@@ -686,6 +818,13 @@
     "e44f5a224b24daea738a0380bab1149cee38707dc1d385af6dc9d26b8dc7c28e": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "e44f5a224b24daea738a0380bab1149cee38707dc1d385af6dc9d26b8dc7c28e",
         "build": {
             "date": "2026-02-01",
@@ -714,6 +853,13 @@
     "3e541eddff4520b17742f867c2789528db7a18d99a3bf9e5cc141f12e6ecffd1": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "3e541eddff4520b17742f867c2789528db7a18d99a3bf9e5cc141f12e6ecffd1",
         "build": {
             "date": "2026-07-09",
@@ -742,6 +888,13 @@
     "b429e5ee56a5b155135c9cce3c21a8bd72a7a90dc68167230c9ce7f2bb12e4eb": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "b429e5ee56a5b155135c9cce3c21a8bd72a7a90dc68167230c9ce7f2bb12e4eb",
         "build": {
             "date": "2026-08-28",
@@ -770,6 +923,13 @@
     "4b6692a8076ebd057a4f14c4d96745f03c8f55aa811e00c9798dc831206eea81": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "4b6692a8076ebd057a4f14c4d96745f03c8f55aa811e00c9798dc831206eea81",
         "build": {
             "date": "2026-01-30",
@@ -796,6 +956,13 @@
     "ff77c82d24a17e7b7824e452553cb057a5e4ea16c49a3c863b3e9eff54f757c2": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "ff77c82d24a17e7b7824e452553cb057a5e4ea16c49a3c863b3e9eff54f757c2",
         "build": {
             "date": "2026-01-30",
@@ -822,6 +989,13 @@
     "7d513ecf5745baef359d5a28a6f869a2819307d84fae0cd14ac420c2d99648e1": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "7d513ecf5745baef359d5a28a6f869a2819307d84fae0cd14ac420c2d99648e1",
         "build": {
             "date": "2026-01-30",
@@ -848,6 +1022,13 @@
     "8762a2d82e5344dfb59720ac7f788727d27a38ac14993a253c3a611a60d29ce5": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "8762a2d82e5344dfb59720ac7f788727d27a38ac14993a253c3a611a60d29ce5",
         "build": {
             "date": "2026-02-01",
@@ -876,6 +1057,13 @@
     "2b39fa5f7dd59c3244dd406238a0d5f4a054d8ede2244d1dc7ee849a5859c416": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "2b39fa5f7dd59c3244dd406238a0d5f4a054d8ede2244d1dc7ee849a5859c416",
         "build": {
             "date": "2026-02-02",
@@ -904,6 +1092,13 @@
     "f69ea9bbc5856d5a060c65bb35a8b6c9c4a6487a75fa298505ad469a73d10a67": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "f69ea9bbc5856d5a060c65bb35a8b6c9c4a6487a75fa298505ad469a73d10a67",
         "build": {
             "date": "2026-02-16",
@@ -932,6 +1127,13 @@
     "41e6c58326310e6d3f377cb8be48f94674e19da3d92b96ba37a752b75346818b": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "41e6c58326310e6d3f377cb8be48f94674e19da3d92b96ba37a752b75346818b",
         "build": {
             "date": "2026-07-08",
@@ -960,6 +1162,13 @@
     "bdb04abcb54d92c900ccfd7665fa5d04eade1aa89aec13702368e22b8d864a25": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "bdb04abcb54d92c900ccfd7665fa5d04eade1aa89aec13702368e22b8d864a25",
         "build": {
             "date": "2026-07-09",
@@ -988,6 +1197,13 @@
     "d7358112fd4b1c1f384c150eb56e70cce2ae2108a510e0a184c413ad69b32363": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "d7358112fd4b1c1f384c150eb56e70cce2ae2108a510e0a184c413ad69b32363",
         "build": {
             "date": "2026-07-25",
@@ -1016,6 +1232,13 @@
     "65a9dd0fed6d55f59a7a4adb6f33474fc69f43afa1565e465ed7512038f24c0a": {
         "file_name": "nfts_from_did.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_did",
+        "short_name": "nfts_from_did",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "65a9dd0fed6d55f59a7a4adb6f33474fc69f43afa1565e465ed7512038f24c0a",
         "build": {
             "date": "2026-08-28",
@@ -1044,6 +1267,13 @@
     "ec3ba679e1ad93a662ecbdb723dca66b79f76538437f140707150eb052b0a86f": {
         "file_name": "nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "ec3ba679e1ad93a662ecbdb723dca66b79f76538437f140707150eb052b0a86f",
         "build": {
             "date": "2026-01-30",
@@ -1070,6 +1300,13 @@
     "0dc6a1d7f604b713a4e9d1df6b82ac483a13de300f8f3e582fd81c1a65645a28": {
         "file_name": "nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "0dc6a1d7f604b713a4e9d1df6b82ac483a13de300f8f3e582fd81c1a65645a28",
         "build": {
             "date": "2026-02-01",
@@ -1098,6 +1335,13 @@
     "b05dfa1c88c19507af40251e0b120b2a77f0f2a96794958dc33074f63967a2ec": {
         "file_name": "nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "b05dfa1c88c19507af40251e0b120b2a77f0f2a96794958dc33074f63967a2ec",
         "build": {
             "date": "2026-02-02",
@@ -1126,6 +1370,13 @@
     "bd1ba6dc4b6b6f0b3d01d912b895e105c3fb7fd361eb30eafef856c592529ec2": {
         "file_name": "nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "bd1ba6dc4b6b6f0b3d01d912b895e105c3fb7fd361eb30eafef856c592529ec2",
         "build": {
             "date": "2026-07-09",
@@ -1154,6 +1405,13 @@
     "40cd1303aad4496bb53e05b826669ecdf8ef0139bada26d75d96b0279e443b56": {
         "file_name": "nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "40cd1303aad4496bb53e05b826669ecdf8ef0139bada26d75d96b0279e443b56",
         "build": {
             "date": "2026-07-25",
@@ -1182,6 +1440,13 @@
     "b53e7d84cdf203fbbb2a56982d68af7f559976bb9b869b56b1e3e17a9008fb1a": {
         "file_name": "nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-locking_puzzles-nfts_from_dl",
+        "short_name": "nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "locking_puzzles"
+        ],
         "puzzle_hash": "b53e7d84cdf203fbbb2a56982d68af7f559976bb9b869b56b1e3e17a9008fb1a",
         "build": {
             "date": "2026-08-28",
@@ -1210,6 +1475,12 @@
     "f021a10e88b7be401c8b99e2d9b42d41eeac1efea1e5b310ce33ba69f980f777": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "f021a10e88b7be401c8b99e2d9b42d41eeac1efea1e5b310ce33ba69f980f777",
         "build": {
             "date": "2026-01-30",
@@ -1236,6 +1507,12 @@
     "65fceaa374679b631aee813013b82e744dbfe09a51ae646e375c72732113d579": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "65fceaa374679b631aee813013b82e744dbfe09a51ae646e375c72732113d579",
         "build": {
             "date": "2026-01-30",
@@ -1262,6 +1539,12 @@
     "fb2b73b94771fbc4013d5e49e3016cf9082a4f122bf2fed4fb827196d375da59": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "fb2b73b94771fbc4013d5e49e3016cf9082a4f122bf2fed4fb827196d375da59",
         "build": {
             "date": "2026-01-30",
@@ -1288,6 +1571,12 @@
     "54b17f0d045c077137a19ce117c6b1a0d38e5fffcf67afeb9deb92145f3c125c": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "54b17f0d045c077137a19ce117c6b1a0d38e5fffcf67afeb9deb92145f3c125c",
         "build": {
             "date": "2026-06-10",
@@ -1316,6 +1605,12 @@
     "c7a0e804ec55f8dd19a4add0d0633d56fda7669ae8314fe47a5e1eb951bd9b15": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "c7a0e804ec55f8dd19a4add0d0633d56fda7669ae8314fe47a5e1eb951bd9b15",
         "build": {
             "date": "2026-06-17",
@@ -1344,6 +1639,12 @@
     "8cae62aeea38d7830028e451eb4c4eb9c7ee58c9953d7c2844b19206c8f25bd7": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "8cae62aeea38d7830028e451eb4c4eb9c7ee58c9953d7c2844b19206c8f25bd7",
         "build": {
             "date": "2026-07-09",
@@ -1372,6 +1673,12 @@
     "5eb7a618b1aafe0891c8b30335f43865e479cf3db31fab243f4172466e94ab65": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "5eb7a618b1aafe0891c8b30335f43865e479cf3db31fab243f4172466e94ab65",
         "build": {
             "date": "2026-07-12",
@@ -1400,6 +1707,12 @@
     "831dc0668f5b8b573c869cfa08dddb91078ad1792ce3276bd531e6eaf4577dff": {
         "file_name": "refresh_nfts_from_dl.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-refresh_nfts_from_dl",
+        "short_name": "refresh_nfts_from_dl",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "831dc0668f5b8b573c869cfa08dddb91078ad1792ce3276bd531e6eaf4577dff",
         "build": {
             "date": "2026-08-28",
@@ -1428,6 +1741,12 @@
     "e2813a39963d5a7656447e07a45a3400898dc14e3e9a4baec3f0b5ce2d30c93c": {
         "file_name": "stake.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "e2813a39963d5a7656447e07a45a3400898dc14e3e9a4baec3f0b5ce2d30c93c",
         "build": {
             "date": "2026-01-30",
@@ -1454,6 +1773,12 @@
     "7ab8fcfb1a028a6f2ba8973b6fc80eca8e189654eb5ff3d1fc5fccd0757dd38d": {
         "file_name": "stake.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-stake",
+        "short_name": "stake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "7ab8fcfb1a028a6f2ba8973b6fc80eca8e189654eb5ff3d1fc5fccd0757dd38d",
         "build": {
             "date": "2026-06-17",
@@ -1482,6 +1807,13 @@
     "04a695fd5022813b022b0d530bbb7fe35318ebdd421c568155f35f512fb50fa1": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "04a695fd5022813b022b0d530bbb7fe35318ebdd421c568155f35f512fb50fa1",
         "build": {
             "date": "2026-01-30",
@@ -1508,6 +1840,13 @@
     "1ecefdd54a9a19465093100907161bde96d51f92b6ee44d0a9b131b05b0c707d": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "1ecefdd54a9a19465093100907161bde96d51f92b6ee44d0a9b131b05b0c707d",
         "build": {
             "date": "2026-06-22",
@@ -1536,6 +1875,13 @@
     "0ce068fb8fe1a7e745be4d0b512db82fd1f9c144b4521ab06a5c12930e15b6ae": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "0ce068fb8fe1a7e745be4d0b512db82fd1f9c144b4521ab06a5c12930e15b6ae",
         "build": {
             "date": "2026-07-25",
@@ -1564,6 +1910,13 @@
     "7146fbf50b1a688eb6263f76d93faee874030d26c8562e3538dab9e806498e5b": {
         "file_name": "cat.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-cat",
+        "short_name": "cat",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "7146fbf50b1a688eb6263f76d93faee874030d26c8562e3538dab9e806498e5b",
         "build": {
             "date": "2026-08-28",
@@ -1592,6 +1945,13 @@
     "8115a69228801b923f4fdf8228bbfe874c4c5be186a6e1255a53679e9ff9e257": {
         "file_name": "nfts.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "8115a69228801b923f4fdf8228bbfe874c4c5be186a6e1255a53679e9ff9e257",
         "build": {
             "date": "2026-01-30",
@@ -1618,6 +1978,13 @@
     "da2fdfa627640bfca5f0ecebf0b26c133aaa37983b2d305d5f0880117e873b44": {
         "file_name": "nfts.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "da2fdfa627640bfca5f0ecebf0b26c133aaa37983b2d305d5f0880117e873b44",
         "build": {
             "date": "2026-02-02",
@@ -1646,6 +2013,13 @@
     "03adc8471a329f91e34be6318767b3d675a444112e4d06a5e363b6b867ba9723": {
         "file_name": "nfts.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "03adc8471a329f91e34be6318767b3d675a444112e4d06a5e363b6b867ba9723",
         "build": {
             "date": "2026-06-22",
@@ -1674,6 +2048,13 @@
     "134966b5b5f1930f23c3cf5b3e3e0a62a58dde426b4b76526d5c0743b8aade78": {
         "file_name": "nfts.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "134966b5b5f1930f23c3cf5b3e3e0a62a58dde426b4b76526d5c0743b8aade78",
         "build": {
             "date": "2026-07-25",
@@ -1702,6 +2083,13 @@
     "3baf9c5ee72391dda01d40243db292668665a93e5ad5a6433c45bfda6646aed2": {
         "file_name": "nfts.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unlocking_puzzles-nfts",
+        "short_name": "nfts",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking",
+            "unlocking_puzzles"
+        ],
         "puzzle_hash": "3baf9c5ee72391dda01d40243db292668665a93e5ad5a6433c45bfda6646aed2",
         "build": {
             "date": "2026-08-28",
@@ -1730,6 +2118,12 @@
     "7897f0dcf8127953286353f6493060ad2ab757e8b907439fd1e7a1eb092c2e72": {
         "file_name": "unstake.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "7897f0dcf8127953286353f6493060ad2ab757e8b907439fd1e7a1eb092c2e72",
         "build": {
             "date": "2026-01-30",
@@ -1756,6 +2150,12 @@
     "a584a8f4043bd07ff3d974cd0c94f2f67a296d9624bce9a850e8c6c840292de3": {
         "file_name": "unstake.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "a584a8f4043bd07ff3d974cd0c94f2f67a296d9624bce9a850e8c6c840292de3",
         "build": {
             "date": "2026-06-17",
@@ -1784,6 +2184,12 @@
     "32b509018dab93dd22d6f7737b78b3059fcf5f1adeb561f81e5b65d223fcbf8d": {
         "file_name": "unstake.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "32b509018dab93dd22d6f7737b78b3059fcf5f1adeb561f81e5b65d223fcbf8d",
         "build": {
             "date": "2026-07-10",
@@ -1812,6 +2218,12 @@
     "cb50d490155740dc96112621315f05c3a5986a0c2d76b84e37a1acccc5af30f0": {
         "file_name": "unstake.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-staking-unstake",
+        "short_name": "unstake",
+        "folders": [
+            "actions",
+            "reward_distributor",
+            "staking"
+        ],
         "puzzle_hash": "cb50d490155740dc96112621315f05c3a5986a0c2d76b84e37a1acccc5af30f0",
         "build": {
             "date": "2026-07-12",
@@ -1840,6 +2252,11 @@
     "ae887c11d52e1a53d6b670d224d560c9a18a237ea751ee97be13e2b99edb836e": {
         "file_name": "sync.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-sync",
+        "short_name": "sync",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "ae887c11d52e1a53d6b670d224d560c9a18a237ea751ee97be13e2b99edb836e",
         "build": {
             "date": "2026-01-29",
@@ -1866,6 +2283,11 @@
     "1a4d3e443be05a124980741db509657d5b49a0405d9646179e8a498ae2fe4343": {
         "file_name": "sync.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-sync",
+        "short_name": "sync",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "1a4d3e443be05a124980741db509657d5b49a0405d9646179e8a498ae2fe4343",
         "build": {
             "date": "2026-07-12",
@@ -1894,6 +2316,11 @@
     "9dd870db7822f3b8e3c76ef938a31bb35c722f90597c5972a30707f6b36de0c5": {
         "file_name": "withdraw_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "9dd870db7822f3b8e3c76ef938a31bb35c722f90597c5972a30707f6b36de0c5",
         "build": {
             "date": "2026-01-29",
@@ -1920,6 +2347,11 @@
     "2b452f6101b52670d8e6fc313865e95bfa60788dfa6e6911e6a1e26a7d6c51f9": {
         "file_name": "withdraw_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "2b452f6101b52670d8e6fc313865e95bfa60788dfa6e6911e6a1e26a7d6c51f9",
         "build": {
             "date": "2026-02-01",
@@ -1948,6 +2380,11 @@
     "4c0b2d8553346910af587b26d3ddcf160191ddd1c0a1773092a3c66ec1f478eb": {
         "file_name": "withdraw_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "4c0b2d8553346910af587b26d3ddcf160191ddd1c0a1773092a3c66ec1f478eb",
         "build": {
             "date": "2026-06-17",
@@ -1976,6 +2413,11 @@
     "3bc68bef318e3d6a1c2a6002e9f6f56cba0fe2a81404adcec99055b467df05a0": {
         "file_name": "withdraw_incentives.rue",
         "name": "--reward_distributor_rue-actions-reward_distributor-withdraw_incentives",
+        "short_name": "withdraw_incentives",
+        "folders": [
+            "actions",
+            "reward_distributor"
+        ],
         "puzzle_hash": "3bc68bef318e3d6a1c2a6002e9f6f56cba0fe2a81404adcec99055b467df05a0",
         "build": {
             "date": "2026-07-08",
@@ -2004,6 +2446,8 @@
     "eb862c04cb91af0dd554a1d64cd2bb7afe99289a8ea627425fe56c7c2180f84a": {
         "file_name": "p2_next_reward_distributor_epoch.rue",
         "name": "--reward_distributor_rue-p2_next_reward_distributor_epoch",
+        "short_name": "p2_next_reward_distributor_epoch",
+        "folders": [],
         "puzzle_hash": "eb862c04cb91af0dd554a1d64cd2bb7afe99289a8ea627425fe56c7c2180f84a",
         "build": {
             "date": "2026-06-22",
@@ -2032,6 +2476,8 @@
     "23522d15e71b71040b05a0ab6be2580ae2b62f72d70c7e83c1cd8aa515437a06": {
         "file_name": "p2_next_reward_distributor_epoch.rue",
         "name": "--reward_distributor_rue-p2_next_reward_distributor_epoch",
+        "short_name": "p2_next_reward_distributor_epoch",
+        "folders": [],
         "puzzle_hash": "23522d15e71b71040b05a0ab6be2580ae2b62f72d70c7e83c1cd8aa515437a06",
         "build": {
             "date": "2026-06-22",
