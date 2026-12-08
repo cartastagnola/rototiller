@@ -197,16 +197,61 @@ recorder saved:
 - **patterns**: groups bundles by pattern (the puzzles they spend, see the glossary), with the
   count, the share, how many never reached the chain, the median fee and when they were first and
   last seen; `Enter` on a pattern opens the **all spend bundles** view with that pattern filter
-  already applied.
-- **watch later**: lists the watched bundles (`w` in a bundle view adds it, or takes it out).
+  already applied, its table selected: `Enter` goes into it.
 - **all spend bundles**: lists the newest 5,000 saved spend bundles that match, with their solution
   actions, each fee in XCH, or in mojos (`ω`) when it is under 0.001 XCH; `Enter` opens a bundle (a
   trimmed bundle is rebuilt from the node).
+- **watch later** (titled *spend bundles watch later*): lists the watched bundles, with the name each one was saved with. `w` in a
+  bundle view opens a banner that asks the name, already in its text field: type it, `Enter`
+  saves (an empty name is allowed), `Esc` cancels. `w` on a watched bundle takes it out.
 
-A `filter:` prompt (`/`) filters the table on each screen; **all spend bundles** and **watch later**
-also have a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
-`solution action`, `height`, `hash/tx_id`). In a single spend bundle view, `Enter` on a coin opens
-its coin record.
+A `filter:` prompt (`/`) filters the table on each screen (in **watch later** it finds the
+names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
+`solution action`, `height`, `hash/tx_id`). The words the `filter:` found are highlighted in the
+table.
+
+A single spend bundle view has nine tabs (`←→`):
+
+- **BUNDLE**: its properties: bundle hash/tx_id, where it is (mempool, block, saved copy), the
+  saved status and height, first seen, fee, cost, the coins removed and added, watch later and
+  its name;
+- **ADDED** and **REMOVED**: the coins it creates and the ones it spends;
+- **REMOVED ⇄ EPHEMERAL ⇄ ADDED**: one table in three sections: the coins spent that were there
+  before the bundle (removed), the coins created and spent in it (ephemeral), the coins created
+  that stay (added); the `role` column says which. On its right, lines go from the selected coin
+  to the coins connected to it, each kind in its color (the legend is on the title row):
+  - creation (azure): its parent (the coin that created it) and the coins it creates, `◀` on the
+    coin created;
+  - announcements (orange): the spends that assert the announcements it creates, `◀` on the one
+    that asserts, and the spends that create the announcements it asserts (it comes when the
+    spends have run).
+
+  `a` shows all the connections of the bundle at once, a line per coin that creates coins or
+  announcements, each line in a lane of its own when they overlap: the creation lines on the left
+  of the table (`▶` on the coin created), the announcement lines on its right; the table and the
+  tab titles move right to make room for them. `a` again goes back to the selected coin. The connected coins are bold; one scrolled out of view is shown by `▲` or `▼`
+  at the edge of the table;
+- **ASSETS**: a row per asset (XCH, each CAT): the value of the coins spent (in) and created
+  (out), the difference and what it is: the fee for XCH, melted (more in) or minted (more out)
+  for a CAT;
+- **CONDITIONS**: every spend run with its solution, a section per spend (its puzzle and the start
+  of its coin id) with its conditions and their arguments; `Enter` opens the coin of the spend;
+- **ANNOUNCEMENTS**: under each spend, the coin and puzzle announcements it creates, with the
+  spends of the bundle that assert each one (gray when none does) and its message; the ones
+  asserted but created by no spend of the bundle in a last section;
+- **OPCODES**: the conditions of all the spends counted by opcode: how many conditions and how
+  many spends output each one, the spends that did not run in a last row.
+
+- **RELATED**: the other saved bundles that spend some of the same coins: the fee bump that
+  replaced it (`replaced this one`), the ones it replaced, a conflict, the version that reached
+  the chain; with their status, height, fee and how many coins they share. This bundle is among
+  them, in bold (its shared coins: all its coins), the oldest first, to compare them. `Enter`
+  opens one.
+
+The spends run once, in the background, the first time CONDITIONS, ANNOUNCEMENTS, OPCODES or
+REMOVED ⇄ EPHEMERAL ⇄ ADDED opens.
+
+`Enter` on a coin opens its coin record.
 
 ## Search puzzles and addresses
 

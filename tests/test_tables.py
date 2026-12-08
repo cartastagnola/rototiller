@@ -56,6 +56,15 @@ def test_window_keeps_the_cursor_and_no_empty_end():
     assert table_window(1, 0, 10, 3) == (0, 10)  # fewer rows than fit: from the first
 
 
+def test_window_shows_the_section_titles_above_it_on_the_way_up():
+    sections = {0, 5, 6}.__contains__  # row 0 a title (it can not be selected), 5 and 6 a gap and a title
+    # back up to row 1, the first that can be selected: the title above it comes into view
+    assert table_window(1, 1, 5, 20, sections) == (0, 5)
+    assert table_window(7, 7, 5, 20, sections) == (5, 10)  # the gap and the title of row 7's section
+    assert table_window(9, 5, 5, 20, sections) == (5, 10)  # nothing above: as before
+    assert table_window(11, 7, 5, 20, sections) == (7, 12)  # the cursor at the bottom: it stays in view
+
+
 def rows_with_section():
     """5 rows, then a gap and a title (5, 6), then 3 rows in the section (7, 8, 9)"""
     return ([['a', 1]] * 5 + [[TableSection(), ''], [TableSection('title', tree=True), '']]

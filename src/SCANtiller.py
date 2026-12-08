@@ -2360,25 +2360,127 @@ def pattern_label(catalog: PuzzleCatalog, key: str, labels: dict = None) -> str:
     return bundle_pattern(catalog, fingerprints, labels)
 
 
+PATTERN_LABELS_VERSION = '1'  # a change of how a pattern is named: the stored names are made again
+
+
+def pattern_labels_stamp() -> str:
+    """What the names of the patterns depend on: the catalog files (the puzzles, their names and
+    hand fields, the families) and PATTERN_LABELS_VERSION. A stored name with another stamp is
+    made again. A few stat calls"""
+    files = sorted(Path(CONF.KNOWN_PUZZLES_DIR).glob('*.json')) + [
+        Path(CONF.PUZZLE_HAND_FIELDS_PATH), Path(CONF.KNOWN_LAYERED_PUZZLES_PATH), Path(CONF.PUZZLE_TYPES_PATH)]
+    content = [PATTERN_LABELS_VERSION] + [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files if f.exists()]
+    return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
+
+
 def saved_bundle_groups(conn, catalog: PuzzleCatalog) -> dict:
-    """The groups of the spend bundles view, from the classification in the DB: 'patterns' and
+    """The groups of the spend bundles view, from the statistics kept in the DB (WDB: one row per
+    pattern and per solution action, whatever the number of bundles): 'patterns' and
     'solution_actions' (a dict each, the biggest first: the pattern or the solution action name, bundles,
     share, never_confirmed, median_fee, first_seen, last_seen; a solution action also its id),
-    'pattern_of' (pattern id -> pattern), the totals 'bundles' and 'watched'"""
-    labels = {}
-    pattern_of = {pattern_id: pattern_label(catalog, key, labels)
-                  for pattern_id, key in WDB.bundle_pattern_keys(conn).items()}
+    'pattern_of' (pattern id -> pattern), 'pattern_bundles' (pattern id -> bundles), the totals
+    'bundles' and 'watched'. The names missing or made with another catalog are made and stored
+    first (the first name of a puzzle runs its classification: about 1 s for 100 puzzles)"""
+    rows = WDB.pattern_stats_rows(conn)
+    stamp = pattern_labels_stamp()
+    missing = [r[0] for r in rows if r[6] is None or r[7] != stamp]
+    labels_of = {r[0]: r[6] for r in rows}
+    if missing:
+        keys, cache = WDB.bundle_pattern_keys(conn), {}
+        made = [(pattern_id, pattern_label(catalog, keys[pattern_id], cache), stamp)
+                for pattern_id in missing if pattern_id in keys]
+        WDB.set_pattern_labels(conn, made)
+        labels_of.update((pattern_id, label) for pattern_id, label, _ in made)
     total, watched = WDB.count_spend_bundles(conn)
-    patterns = [dict(stats, pattern=pattern, share=stats['bundles'] / (total or 1))
-                for pattern, stats in WDB.bundle_group_stats(conn, 'pattern', pattern_of).items()]
+    groups = {}  # the patterns with one label are one group
+    for pattern_id, n, never_confirmed, first, last, with_fee, _, _ in rows:
+        label = labels_of.get(pattern_id) or PATTERN_UNKNOWN
+        g = groups.setdefault(label, {'bundles': 0, 'never_confirmed': 0, 'first_seen': first, 'last_seen': last,
+                                      'ids': [], 'with_fee': 0})
+        g['bundles'] += n
+        g['never_confirmed'] += never_confirmed
+        g['first_seen'], g['last_seen'] = min(g['first_seen'], first), max(g['last_seen'], last)
+        g['ids'].append(pattern_id)
+        g['with_fee'] += with_fee
+    medians = WDB.pattern_group_medians(conn, {label: (g['ids'], g['with_fee']) for label, g in groups.items()})
+    patterns = [{'pattern': label, 'bundles': g['bundles'], 'share': g['bundles'] / (total or 1),
+                 'never_confirmed': g['never_confirmed'], 'median_fee': medians[label],
+                 'first_seen': g['first_seen'], 'last_seen': g['last_seen']} for label, g in groups.items()]
     patterns.sort(key=lambda p: (-p['bundles'], p['pattern']))
     names = solution_action_names()
     solution_actions = [dict(stats, solution_action=names.get(action_id, action_id), solution_action_id=action_id,
-                       share=stats['bundles'] / (total or 1))
-                  for action_id, stats in WDB.bundle_group_stats(conn, 'solution_action').items()]
+                             share=stats['bundles'] / (total or 1))
+                        for action_id, stats in WDB.solution_action_stats(conn).items()]
     solution_actions.sort(key=lambda p: (-p['bundles'], p['solution_action']))
-    return {'patterns': patterns, 'solution_actions': solution_actions, 'pattern_of': pattern_of,
-            'bundles': total, 'watched': watched}
+    return {'patterns': patterns, 'solution_actions': solution_actions,
+            'pattern_of': {pattern_id: labels_of.get(pattern_id) or PATTERN_UNKNOWN for pattern_id, *_ in rows},
+            'pattern_bundles': {r[0]: r[1] for r in rows}, 'bundles': total, 'watched': watched}
+
+
+# The groups of the spend bundles screens, one copy in memory for the three of them: a screen
+# draws the last one at once, and asks a new one when it is SAVED_GROUPS_RELOAD old (or
+# saved_groups_changed was called); a few seconds after the start it is read once
+# (warm_saved_groups), so even the first open finds it. A read publishes the stored statistics
+# first (a few ms), then classifies the new bundles and publishes again
+SAVED_GROUPS_RELOAD = 60  # s
+SAVED_GROUPS_WARM_DELAY = 5  # s after the start: the start's own work first (the scanners, the node state)
+SAVED_GROUPS = {'groups': None, 'generation': 0, 'loaded_at': 0.0, 'loading': False, 'error': None, 'progress': None}
+_saved_groups_lock = threading.Lock()
+
+
+def saved_groups_due() -> bool:
+    """Whether a read of the groups is to start now: then it is marked as running (the caller
+    starts load_saved_groups in a thread)"""
+    with _saved_groups_lock:
+        if SAVED_GROUPS['loading'] or time.time() - SAVED_GROUPS['loaded_at'] < SAVED_GROUPS_RELOAD:
+            return False
+        SAVED_GROUPS['loading'] = True
+        return True
+
+
+def saved_groups_changed():
+    """A change the groups show (a bundle in or out of watch later): read them again"""
+    SAVED_GROUPS['loaded_at'] = 0.0
+
+
+def load_saved_groups(create: bool = True):
+    """Read the groups into SAVED_GROUPS (after saved_groups_due): the stored statistics first,
+    then the new bundles classified, published again when there were any. create: make the DB
+    when it is missing (a screen); the start does not"""
+    def publish(groups):
+        SAVED_GROUPS['generation'] += 1
+        SAVED_GROUPS['groups'] = dict(groups, generation=SAVED_GROUPS['generation'])
+
+    def progress(done, total):
+        SAVED_GROUPS['progress'] = f"classifying the spend bundles: {done:,} of {total:,}..."
+
+    try:
+        if not create and not os.path.exists(CONF.DB_SB):
+            return
+        conn = sqlite3.connect(CONF.DB_SB, timeout=30)
+        try:
+            WDB.create_spend_bundle_db(conn)  # the tables of the classification, in a DB made before them
+            publish(saved_bundle_groups(conn, CATALOG))
+            if classify_saved_bundles(conn, progress=progress):
+                publish(saved_bundle_groups(conn, CATALOG))
+        finally:
+            conn.close()
+        SAVED_GROUPS['error'] = None
+    except Exception as e:
+        UTILS.logging_traceback("SCAN saved groups")
+        SAVED_GROUPS['error'] = f"reading the spend bundles: error: {e}"
+    finally:
+        SAVED_GROUPS['progress'] = None
+        with _saved_groups_lock:
+            SAVED_GROUPS['loaded_at'] = time.time()
+            SAVED_GROUPS['loading'] = False
+
+
+def warm_saved_groups(delay: float = SAVED_GROUPS_WARM_DELAY):
+    """Read the groups once a few seconds after the start, in the background"""
+    time.sleep(delay)
+    if saved_groups_due():
+        load_saved_groups(create=False)
 
 
 # EXPLORING: spend bundles, the solution actions (internal/recognized-bundles.md): what a spend does, from
@@ -3353,3 +3455,4 @@ def start_scanners():
     MEMPOOL_SCANNER.start()
     CATALOG_WATCHER.start()
     TAIL_LIVE_SCANNER.start()
+    threading.Thread(target=warm_saved_groups, daemon=True, name='warm saved groups').start()

@@ -148,16 +148,26 @@ the spends but not their bundles: only the mempool says which spends went togeth
 | `puzzle_mods` | The reusable part of the puzzles (what is left after uncurrying), stored once |
 | `created_coins` | The coins a full row creates (coin id, puzzle hash, amount) |
 | `spend_bundle_group_names` | Group names, for example `watch later` |
-| `spend_bundle_groups` | Group membership of bundles |
+| `spend_bundle_groups` | Group membership of bundles, with the `name` the user gave the bundle when adding it (e.g. to watch later) |
 | `bundle_patterns` | The patterns of the bundles, stored once: the fingerprints of a pattern (`SCAN.pattern_key`), not its labels, which can be renamed |
 | `bundle_solution_actions` | The solution actions of each bundle (a solution action id per row), for the SOLUTION ACTIONS tab |
-| `sb_meta` | `solution_action_rules`: the stamp of the rules (the hand file) the bundles were classified with; `fingerprint_stamp`: the catalog and unroll the saved fingerprints come from; `recorder_stamp`: the one of the process that records; `refingerprint_run`: the one of an `sb_refingerprint` run not finished |
+| `pattern_stats` | The counts of each pattern for the patterns view (bundles, never confirmed, with a fee, first and last seen), kept by triggers on every write to `spend_bundles`, so opening the view reads one row per pattern instead of counting every bundle, whatever their number. A delete of the oldest or the newest bundle of a pattern marks its row `dirty`: the next read looks its first and last seen up again. Also the name of the pattern (`SCAN.pattern_label`) and the stamp of the catalog files it was made with (`SCAN.pattern_labels_stamp`): made again when they change. A deleted pattern takes its row with it |
+| `pattern_group_medians` | The median fee of each row of the patterns view (the patterns with one name), and how many bundles had a fee when it was computed: computed again, on the index on `(pattern_id, fee)`, when that changed by more than 1% (`WDB.MEDIAN_STALE`; under 100 bundles at every change) |
+| `solution_action_stats` | The same counts and median per solution action, kept by triggers on `bundle_solution_actions` and `spend_bundles` |
+| `sb_meta` | `pattern_stats`: the version of the kept statistics and their triggers (another one: built again, once: a full count); `solution_action_rules`: the stamp of the rules (the hand file) the bundles were classified with; `fingerprint_stamp`: the catalog and unroll the saved fingerprints come from; `recorder_stamp`: the one of the process that records; `refingerprint_run`: the one of an `sb_refingerprint` run not finished |
 | `sb_refingerprint_hashes` | While `sb_refingerprint` runs: the puzzle hashes it has worked out (so a stopped run goes on); empty after it |
 
 What a bundle is (its pattern, its spends, its solution actions) is computed once and stored
-(`SCAN.classify_saved_bundles`): the spend bundles view classifies the new bundles when it
-reads, then reads groups (`GROUP BY`, `WDB.bundle_group_stats`) and a page of the newest
-bundles (`WDB.bundle_page`), not every spend. A bundle is classified again when it gets its
+(`SCAN.classify_saved_bundles`): the spend bundles view reads the kept statistics (above: a few
+ms, whatever the number of bundles), classifies the new bundles, reads them again, and a page of the
+newest bundles (`WDB.bundle_page`, how many there are from the statistics), not every spend. The
+column filters of **all spend bundles** are done by the database: pattern, status (on the index
+on `(status, first_seen)`) and solution action by an index; a part of a height or of a hash (any
+case) on the ids of an index first, then the rows of those that fit in the page. Only the
+`filter:` prompt reads every bundle of the selection, and checks it in Python. The
+three screens of the view share one copy of the groups in memory (`SCAN.SAVED_GROUPS`): a screen
+draws the last one at once and asks a new one after 60 s or a change of watch later; it is read
+once a few seconds after the start (`SCAN.warm_saved_groups`), so the first open finds it. A bundle is classified again when it gets its
 solutions back, and every bundle when the rules change (another stamp). The patterns no bundle
 has any more are deleted after a classification.
 

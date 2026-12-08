@@ -112,9 +112,9 @@ def test_the_operations_of_a_bundle_are_those_of_its_spends(tmp_path, monkeypatc
     assert SCAN.classify_saved_bundles(conn) == 3
     stored = conn.execute("SELECT solution_actions, spends FROM spend_bundles ORDER BY id;").fetchall()
     assert stored == [('lock swap', 3), ('swap', 1), (None, 1)]
-    groups = WDB.bundle_group_stats(conn, 'solution_action')
+    groups = WDB.solution_action_stats(conn)
     assert {k: (g['bundles'], g['never_confirmed']) for k, g in groups.items()} == {'swap': (2, 1), 'lock': (1, 0)}
-    rows, found = WDB.bundle_page(conn, solution_action='swap')
+    rows, found = WDB.bundle_page(conn, solution_actions=['swap'])
     assert [r['solution_actions'] for r in rows] == [['lock', 'swap'], ['swap']] and found == 2
 
     # the rules change: every bundle is classified again
@@ -122,12 +122,13 @@ def test_the_operations_of_a_bundle_are_those_of_its_spends(tmp_path, monkeypatc
     monkeypatch.setattr(SCAN, 'solution_action_rules_stamp', lambda: 'other rules')
     assert SCAN.classify_saved_bundles(conn) == 3
     assert [r[0] for r in conn.execute("SELECT solution_actions FROM spend_bundles ORDER BY id;")] == ['lock', None, None]
-    assert set(WDB.bundle_group_stats(conn, 'solution_action')) == {'lock'}
+    assert set(WDB.solution_action_stats(conn)) == {'lock'}
 
     # a deleted bundle takes its solution actions with it
     conn.execute("UPDATE spend_bundles SET status = 'expired', first_seen = 0;")
     WDB.delete_spend_bundles(conn, 'never_confirmed_old', keep_days=1)
     assert conn.execute("SELECT COUNT(*) FROM bundle_solution_actions;").fetchone()[0] == 0
+    assert WDB.solution_action_stats(conn) == {}  # the kept counts too
 
 
 def test_the_hand_file_of_the_solution_actions():

@@ -2226,23 +2226,11 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
 
 
 # EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern
-SB_VIEW_RELOAD = 60  # s between two reads of the spend bundle DB
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
 SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 'solution actions', 'pattern',
                      'bundle hash/tx_id']
-
-
-def _sb_view_load(progress=None):
-    """The groups of the view (SCAN.saved_bundle_groups), the new bundles classified first
-    (SCAN.classify_saved_bundles: all of them the first time, or after the rules changed)"""
-    conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
-    try:
-        WDB.create_spend_bundle_db(conn)  # the tables of the classification, in a DB made before them
-        SCAN.classify_saved_bundles(conn, progress=progress)
-        return SCAN.saved_bundle_groups(conn, SCAN.CATALOG)
-    finally:
-        conn.close()
+SB_WATCH_LATER_LEGEND = ['name'] + SB_BUNDLES_LEGEND  # the name given when it was saved
 
 
 SB_FILTER_FIELDS = [('pattern', 'pattern'), ('status', 'status'), ('solution_action', 'solution action'),
@@ -2266,50 +2254,32 @@ def _sb_filter_text(field: str, value: str, names: dict) -> str:
     return f"{label}: {display}"
 
 
-def _sb_bundle_matches(row: dict, pattern_of: dict, filters: list) -> bool:
-    """The filters of the same field are alternatives (any), the fields must all match"""
-    by_field = {}
-    for field, value in filters:
-        by_field.setdefault(field, []).append(value)
-    for field, values in by_field.items():
-        if field == 'pattern':
-            ok = pattern_of.get(row['pattern_id'], '-') in values
-        elif field == 'status':
-            ok = row['status'] in values
-        elif field == 'solution_action':
-            ok = any(v in row['solution_actions'] for v in values)
-        elif field == 'height':
-            ok = row['block_height'] is not None and any(v in str(row['block_height']) for v in values)
-        elif field == 'hash':
-            ok = any(v.removeprefix('0x') in row['hash'] for v in values)
-        else:
-            ok = True
-        if not ok:
-            return False
-    return True
-
-
 def _sb_page_load(loaded: dict, watched: bool, filters: list, groups: list) -> tuple:
     """(rows of WDB.bundle_page, how many) of a bundle list: watched only or all, matching the
-    column filters and the filter: prompt, the newest first"""
-    pattern_values = [v for f, v in filters if f == 'pattern']
-    pattern_ids = None if not pattern_values else [i for i, p in loaded['pattern_of'].items() if p in pattern_values]
-    non_pattern_filters = [(f, v) for f, v in filters if f != 'pattern']
+    column filters (done by the database: the values of one field are alternatives, the fields
+    must all match) and the filter: prompt, the newest first"""
+    values = {}
+    for field, value in filters:
+        values.setdefault(field, []).append(value)
+    pattern_ids = None
+    if 'pattern' in values:
+        pattern_ids = [i for i, p in loaded['pattern_of'].items() if p in values['pattern']]
     names = SCAN.solution_action_names()
-    match = None
-    if non_pattern_filters or groups:
+    match, found = None, None
+    if set(values) <= {'pattern'} and not groups and not watched:
+        # how many: from the kept statistics, not a count of the bundles
+        found = loaded['bundles'] if pattern_ids is None else sum(loaded['pattern_bundles'].get(i, 0) for i in pattern_ids)
+    if groups:
         def match(row):
-            if non_pattern_filters and not _sb_bundle_matches(row, loaded['pattern_of'], non_pattern_filters):
-                return False
-            if groups and not ELEMENTS.filter_match(groups, [row['status'], _sb_solution_actions_text(row, names),
-                                                              loaded['pattern_of'].get(row['pattern_id'], '-'),
-                                                              f"0x{row['hash']}"]):
-                return False
-            return True
+            return ELEMENTS.filter_match(groups, [row.get('name') or '', row['status'],
+                                                  _sb_solution_actions_text(row, names),
+                                                  loaded['pattern_of'].get(row['pattern_id'], '-'),
+                                                  f"0x{row['hash']}"])
     conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
     try:
-        return WDB.bundle_page(conn, pattern_ids, None, watched=watched, match=match,
-                               limit=SB_VIEW_MAX_ROWS)
+        return WDB.bundle_page(conn, pattern_ids, values.get('solution_action'), watched=watched, match=match,
+                               limit=SB_VIEW_MAX_ROWS, found=found, statuses=values.get('status'),
+                               heights=values.get('height'), hashes=values.get('hash'))
     finally:
         conn.close()
 
@@ -2362,12 +2332,13 @@ def sb_group_rows(groups_of_bundles: list, groups: list, field: str) -> tuple:
     return rows, keys
 
 
-def sb_bundle_rows(bundles: list, pattern_of: dict, names: dict) -> tuple:
-    """The rows and keys (the bundle hashes) of the BUNDLES and WATCH LATER tabs, from the rows of
-    WDB.bundle_page; pattern_of: pattern id -> pattern, names: solution action id -> name"""
+def sb_bundle_rows(bundles: list, pattern_of: dict, names: dict, with_name: bool = False) -> tuple:
+    """The rows and keys (the bundle hashes) of the bundle lists, from the rows of WDB.bundle_page;
+    pattern_of: pattern id -> pattern, names: solution action id -> name; with_name: the name of
+    the bundle in watch later first (SB_WATCH_LATER_LEGEND)"""
     rows, keys = [], []
     for b in bundles:
-        rows.append([_sb_time(b['first_seen']), b['status'],
+        rows.append(([b.get('name') or '-'] if with_name else []) + [_sb_time(b['first_seen']), b['status'],
                      f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
                      f"{b['cost']:,}" if b['cost'] else '-', '-' if b['spends'] is None else b['spends'],
                      _sb_solution_actions_text(b, names), pattern_of.get(b['pattern_id'], '-'), f"0x{b['hash']}"])
@@ -2382,6 +2353,7 @@ def scopeAction_open_pattern_bundles(scope: Scope, screenState: ScreenState, pat
     new_scope = Scope(f"{scope.parent_scope.name}_pattern_{pattern}", screen_spend_bundles_all, screenState)
     new_scope.parent_scope = scope
     new_scope.data['filters'] = [('pattern', pattern)]
+    new_scope.data['select_table'] = True  # the table selected, not the prompt: enter goes into it
     new_scope.exec = None
     screenState.activeScope = new_scope
     return new_scope
@@ -2389,10 +2361,12 @@ def scopeAction_open_pattern_bundles(scope: Scope, screenState: ScreenState, pat
 
 def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, main_scope: Scope,
                        pos: UIgraph.Point, main_win_size: UIgraph.Point, filters_button: Scope,
-                       filters: list, fields: list, text_fields: set, values_for, menus: list) -> UIgraph.Point:
+                       filters: list, fields: list, text_fields: set, values_for, menus: list,
+                       extra_rows_below: int = 1) -> UIgraph.Point:
     """Draw the column-filter panel under the filters button (ui-rules rule 12).
     Wraps the action buttons onto a second row when the terminal is narrow (e.g. 80x24)
-    so every control stays inside the window. Returns pos under the panel."""
+    and switches sub-buttons to 1-row compact mode when the table below would have < 7 rows.
+    Returns pos under the panel."""
     C_panel = screenState.colors["dark_green"]
     P_panel = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], C_panel), screenState.cursesColors)
     if not filters_button.selected():
@@ -2404,7 +2378,7 @@ def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, mai
     panel_buttons = dict(C_background=C_panel, C_button=screenState.colors["chia_green"],
                          C_text=screenState.colors["white"], C_selection=screenState.colors["gray"])
 
-    # Compute positions first so we know whether the panel needs 3 or 6 rows of background
+    # Compute positions first so we know whether the panel wraps and whether compact mode is needed
     row_x = pos.x + 2
     max_x = pos.x + panel_width - 1
     field_labels = [label for _, label in fields]
@@ -2428,39 +2402,54 @@ def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, mai
 
     buttons_width = len('add') + 11 + len('remove last') + 11 + len('clear') + 7
     wrap = x + buttons_width > max_x
-    panel_rows = 6 if wrap else 3
-    for i in range(panel_rows):
-        put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
+    normal_panel_rows = 6 if wrap else 3
+    normal_table_rows = main_win_size.y - (pos.y + normal_panel_rows + extra_rows_below) - 2 - 4
+    compact = normal_table_rows < 7
+    if compact:
+        panel_rows = 5 if wrap else 3
+        P_panel_half = UIgraph.addCustomColorTuple((C_panel, screenState.colors["background"]), screenState.cursesColors)
+        button_width = len('filters') + 2 * 2 + 3 + 1
+        put_text(win, pos, ' ' * button_width, P_panel)
+        put_text(win, pos + UIgraph.Point(button_width, 0), u'\u2584' * max(panel_width - button_width, 0), P_panel_half)
+        for i in range(1, panel_rows - 1):
+            put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
+        put_text(win, pos + UIgraph.Point(0, panel_rows - 1), u'\u2580' * panel_width, P_panel_half)
+    else:
+        panel_rows = normal_panel_rows
+        for i in range(panel_rows):
+            put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
 
-    draw_field = lambda only_init, p=UIgraph.Point(row_x, pos.y): ELEMENTS.create_button_menu(
+    ctrl_y = pos.y + 1 if compact else pos.y
+    draw_field = lambda only_init, p=UIgraph.Point(row_x, ctrl_y): ELEMENTS.create_button_menu(
         win, screenState, main_scope, 'filter', field_labels, p, only_init,
-        value_width=field_width, C_background=C_panel)
+        value_width=field_width, C_background=C_panel, compact=compact)
     draw_field(True)
     menus.append(draw_field)
 
     if field in text_fields:
+        text_y = ctrl_y if compact else pos.y + 1
         text_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'filter_text',
-                                            UIgraph.Point(value_x, pos.y + 1), "text: ", text_w, P_panel, True, False,
+                                            UIgraph.Point(value_x, text_y), "text: ", text_w, P_panel, True, False,
                                             custom_scope_function=ScopeActions.press_enter,
                                             P_text_field=P_panel_field)
         add_value = text_scope.data.get('prompt', '').strip().lower()
         add_pressed = text_scope.data.pop('pressed_enter', False)
     else:
-        draw_value = lambda only_init, value_labels=value_labels, p=UIgraph.Point(value_x, pos.y), \
+        draw_value = lambda only_init, value_labels=value_labels, p=UIgraph.Point(value_x, ctrl_y), \
             value_width=value_width: ELEMENTS.create_button_menu(win, screenState, main_scope, 'value',
                                                                  value_labels, p, only_init,
                                                                  value_width=value_width,
-                                                                 C_background=C_panel)
+                                                                 C_background=C_panel, compact=compact)
         value_scope = draw_value(True)
         menus.append(draw_value)
         add_value = values[value_scope.cursor % len(values)][0] if values else ''
         add_pressed = False
 
     btn_x = row_x if wrap else x
-    btn_y = pos.y + 3 if wrap else pos.y
+    btn_y = ctrl_y + (2 if compact else 3) if wrap else ctrl_y
     add_button = ELEMENTS.create_button(win, screenState, main_scope, 'add', UIgraph.Point(btn_x, btn_y),
                                         custom_scope_function=ScopeActions.press_enter, button_type='execution',
-                                        **panel_buttons)
+                                        compact=compact, **panel_buttons)
     if add_button.data.pop('pressed_enter', False) or add_pressed:
         if add_value and (field, add_value) not in filters:
             filters.append((field, add_value))
@@ -2468,7 +2457,7 @@ def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, mai
     for name, action in (('remove last', lambda: filters.pop() if filters else None), ('clear', filters.clear)):
         button = ELEMENTS.create_button(win, screenState, main_scope, name, UIgraph.Point(btn_x, btn_y),
                                         custom_scope_function=ScopeActions.press_enter, button_type='execution',
-                                        **panel_buttons)
+                                        compact=compact, **panel_buttons)
         if button.data.pop('pressed_enter', False):
             action()
         btn_x += len(name) + 4 + 3 + 4
@@ -2478,7 +2467,7 @@ def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, mai
 def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, mode: str):
     """Shared view for the spend bundles submenu (no tabs):
     - 'patterns': table of patterns; enter on a pattern opens the spend_bundles view filtered to it;
-    - 'watch_later': watched bundles with column filters and a filter: prompt;
+    - 'watch_later': watched bundles, with their name, and a filter: prompt;
     - 'all': all saved bundles with column filters and a filter: prompt."""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
@@ -2486,7 +2475,9 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     main_scope.update_2d()
     data = main_scope.data
     filters = data.setdefault('filters', [])
-    if mode != 'patterns' and filters and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+    if mode == 'watch_later':
+        filters.clear()  # no column filters in watch later
+    if mode == 'all' and filters and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
         if keyboardState.key == 'c':
             filters.clear()
         else:
@@ -2497,17 +2488,17 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     P_error = screenState.colorPairs["error"]
     width = main_win_size.x - 3
 
-    def progress(done, total):
-        data['sb_progress'] = f"classifying the spend bundles: {done:,} of {total:,}..."
-
-    _storage_load(screenState, data, "reading the spend bundles", lambda: _sb_view_load(progress),
-                  every=SB_VIEW_RELOAD)
-    loaded = data.get('storage')
-    if data.get('storage_error'):
-        ELEMENTS.create_text(win, pos, data['storage_error'][:width], P_error)
-        return
+    # one copy of the groups for the three screens, kept in memory and read again in the
+    # background (SCAN.SAVED_GROUPS): the last one is drawn at once
+    if SCAN.saved_groups_due():
+        _start_screen_thread(screenState, "reading the spend bundles", SCAN.load_saved_groups)
+    loaded = SCAN.SAVED_GROUPS['groups']
     if loaded is None:
-        ELEMENTS.create_text(win, pos, data.get('sb_progress') or "reading the spend bundles...", P_text, bold=True)
+        if SCAN.SAVED_GROUPS['error']:
+            ELEMENTS.create_text(win, pos, SCAN.SAVED_GROUPS['error'][:width], P_error)
+        else:
+            ELEMENTS.create_text(win, pos, SCAN.SAVED_GROUPS['progress'] or "reading the spend bundles...",
+                                 P_text, bold=True)
         return
     patterns = loaded['patterns']
 
@@ -2527,7 +2518,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
 
     menus = []  # drawn last: an open list goes over the rest
     names = SCAN.solution_action_names()
-    if mode != 'patterns':
+    if mode == 'all':
         filters_button = ELEMENTS.create_button(win, screenState, main_scope, 'filters', pos,
                                                 custom_scope_function=ScopeActions.press_enter, button_type='boolean')
         if filters_button.data.get('pressed_enter'):
@@ -2545,7 +2536,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         if data.get('show_filters'):
             pos = _draw_filter_panel(win, stdscr, screenState, keyboardState, main_scope, pos, main_win_size,
                                      filters_button, filters, SB_FILTER_FIELDS, SB_TEXT_FILTERS,
-                                     lambda f: _sb_filter_values(f, loaded), menus)
+                                     lambda f: _sb_filter_values(f, loaded), menus, extra_rows_below=4)
         pos += UIgraph.Point(0, 1)
     else:
         pos += UIgraph.Point(0, 1)
@@ -2568,26 +2559,28 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         widths = [max(24, main_win_size.x - 125), None, None, None, None, None, None]
     else:
         filters_snapshot = list(filters)
-        page_signature = (mode, search, tuple(filters_snapshot), id(loaded))
+        page_signature = (mode, search, tuple(filters_snapshot), loaded['generation'])
         page = _sb_page(screenState, data, page_signature,
                         lambda: _sb_page_load(loaded, watched, filters_snapshot, groups))
         page_rows, found = page[1] if page is not None else ([], 0)
-        rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], names)
+        rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], names, with_name=watched)
         if page is None or page[0] != page_signature:
             shown = "reading the bundles..."
         elif data.get('sb_page_error'):
             shown = data['sb_page_error']
         else:
             shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
-        legend = list(SB_BUNDLES_LEGEND)
+        legend = list(SB_WATCH_LATER_LEGEND if watched else SB_BUNDLES_LEGEND)
         widths = [16, 9, None, None, None, None, 28, max(24, main_win_size.x - 155), None]
+        if watched:
+            widths = [24] + widths
     data['sb_view_rows'] = len(rows)
     put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), shown[:max(width - prompt_length - 3, 0)], P_text)
     pos += UIgraph.Point(0, 3)
 
     tab_name = 'sb_view'
     full_name = f"{main_scope.id}_{tab_name}"
-    signature = (mode, search, tuple(filters), id(loaded), id(page))
+    signature = (mode, search, tuple(filters), loaded['generation'], id(page))
     if full_name in screenState.scopes:
         tab_scope = screenState.scopes[full_name]
         if tab_scope.data.get('sb_signature') != signature:
@@ -2598,10 +2591,14 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
             screenState.footer_text += ("| its bundles=enter " if mode == 'patterns' else "| open bundle=enter ")
     if rows:
         on_enter = scopeAction_open_pattern_bundles if mode == 'patterns' else ScopeActions.open_transaction
-        ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, None, False, pos,
-                            UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                            keyboardState, on_enter, False, False, legend,
-                            column_widths=widths)
+        # the words the filter found, highlighted in the cells (rule 19)
+        table_scope = ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                                            ELEMENTS.TableSource(rows, keys, None),
+                                            ELEMENTS.TableLook(legend, widths, highlight=ELEMENTS.filter_words(groups)),
+                                            pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                                            keyboardState, on_enter)
+        if data.pop('select_table', False):  # opened from a pattern: once its rows are there
+            main_scope.select_sub_scope(table_scope)
     elif mode == 'patterns' or (page is not None and page[0] == page_signature):
         put_text(win, pos + UIgraph.Point(1, 1),
                  "no watched bundle: w in a bundle view adds it" if watched and not search and not filters
@@ -2619,7 +2616,7 @@ def screen_spend_bundles(stdscr, keyboardState, screenState, fullNodeState: Full
 
 def screen_spend_bundles_watch_later(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """Saved spend bundles marked for watch later"""
-    _screen_spend_bundles_view(stdscr, keyboardState, screenState, 'watch later', 'watch_later')
+    _screen_spend_bundles_view(stdscr, keyboardState, screenState, 'spend bundles watch later', 'watch_later')
 
 
 def screen_spend_bundles_all(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -2628,13 +2625,13 @@ def screen_spend_bundles_all(stdscr, keyboardState, screenState, fullNodeState: 
 
 
 def screen_spend_bundles_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The spend bundles submenu: patterns, watch later, all spend bundles"""
+    """The spend bundles submenu: patterns, all spend bundles, watch later"""
     active_scope: Scope = screenState.activeScope
     screenState.scope_exec_args = [screenState]
     menu_items = [
         ('patterns', screen_spend_bundles, ScopeActions.activate_scope, None),
-        ('watch later', screen_spend_bundles_watch_later, ScopeActions.activate_scope, None),
         ('all spend bundles', screen_spend_bundles_all, ScopeActions.activate_scope, None),
+        ('watch later', screen_spend_bundles_watch_later, ScopeActions.activate_scope, None),
     ]
     if len(active_scope.sub_scopes) == 0:
         for name, handler, exec_fun, exec_key in menu_items:
@@ -6688,7 +6685,13 @@ def screen_blocks_vdf(stdscr, keyboardState: KeyboardState, screenState: ScreenS
         screenState.pending_action = []
 
 
-TX_DEBUG_MAX_SOLUTION = 20_000  # bytes: disassembling and running a bigger spend every frame is too slow
+
+
+def _open_related_bundle(scope: Scope, screenState: ScreenState, bundle_hash: str = None):
+    """Enter on a row of the RELATED tab: open that bundle (a row without one does nothing)"""
+    if not bundle_hash:
+        return scope
+    return ScopeActions.open_transaction(scope, screenState, bundle_hash)
 
 
 def _open_tx_coin(scope: Scope, screenState: ScreenState, coin_id: str = None):
@@ -6719,11 +6722,12 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
 
     if "watch_later" not in main_scope.data:
         conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
-        if WDB.load_spend_bundle(conn, spend_bundle_hash, "watch later") is None:
-            main_scope.data["watch_later"] = False
-        else:
-            main_scope.data["watch_later"] = True
-        conn.close()
+        try:
+            name = WDB.watch_later_name(conn, spend_bundle_hash)
+        finally:
+            conn.close()
+        main_scope.data["watch_later"] = name is not None
+        main_scope.data["watch_later_name"] = name or ''
 
 
     if "tx_cache" not in main_scope.data:
@@ -6757,30 +6761,603 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                              "it left the mempool and it was not saved", screenState.colorPairs['tab_soft'])
         return
 
-    # save the bundle, then add it to the group: the group only references saved bundles
-    if keyboardState.key == 'w' and not main_scope.data['watch_later']:
+    # w: the banner asks the name, then the bundle is saved and added to the group (the group only
+    # references saved bundles)
+    def save_to_watch_later(scope: Scope, screen_state: ScreenState, bundle_hash: str, name: str,
+                            scope_prompt: Scope, *args):
         conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
-        # the mempool scanner saves every bundle: this one too, unless it came from elsewhere
-        WDB.save_spend_bundle(conn, WDB.PuzzleModCodec(conn), SpendBundle.from_json_dict(tx.spend_bundle),
-                              first_seen=tx_cache['mempool_tx'].added_at if tx_cache.get('mempool_tx') else None,
-                              fee=tx.fee, cost=tx.cost)
-        conn.commit()
-        main_scope.data['watch_later'] = WDB.add_spend_bundles_to_watch_later(conn, spend_bundle_hash)
-        conn.close()
+        try:
+            # the mempool scanner saves every bundle: this one too, unless it came from elsewhere
+            WDB.save_spend_bundle(conn, WDB.PuzzleModCodec(conn), SpendBundle.from_json_dict(tx.spend_bundle),
+                                  first_seen=tx_cache['mempool_tx'].added_at if tx_cache.get('mempool_tx') else None,
+                                  fee=tx.fee, cost=tx.cost)
+            conn.commit()
+            main_scope.data['watch_later'] = WDB.add_spend_bundles_to_watch_later(conn, bundle_hash,
+                                                                                 name.strip() or None)
+        finally:
+            conn.close()
+        main_scope.data['watch_later_name'] = name.strip()
+        scope_prompt.data['prompt'], scope_prompt.data['cursor'] = '', 0
+        screen_state.footer_message = 'bundle saved in watch later...'
+        SCAN.saved_groups_changed()  # the watched count and the watch later list
+        screen_state.activeScope = main_scope
+        return main_scope
+
+    banner_name = 'save_bundle_banner'
+    save_scope = screenState.scopes.get(banner_name)
+    banner_open = save_scope is not None and (screenState.activeScope is save_scope
+                                              or screenState.activeScope.parent_scope is save_scope)
+    if banner_open:
+        pass
+    elif keyboardState.key == 'w' and screenState.activeScope.mode == TYPES.ScopeMode.INSERT:
+        pass  # a w typed in a text field
+    elif keyboardState.key == 'w' and not main_scope.data['watch_later']:
+        banner_open = True  # opened at the end of the screen, over it
     elif keyboardState.key == 'w':
         # only the user takes a bundle out of watch later: then it can be trimmed and deleted again
         conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
         if WDB.remove_spend_bundle_from_group(conn, spend_bundle_hash, "watch later"):
             main_scope.data['watch_later'] = False
+            SCAN.saved_groups_changed()
         conn.close()
-    P_text = screenState.colorPairs['tab_soft']
-    P_body = screenState.colorPairs['body']
 
     pos = UIgraph.Point(1,1)
     ELEMENTS.create_text_double_space(tx_win, screenState, pos, 'spend bundle', screenState.colorPairs['xch'],
                                       screenState.colors['background'], 3, True, inv_color=False)
     pos += UIgraph.Point(0,3)
+    if not banner_open:  # while the banner asks the name, its own keys
+        screenState.footer_text += ("| remove from watch later=w " if main_scope.data['watch_later']
+                                    else "| watch later=w ")
+
+    # the rows of the coins tables, once per bundle (dicts, see coin_rows_of_bundle)
+    if "coin_rows" not in tx_cache:
+        tx_cache["coin_rows"] = coin_rows_of_bundle(tx)
+    removed = [r for r in tx_cache["coin_rows"] if r['action'] == 'remove']
+    added = [r for r in tx_cache["coin_rows"] if r['action'] == 'add']
+
+    # tabs (docs/ui-rules.md rule 2): the bundle (its properties), the added coins, the removed
+    # ones, the removed and the added side by side, the value of each asset, the conditions of
+    # each spend, the announcements (who creates, who asserts), the opcodes of all the spends
+    main_scope.update()
+    tab_titles = [" BUNDLE ", f" ADDED ({len(added)}) ", f" REMOVED ({len(removed)}) ",
+                  " REMOVED ⇄ EPHEMERAL ⇄ ADDED ", " ASSETS ", " CONDITIONS ",
+                  " ANNOUNCEMENTS ", " OPCODES ", " RELATED " + (  # the others, not this bundle
+                      f"({len(tx_cache['related']) - 1}) " if isinstance(tx_cache.get('related'), list) else '')]
+    tab_selected = main_scope.cursor_x % len(tab_titles)
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| tab=←→ "
+    pos += UIgraph.Point(0,1)
+    pos_tab_title = pos
+    pos += UIgraph.Point(0,2)
+    tab_size = UIgraph.Point(width - 2, max(height - pos.y - 3, 5))
+    selected_id = None
+
+    if tab_selected == 0:
+        rows = sb_properties_rows(spend_bundle_hash, tx, tx_cache, main_scope.data['watch_later'],
+                                  main_scope.data.get('watch_later_name', ''))
+        table_h = min(len(rows) + 4, height - pos.y - 3)
+        if table_h >= 5:
+            ELEMENTS.create_table(tx_win, screenState, main_scope, "bundle_properties",
+                                  ELEMENTS.TableSource(rows, [r[0] for r in rows], None),
+                                  ELEMENTS.TableLook(['property', 'value'],
+                                                     widths=[TAB_PROPERTY_WIDTH, max(width - TAB_PROPERTY_WIDTH - 10, 10)]),
+                                  pos, UIgraph.Point(width - 2, table_h), keyboardState, None)
+    elif tab_selected == 4:
+        rows = sb_asset_rows(tx_cache["coin_rows"], tx.fee)
+        screenState.help_notes.append("assets: in, the coins spent; out, the coins created; the difference "
+                                      "of XCH is the fee, of a CAT what is melted (more in) or minted (more out)")
+        ELEMENTS.create_table(tx_win, screenState, main_scope, "bundle_assets",
+                              ELEMENTS.TableSource(rows, [r[-1] for r in rows], None),
+                              ELEMENTS.TableLook(['asset', 'in', 'out', 'difference', 'coins in/out', 'what',
+                                                  'asset id'], widths=[16, None, None, None, 12, 24, None]),
+                              pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, None)
+    elif tab_selected == 8:
+        # the saved bundles that spend some of the same coins, read once in a thread (rule 6)
+        if 'related' not in tx_cache and not tx_cache.get('related_running'):
+            tx_cache['related_running'] = True
+
+            def read_related():
+                conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
+                try:
+                    tx_cache['related'] = WDB.related_bundles(conn, spend_bundle_hash)
+                except Exception as e:
+                    UTILS.logging_traceback("TRANSACTION related")
+                    tx_cache['related'] = e
+                finally:
+                    conn.close()
+                    tx_cache['related_running'] = False
+
+            _start_screen_thread(screenState, "reading the related bundles", read_related)
+        related = tx_cache.get('related')
+        legend = ['relation', 'status', 'height', 'fee', 'shared coins', 'first seen', 'bundle hash/tx_id']
+        if related is None:
+            rows, keys = [['reading...' if 'related' not in tx_cache else 'this bundle is not saved']
+                          + [''] * (len(legend) - 1)], ['']
+        elif isinstance(related, Exception):
+            rows, keys = [[f"error: {related}"] + [''] * (len(legend) - 1)], ['']
+        else:
+            rows, keys = sb_related_rows(related)
+        screenState.help_notes.append("related: the saved bundles that spend some of the same coins as this one: "
+                                      "the fee bump that replaced it, the ones it replaced, a conflict, the "
+                                      "version that reached the chain; this bundle among them in bold, to "
+                                      "compare, the oldest first; shared coins of this bundle: all its coins")
+        # the activation of a table is kept from its first frame (still reading): always given
+        on_enter = _open_related_bundle
+        if any(keys) and screenState.activeScope is not main_scope and not banner_open:
+            screenState.footer_text += "| open bundle=enter "
+        ELEMENTS.create_table(tx_win, screenState, main_scope, "bundle_related",
+                              ELEMENTS.TableSource(rows, keys, None),
+                              ELEMENTS.TableLook(legend, [24, 10, None, None, 12, 16, None], cell_attrs={
+                                  (i, c): curses.A_BOLD for i, r in enumerate(rows) if r[0] == 'this bundle'
+                                  for c in range(len(legend))}),
+                              pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, on_enter)
+    elif tab_selected in (5, 6, 7):
+        spends = _bundle_conditions(screenState, tx, tx_cache)
+        legend = {5: ['opcode', 'arguments'], 6: ['announcement', 'asserted by', 'message'],
+                  7: ['opcode', 'conditions', 'spends']}[tab_selected]
+        widths = {5: [32, None], 6: [32, 36, None], 7: [40, 12, 12]}[tab_selected]
+        # the activation of a table is kept from its first frame (the spends still running):
+        # CONDITIONS always has it, _open_tx_coin skips a row without a coin
+        on_enter, colors = (_open_tx_coin if tab_selected == 5 else None), None
+        if spends is None:
+            rows, keys = [['running the spends...'] + [''] * (len(legend) - 1)], ['']
+        elif isinstance(spends, Exception):
+            rows, keys = [[f"error: {spends}"] + [''] * (len(legend) - 1)], ['']
+        else:
+            label = sb_spend_labels(spends, tx_cache["coin_rows"])
+            if tab_selected == 5:
+                rows, keys = sb_condition_rows(spends, label)
+                screenState.help_notes.append("conditions: what each spend outputs when its puzzle runs with its "
+                                              "solution; enter opens the coin of the spend")
+            elif tab_selected == 6:
+                rows, keys = sb_announcement_rows(_bundle_announcements(tx_cache), label)
+                C_gray = screenState.colors["gray"]  # asserted by no spend: gray, the links stand out
+                colors = [[C_gray] * 3 if r[1] == 'nobody in the bundle' else None for r in rows]
+                screenState.help_notes.append("announcements: under the spend that creates each one, the spends "
+                                              "that assert it; an announcement asserted and created by no spend "
+                                              "of the bundle is under 'not created in the bundle'")
+            else:
+                counts, failed = PUZ.condition_counts(spends)
+                rows = sb_opcode_rows(counts, failed, len(spends))
+                keys = [str(r[0]) for r in rows]
+                screenState.help_notes.append("opcodes: the conditions every spend outputs when its puzzle runs "
+                                              "with its solution; spends: how many output at least one")
+        if on_enter and any(keys) and screenState.activeScope is not main_scope and not banner_open:
+            screenState.footer_text += "| open coin=enter "
+        ELEMENTS.create_table(tx_win, screenState, main_scope, f"bundle_tab_{tab_selected}",
+                              ELEMENTS.TableSource(rows, keys, colors), ELEMENTS.TableLook(legend, widths),
+                              pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, on_enter)
+    else:
+        C_gray = screenState.colors["gray"]
+        # fixed widths, the most useful columns first: at 80 columns the last ones come with ←→;
+        # the hashes are whole from 200 columns
+        hash_width = 66 if width >= 200 else 24
+        legend = ['puzzle', 'amount', 'asset id', 'created by', 'ephemeral', 'hint',
+                  'coin id', 'parent coin info', 'puzzle hash']
+        flow_legend = ['puzzle', 'role', 'amount', 'created by', 'coin id', 'parent coin info', 'puzzle hash']
+        widths = [24, None, 18, 24, 11, 20, hash_width, hash_width, hash_width]
+
+        def coin_table(win, name, coin_rows, table_pos, size, widths=widths):
+            rows = [[r['puzzle'] or 'not revealed', r['amount'], r['asset_id'] or '', r['created_by'] or '-',
+                     'yes' if r['ephemeral'] else '', r['hint'] or '', r['coin_id'], r['parent'], r['puzzle_hash']]
+                    for r in coin_rows]
+            keys = [r['coin_id'] for r in coin_rows]
+            colors = [[C_gray if not r['puzzle'] else None] + [None] * (len(legend) - 1) for r in coin_rows]
+            scope = ELEMENTS.create_table(win, screenState, main_scope, name,
+                                          ELEMENTS.TableSource(rows, keys, colors),
+                                          ELEMENTS.TableLook(legend, list(widths)), table_pos, size,
+                                          keyboardState, _open_tx_coin, no_cache=True)
+            selected = keys[scope.cursor] if keys and 0 <= scope.cursor < len(keys) else None
+            return scope, selected
+
+        if tab_selected in (1, 2):
+            tab_key, coin_rows = ('add', added) if tab_selected == 1 else ('remove', removed)
+            _, selected_id = coin_table(tx_win, f"coins_selection_{tab_key}", coin_rows, pos, tab_size)
+        else:
+            # one table in three sections: the coins spent that were there before the bundle, the
+            # ephemeral ones (created and spent in it), the coins created that stay; on its right
+            # the lines from the selected coin to the coins connected to it, by creation (its
+            # parent, the coins it creates) and by announcements, each in its color; a: all of them
+            flow_all = main_scope.data.get('flow_all', False)
+            if (keyboardState.key == 'a' and not banner_open
+                    and screenState.activeScope.mode != TYPES.ScopeMode.INSERT):
+                flow_all = main_scope.data['flow_all'] = not flow_all
+            if not banner_open:
+                screenState.footer_text += ("| selected connections=a " if flow_all else "| all connections=a ")
+            # all: creation on the left of the table, announcements on the right; else both on the right
+            gutter = min(FLOW_GUTTER_ALL // 2, max(6, width // 6)) if flow_all else FLOW_GUTTER_SELECTED
+            gutter_left = gutter if flow_all else 0
+            if flow_all:
+                pos_tab_title = UIgraph.Point(pos_tab_title.x + gutter_left, pos_tab_title.y)  # rule 2
+            coins = sb_flow_coins(tx_cache["coin_rows"])
+            spends = _bundle_conditions(screenState, tx, tx_cache)
+            announcements = _bundle_announcements(tx_cache) if isinstance(spends, list) else []
+            flow_name = f"{main_scope.id}_coins_flow"
+            flow_scope = screenState.scopes.get(flow_name)
+            sel = None
+            if flow_scope is not None and coins and (screenState.activeScope is flow_scope or flow_scope.selected()):
+                sel = next((i for i in range(min(flow_scope.cursor, len(coins) - 1), len(coins))
+                            if isinstance(coins[i], dict)), None)
+            groups = []
+            if flow_all:
+                groups = flow_groups(coins, spends, announcements)
+            elif sel is not None:
+                for kind, links in (('creation', coin_links(coins, sel)),
+                                    ('announcements', announcement_links(coins, sel, spends, announcements)
+                                     if isinstance(spends, list) else [])):
+                    if links:  # the arrow on the selected coin when a link points from the other one
+                        groups.append((kind, [(sel, any(not arrow for _, arrow in links))] + links))
+            bold = {(i, c): curses.A_BOLD for _, ends in ([] if flow_all else groups) for i, _ in ends
+                    for c in range(len(flow_legend))} if sel is not None else {}
+            rows = [[TYPES.TableSection(c)] + [''] * (len(flow_legend) - 1) if isinstance(c, str) else
+                    [c['puzzle'] or 'not revealed', c['role'], c['amount'], c['created_by'] or '-',
+                     c['coin_id'], c['parent'], c['puzzle_hash']] for c in coins]
+            keys = [c['coin_id'] if isinstance(c, dict) else '' for c in coins]
+            colors = [[C_gray if isinstance(c, dict) and not c['puzzle'] else None] + [None] * (len(flow_legend) - 1)
+                      for c in coins]
+            table_win = tx_win.derwin(tab_size.y + 1, width - gutter - gutter_left, pos.y, gutter_left)
+            table_h = min(len(rows) + 4, tab_size.y)
+            flow_scope = ELEMENTS.create_table(
+                table_win, screenState, main_scope, "coins_flow", ELEMENTS.TableSource(rows, keys, colors),
+                ELEMENTS.TableLook(flow_legend, [24, 10, None, 24, hash_width, hash_width, hash_width], cell_attrs=bold),
+                UIgraph.Point(pos.x, 0), UIgraph.Point(width - gutter - gutter_left - 2, table_h), keyboardState,
+                _open_tx_coin, no_cache=True)
+            if sel is not None:
+                selected_id = coins[sel]['coin_id']
+            table_at = (flow_scope, pos.y, table_h)
+            if flow_all:
+                hidden = draw_flow_links(tx_win, screenState, gutter_left + pos.x - gutter, gutter, table_at,
+                                         [g for g in groups if g[0] == 'creation'], left=True)
+                hidden += draw_flow_links(tx_win, screenState, width - gutter, gutter, table_at,
+                                          [g for g in groups if g[0] == 'announcements'])
+            else:
+                hidden = draw_flow_links(tx_win, screenState, width - gutter, gutter, table_at, groups)
+            # the legend of the colors, on the row of the screen title (rule 1: a short status)
+            legend_x = 1 + len('spend bundle') + 4 + 2
+            for kind, text in (('creation', '─ creation'), ('announcements', '─ announcements')):
+                if legend_x + len(text) < width - 1:
+                    P_line = UIgraph.addCustomColorTuple((screenState.colors[LINK_COLORS[kind]],
+                                                          screenState.colors['background']), screenState.cursesColors)
+                    put_text(tx_win, UIgraph.Point(legend_x, 2), text, P_line, True)
+                legend_x += len(text) + 3
+            if hidden:
+                screenState.help_notes.append(f"{hidden} lines are not drawn: no room on the right of the table")
+            if spends is None:
+                screenState.help_notes.append("the announcements come when the spends have run")
+            screenState.help_notes.append("removed ⇄ ephemeral ⇄ added: the coins spent that were there before the "
+                                          "bundle, the ones created and spent in it, the ones created that stay")
+            screenState.help_notes.append(f"the lines, from the selected coin (a: all of them, creation on the left of "
+                                          f"the table, announcements on the right): {LINK_COLORS['creation']}, "
+                                          "creation: its parent and the coins it creates, ◀ on the coin created; "
+                                          f"{LINK_COLORS['announcements']}, announcements: the spend that creates "
+                                          "an announcement and the spends that assert it, ◀ on the one that "
+                                          "asserts. The connected coins are bold")
+        if selected_id and screenState.activeScope is not main_scope and not banner_open:
+            screenState.footer_text += "| open coin=enter "
+
+    ELEMENTS.create_tab_titles(tx_win, screenState, main_scope, pos_tab_title, tab_titles, tab_selected,
+                               width - pos_tab_title.x - 1)
+
+
+    if banner_open:
+        if save_scope is None or screenState.activeScope not in (save_scope, *save_scope.sub_scopes.values()):
+            screenState.activeScope = save_scope  # None the first time: the banner makes its scope
+        ELEMENTS.create_save_address_banner(tx_win, screenState, main_scope, spend_bundle_hash, 'bundle',
+                                            save_to_watch_later, start_typing=True)
+
+
+    ### saved spendbundle -> folder with the spend save clearly
+    ### save all the mempool...
+    ### make sqlite for mempool and puzzle_reveal
+
+
+def sb_opcode_rows(counts: dict, failed, spends: int) -> list:
+    """The OPCODES tab of screen_transaction, from PUZ.condition_counts: [opcode,
+    conditions, spends], the most used first; the spends that did not run in a last row"""
+    rows = [[name, f"{n:,}", f"{k:,} of {spends:,}"]
+            for name, (n, k) in sorted(counts.items(), key=lambda item: (-item[1][1], -item[1][0], item[0]))]
+    if failed:
+        rows.append(['did not run', '', failed if isinstance(failed, str) else f"{failed:,} of {spends:,}"])
+    return rows or [['no conditions', '', '']]
+
+
+FLOW_ROLES = (('before', 'removed'), ('ephemeral', 'ephemeral'), ('after', 'added'))  # the sections, in order
+LINK_COLORS = {'creation': 'light_azure', 'announcements': 'orange_btc'}  # the lines (ui rule 15)
+LINE_CROSSING = {'│': '┼', '┐': '┬', '┘': '┴', '┤': '┼', '┌': '┬', '└': '┴', '├': '┼', '┼': '┼', '┬': '┬',
+                 '┴': '┴'}  # a stub across a line
+CORNER_ON_STUB = {'┐': '┬', '┘': '┴', '┤': '┼', '┌': '┬', '└': '┴', '├': '┼'}  # the end of a line where a stub of another one goes on
+FLOW_GUTTER_SELECTED = 4  # the columns of the lines right of the table: the arrows and 2 lanes
+FLOW_GUTTER_ALL = 24  # with all the connections: the arrows and up to 23 lanes
+
+
+def _bundle_conditions(screenState: ScreenState, tx, tx_cache: dict):
+    """The conditions of every spend (PUZ.bundle_conditions), run once in a thread (rule 6): None
+    while it runs, an Exception when it failed"""
+    if 'conditions' not in tx_cache and not tx_cache.get('conditions_running'):
+        tx_cache['conditions_running'] = True
+
+        def run_spends():
+            try:
+                tx_cache['conditions'] = PUZ.bundle_conditions(tx.spend_bundle['coin_spends'])
+            except Exception as e:
+                UTILS.logging_traceback("TRANSACTION conditions")
+                tx_cache['conditions'] = e
+            finally:
+                tx_cache['conditions_running'] = False
+
+        _start_screen_thread(screenState, "running the spends", run_spends)
+    return tx_cache.get('conditions')
+
+
+def _bundle_announcements(tx_cache: dict) -> list:
+    """PUZ.bundle_announcements of the conditions, once per bundle"""
+    if 'announcements' not in tx_cache:
+        tx_cache['announcements'] = PUZ.bundle_announcements(tx_cache['conditions'])
+    return tx_cache['announcements']
+
+
+def sb_flow_coins(coin_rows: list) -> list:
+    """The rows of the REMOVED ⇄ EPHEMERAL ⇄ ADDED table, from coin_rows_of_bundle, in three
+    sections: the coins spent that were there before the bundle, the ephemeral ones (created and
+    spent in it: their removed row), the coins created that stay. A section title is a str (its
+    role), a coin a dict with its 'role'"""
+    removed = [r for r in coin_rows if r['action'] == 'remove']
+    added = [r for r in coin_rows if r['action'] == 'add']
+    groups = {'before': [r for r in removed if not r['ephemeral']],
+              'ephemeral': [r for r in removed if r['ephemeral']],
+              'after': [r for r in added if not r['ephemeral']]}
+    out = []
+    for key, role in FLOW_ROLES:
+        if groups[key]:
+            out.append(role)
+            out += [dict(r, role=role) for r in groups[key]]
+    return out
+
+
+def _spend_rows(coins: list, spends: list) -> dict:
+    """spend index (PUZ.bundle_conditions) -> its row in coins"""
+    row_of = {c['coin_id']: i for i, c in enumerate(coins) if isinstance(c, dict) and c['action'] == 'remove'}
+    return {k: row_of[f"0x{sp['coin_id']}"] for k, sp in enumerate(spends) if f"0x{sp['coin_id']}" in row_of}
+
+
+def coin_links(coins: list, index: int) -> list:
+    """The coins connected by creation to coins[index] (sb_flow_coins): its parent and the coins it
+    creates. [(row, the arrow points to it)]: the arrow goes from the parent to the coin created"""
+    coin = coins[index]
+    links = []
+    for i, r in enumerate(coins):
+        if i == index or not isinstance(r, dict):
+            continue
+        if r['parent'] == coin['coin_id']:
+            links.append((i, True))  # it creates this one
+        elif r['coin_id'] == coin['parent']:
+            links.append((i, False))  # its parent
+    return links
+
+
+def announcement_links(coins: list, index: int, spends: list, announcements: list) -> list:
+    """The coins connected by announcements to coins[index]: the spends that assert the
+    announcements it creates (the arrow points to them) and the spends that create the ones it
+    asserts. [(row, the arrow points to it)]; a coin not spent in the bundle has none"""
+    rows = _spend_rows(coins, spends)
+    me = next((k for k, i in rows.items() if i == index), None)
+    links = []
+    for a in announcements:
+        if me is None:
+            break
+        if a['created_by'] == me:
+            others = [(k, True) for k in a['asserted_by'] if k != me]
+        elif me in a['asserted_by'] and a['created_by'] not in (None, me):
+            others = [(a['created_by'], False)]
+        else:
+            continue
+        for k, arrow in others:
+            if k in rows and (rows[k], arrow) not in links:
+                links.append((rows[k], arrow))
+    return links
+
+
+def flow_groups(coins: list, spends, announcements) -> list:
+    """All the connections of the bundle, a group per line: ('creation', [(the parent, False), (each
+    coin it creates, True)]) and ('announcements', [(the spend that creates announcements, False),
+    (each spend that asserts one of them, True)])"""
+    groups = []
+    for i, c in enumerate(coins):
+        if isinstance(c, dict):
+            children = [(j, True) for j, r in enumerate(coins)
+                        if j != i and isinstance(r, dict) and r['parent'] == c['coin_id']]
+            if children:
+                groups.append(('creation', [(i, False)] + children))
+    if isinstance(spends, list):
+        rows = _spend_rows(coins, spends)
+        by_creator = {}
+        for a in announcements:
+            if a['created_by'] in rows:
+                targets = by_creator.setdefault(a['created_by'], [])
+                targets += [(rows[k], True) for k in a['asserted_by']
+                            if k in rows and k != a['created_by'] and (rows[k], True) not in targets]
+        groups += [('announcements', [(rows[k], False)] + t) for k, t in by_creator.items() if t]
+    return groups
+
+
+def link_lanes(spans: list, lanes: int) -> list:
+    """A lane (a column) for each line, by its span (first, last row): two lines share a lane when
+    their spans do not touch. None for a line that finds no lane"""
+    ends, out = [], [None] * len(spans)
+    for n in sorted(range(len(spans)), key=lambda n: spans[n]):
+        first, last = spans[n]
+        lane = next((k for k, end in enumerate(ends) if end < first), None)
+        if lane is None and len(ends) < lanes:
+            lane = len(ends)
+            ends.append(last)
+        elif lane is not None:
+            ends[lane] = last
+        out[n] = lane
+    return out
+
+
+def draw_flow_links(win, screenState: ScreenState, x: int, width: int, table: tuple, groups: list,
+                    left: bool = False) -> int:
+    """The lines of the groups [(kind, [(row, arrow)])] in width columns from x, right of the table
+    (its scope, y and height), or left of it: on the row of each end a stub from the column next to
+    the table, '◀' ('▶' on the left) on the arrow ends, to the line's lane, where a vertical line
+    joins the ends; each kind in its color (LINK_COLORS). An end scrolled out of the table goes to
+    its first or last visible row, with ▲ or ▼. Returns how many lines found no lane"""
+    arrow_char = '▶' if left else '◀'
+    corners = ('┌', '└', '├') if left else ('┐', '┘', '┤')
+    edge = x + width - 1 if left else x  # the column next to the table: the arrows
+    step = -1 if left else 1  # from the table outwards
+    scope, top, h = table
+    first = scope.data.get('idx_first_element', 0)
+    visible = h - 1 - ELEMENTS.TABLE_LEGEND_ROWS
+    pairs = {kind: UIgraph.addCustomColorTuple((screenState.colors[c], screenState.colors['background']),
+                                               screenState.cursesColors) for kind, c in LINK_COLORS.items()}
+    lines = []
+    for kind, ends in groups:
+        points = {}
+        for row, arrow in ends:
+            line = row - first
+            mark = arrow_char if arrow else '─'
+            if line < 0:
+                line, mark = 0, '▲'
+            elif line >= visible:
+                line, mark = visible - 1, '▼'
+            y = top + ELEMENTS.TABLE_LEGEND_ROWS + line
+            if points.get(y) != arrow_char:
+                points[y] = mark if mark != '─' or y not in points else points[y]
+        if len(points) >= 2:
+            lines.append((kind, points))
+    lanes = link_lanes([(min(p), max(p)) for _, p in lines], width - 1)
+    grid = {}  # (y, x) -> [char, kind]
+    for (kind, points), lane in zip(lines, lanes):  # the vertical lines first
+        if lane is None:
+            continue
+        lx = edge + step * (1 + lane)
+        for y in range(min(points), max(points) + 1):
+            if y not in points:
+                old = grid.get((y, lx))
+                grid[(y, lx)] = ['┼' if old and old[0] == '─' else '│', kind]
+    for (kind, points), lane in zip(lines, lanes):  # then the ends, across the lines on their way
+        if lane is None:
+            continue
+        lx = edge + step * (1 + lane)
+        ys = sorted(points)
+        for y, mark in points.items():
+            old = grid.get((y, edge))
+            if not (old and old[0] == arrow_char):
+                grid[(y, edge)] = [mark, kind]
+            for cx in range(edge + step, lx, step):
+                old = grid.get((y, cx))
+                grid[(y, cx)] = [LINE_CROSSING.get(old[0], '─') if old else '─', kind]
+            corner = corners[0] if y == ys[0] else corners[1] if y == ys[-1] else corners[2]
+            old = grid.get((y, lx))
+            grid[(y, lx)] = [CORNER_ON_STUB[corner] if old and old[0] in '─┬┴┼' else corner, kind]
+    for (y, cx), (char, kind) in grid.items():
+        try:
+            win.addstr(y, cx, char, curses.color_pair(pairs[kind]) | curses.A_BOLD)
+        except curses.error:
+            pass
+    return sum(1 for lane in lanes if lane is None)
+
+
+def sb_related_rows(related: list) -> tuple:
+    """The RELATED tab, from WDB.related_bundles: [relation, status, height, fee, shared coins,
+    first seen, bundle hash]; keys: the bundle hashes (enter opens the bundle; this bundle: none)"""
+    if len(related) < 2:  # only this bundle
+        return [['no other saved bundle spends these coins', '', '', '', '', '', '']], ['']
+    rows = [[r['relation'], r['status'], f"{r['block_height']:,}" if r['block_height'] else '-',
+             _sb_fee(r['fee']).strip(), f"{r['shared']:,}", _sb_time(r['first_seen']), f"0x{r['hash']}"]
+            for r in related]
+    return rows, ['' if r['relation'] == 'this bundle' else f"0x{r['hash']}" for r in related]
+
+
+def sb_spend_labels(spends: list, coin_rows: list) -> list:
+    """The name of each spend of PUZ.bundle_conditions, for the tables: its puzzle and the start
+    of its coin id"""
+    puzzle_of = {r['coin_id']: r['puzzle'] for r in coin_rows if r['action'] == 'remove'}
+    return [f"{puzzle_of.get('0x' + sp['coin_id']) or 'unknown'} {sp['coin_id'][:8]}" for sp in spends]
+
+
+def sb_condition_rows(spends: list, label: list) -> tuple:
+    """The CONDITIONS tab: a section per spend (its label), a row per condition: [opcode, its
+    arguments]; the key of every row is the coin id of its spend"""
+    rows, keys = [], []
+    for sp, name in zip(spends, label):
+        rows.append([TYPES.TableSection(f"{name}  ({len(sp['conditions'])})", tree=True), ''])
+        keys.append('')
+        for opcode, args in sp['conditions']:
+            rows.append([opcode, '  '.join(PUZ.condition_arg_text(a) for a in args)])
+            keys.append(f"0x{sp['coin_id']}")
+        if sp['error']:
+            rows.append(['did not run', sp['error']])
+            keys.append(f"0x{sp['coin_id']}")
+    return rows, keys
+
+
+def _announcement_text(message) -> str:
+    """A message as text when it reads as text, else 0x hex"""
+    if message is None:
+        return '-'
+    if message and all(32 <= b < 127 for b in message):
+        return f'"{message.decode()}"'
+    return f"0x{message.hex()}"
+
+
+def sb_announcement_rows(announcements: list, label: list) -> tuple:
+    """The ANNOUNCEMENTS tab, from PUZ.bundle_announcements: a section per spend that creates
+    announcements, a row per announcement: [kind and id, the spends that assert it, message]; the
+    announcements nobody in the bundle creates in a last section. Keys: the announcement ids"""
+    rows, keys, sections = [], [], {}
+    for a in announcements:
+        sections.setdefault(a['created_by'], []).append(a)
+    for creator in sorted(sections, key=lambda c: (c is None, c or 0)):
+        title = label[creator] if creator is not None else 'not created in the bundle'
+        rows.append([TYPES.TableSection(title, tree=True), '', ''])
+        keys.append('')
+        for a in sections[creator]:
+            asserted = ', '.join(label[i] for i in a['asserted_by']) or 'nobody in the bundle'
+            rows.append([f"{a['kind']} 0x{a['id'][:12]}", asserted, _announcement_text(a['message'])])
+            keys.append(f"0x{a['id']}")
+    return (rows, keys) if rows else ([['no announcements', '', '']], [''])
+
+
+def sb_asset_rows(coin_rows: list, fee) -> list:
+    """The ASSETS tab: a row per asset, XCH first: [asset, in (the coins spent), out (the coins
+    created), difference, coins in/out, what the difference is, asset id]"""
+    assets = {}
+    for r in coin_rows:
+        a = assets.setdefault(r['asset_id'], {'in': 0, 'out': 0, 'n_in': 0, 'n_out': 0, 'ticker': r.get('ticker')})
+        side = 'in' if r['action'] == 'remove' else 'out'
+        a[side] += r['mojos']
+        a[f"n_{side}"] += 1
+    rows = []
+    for asset_id in sorted(assets, key=lambda k: (k is not None, k or '')):
+        a = assets[asset_id]
+        diff = a['in'] - a['out']
+        if asset_id is None:
+            def amount(m):
+                return UTILS.human_amount(m).strip()
+            if diff > 0:
+                what = 'the fee' if diff == (fee or 0) else f"fee {amount(fee or 0)}, the rest elsewhere"
+            else:
+                what = 'no fee' if diff == 0 else 'more out than in'
+            name = 'XCH'
+        else:
+            ticker = a['ticker'] or 'CAT'
+
+            def amount(m, t=ticker):
+                return f"{cat_amount(m)} {t}"
+            what = 'melted' if diff > 0 else 'minted' if diff < 0 else 'balanced'
+            name = ticker
+        rows.append([name, amount(a['in']), amount(a['out']), ('-' if diff < 0 else '') + amount(abs(diff)),
+                     f"{a['n_in']} / {a['n_out']}", what, asset_id or '-'])
+    return rows
+
+
+def sb_properties_rows(spend_bundle_hash: str, tx, tx_cache: dict, watch_later: bool, name: str) -> list:
+    """The BUNDLE tab of screen_transaction: [property, value] rows"""
     mempool_tx = tx_cache.get("mempool_tx")
+    saved = tx_cache.get("saved_state")
     if mempool_tx is None:
         where = 'saved copy, not in the mempool'
     elif mempool_tx.validated_at is not None:
@@ -6789,140 +7366,21 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         where = 'left the mempool'
     else:
         where = f'in the mempool for {human_age(time.time() - mempool_tx.added_at)}'
-    put_text(tx_win, pos, f"bundle hash/tx_id: {spend_bundle_hash.removeprefix('0x')} | {where} | fee: {UTILS.xch_cut(tx.fee, 6)} XCH | "
-             f"cost: {tx.cost:,} | coins in/out: {tx.removed_coins_count} / {tx.added_coins_count}", P_body)
-    pos += UIgraph.Point(0,1)
-    put_text(tx_win, pos, 'in watch later' if main_scope.data['watch_later'] else 'not in watch later', P_text)
-    screenState.footer_text += ("| remove from watch later=w " if main_scope.data['watch_later']
-                                else "| watch later=w ")
-    pos += UIgraph.Point(0,1)
+    first_seen = mempool_tx.added_at if mempool_tx is not None else saved.first_seen if saved else None
+    rows = [['bundle hash/tx_id', spend_bundle_hash.removeprefix('0x')], ['where', where]]
+    if saved is not None:
+        rows.append(['saved status', saved.status + (f" at height {saved.block_height:,}" if saved.block_height else '')])
+    rows += [['first seen', _sb_time(first_seen)], ['fee', _sb_fee(tx.fee).strip()], ['cost', f"{tx.cost:,}"],
+             ['coins removed', f"{tx.removed_coins_count:,}"], ['coins added', f"{tx.added_coins_count:,}"],
+             ['watch later', (f"yes: {name}" if name else 'yes') if watch_later else 'no']]
+    return rows
 
 
-    # the rows of the coins table, once per bundle (dicts, see coin_rows_of_bundle)
-    if "coin_rows" not in tx_cache:
-        tx_cache["coin_rows"] = coin_rows_of_bundle(tx)
-
-    # tabs: all coins, only the added ones, only the removed ones (docs/ui-rules.md rule 2)
-    main_scope.update()
-    coin_tabs = [('all', None), ('add', 'add'), ('remove', 'remove')]
-    tab_selected = main_scope.cursor_x % len(coin_tabs)
-    tab_key, tab_action = coin_tabs[tab_selected]
-
-    C_gray = screenState.colors["gray"]
-    legend = ['action', 'puzzle', 'amount', 'asset id', 'created by', 'ephemeral', 'hint',
-              'coin id', 'parent coin info', 'puzzle hash']
-    coins, coin_keys, colors = [], [], []
-    for r in tx_cache["coin_rows"]:
-        if tab_action is not None and r['action'] != tab_action:
-            continue
-        if tab_action is None and r['action'] == 'add' and coins and coins[-1][0] == 'remove':
-            # an empty row between the removed and the added coins
-            coins.append([''] * len(legend))
-            coin_keys.append('')
-            colors.append([None] * len(legend))
-        coins.append([r['action'], r['puzzle'] or 'not revealed', r['amount'], r['asset_id'] or '',
-                      r['created_by'] or '-', 'yes' if r['ephemeral'] else '', r['hint'] or '',
-                      r['coin_id'], r['parent'], r['puzzle_hash']])
-        coin_keys.append(r['coin_id'])
-        row_colors = [None] * len(legend)
-        if not r['puzzle']:
-            row_colors[1] = C_gray
-        colors.append(row_colors)
-
-    pos += UIgraph.Point(0,1)
-    pos_tab_title = pos
-    pos += UIgraph.Point(0,2)
-    tab_size = UIgraph.Point(width - 2, (height - pos.y - 6) // 2)
-    # fixed widths, the most useful columns first: at 80 columns create_tab drops the last ones;
-    # the hashes are whole from 200 columns
-    hash_width = 66 if width >= 200 else 24
-    coin_tab_scope = ELEMENTS.create_tab(tx_win,
-                                         screenState,
-                                         main_scope,
-                                         f"coins_selection_{tab_key}",
-                                         coins,
-                                         coin_keys,
-                                         colors,
-                                         False,
-                                         pos,
-                                         tab_size,
-                                         keyboardState,
-                                         _open_tx_coin,
-                                         True,
-                                         False,
-                                         legend,
-                                         column_widths=[8, 24, 18, 18, 24, 11, 20,
-                                                        hash_width, hash_width, hash_width],
-                                         no_cache=True)
-
-    selected_id = coin_keys[coin_tab_scope.cursor] if coin_keys and 0 <= coin_tab_scope.cursor < len(coin_keys) else None
-    if screenState.activeScope is coin_tab_scope and selected_id:
-        screenState.footer_text += "| open coin=enter "
-
-    count_remove = sum(1 for r in tx_cache["coin_rows"] if r['action'] == 'remove')
-    count_add = len(tx_cache["coin_rows"]) - count_remove
-    ELEMENTS.create_tab_titles(tx_win, screenState, main_scope, pos_tab_title,
-                               [f" ALL coins ({count_remove + count_add}) ", f" ADDED ({count_add}) ",
-                                f" REMOVED ({count_remove}) "], tab_selected, width - pos_tab_title.x - 1)
-
-    sp = tx.spend_bundle
-
-    sp_coins = sp['coin_spends']
-
-    c_puzzle = "not found"
-    c_solution = "not found"
-    for c in sp_coins:
-        c_coin = c['coin']
-        c_id = UTILS.calc_coin_id(c_coin['parent_coin_info'], c_coin['puzzle_hash'], uint64(c_coin['amount']))
-        if f"0x{c_id.hex()}" == selected_id:
-            c_puzzle = PyProgram.fromhex(c['puzzle_reveal'])
-            c_solution = PyProgram.fromhex(c['solution'])
-
-            pos += UIgraph.Point(0, tab_size.y + 1)
-            solution_size = len(c['solution']) // 2
-            if solution_size > TX_DEBUG_MAX_SOLUTION:
-                put_text(tx_win, pos, f"this spend is too big to show here: {solution_size:,} bytes of solution", P_text)
-                break
-
-            # the text below is the old debug layout (see PLAN.md): it can be longer than the screen
-            try:
-                # unroll puzzle
-                c_puzzle_names, _ = PUZ.puzzle_layers(c_puzzle)
-
-
-                ELEMENTS.create_text(tx_win, pos, str(c_puzzle)[:150], P_text, bold=False)
-                pos += UIgraph.Point(0,2)
-                ELEMENTS.create_text(tx_win, pos, str(c_puzzle_names), P_text, bold=False)
-                pos += UIgraph.Point(0,2)
-                ELEMENTS.create_text(tx_win, pos, str(c_solution)[:150], P_text, bold=False)
-                pos += UIgraph.Point(0,2)
-                ELEMENTS.create_text(tx_win, pos, disassemble(c_solution), P_text, bold=False)
-                # run program
-                result = c_puzzle.run(c_solution)
-                pos += UIgraph.Point(0,3)
-                result_list = list(result.as_iter())
-                ELEMENTS.create_text(tx_win, pos, "result = " + disassemble(result), P_text, bold=False)
-                pos += UIgraph.Point(0,2)
-                ELEMENTS.create_text(tx_win, pos, f"result -----", P_text, bold=False)
-                for condition in result.as_iter():
-                    pos += UIgraph.Point(0,1)
-                    # the opcode comes from the program, not from the disassembled text:
-                    # disassemble prints opcode 1 (REMARK) as the keyword q
-                    try:
-                        code = PUZ.get_opcode_name(condition.first().as_int())
-                    except (ValueError, EvalError):
-                        code = "unknown"
-                    ELEMENTS.create_text(tx_win, pos, f"{code}: {disassemble(condition)}", P_text, bold=False)
-            except (curses.error, RecursionError) as e:
-                logging(debug_logger, "DEBUG", f"TRANSACTION spend does not fit on the screen: {e}")
-
-    pos += UIgraph.Point(0,2)
-    #ELEMENTS.create_text(tx_win, pos, "spend_bundle_hash: " + str(tx.spend_bundle_hash)[:20], P_text, bold=False)
-
-
-    ### saved spendbundle -> folder with the spend save clearly
-    ### save all the mempool...
-    ### make sqlite for mempool and puzzle_reveal
+def cat_amount(mojos: int) -> str:
+    """A CAT amount in its units (1 CAT = 1000 mojos), 3 decimals, exact also for the biggest
+    amounts (a float loses the last digits of a uint64)"""
+    whole, rest = divmod(abs(mojos), 1000)
+    return f"{'-' if mojos < 0 else ''}{whole:,}.{rest:03d}"
 
 
 def coin_rows_of_bundle(tx) -> list:
@@ -6936,7 +7394,7 @@ def coin_rows_of_bundle(tx) -> list:
       same asset (the CAT layer wraps every CREATE_COIN of its inner puzzle);
     - hint: the first memo of the CREATE_COIN, 32 bytes, as an address;
     - amount: XCH or mojos by its size (UTILS.human_amount), a CAT in its units (1 CAT = 1000
-      mojos) with its ticker when CATNAME knows it"""
+      mojos) with its ticker when CATNAME knows it ('mojos': the number, 'ticker': of a CAT)"""
     def norm(h) -> str:
         return (h.hex() if isinstance(h, (bytes, bytearray)) else str(h)).removeprefix('0x').lower()
 
@@ -6972,10 +7430,11 @@ def coin_rows_of_bundle(tx) -> list:
             parent = norm(c['parent_coin_info'])
             asset_id = asset_by_puzzle_hash.get(puzzle_hash) or asset_of_spent(parent) if action == 'add' \
                 else asset_by_puzzle_hash.get(puzzle_hash)
+            ticker = None
             if asset_id:
                 known = CATNAME.cat_name(asset_id, cats)
                 ticker = known['ticker'] if known and known.get('ticker') else 'CAT'
-                amount = f"{c['amount'] / 1000:,.3f} {ticker}"
+                amount = f"{cat_amount(int(c['amount']))} {ticker}"
             else:
                 amount = UTILS.human_amount(c['amount']).strip()
             parent_spend = spends.get(parent)
@@ -6984,6 +7443,8 @@ def coin_rows_of_bundle(tx) -> list:
                 'action': action,
                 'puzzle': names_by_puzzle_hash.get(puzzle_hash),
                 'amount': amount,
+                'mojos': int(c['amount']),
+                'ticker': ticker,
                 'asset_id': f"0x{asset_id}" if asset_id else None,
                 'created_by': names_by_puzzle_hash.get(norm(parent_spend['coin']['puzzle_hash']))
                 if parent_spend else None,

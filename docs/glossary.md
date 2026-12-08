@@ -162,6 +162,16 @@ Being explored: these words can still change.
 - **watched bundle**: a spend bundle in a group, such as watch later (`keep`): never trimmed,
   never deleted until the user takes it out.
 - **never confirmed**: a spend bundle that did not reach the chain: replaced, expired or conflict.
+- **condition**: what a spend outputs when its puzzle runs with its solution, an opcode and its
+  arguments (`CREATE_COIN`, `AGG_SIG_ME`, `RESERVE_FEE`); the **opcode** is its name.
+- **announcement**: a condition that publishes a message for the other spends of the same block:
+  a **coin announcement** is tied to the coin id of the spend that creates it, a **puzzle
+  announcement** to its puzzle hash. A spend **asserts** an announcement (`ASSERT_COIN_ANNOUNCEMENT`,
+  `ASSERT_PUZZLE_ANNOUNCEMENT`, by its id: the sha256 of the coin id or puzzle hash and the
+  message) to be valid only together with the spend that creates it. A block is checked as a
+  whole, so its spends may assert announcements of another bundle of the block; but the mempool
+  checks each bundle alone and refuses one that asserts an announcement it does not create, so a
+  bundle that needs one (the price of an oracle) spends its creator in the same bundle.
 
 ## Offers and Splash
 

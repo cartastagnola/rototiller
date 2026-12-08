@@ -24,7 +24,8 @@ so the two look like one element. The first element under the tab titles is **al
 job) starts with a table of properties, `property` and `value` (`SCREENS.tab_properties`), and its
 buttons and other tables come under it.
 
-- the table starts 2 lines under the tab titles;
+- the table starts 2 lines under the tab titles; when a table moves right (the lines on the left of
+  the coins table of a bundle, `a`), its tab titles move with it;
 - the tab titles are drawn **after** the table, so the `▀` line under the selected tab
   replaces the table's top border;
 - the selected tab uses `xch`, the others `title`;
@@ -391,7 +392,9 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
 - The table is as wide as its window from `pos.x`: to put two side by side, give each a window
   (`win.derwin`). The columns that do not fit come with ←→ (the first one always shows).
 - A section: a row whose first cell is a `TableSection` is its title, white bold; ↑↓ skip it
-  and `y` copies nothing. `TableSection(title, tree=True)` draws the rows after it, up to the
+  and `y` copies nothing. The titles right above the visible rows come into view while the
+  selected row stays visible (`table_window`), so a title that is the first row of the table
+  shows again on the way back up. `TableSection(title, tree=True)` draws the rows after it, up to the
   next section, as its branches (`│`, `└` on the last one), only on screen: a copy has the
   plain name. `TableSection()` (no title) is a gap between two parts of the table.
 - An empty table shows `empty table` and enter does nothing on it.
@@ -461,8 +464,8 @@ does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
   (`ELEMENTS.HIGHLIGHT_NOTE`, rule 3); the screen adds only what is its own (which columns the
   filter looks in).
 
-The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`. Still to
-do: `screen_spend_bundles`, `screen_live_log` and the other screens with a `filter:` prompt.
+The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`, the spend bundles views
+(`_screen_spend_bundles_view`: patterns, all spend bundles, watch later). Still to do: `screen_live_log` and the other screens with a `filter:` prompt.
 
 ## 20. No text outside a table
 
@@ -513,6 +516,7 @@ color in a new role, is a decision of the user: ask first.
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |
+| Lines between the coins of a bundle | creation `light_azure`, announcements `orange_btc`, on the background (`screen_transaction`, REMOVED ⇄ EPHEMERAL ⇄ ADDED) |
 
 Data colors are not interface colors: a heat map, the block band, the VDF chains have their
 own palette, used only there (in `COLORStiller` too).

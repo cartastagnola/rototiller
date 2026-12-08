@@ -102,6 +102,36 @@ def test_a_page_of_bundles_newest_first(tmp_path):
     assert [r['status'] for r in rows] == ['expired'] and found == 2  # every match counted, the first kept
 
 
+def test_the_column_filters_are_done_by_the_database(tmp_path):
+    conn = make_db(tmp_path, BUNDLES)
+    SCAN.classify_saved_bundles(conn)
+    conn.executemany("UPDATE spend_bundles SET block_height = ? WHERE first_seen = ?;", [(9_679_001, 1), (9_680_002, 3)])
+    pattern_of = SCAN.saved_bundle_groups(conn, Catalog())['pattern_of']
+    std = [i for i, p in pattern_of.items() if p == 'standard transaction']
+    seen = lambda **kw: ([r['first_seen'] for r in WDB.bundle_page(conn, **kw)[0]], WDB.bundle_page(conn, **kw)[1])
+    assert seen(statuses=['confirmed']) == ([3, 2, 1], 3)
+    assert seen(statuses=['expired', 'replaced']) == ([5, 4], 2)  # one field: any of its values
+    assert seen(statuses=['confirmed'], pattern_ids=std) == ([3, 1], 2)  # the fields: all of them
+    assert seen(heights=['9679']) == ([1], 1)  # a part of the height
+    assert seen(heights=['001', '002']) == ([3, 1], 2)
+    assert seen(heights=[]) == ([], 0)
+    assert seen(hashes=['0x' + '00' * 31 + '04']) == ([3], 1)  # bundle 4 has the hash 4: first_seen 3
+    assert seen(hashes=['05', '01']) == ([4, 1], 2)
+    assert seen(hashes=['0X' + '00' * 31 + '05']) == ([4], 1)  # 0X, upper case: bundle 5
+    assert seen(hashes=['0x' + 'ab']) == seen(hashes=['AB']) == ([], 0)  # any case
+    assert seen(hashes=['00'], limit=2) == ([5, 4], 5)  # more than a page: the newest, all counted
+    assert seen(statuses=['confirmed'], match=lambda r: r['first_seen'] > 1) == ([3, 2], 2)  # and the filter: prompt
+
+
+def test_a_bundle_in_watch_later_has_the_name_it_was_saved_with(tmp_path):
+    conn = make_db(tmp_path, BUNDLES)
+    assert WDB.add_spend_bundles_to_watch_later(conn, (2).to_bytes(32, 'big').hex(), 'my swap')
+    rows, found = WDB.bundle_page(conn, watched=True)
+    assert [(r['first_seen'], r['name']) for r in rows] == [(5, None), (2, 'my swap')] and found == 2
+    assert 'name' not in WDB.bundle_page(conn)[0][0]  # only the watch later list reads it
+    WDB.create_spend_bundle_db(conn)  # the column is added once
+
+
 def test_the_rows_of_the_view():
     import src.ELEMENTStiller as ELEMENTS
     import src.SCREENStiller as SCREENS
@@ -117,6 +147,8 @@ def test_the_rows_of_the_view():
     assert keys == ['0xaa'] and len(rows[0]) == len(SCREENS.SB_BUNDLES_LEGEND)
     assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('pattern')] == 'standard transaction xN'
     assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('solution actions')] == 'Forge swap'
+    rows, _ = SCREENS.sb_bundle_rows([dict(page[0], name='my swap')], {}, {}, with_name=True)
+    assert len(rows[0]) == len(SCREENS.SB_WATCH_LATER_LEGEND) and rows[0][0] == 'my swap'
 
 
 def test_the_fee_of_a_bundle_in_xch_or_mojos():
@@ -179,3 +211,245 @@ def test_the_saved_spends_get_the_fingerprints_of_this_catalog(tmp_path, monkeyp
     assert classified == {full: 0, trimmed_same: 0, trimmed_block: 0, unchanged: 1}
     assert SCAN.sb_refingerprint_reason(conn) is None
     assert conn.execute("SELECT COUNT(*) FROM sb_refingerprint_hashes;").fetchone()[0] == 0
+
+
+def _spend(puzzle, parent=b'\0' * 32, amount=1):
+    from chia.types.blockchain_format.program import Program
+    return {'coin': {'parent_coin_info': '0x' + parent.hex(), 'puzzle_hash': '0x' + puzzle.get_tree_hash().hex(),
+                     'amount': amount},
+            'puzzle_reveal': bytes(puzzle).hex(), 'solution': bytes(Program.to(0)).hex()}
+
+
+def test_the_opcodes_of_a_bundle_counted_by_spend():
+    from chia.types.blockchain_format.program import Program
+    import src.PUZZLEtiller as PUZ
+    import src.SCREENStiller as SCREENS
+    pays_twice = Program.to((1, [[51, b'\1' * 32, 1], [51, b'\2' * 32, 2], [52, 10]]))  # (q . conditions)
+    spends = PUZ.bundle_conditions([_spend(pays_twice), _spend(pays_twice, b'\1' * 32), _spend(Program.to([8]))])
+    counts, failed = PUZ.condition_counts(spends)
+    assert counts == {'CREATE_COIN': [4, 2], 'RESERVE_FEE': [2, 2]} and failed == 1  # (x) raises
+    rows = SCREENS.sb_opcode_rows(counts, failed, 3)
+    assert rows[0] == ['CREATE_COIN', '4', '2 of 3'] and rows[-1] == ['did not run', '', '1 of 3']
+    rows, keys = SCREENS.sb_condition_rows(spends, ['a', 'b', 'c'])
+    assert rows[1] == ['CREATE_COIN', f"0x{'01' * 32}  1"] and keys[1] == '0x' + spends[0]['coin_id']
+
+
+def test_who_creates_and_who_asserts_an_announcement():
+    import hashlib
+    from chia.types.blockchain_format.program import Program
+    import src.PUZZLEtiller as PUZ
+    import src.SCREENStiller as SCREENS
+    creator = _spend(Program.to((1, [[60, b'hi'], [62, b'\7' * 40]])))
+    coin_id = PUZ.bundle_conditions([creator])[0]['coin_id']
+    coin_ann = hashlib.sha256(bytes.fromhex(coin_id) + b'hi').digest()
+    asserter = _spend(Program.to((1, [[61, coin_ann], [63, b'\x09' * 32]])), b'\1' * 32)
+    announcements = PUZ.bundle_announcements(PUZ.bundle_conditions([creator, asserter]))
+    assert [(a['kind'], a['created_by'], a['asserted_by']) for a in announcements] == [
+        ('coin', 0, [1]), ('puzzle', 0, []), ('puzzle', None, [1])]  # the last one: created elsewhere
+    rows, _ = SCREENS.sb_announcement_rows(announcements, ['offer', 'cat'])
+    assert [r[1] for r in rows if r[1]] == ['cat', 'nobody in the bundle', 'cat']
+    assert rows[1][2] == '"hi"' and rows[-2][0].title == 'not created in the bundle'
+
+
+def test_the_assets_of_a_bundle_in_and_out():
+    import src.SCREENStiller as SCREENS
+    coin = lambda action, mojos, asset=None: {'action': action, 'mojos': mojos, 'asset_id': asset,
+                                              'ticker': 'MJO' if asset else None}
+    rows = SCREENS.sb_asset_rows([coin('remove', 1000), coin('add', 900), coin('remove', 5000, '0xab'),
+                                  coin('add', 3000, '0xab')], 100)
+    assert [r[0] for r in rows] == ['XCH', 'MJO'] and rows[0][5] == 'the fee' and rows[1][5] == 'melted'
+    assert rows[1][3] == '2.000 MJO' and rows[1][4] == '1 / 1'
+
+
+def _flow():
+    import src.SCREENStiller as SCREENS
+    coin = lambda action, coin_id, parent, ephemeral=False: {'action': action, 'coin_id': coin_id, 'parent': parent,
+                                                            'ephemeral': ephemeral}
+    rows = [coin('remove', '0xa', '0xp'), coin('remove', '0xe', '0xq'), coin('remove', '0xb', '0xa', True),
+            coin('add', '0xb', '0xa', True), coin('add', '0xc', '0xa'), coin('add', '0xd', '0xb')]
+    return SCREENS.sb_flow_coins(rows)  # b: created by a and spent here (ephemeral)
+
+
+def test_the_coins_of_a_bundle_in_three_sections_one_table():
+    coins = _flow()
+    assert [c if isinstance(c, str) else (c['coin_id'], c['role']) for c in coins] == [
+        'removed', ('0xa', 'removed'), ('0xe', 'removed'), 'ephemeral', ('0xb', 'ephemeral'),
+        'added', ('0xc', 'added'), ('0xd', 'added')]
+
+
+def test_a_coin_is_linked_to_its_parent_and_to_the_coins_it_creates():
+    import src.SCREENStiller as SCREENS
+    coins = _flow()
+    assert SCREENS.coin_links(coins, 1) == [(4, True), (6, True)]
+    assert SCREENS.coin_links(coins, 4) == [(1, False), (7, True)]
+
+
+def test_a_spend_is_linked_to_the_spends_that_assert_its_announcements():
+    import src.SCREENStiller as SCREENS
+    coins = _flow()
+    spends = [{'coin_id': 'a'}, {'coin_id': 'e'}, {'coin_id': 'b'}]
+    announcements = [{'created_by': 0, 'asserted_by': [1, 2]}, {'created_by': 2, 'asserted_by': [0]},
+                     {'created_by': None, 'asserted_by': [0]}]
+    assert SCREENS.announcement_links(coins, 1, spends, announcements) == [(2, True), (4, True), (4, False)]
+    assert SCREENS.announcement_links(coins, 2, spends, announcements) == [(1, False)]
+    assert SCREENS.announcement_links(coins, 6, spends, announcements) == []  # not spent
+    groups = SCREENS.flow_groups(coins, spends, announcements)
+    assert groups == [('creation', [(1, False), (4, True), (6, True)]), ('creation', [(4, False), (7, True)]),
+                      ('announcements', [(1, False), (2, True), (4, True)]), ('announcements', [(4, False), (1, True)])]
+
+
+def test_lines_share_a_lane_when_they_do_not_touch():
+    import src.SCREENStiller as SCREENS
+    assert SCREENS.link_lanes([(0, 3), (2, 5), (4, 6), (7, 9)], 5) == [0, 1, 0, 0]
+    assert SCREENS.link_lanes([(0, 3), (1, 5), (2, 6)], 2) == [0, 1, None]  # no room for the third
+
+
+def test_a_cat_amount_is_exact():
+    import src.SCREENStiller as SCREENS
+    assert SCREENS.cat_amount(2 ** 64 - 1) == '18,446,744,073,709,551.615' and SCREENS.cat_amount(5) == '0.005'
+
+
+def test_the_bundles_that_spend_the_same_coins_are_related(tmp_path):
+    import src.SCREENStiller as SCREENS
+    conn = make_db(tmp_path, [(['std'], 'replaced', 10, 1, 0), (['std'], 'expired', 20, 2, 0),
+                              (['std'], 'confirmed', 30, 3, 0), (['std'], 'confirmed', 5, 4, 0)])
+    conn.execute("UPDATE spend_bundles SET replaced_by = 2 WHERE id = 1;")
+    for bid in (2, 3):  # bundles 2 and 3 spend the coin of bundle 1 too
+        conn.execute("INSERT INTO coin_spends (spend_bundle_id, spend_index, coin_id, parent_id, puzzle_hash, amount, "
+                     "fingerprint) VALUES (?, 1, ?, ?, ?, ?, 'std');",
+                     (bid, bytes([1, 0]) * 16, b'\1' * 32, b'\2' * 32, b'\0' * 8))
+    related = WDB.related_bundles(conn, (1).to_bytes(32, 'big').hex())
+    assert [(r['status'], r['relation'], r['shared']) for r in related] == [  # the oldest first, this one too
+        ('replaced', 'this bundle', 1), ('expired', 'replaced this one', 1), ('confirmed', 'spends the same coins', 1)]
+    assert WDB.related_bundles(conn, (2).to_bytes(32, 'big').hex())[0]['relation'] == 'replaced by this one'
+    assert WDB.related_bundles(conn, '00' * 32) is None  # not saved
+    rows, keys = SCREENS.sb_related_rows(related)
+    assert rows[2][2] == '-' and keys[0] == '' and keys[1] == '0x' + (2).to_bytes(32, 'big').hex()
+    alone = WDB.related_bundles(conn, (4).to_bytes(32, 'big').hex())
+    assert len(alone) == 1 and SCREENS.sb_related_rows(alone)[0][0][0] == 'no other saved bundle spends these coins'
+
+
+def test_the_counts_kept_by_the_triggers_match_a_full_count(tmp_path):
+    import random
+    conn = make_db(tmp_path, [])
+    conn.execute("INSERT INTO bundle_patterns (id, fingerprints) VALUES (1, 'a'), (2, 'b'), (3, 'c');")
+    never = ', '.join(f"'{s}'" for s in WDB.SB_NEVER_CONFIRMED)
+
+    def full_count():
+        patterns = {r[0]: r[1:] for r in conn.execute(
+            f"SELECT pattern_id, COUNT(*), SUM(status IN ({never})), MIN(first_seen), MAX(first_seen), COUNT(fee) "
+            f"FROM spend_bundles WHERE pattern_id IS NOT NULL GROUP BY pattern_id;")}
+        actions = {r[0]: r[1:] for r in conn.execute(
+            f"SELECT a.solution_action, COUNT(*), SUM(b.status IN ({never})), MIN(b.first_seen), MAX(b.first_seen) "
+            f"FROM bundle_solution_actions a JOIN spend_bundles b ON b.id = a.spend_bundle_id GROUP BY a.solution_action;")}
+        return patterns, actions
+
+    def kept():
+        actions = {k: (g['bundles'], g['never_confirmed'], g['first_seen'], g['last_seen'])
+                   for k, g in WDB.solution_action_stats(conn).items()}
+        return {r[0]: r[1:6] for r in WDB.pattern_stats_rows(conn)}, actions
+
+    rng = random.Random(7)
+    statuses = ['pending', 'confirmed'] + list(WDB.SB_NEVER_CONFIRMED)
+    for n in range(300):
+        bid = conn.execute("INSERT INTO spend_bundles (spend_bundle_hash, first_seen, status, fee, aggregated_signature, "
+                           "pattern_id) VALUES (?, ?, ?, ?, ?, ?);",
+                           (n.to_bytes(32, 'big'), rng.random() * 1000, rng.choice(statuses),
+                            rng.choice([None, rng.randrange(100)]), b'\0' * 96, rng.choice([None, 1, 2, 3]))).lastrowid
+        for action in rng.sample(['swap', 'lock', 'mint'], rng.randrange(3)):
+            conn.execute("INSERT OR IGNORE INTO bundle_solution_actions (spend_bundle_id, solution_action) VALUES (?, ?);",
+                         (bid, action))
+        ids = [r[0] for r in conn.execute("SELECT id FROM spend_bundles;")]
+        op = rng.randrange(5)
+        target = rng.choice(ids)
+        if op == 0:
+            conn.execute("UPDATE spend_bundles SET status = ?, first_seen = ? WHERE id = ?;",
+                         (rng.choice(statuses), rng.random() * 1000, target))
+        elif op == 1:  # classified again, or for the first time
+            conn.execute("UPDATE spend_bundles SET pattern_id = ?, fee = ? WHERE id = ?;",
+                         (rng.choice([None, 1, 2, 3]), rng.choice([None, 5]), target))
+            conn.execute("DELETE FROM bundle_solution_actions WHERE spend_bundle_id = ?;", (target,))
+            conn.execute("INSERT INTO bundle_solution_actions (spend_bundle_id, solution_action) VALUES (?, 'lock');",
+                         (target,))
+        elif op == 2:  # as the trim does: the solution actions, then the bundle
+            conn.execute("DELETE FROM bundle_solution_actions WHERE spend_bundle_id = ?;", (target,))
+            conn.execute("DELETE FROM spend_bundles WHERE id = ?;", (target,))
+        elif op == 3:  # the other way round
+            conn.execute("DELETE FROM spend_bundles WHERE id = ?;", (target,))
+            conn.execute("DELETE FROM bundle_solution_actions WHERE spend_bundle_id = ?;", (target,))
+        if n % 50 == 0:
+            assert kept() == full_count()
+    old = [r[0] for r in conn.execute("SELECT id FROM spend_bundles WHERE first_seen < 500;")]
+    marks = ','.join('?' * len(old))
+    conn.execute(f"DELETE FROM bundle_solution_actions WHERE spend_bundle_id IN ({marks});", old)  # a cleanup
+    conn.execute(f"DELETE FROM spend_bundles WHERE id IN ({marks});", old)
+    assert kept() == full_count()
+    conn.execute("DELETE FROM spend_bundles WHERE pattern_id = 2;")
+    assert kept() == full_count() and 2 not in kept()[0]
+
+
+def test_the_medians_are_kept_and_computed_again_when_the_fees_change(tmp_path):
+    conn = make_db(tmp_path, [(['std'], 'confirmed', fee, n, 0) for n, fee in enumerate([10, 20, 30], 1)])
+    SCAN.classify_saved_bundles(conn)
+    groups = SCAN.saved_bundle_groups(conn, Catalog())
+    assert groups['patterns'][0]['median_fee'] == 20
+    conn.execute("UPDATE spend_bundles SET fee = 100 WHERE fee = 10;")  # same count of fees: not stale
+    assert SCAN.saved_bundle_groups(conn, Catalog())['patterns'][0]['median_fee'] == 20
+    conn.execute("UPDATE spend_bundles SET fee = NULL WHERE fee = 20;")  # one fee less: computed again
+    assert SCAN.saved_bundle_groups(conn, Catalog())['patterns'][0]['median_fee'] == 100
+    assert WDB._median_stale(1000, 995) is False and WDB._median_stale(1000, 989) is True
+    assert WDB._median_stale(50, 49) is True  # under 100: at every change
+
+
+def test_the_pattern_names_are_stored_and_made_again_when_the_catalog_changes(tmp_path, monkeypatch):
+    conn = make_db(tmp_path, BUNDLES)
+    SCAN.classify_saved_bundles(conn)
+    first = SCAN.saved_bundle_groups(conn, Catalog())
+    named = []
+    real = SCAN.pattern_label
+    monkeypatch.setattr(SCAN, 'pattern_label', lambda catalog, key, labels: named.append(key) or real(catalog, key, labels))
+    assert SCAN.saved_bundle_groups(conn, Catalog()) == first and named == []  # stored: none made
+    monkeypatch.setattr(SCAN, 'pattern_labels_stamp', lambda: 'another catalog')
+    assert SCAN.saved_bundle_groups(conn, Catalog())['patterns'] == first['patterns'] and len(named) == 4
+    assert first['bundles'] == 5 and sum(first['pattern_bundles'].values()) == 5
+
+
+def test_the_pattern_counts_are_built_for_a_db_that_has_bundles(tmp_path):
+    conn = make_db(tmp_path, [(['std'], 'confirmed', 10, 1, 0), (['std'], 'expired', None, 2, 0)])
+    SCAN.classify_saved_bundles(conn)
+    conn.execute("DROP TABLE pattern_stats;")
+    conn.execute("DELETE FROM sb_meta WHERE key = 'pattern_stats';")
+    conn.commit()
+    WDB.create_spend_bundle_db(conn)
+    assert [r[1:6] for r in WDB.pattern_stats_rows(conn)] == [(2, 1, 1, 2, 1)]
+
+
+def test_the_groups_are_read_once_for_the_screens_and_at_the_start(tmp_path, monkeypatch):
+    conn = make_db(tmp_path, BUNDLES)
+    conn.commit()
+    monkeypatch.setattr(SCAN, 'SAVED_GROUPS', {'groups': None, 'generation': 0, 'loaded_at': 0.0, 'loading': False,
+                                               'error': None, 'progress': None})
+    monkeypatch.setattr(SCAN, 'CATALOG', Catalog())
+    monkeypatch.setattr(SCAN.CONF, 'DB_SB', str(tmp_path / 'missing.db'))
+    SCAN.warm_saved_groups(delay=0)  # no DB yet: nothing, no error, not made
+    assert SCAN.SAVED_GROUPS['groups'] is None and not (tmp_path / 'missing.db').exists()
+    monkeypatch.setattr(SCAN.CONF, 'DB_SB', str(tmp_path / 'sb.db'))
+    SCAN.saved_groups_changed()
+    SCAN.warm_saved_groups(delay=0)
+    groups = SCAN.SAVED_GROUPS['groups']
+    # published before the classification (nothing classified yet), then after it
+    assert groups['bundles'] == 5 and len(groups['patterns']) == 3 and groups['generation'] == 2
+    assert not SCAN.saved_groups_due()  # just read: the screens draw this one
+    SCAN.saved_groups_changed()
+    assert SCAN.saved_groups_due() and not SCAN.saved_groups_due()  # one read at a time
+
+
+def test_a_deleted_pattern_takes_its_stored_name_with_it(tmp_path):
+    conn = make_db(tmp_path, [(['std'], 'confirmed', 10, 1, 0), (['offer'], 'confirmed', 10, 2, 0)])
+    SCAN.classify_saved_bundles(conn)
+    SCAN.saved_bundle_groups(conn, Catalog())
+    offer = next(i for i, k in WDB.bundle_pattern_keys(conn).items() if 'offer' in k)
+    conn.execute("DELETE FROM spend_bundles WHERE id = 2;")
+    assert WDB.delete_unused_bundle_patterns(conn) == 1
+    assert offer not in WDB.bundle_pattern_keys(conn)
+    assert conn.execute("SELECT COUNT(*) FROM pattern_stats WHERE pattern_id = ?;", (offer,)).fetchone()[0] == 0

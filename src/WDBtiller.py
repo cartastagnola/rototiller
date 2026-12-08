@@ -1246,12 +1246,20 @@ def create_spend_bundle_db(conn):
                                    ('classified', 'INT NOT NULL DEFAULT 0')):  # 1: the 3 above are up to date
             if column not in columns:
                 conn.execute(f"ALTER TABLE spend_bundles ADD COLUMN {column} {definition};")
+        # the name the user gives a bundle when it goes in a group (watch later)
+        if 'name' not in [c[1] for c in conn.execute("PRAGMA table_info(spend_bundle_groups);")]:
+            conn.execute("ALTER TABLE spend_bundle_groups ADD COLUMN name TEXT;")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_first_seen ON spend_bundles(first_seen);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_pattern ON spend_bundles(pattern_id, first_seen);")
+        # the status filter of the bundle list: the newest of a status in order, without sorting them all
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_status_seen ON spend_bundles(status, first_seen);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_pattern_fee ON spend_bundles(pattern_id, fee);")  # the medians
         conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_classified ON spend_bundles(classified);")
+        # only the watched bundles (a few): watch later and its count read them, not every bundle
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_sb_watched ON spend_bundles(first_seen) WHERE keep = 1;")
         conn.execute(f"PRAGMA user_version = {SB_DB_VERSION}")
         conn.commit()
+        create_pattern_stats(conn)
 
         codec = PuzzleModCodec(conn)
         for b in old:
@@ -1266,6 +1274,238 @@ def create_spend_bundle_db(conn):
         conn.rollback()
         logging(debug_logger, "DEBUG", f"WDB error while creating the spend bundle database: {e}")
         UTILS.logging_traceback("WDB spend bundle DB")
+
+
+# The statistics of the spend bundles view, kept in the DB so opening the view reads one row per
+# pattern and per solution action, whatever the number of bundles (EXPLORING: spend bundles).
+# - pattern_stats: the counts of each pattern, kept by triggers on every write to spend_bundles
+#   (whoever writes: the recorder, the scan, the trim). A bundle adds to the row of its pattern_id:
+#   1 bundle, 1 never confirmed when its status is one (SB_NEVER_CONFIRMED), 1 with a fee when it
+#   has one, and its first_seen to the first/last seen. A delete (or a change) takes it off again;
+#   the first/last seen can not be taken off: when the bundle was the oldest or the newest, the
+#   row is marked dirty and the next read looks them up again (one pattern, on its index). Also
+#   the label of the pattern (SCAN.pattern_label) and the stamp of the catalog it was made with
+#   (SCAN.pattern_labels_stamp): made again when the catalog files change.
+# - solution_action_stats: the same per solution action, kept by triggers on bundle_solution_actions
+#   (a bundle gets or loses a solution action) and on spend_bundles (its status, fee, first seen
+#   change; it is deleted).
+# - the medians, of a pattern group (pattern_group_medians: the patterns with one label are one
+#   row of the view) and of a solution action, are not sums: they are computed again, on the index,
+#   only when the bundles with a fee changed by more than MEDIAN_STALE since (1%: the median of
+#   a big group hardly moves; a group under 100 bundles: at every change).
+PATTERN_STATS_VERSION = '3'  # a change of the tables or the triggers: they are built again
+MEDIAN_STALE = 0.01
+_STATS_TRIGGERS = ('pattern_stats_insert', 'pattern_stats_delete', 'pattern_stats_update', 'pattern_stats_pattern_delete',
+                   'sa_stats_insert', 'sa_stats_delete', 'sa_stats_bundle_delete', 'sa_stats_bundle_update')
+
+
+def _never_sql() -> str:
+    return ', '.join(f"'{s}'" for s in SB_NEVER_CONFIRMED)
+
+
+def _stats_sql() -> list:
+    never = _never_sql()
+
+    def add(row):
+        # the SELECT of an upsert needs a WHERE (SQLite): it also skips a bundle without a pattern
+        return (f"INSERT INTO pattern_stats (pattern_id, bundles, never_confirmed, with_fee, first_seen, last_seen) "
+                f"SELECT {row}.pattern_id, 1, {row}.status IN ({never}), {row}.fee IS NOT NULL, {row}.first_seen, "
+                f"{row}.first_seen WHERE {row}.pattern_id IS NOT NULL "
+                f"ON CONFLICT (pattern_id) DO UPDATE SET bundles = bundles + 1, "
+                f"never_confirmed = never_confirmed + excluded.never_confirmed, with_fee = with_fee + excluded.with_fee, "
+                f"first_seen = min(coalesce(first_seen, excluded.first_seen), excluded.first_seen), "
+                f"last_seen = max(coalesce(last_seen, excluded.last_seen), excluded.last_seen);")
+
+    def remove(moved):
+        # moved: whether the bundle leaves its place in time (deleted, another pattern or first_seen)
+        return (f"UPDATE pattern_stats SET bundles = bundles - 1, "
+                f"never_confirmed = never_confirmed - (OLD.status IN ({never})), "
+                f"with_fee = with_fee - (OLD.fee IS NOT NULL), "
+                f"dirty = dirty OR (({moved}) AND (OLD.first_seen <= first_seen OR OLD.first_seen >= last_seen)) "
+                f"WHERE pattern_id = OLD.pattern_id;")
+
+    # a solution action of a bundle: its bundle is b (a row of spend_bundles), the action a.solution_action
+    sa_add = (f"INSERT INTO solution_action_stats (solution_action, bundles, never_confirmed, with_fee, first_seen, "
+              f"last_seen) SELECT NEW.solution_action, 1, b.status IN ({never}), b.fee IS NOT NULL, b.first_seen, "
+              f"b.first_seen FROM spend_bundles b WHERE b.id = NEW.spend_bundle_id "
+              f"ON CONFLICT (solution_action) DO UPDATE SET bundles = bundles + 1, "
+              f"never_confirmed = never_confirmed + excluded.never_confirmed, with_fee = with_fee + excluded.with_fee, "
+              f"first_seen = min(coalesce(first_seen, excluded.first_seen), excluded.first_seen), "
+              f"last_seen = max(coalesce(last_seen, excluded.last_seen), excluded.last_seen);")
+
+    def sa_remove(b, where):
+        # b: the values of the bundle (OLD); where: the rows to change
+        return (f"UPDATE solution_action_stats SET bundles = bundles - 1, "
+                f"never_confirmed = never_confirmed - ({b}.status IN ({never})), "
+                f"with_fee = with_fee - ({b}.fee IS NOT NULL), "
+                f"dirty = dirty OR {b}.first_seen <= first_seen OR {b}.first_seen >= last_seen "
+                f"WHERE {where};")
+
+    return [
+        "CREATE TABLE pattern_stats("
+        "pattern_id INTEGER PRIMARY KEY, "
+        "bundles INT NOT NULL, "
+        "never_confirmed INT NOT NULL, "
+        "with_fee INT NOT NULL, "  # how many have a fee: the median is the one at with_fee // 2
+        "first_seen REAL, "
+        "last_seen REAL, "  # the newest first_seen
+        "dirty INT NOT NULL DEFAULT 0, "  # 1: first_seen and last_seen to look up again
+        "label TEXT, "  # SCAN.pattern_label; NULL: to make
+        "label_stamp TEXT);",  # SCAN.pattern_labels_stamp of the catalog it was made with
+        "CREATE TABLE pattern_group_medians("
+        "label TEXT PRIMARY KEY, "
+        "median_fee INT, "
+        "with_fee INT NOT NULL);",  # the bundles with a fee when it was computed
+        "CREATE TABLE solution_action_stats("
+        "solution_action TEXT PRIMARY KEY, "
+        "bundles INT NOT NULL, "
+        "never_confirmed INT NOT NULL, "
+        "with_fee INT NOT NULL, "
+        "first_seen REAL, "
+        "last_seen REAL, "
+        "dirty INT NOT NULL DEFAULT 0, "
+        "median_fee INT, "
+        "median_with_fee INT);",  # the bundles with a fee when the median was computed; NULL: never
+        f"CREATE TRIGGER pattern_stats_insert AFTER INSERT ON spend_bundles BEGIN {add('NEW')} END;",
+        f"CREATE TRIGGER pattern_stats_delete AFTER DELETE ON spend_bundles BEGIN {remove('1')} END;",
+        f"CREATE TRIGGER pattern_stats_update AFTER UPDATE OF pattern_id, status, fee, first_seen ON spend_bundles "
+        f"BEGIN {remove('OLD.pattern_id IS NOT NEW.pattern_id OR OLD.first_seen IS NOT NEW.first_seen')} "
+        f"{add('NEW')} END;",
+        "CREATE TRIGGER pattern_stats_pattern_delete AFTER DELETE ON bundle_patterns BEGIN "
+        "DELETE FROM pattern_stats WHERE pattern_id = OLD.id; END;",
+        # INSERT OR IGNORE of a row already there fires nothing: each (action, bundle) counts once
+        f"CREATE TRIGGER sa_stats_insert AFTER INSERT ON bundle_solution_actions BEGIN {sa_add} END;",
+        # its bundle still there (the delete of the bundles takes the actions first); else the
+        # delete of the bundle already took it off (sa_stats_bundle_delete)
+        f"CREATE TRIGGER sa_stats_delete AFTER DELETE ON bundle_solution_actions "
+        f"WHEN EXISTS (SELECT 1 FROM spend_bundles WHERE id = OLD.spend_bundle_id) BEGIN "
+        f"UPDATE solution_action_stats SET bundles = bundles - 1, "
+        f"never_confirmed = never_confirmed - (SELECT b.status IN ({never}) FROM spend_bundles b WHERE b.id = OLD.spend_bundle_id), "
+        f"with_fee = with_fee - (SELECT b.fee IS NOT NULL FROM spend_bundles b WHERE b.id = OLD.spend_bundle_id), "
+        f"dirty = dirty OR (SELECT b.first_seen <= first_seen OR b.first_seen >= last_seen FROM spend_bundles b "
+        f"WHERE b.id = OLD.spend_bundle_id) WHERE solution_action = OLD.solution_action; END;",
+        f"CREATE TRIGGER sa_stats_bundle_delete AFTER DELETE ON spend_bundles BEGIN "
+        + sa_remove("OLD", "solution_action IN (SELECT solution_action FROM bundle_solution_actions "
+                           "WHERE spend_bundle_id = OLD.id)") + " END;",
+        f"CREATE TRIGGER sa_stats_bundle_update AFTER UPDATE OF status, fee, first_seen ON spend_bundles BEGIN "
+        f"UPDATE solution_action_stats SET "
+        f"never_confirmed = never_confirmed - (OLD.status IN ({never})) + (NEW.status IN ({never})), "
+        f"with_fee = with_fee - (OLD.fee IS NOT NULL) + (NEW.fee IS NOT NULL), "
+        f"dirty = dirty OR (OLD.first_seen IS NOT NEW.first_seen "
+        f"AND (OLD.first_seen <= first_seen OR OLD.first_seen >= last_seen)), "
+        f"first_seen = min(first_seen, NEW.first_seen), last_seen = max(last_seen, NEW.first_seen) "
+        f"WHERE solution_action IN (SELECT solution_action FROM bundle_solution_actions WHERE spend_bundle_id = NEW.id); "
+        f"END;",
+    ]
+
+
+def create_pattern_stats(conn):
+    """Build the kept statistics (pattern_stats, pattern_group_medians, solution_action_stats) and
+    their triggers when they are missing or of another version: in one write transaction, so no
+    bundle is written between the count and the triggers. Once: a full count (0.4 s for 190,000
+    bundles)"""
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE;")
+    try:
+        if sb_meta(conn, 'pattern_stats') == PATTERN_STATS_VERSION:
+            conn.rollback()
+            return
+        for trigger in _STATS_TRIGGERS:
+            conn.execute(f"DROP TRIGGER IF EXISTS {trigger};")
+        for table in ('pattern_stats', 'pattern_group_medians', 'solution_action_stats'):
+            conn.execute(f"DROP TABLE IF EXISTS {table};")
+        for statement in _stats_sql():
+            conn.execute(statement)
+        never = _never_sql()
+        conn.execute(f"INSERT INTO pattern_stats (pattern_id, bundles, never_confirmed, with_fee, first_seen, last_seen) "
+                     f"SELECT pattern_id, COUNT(*), SUM(status IN ({never})), COUNT(fee), MIN(first_seen), "
+                     f"MAX(first_seen) FROM spend_bundles WHERE pattern_id IS NOT NULL GROUP BY pattern_id;")
+        conn.execute(f"INSERT INTO solution_action_stats (solution_action, bundles, never_confirmed, with_fee, "
+                     f"first_seen, last_seen) SELECT a.solution_action, COUNT(*), SUM(b.status IN ({never})), "
+                     f"COUNT(b.fee), MIN(b.first_seen), MAX(b.first_seen) FROM bundle_solution_actions a "
+                     f"JOIN spend_bundles b ON b.id = a.spend_bundle_id GROUP BY a.solution_action;")
+        conn.execute("INSERT OR REPLACE INTO sb_meta (key, value) VALUES ('pattern_stats', ?);", (PATTERN_STATS_VERSION,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def _fix_dirty(conn, table: str, key: str, bundles_of: str):
+    """The first and last seen of the dirty rows looked up again; bundles_of: the SQL of the
+    first_seen of the bundles of a row, with ?1 for its key"""
+    dirty = [r[0] for r in conn.execute(f"SELECT {key} FROM {table} WHERE dirty AND bundles > 0;")]
+    for value in dirty:
+        conn.execute(f"UPDATE {table} SET dirty = 0, first_seen = (SELECT MIN(first_seen) FROM ({bundles_of})), "
+                     f"last_seen = (SELECT MAX(first_seen) FROM ({bundles_of})) WHERE {key} = ?1;", (value,))
+    if dirty:
+        conn.commit()
+
+
+def _median_stale(with_fee: int, at: int) -> bool:
+    """Whether a median computed with at bundles with a fee is to compute again (MEDIAN_STALE)"""
+    return at is None or abs(with_fee - at) > with_fee * MEDIAN_STALE
+
+
+def pattern_stats_rows(conn) -> list:
+    """The rows of pattern_stats with bundles: (pattern_id, bundles, never_confirmed, first_seen,
+    last_seen, with_fee, label, label_stamp); a dirty row gets its first and last seen again first"""
+    _fix_dirty(conn, 'pattern_stats', 'pattern_id', "SELECT first_seen FROM spend_bundles WHERE pattern_id = ?1")
+    return conn.execute("SELECT pattern_id, bundles, never_confirmed, first_seen, last_seen, with_fee, label, "
+                        "label_stamp FROM pattern_stats WHERE bundles > 0;").fetchall()
+
+
+def set_pattern_labels(conn, labels: list):
+    """labels: (pattern_id, label, stamp)"""
+    conn.executemany("UPDATE pattern_stats SET label = ?2, label_stamp = ?3 WHERE pattern_id = ?1;", labels)
+    conn.commit()
+
+
+def pattern_group_medians(conn, groups: dict) -> dict:
+    """The median fee of each pattern group, label -> (its pattern ids, its bundles with a fee):
+    the stored one, computed again when stale (_median_stale) from the index on (pattern_id, fee)"""
+    stored = {label: (median, at) for label, median, at in
+              conn.execute("SELECT label, median_fee, with_fee FROM pattern_group_medians;")}
+    out, changed = {}, []
+    for label, (ids, with_fee) in groups.items():
+        median, at = stored.get(label, (None, None))
+        if _median_stale(with_fee, at):
+            median = None if not with_fee else conn.execute(
+                f"SELECT fee FROM spend_bundles WHERE pattern_id IN ({','.join('?' * len(ids))}) "
+                f"AND fee IS NOT NULL ORDER BY fee LIMIT 1 OFFSET ?;", list(ids) + [with_fee // 2]).fetchone()[0]
+            changed.append((label, median, with_fee))
+        out[label] = median
+    if changed:
+        conn.executemany("INSERT OR REPLACE INTO pattern_group_medians (label, median_fee, with_fee) VALUES (?, ?, ?);",
+                         changed)
+        conn.commit()
+    return out
+
+
+def solution_action_stats(conn) -> dict:
+    """solution action id -> bundles, never_confirmed, median_fee, first_seen, last_seen, from
+    solution_action_stats (the stale medians computed again)"""
+    _fix_dirty(conn, 'solution_action_stats', 'solution_action',
+               "SELECT b.first_seen FROM bundle_solution_actions a JOIN spend_bundles b ON b.id = a.spend_bundle_id "
+               "WHERE a.solution_action = ?1")
+    out, changed = {}, []
+    for action, n, never_confirmed, first, last, with_fee, median, at in conn.execute(
+            "SELECT solution_action, bundles, never_confirmed, first_seen, last_seen, with_fee, median_fee, "
+            "median_with_fee FROM solution_action_stats WHERE bundles > 0;").fetchall():
+        if _median_stale(with_fee, at):
+            median = None if not with_fee else conn.execute(
+                "SELECT b.fee FROM bundle_solution_actions a JOIN spend_bundles b ON b.id = a.spend_bundle_id "
+                "WHERE a.solution_action = ? AND b.fee IS NOT NULL ORDER BY b.fee LIMIT 1 OFFSET ?;",
+                (action, with_fee // 2)).fetchone()[0]
+            changed.append((median, with_fee, action))
+        out[action] = {'bundles': n, 'never_confirmed': never_confirmed, 'median_fee': median,
+                       'first_seen': first, 'last_seen': last}
+    if changed:
+        conn.executemany("UPDATE solution_action_stats SET median_fee = ?, median_with_fee = ? WHERE solution_action = ?;",
+                         changed)
+        conn.commit()
+    return out
 
 
 def _read_v1_bundles(conn) -> list:
@@ -1424,24 +1664,41 @@ def spend_bundle_from_db(conn, bundle_id: int, codec: PuzzleModCodec = None):
     return SpendBundle(spends, G2Element.from_bytes(row[0]))
 
 
-def add_spend_bundle_to_group(conn, spend_bundle_id: int, group_name: str):
-    """A bundle in a group (e.g. watch later) is kept: never trimmed. Does not commit."""
+def add_spend_bundle_to_group(conn, spend_bundle_id: int, group_name: str, name: str = None):
+    """A bundle in a group (e.g. watch later) is kept: never trimmed. name: the user's name of the
+    bundle in the group (None keeps the one it has). Does not commit."""
     conn.execute("INSERT OR IGNORE INTO spend_bundle_group_names (name) VALUES (?);", (group_name,))
     group_id = conn.execute("SELECT id FROM spend_bundle_group_names WHERE name = ?;", (group_name,)).fetchone()[0]
     conn.execute("INSERT OR IGNORE INTO spend_bundle_groups (group_id, spend_bundle_id) VALUES (?, ?);",
                  (group_id, spend_bundle_id))
+    if name is not None:
+        conn.execute("UPDATE spend_bundle_groups SET name = ? WHERE group_id = ? AND spend_bundle_id = ?;",
+                     (name, group_id, spend_bundle_id))
     conn.execute("UPDATE spend_bundles SET keep = 1 WHERE id = ?;", (spend_bundle_id,))
 
 
-def add_spend_bundles_to_watch_later(conn, spend_bundle_hash) -> bool:
-    """Add a saved bundle to the watch later group. False if the bundle is not in the DB."""
+def add_spend_bundles_to_watch_later(conn, spend_bundle_hash, name: str = None) -> bool:
+    """Add a saved bundle to the watch later group, with the user's name for it. False if the
+    bundle is not in the DB."""
     row = conn.execute("SELECT id FROM spend_bundles WHERE spend_bundle_hash = ?;",
                        (_bundle_hash_bytes(spend_bundle_hash),)).fetchone()
     if row is None:
         return False
-    add_spend_bundle_to_group(conn, row[0], "watch later")
+    add_spend_bundle_to_group(conn, row[0], "watch later", name)
     conn.commit()
     return True
+
+
+def watch_later_name(conn, spend_bundle_hash):
+    """The name of a bundle in watch later ('' without one), None when it is not there"""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'spend_bundle_groups'").fetchone() is None:
+        return None
+    columns = [c[1] for c in conn.execute("PRAGMA table_info(spend_bundle_groups);")]
+    row = conn.execute(
+        f"SELECT {'g.name' if 'name' in columns else 'NULL'} FROM spend_bundle_groups g "
+        "JOIN spend_bundles b ON b.id = g.spend_bundle_id JOIN spend_bundle_group_names n ON n.id = g.group_id "
+        "WHERE b.spend_bundle_hash = ? AND n.name = 'watch later';", (_bundle_hash_bytes(spend_bundle_hash),)).fetchone()
+    return None if row is None else (row[0] or '')
 
 
 def remove_spend_bundle_from_group(conn, spend_bundle_hash, group_name: str = "watch later") -> bool:
@@ -1522,9 +1779,11 @@ def bundle_pattern_id(conn, key: str, cache: dict) -> int:
 
 
 def delete_unused_bundle_patterns(conn) -> int:
-    """Delete the patterns no bundle has. Does not commit"""
+    """Delete the patterns no bundle has (from the kept counts: no read of every bundle); their row
+    of pattern_stats goes with them (trigger pattern_stats_pattern_delete): an id used again by a new
+    pattern does not get the old name. Does not commit"""
     return conn.execute("DELETE FROM bundle_patterns WHERE id NOT IN "
-                        "(SELECT DISTINCT pattern_id FROM spend_bundles WHERE pattern_id IS NOT NULL);").rowcount
+                        "(SELECT pattern_id FROM pattern_stats WHERE bundles > 0);").rowcount
 
 
 def bundle_pattern_keys(conn) -> dict:
@@ -1542,85 +1801,111 @@ def save_bundle_classification(conn, rows: list):
                          [(bundle_id, solution_action) for solution_action in solution_actions])
 
 
-def bundle_group_stats(conn, by: str, group_of: dict = None) -> dict:
-    """The groups of the saved bundles, group -> bundles, never_confirmed, median_fee (of the
-    bundles with one: the fees sorted, the one at n // 2), first_seen, last_seen. by 'solution_action':
-    a solution action id; by 'pattern': the value group_of gives each pattern id (the patterns with one
-    label are one group)"""
-    never = ', '.join(f"'{s}'" for s in SB_NEVER_CONFIRMED)
-    if by == 'pattern':
-        # by pattern id, then the ids of a group added up; the median from the index on (pattern_id, fee)
-        out, ids, fees = {}, {}, {}
-        for pattern_id, n, never_confirmed, first, last, with_fee in conn.execute(
-                f"SELECT pattern_id, COUNT(*), SUM(status IN ({never})), MIN(first_seen), MAX(first_seen), "
-                f"COUNT(fee) FROM spend_bundles WHERE pattern_id IS NOT NULL GROUP BY pattern_id;"):
-            group = group_of.get(pattern_id)
-            if group is None:
-                continue
-            g = out.setdefault(group, {'bundles': 0, 'never_confirmed': 0, 'median_fee': None,
-                                       'first_seen': first, 'last_seen': last})
-            g['bundles'] += n
-            g['never_confirmed'] += never_confirmed
-            g['first_seen'], g['last_seen'] = min(g['first_seen'], first), max(g['last_seen'], last)
-            ids.setdefault(group, []).append(pattern_id)
-            fees[group] = fees.get(group, 0) + with_fee
-        for group, g in out.items():
-            if fees[group]:
-                g['median_fee'] = conn.execute(
-                    f"SELECT fee FROM spend_bundles WHERE pattern_id IN ({','.join('?' * len(ids[group]))}) "
-                    f"AND fee IS NOT NULL ORDER BY fee LIMIT 1 OFFSET ?;", ids[group] + [fees[group] // 2]).fetchone()[0]
-        return out
-    members = "SELECT spend_bundle_id, solution_action FROM bundle_solution_actions"
-    out = {}
-    for group, n, never_confirmed, first, last in conn.execute(
-            f"WITH m(bundle_id, grp) AS ({members}) "
-            f"SELECT m.grp, COUNT(*), SUM(b.status IN ({never})), MIN(b.first_seen), MAX(b.first_seen) "
-            f"FROM m JOIN spend_bundles b ON b.id = m.bundle_id GROUP BY m.grp;"):
-        out[group] = {'bundles': n, 'never_confirmed': never_confirmed, 'median_fee': None,
-                      'first_seen': first, 'last_seen': last}
-    # the median as the view had it: the fees sorted, the one at n // 2
-    for group, fee in conn.execute(
-            f"WITH m(bundle_id, grp) AS ({members}) "
-            f"SELECT grp, fee FROM (SELECT m.grp AS grp, b.fee AS fee, "
-            f"ROW_NUMBER() OVER (PARTITION BY m.grp ORDER BY b.fee) AS rn, COUNT(*) OVER (PARTITION BY m.grp) AS n "
-            f"FROM m JOIN spend_bundles b ON b.id = m.bundle_id WHERE b.fee IS NOT NULL) WHERE rn = n / 2 + 1;"):
-        out[group]['median_fee'] = fee
-    return out
+def related_bundles(conn, spend_bundle_hash) -> list:
+    """The saved bundles that spend some of the same coins as this one (a fee bump, a conflict, the
+    version that reached the chain), and this bundle, to compare them, the oldest first: a dict per
+    bundle, 'hash' (hex), 'status', 'block_height', 'fee', 'first_seen', 'shared' (how many coins
+    it shares with this one; this one: all its coins), 'relation' ('this bundle', 'replaced this
+    one', 'replaced by this one', 'spends the same coins'). None when the bundle is not saved"""
+    me = conn.execute("SELECT id, replaced_by, spend_bundle_hash, status, block_height, fee, first_seen "
+                      "FROM spend_bundles WHERE spend_bundle_hash = ?;",
+                      (_bundle_hash_bytes(spend_bundle_hash),)).fetchone()
+    if me is None:
+        return None
+    coins = conn.execute("SELECT COUNT(DISTINCT coin_id) FROM coin_spends WHERE spend_bundle_id = ?;",
+                         (me[0],)).fetchone()[0]
+    rows = conn.execute(
+        "SELECT b.id, b.spend_bundle_hash, b.status, b.block_height, b.fee, b.first_seen, b.replaced_by, "
+        "COUNT(DISTINCT c.coin_id) FROM coin_spends c "
+        "JOIN coin_spends o ON o.coin_id = c.coin_id AND o.spend_bundle_id != c.spend_bundle_id "
+        "JOIN spend_bundles b ON b.id = o.spend_bundle_id WHERE c.spend_bundle_id = ? "
+        "GROUP BY b.id ORDER BY b.first_seen;", (me[0],)).fetchall()
+    out = []
+    for bid, h, status, height, fee, first_seen, replaced_by, shared in rows:
+        relation = ('replaced this one' if bid == me[1] else 'replaced by this one' if replaced_by == me[0]
+                    else 'spends the same coins')
+        out.append({'hash': bytes(h).hex(), 'status': status, 'block_height': height, 'fee': fee,
+                    'first_seen': first_seen, 'shared': shared, 'relation': relation})
+    out.append({'hash': bytes(me[2]).hex(), 'status': me[3], 'block_height': me[4], 'fee': me[5],
+                'first_seen': me[6], 'shared': coins, 'relation': 'this bundle'})
+    return sorted(out, key=lambda r: r['first_seen'] or 0)
 
 
 def count_spend_bundles(conn) -> tuple:
-    """(bundles, watched)"""
-    return conn.execute("SELECT COUNT(*), COALESCE(SUM(keep), 0) FROM spend_bundles;").fetchone()
+    """(bundles, watched): the classified ones from pattern_stats, the others (not yet classified)
+    on the index on pattern_id; the watched ones on theirs (idx_sb_watched): no count of every bundle"""
+    classified = conn.execute("SELECT COALESCE(SUM(bundles), 0) FROM pattern_stats;").fetchone()[0]
+    return (classified + conn.execute("SELECT COUNT(*) FROM spend_bundles WHERE pattern_id IS NULL;").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM spend_bundles WHERE keep = 1;").fetchone()[0])
 
 
-def bundle_page(conn, pattern_ids: list = None, solution_action: str = None, watched: bool = False,
-                match=None, limit: int = 5_000) -> tuple:
-    """The saved bundles newest first, of these patterns and of this solution action (None: all),
-    watched only, and that match takes (a function of the row; None: all): (the first limit rows,
-    how many there are). A row: id, hash (hex), first_seen, status, block_height, fee, cost, keep,
-    pattern_id, spends, solution_actions (ids). Without match the rows are a LIMIT and a COUNT; with it
-    every row of the selection is read (the database does the selection)"""
+def _sql_in(values) -> str:
+    return ','.join('?' * len(values))
+
+
+def bundle_page(conn, pattern_ids: list = None, solution_actions: list = None, watched: bool = False,
+                match=None, limit: int = 5_000, found: int = None, statuses: list = None,
+                heights: list = None, hashes: list = None) -> tuple:
+    """The saved bundles newest first that pass the column filters, and that match takes (a
+    function of the row; None: all): (the first limit rows, how many there are). The column
+    filters, done by the database, each None for all: pattern_ids, solution_actions (any of them),
+    watched only, statuses, heights (a part of the height, any), hashes (a part of the hash in hex,
+    any). A row: id, hash (hex), first_seen, status, block_height, fee, cost, keep, pattern_id,
+    spends, solution_actions (ids), and with watched its name in watch later ('name'). Without
+    match the rows are a LIMIT and a COUNT; with it every row of the selection is read"""
     where, params = [], []
     if pattern_ids is not None:
-        where.append(f"pattern_id IN ({','.join('?' * len(pattern_ids))})")
+        where.append(f"pattern_id IN ({_sql_in(pattern_ids)})")
         params += list(pattern_ids)
-    if solution_action is not None:
-        where.append("id IN (SELECT spend_bundle_id FROM bundle_solution_actions WHERE solution_action = ?)")
-        params.append(solution_action)
+    if solution_actions is not None:
+        where.append(f"id IN (SELECT spend_bundle_id FROM bundle_solution_actions "
+                     f"WHERE solution_action IN ({_sql_in(solution_actions)}))")
+        params += list(solution_actions)
+    if statuses is not None:
+        where.append(f"status IN ({_sql_in(statuses)})")
+        params += list(statuses)
+    if heights is not None:  # a part of the height: instr, not LIKE (no wildcards to escape)
+        where.append("block_height IS NOT NULL AND (" +
+                     (' OR '.join(["instr(CAST(block_height AS TEXT), ?) > 0"] * len(heights)) or "0") + ")")
+        params += list(heights)
+    if hashes is not None:  # a part of the hash in hex, 0x or not, any case (hex() is upper case)
+        where.append("(" + (' OR '.join(["instr(hex(spend_bundle_hash), ?) > 0"] * len(hashes)) or "0") + ")")
+        params += [h.removeprefix('0x').removeprefix('0X').upper() for h in hashes]
     if watched:
         where.append("keep = 1")
     where_sql = f"WHERE {' AND '.join(where)}" if where else ""
-    sql = (f"SELECT id, spend_bundle_hash, first_seen, status, block_height, fee, cost, keep, pattern_id, spends, "
-           f"solution_actions FROM spend_bundles {where_sql} ORDER BY first_seen DESC")
+    # the name only for the watched ones: a subquery on every row of all the bundles would be slow
+    name_sql = (", (SELECT g.name FROM spend_bundle_groups g JOIN spend_bundle_group_names n ON n.id = g.group_id "
+                "WHERE g.spend_bundle_id = spend_bundles.id AND n.name = 'watch later')") if watched else ""
+    select = (f"SELECT id, spend_bundle_hash, first_seen, status, block_height, fee, cost, keep, pattern_id, spends, "
+              f"solution_actions{name_sql} FROM spend_bundles")
+    sql = f"{select} {where_sql} ORDER BY first_seen DESC"
 
     def row_of(r):
-        return {'id': r[0], 'hash': bytes(r[1]).hex(), 'first_seen': r[2], 'status': r[3], 'block_height': r[4],
-                'fee': r[5], 'cost': r[6], 'keep': r[7], 'pattern_id': r[8], 'spends': r[9],
-                'solution_actions': r[10].split() if r[10] else []}
+        row = {'id': r[0], 'hash': bytes(r[1]).hex(), 'first_seen': r[2], 'status': r[3], 'block_height': r[4],
+               'fee': r[5], 'cost': r[6], 'keep': r[7], 'pattern_id': r[8], 'spends': r[9],
+               'solution_actions': r[10].split() if r[10] else []}
+        if watched:
+            row['name'] = r[11]
+        return row
 
+    if match is None and (heights is not None or hashes is not None):
+        # a part of a value: no index finds it, and the page would walk the table (wide rows) to find
+        # a few. The ids that match are read from an index first (a covering one: a few times faster);
+        # when they fit in a page, their rows are read by id
+        ids = [r[0] for r in conn.execute(f"SELECT id FROM spend_bundles {where_sql};", params)]
+        if len(ids) <= limit:
+            if not ids:
+                return [], 0
+            rows = [row_of(r) for r in conn.execute(
+                f"{select} WHERE id IN ({_sql_in(ids)}) ORDER BY first_seen DESC;", ids)]
+            return rows, len(ids)
+        found = len(ids)  # more than a page: the page stops at the first limit of them
     if match is None:
+        # found: how many there are, when the caller knows it (from the kept statistics): no count
         rows = [row_of(r) for r in conn.execute(f"{sql} LIMIT ?;", params + [limit])]
-        found = conn.execute(f"SELECT COUNT(*) FROM spend_bundles {where_sql};", params).fetchone()[0]
+        if found is None:
+            found = conn.execute(f"SELECT COUNT(*) FROM spend_bundles {where_sql};", params).fetchone()[0]
         return rows, found
     rows, found = [], 0
     for r in conn.execute(f"{sql};", params):

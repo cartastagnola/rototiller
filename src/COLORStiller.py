@@ -25,7 +25,7 @@ RGB = {
     'background': (0, 10, 45),  # screen background
     'background_header': (20, 30, 65),  # header and footer; heat map cell with no count (data)
     'azure_up': (80, 150, 210),  # graph bars: up (data)
-    'light_azure': (150, 215, 250),  # VDF chains: icc (data)
+    'light_azure': (150, 215, 250),  # VDF chains: icc (data); the creation line of a bundle's coins
     'white_down': (250, 245, 245),  # graph bars: down (data)
     'tab_dark': (0, 10, 45),  # table rows, dark
     'tab_soft': (28, 36, 68),  # table rows, light; tab titles; cancel button
@@ -34,7 +34,7 @@ RGB = {
     'tab_selected': (244, 43, 3),  # table: rows marked in a multiple selection
     'bar_dark': (20, 25, 50),  # (not in use)
     'bar_soft': (35, 40, 80),  # (not in use)
-    'orange_btc': (247, 148, 19),  # BTC; VDF chains: long sub slot (data)
+    'orange_btc': (247, 148, 19),  # BTC; VDF chains: long sub slot (data); the announcement line of a bundle's coins
     'white': (244, 245, 250),  # title text, banner text, button text; text a filter found (dark on it)
     'gray': (204, 205, 200),  # selection frame (reads as white), not available text
     'dark_gray': (104, 105, 100),  # VDF chains: dim (data)

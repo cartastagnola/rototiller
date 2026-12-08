@@ -1161,13 +1161,18 @@ def table_columns(texts, legend, widths, table_width: int, cursor_x: int) -> Tab
     return TableColumns(shown, starts, [dims[i] for i in shown], cursor_x)
 
 
-def table_window(cursor: int, first: int, visible: int, total: int):
+def table_window(cursor: int, first: int, visible: int, total: int, is_section=None):
     """The first and the last (excluded) visible row: the cursor always in view, and no empty
-    rows at the end while rows above are hidden (after a resize, or fewer rows)"""
+    rows at the end while rows above are hidden (after a resize, or fewer rows). is_section(i):
+    the section titles right above the window come into it while the cursor stays in view, so
+    a title that can not be selected (the first row of the table) shows again on the way up"""
     first, last, _ = recalcultate_first_and_last_element(cursor, first, visible)
     if first > 0 and last > total:
         first = max(min(cursor, total - visible), 0)
         last = first + visible
+    while is_section is not None and first > 0 and cursor < first - 1 + visible and is_section(first - 1):
+        first -= 1
+        last -= 1
     return first, last
 
 
@@ -1279,7 +1284,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
         scope.data['table_columns_key'] = (width, scope.cursor_x)
 
     # the visible rows
-    first, last = table_window(cursor, scope.data.get('idx_first_element', 0), visible, total)
+    first, last = table_window(cursor, scope.data.get('idx_first_element', 0), visible, total,
+                               lambda i: 0 <= i - first_idx < len(rows) and is_table_section(rows[i - first_idx]))
     scope.data['idx_first_element'] = first
     # when the visible rows move, ncurses sees the same lines on other rows and scrolls that part
     # of the terminal, then repaints: between the two the old selected row flashes one row away
@@ -1725,10 +1731,12 @@ def draw_cell_frame(stdscr, screenState: ScreenState, pos: UIgraph.Point, width:
 
 
 def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
-                               address: str, what: str = 'address', save_action=None):
+                               address: str, what: str = 'address', save_action=None,
+                               start_typing: bool = False):
     """The banner that saves a value to a watchlist with a name. what: the word for the value
     ('address', 'coin'), its scope is save_{what}_banner; save_action: the save button
-    (ScopeActions.save_address by default)"""
+    (ScopeActions.save_address by default). start_typing: the banner opens in the name field,
+    enter there saves and esc closes the banner"""
     scope_name = f"save_{what}_banner"
 
     ### init scope and add to paren
@@ -1803,6 +1811,24 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
         prompt_scope.data["invalid_data_message"] = 'INV'
 
     prompt_scope = screenState.scopes[prompt_scope_name]
+    if start_typing:
+        action = save_action or ScopeActions.save_address
+
+        def save_from_prompt(prompt: Scope, screen_state: ScreenState, *args):
+            return action(prompt, screen_state, address, prompt.data['prompt'], prompt)
+
+        def close_banner(prompt: Scope, screen_state: ScreenState, *args):
+            prompt.data['prompt'], prompt.data['cursor'] = '', 0
+            screen_state.activeScope = scope.parent_scope
+            return scope.parent_scope
+
+        prompt_scope.exec_own = save_from_prompt  # every frame: the value is this frame's
+        prompt_scope.exec_esc = close_banner
+        if screenState.activeScope is scope:  # just opened: straight into the name field
+            scope.select_sub_scope(prompt_scope)
+            screenState.activeScope = prompt_scope
+        if screenState.activeScope is prompt_scope:
+            screenState.footer_text += f"| save {what}=enter | cancel=esc "
 
     pre_text = f"{what.capitalize()} name: "
     prompt_len = 40
@@ -2144,8 +2170,9 @@ def create_selector(stdscr, screenState: ScreenState, parent_scope: Scope, name:
 
 def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: str,
                   point: UIgraph.Point, custom_scope_function=None, button_type: str = None,
-                  C_background=None, C_text=None, C_button=None, C_selection=None):
-    """A real button... """
+                  C_background=None, C_text=None, C_button=None, C_selection=None,
+                  compact: bool = False):
+    """A real button... compact=True draws a 1-row button instead of 3 rows."""
 
     name_str = name
     name = f"{parent_scope.id}_{name}"
@@ -2159,7 +2186,7 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
 
     scope: Scope = screenState.scopes[name]
     scope.set_visible()  # also back in the parent's sub scopes after a frame hidden
-    scope.base_point = point + UIgraph.Point(0,1)  # move base point to the text
+    scope.base_point = point if compact else point + UIgraph.Point(0, 1)  # move base point to the text
     scope_exec_args = [screenState]
 
     if scope is screenState.activeScope:
@@ -2268,6 +2295,17 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
     )
     #### END colors setup #####
 
+    if compact:
+        if scope.selected():
+            cp = UIgraph.addCustomColorTuple((C_default_background, C_default_selected), screenState.cursesColors)
+        elif scope.bool:
+            cp = text_dark
+        else:
+            cp = text_clear
+        stdscr.addstr(pos_y, pos_x, f" {but}{symbol_true if scope.bool else symbol_false} ",
+                      curses.color_pair(cp) | curses.A_BOLD)
+        return scope
+
     if scope.bool:
         # upper row
         stdscr.addstr(pos_y, pos_x, u'\u2584' * (length + 1),
@@ -2324,7 +2362,7 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
         )
 
     # selection
-    if scope.selected():
+    if not compact and scope.selected():
         stdscr.addstr(pos_y + 2, pos_x, u'\u2580',
                       curses.color_pair(frame_selected_2))
         stdscr.addstr(pos_y + 2, pos_x + 1, u'\u2580' * (length - 0),
@@ -2488,7 +2526,8 @@ def button_menu_cancel(scope: Scope, screenState: ScreenState, *args):
 
 def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
                        name: str, menu: List[str], point: UIgraph.Point, only_init: bool = False,
-                       custom_scope_function=None, value_width: int = None, C_background=None):
+                       custom_scope_function=None, value_width: int = None, C_background=None,
+                       compact: bool = False):
     """A drop-down button: it shows "name: value", the value is menu[scope.cursor].
     Enter opens the list over the button, the value in its place and the others above and
     under it; ↑↓ choose, enter keeps the value (custom_scope_function, default: back to the
@@ -2516,7 +2555,7 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
 
     scope = screenState.scopes[name]
     scope.set_visible()
-    scope.base_point = point + UIgraph.Point(0, 1)  # the text row, like create_button
+    scope.base_point = point if compact else point + UIgraph.Point(0, 1)  # the text row, like create_button
     scope.cursor = max(0, min(scope.cursor, len(menu) - 1))
     scope_is_active = False
     scope_exec_args = [screenState]
@@ -2536,6 +2575,8 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
 
     prefix = name_str
     value = str(menu[scope.cursor])
+    if value_width and len(value) > value_width:
+        value = value[:max(value_width - 3, 0)] + '...' if value_width >= 4 else value[:value_width]
     menu_selection = f"{prefix}: {value:<{value_width or len(value)}}"
     space = 2
     length = len(menu_selection) + space * 2
@@ -2601,8 +2642,16 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
     )
     #### END colors setup #####
 
+    if compact:
+        if scope.selected() and not scope_is_active:
+            cp = UIgraph.addCustomColorTuple((default_background, default_selected), screenState.cursesColors)
+        elif scope_is_active:
+            cp = text_dark
+        else:
+            cp = text_clear
+        stdscr.addstr(pos_y, pos_x, f" {menu_selection} ", curses.color_pair(cp) | curses.A_BOLD)
     #if scope.bool:
-    if scope_is_active:
+    elif scope_is_active:
         # upper row
         stdscr.addstr(pos_y, pos_x, u'\u2584' * (length + 2),
                       curses.color_pair(frame_cp_dark))
@@ -2670,7 +2719,7 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
         )
 
     # selection
-    if scope.selected():
+    if not compact and scope.selected():
         stdscr.addstr(pos_y + 2, pos_x, u'\u2580',
                       curses.color_pair(frame_selected_2))
         stdscr.addstr(pos_y + 2, pos_x + 1, u'\u2580' * (length + 0),
@@ -2689,8 +2738,8 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
         # the open list: the chosen value stays on the text row of the button, the values
         # before it go up and the ones after go down, as far as the window lets them
         win_h, win_w = stdscr.getmaxyx()
-        text_row = pos_y + 1
-        x_list = pos_x + 1 + space + len(prefix) + 1  # one column before the value
+        text_row = pos_y if compact else pos_y + 1
+        x_list = pos_x + (1 if compact else 1 + space) + len(prefix) + 1  # one column before the value
         item_width = max(value_width or 0, max(len(str(m)) for m in menu))
         item_text = item_width + 2
         if x_list + item_text >= win_w:

@@ -67,6 +67,88 @@ def get_opcode_name(number: int):
     return ConditionOpcode(bytes([number])).name
 
 
+def condition_arg_text(arg) -> str:
+    """An argument of a condition (bundle_conditions) as text: a short atom as a number, a longer
+    one as 0x hex; a list is already its clvm text"""
+    if isinstance(arg, str):
+        return arg
+    if len(arg) <= 8:
+        return f"{int.from_bytes(arg, 'big', signed=True):,}" if arg else '0'
+    return f"0x{arg.hex()}"
+
+
+def bundle_conditions(coin_spends: list) -> list:
+    """Every spend of a bundle (json coin spends) run with its solution, in the bundle's order:
+    a dict per spend, 'coin_id' and 'puzzle_hash' (hex, no 0x), 'conditions' [(opcode name, [args:
+    bytes for an atom, the clvm text of a list])], 'error' (a text when it did not run, else None).
+    Only plain values: it runs in a thread, and the chia_rs objects of a run can not leave it"""
+    out = []
+    for c in coin_spends:
+        coin = c['coin']
+        coin_id = UTILS.calc_coin_id(coin['parent_coin_info'], coin['puzzle_hash'], coin['amount']).hex()
+        spend = {'coin_id': coin_id, 'puzzle_hash': str(coin['puzzle_hash']).removeprefix('0x').lower(),
+                 'conditions': [], 'error': None}
+        try:
+            result = PyProgram.fromhex(c['puzzle_reveal'].removeprefix('0x')).run(
+                PyProgram.fromhex(c['solution'].removeprefix('0x')))
+            for condition in result.as_iter():
+                number = condition.first().as_int()
+                try:
+                    name = get_opcode_name(number)
+                except ValueError:
+                    name = f"unknown ({number})"
+                args = [bytes(a.as_atom()) if a.atom is not None else py_disassemble(a)
+                        for a in condition.rest().as_iter()]
+                spend['conditions'].append((name, args))
+        except Exception as e:
+            spend['error'] = str(e) or type(e).__name__
+        out.append(spend)
+    return out
+
+
+def condition_counts(spends: list) -> tuple:
+    """From bundle_conditions: ({opcode name: [conditions, spends that output it]}, spends that
+    did not run)"""
+    counts = {}
+    for spend in spends:
+        for name in {n for n, _ in spend['conditions']}:
+            counts.setdefault(name, [0, 0])[1] += 1
+        for name, _ in spend['conditions']:
+            counts[name][0] += 1
+    return counts, sum(1 for spend in spends if spend['error'])
+
+
+def bundle_announcements(spends: list) -> list:
+    """The announcements of a bundle, from bundle_conditions: who creates each one and who asserts
+    it. A dict per announcement: 'kind' (coin or puzzle), 'id' (hex: sha256 of the creator's coin
+    id or puzzle hash and the message), 'message' (bytes, None when no spend of the bundle creates
+    it), 'created_by' (index of the spend, or None), 'asserted_by' [index of the spends]. The created
+    ones first, in the bundle's order, then the asserted ones that nothing in the bundle creates"""
+    announcements, by_id = [], {}
+    creators = {'CREATE_COIN_ANNOUNCEMENT': ('coin', 'coin_id'),
+                'CREATE_PUZZLE_ANNOUNCEMENT': ('puzzle', 'puzzle_hash')}
+    asserts = {'ASSERT_COIN_ANNOUNCEMENT': 'coin', 'ASSERT_PUZZLE_ANNOUNCEMENT': 'puzzle'}
+    for i, spend in enumerate(spends):
+        for name, args in spend['conditions']:
+            if name in creators and args and isinstance(args[0], bytes):
+                kind, field = creators[name]
+                ann_id = hashlib.sha256(bytes.fromhex(spend[field]) + args[0]).hexdigest()
+                if ann_id not in by_id:
+                    by_id[ann_id] = {'kind': kind, 'id': ann_id, 'message': args[0], 'created_by': i,
+                                     'asserted_by': []}
+                    announcements.append(by_id[ann_id])
+    for i, spend in enumerate(spends):
+        for name, args in spend['conditions']:
+            if name in asserts and args and isinstance(args[0], bytes):
+                ann_id = args[0].hex()
+                if ann_id not in by_id:
+                    by_id[ann_id] = {'kind': asserts[name], 'id': ann_id, 'message': None, 'created_by': None,
+                                     'asserted_by': []}
+                    announcements.append(by_id[ann_id])
+                by_id[ann_id]['asserted_by'].append(i)
+    return announcements
+
+
 def get_puzzle_reveals_and_solutions(spend_bundle: str):
     reveals = []
     solutions = []
