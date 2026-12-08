@@ -2,6 +2,10 @@
     "2aec37fdad08df383ca80fea1a4e5e814bda7a6ea881161eea9914c38724e5f1": {
         "file_name": "indexed_with_signature.clsp",
         "name": "--wallet_lib-tails-indexed_with_signature",
+        "short_name": "indexed_with_signature",
+        "folders": [
+            "tails"
+        ],
         "puzzle_hash": "2aec37fdad08df383ca80fea1a4e5e814bda7a6ea881161eea9914c38724e5f1",
         "build": {
             "date": "2022-11-10",

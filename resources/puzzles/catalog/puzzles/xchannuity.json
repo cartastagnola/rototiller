@@ -2,6 +2,10 @@
     "39ec8ca9b00348fe658c78d390032921f989ae3a696d5578c3866c6a803c5046": {
         "file_name": "stream.rue",
         "name": "--xchannuity-puzzles-stream",
+        "short_name": "stream",
+        "folders": [
+            "puzzles"
+        ],
         "puzzle_hash": "39ec8ca9b00348fe658c78d390032921f989ae3a696d5578c3866c6a803c5046",
         "build": {
             "date": "2026-06-07",

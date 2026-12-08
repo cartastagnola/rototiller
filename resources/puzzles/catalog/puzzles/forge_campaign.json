@@ -2,6 +2,11 @@
     "f4f537ae3efa930b987d1092f6937db3f6402b2ec895062c3fcf189d573d710e": {
         "file_name": "bond_launcher.rue",
         "name": "--forge_campaign-puzzles-flpcr-bond_launcher",
+        "short_name": "bond_launcher",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "f4f537ae3efa930b987d1092f6937db3f6402b2ec895062c3fcf189d573d710e",
         "build": {
             "date": "2026-10-20",
@@ -30,6 +35,11 @@
     "7483b8c219d1da9a9a0d4c2ac3118a1c0f7e588e4bea18923f8ab19d45a1f3f0": {
         "file_name": "bond_launcher.rue",
         "name": "--forge_campaign-puzzles-flpcr-bond_launcher",
+        "short_name": "bond_launcher",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "7483b8c219d1da9a9a0d4c2ac3118a1c0f7e588e4bea18923f8ab19d45a1f3f0",
         "build": {
             "date": "2026-11-09",
@@ -58,6 +68,11 @@
     "e2bcdd66695ee02bfdf4059718a22506a872b47bf4a1fea5d1966cccc582e13a": {
         "file_name": "bond_launcher.rue",
         "name": "--forge_campaign-puzzles-flpcr-bond_launcher",
+        "short_name": "bond_launcher",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "e2bcdd66695ee02bfdf4059718a22506a872b47bf4a1fea5d1966cccc582e13a",
         "build": {
             "date": "2026-11-09",
@@ -86,6 +101,11 @@
     "750ebca3f7353159d62e6a7d301d8f0a50f31ccbab06800a9757ee4a9d480726": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "750ebca3f7353159d62e6a7d301d8f0a50f31ccbab06800a9757ee4a9d480726",
         "build": {
             "date": "2026-10-18",
@@ -114,6 +134,11 @@
     "4301ebeb8b4f0c957414e20e6b2a8aca28652e32a7189aab2fe3b373af3ccbde": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "4301ebeb8b4f0c957414e20e6b2a8aca28652e32a7189aab2fe3b373af3ccbde",
         "build": {
             "date": "2026-10-19",
@@ -142,6 +167,11 @@
     "3b3d36a89a4c33a81a4a80a7bccc0be650c5f5d6c8830992049f1be7da2ec5d6": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "3b3d36a89a4c33a81a4a80a7bccc0be650c5f5d6c8830992049f1be7da2ec5d6",
         "build": {
             "date": "2026-10-19",
@@ -170,6 +200,11 @@
     "831b4991ef1ecd3732a517f627effa089a12e01e036a756d109f7eccb0c3cacb": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "831b4991ef1ecd3732a517f627effa089a12e01e036a756d109f7eccb0c3cacb",
         "build": {
             "date": "2026-10-19",
@@ -198,6 +233,11 @@
     "5904b2d28186de4fbfe52d0eff5a792588499eccdb2f56019300e0ef6fb38402": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "5904b2d28186de4fbfe52d0eff5a792588499eccdb2f56019300e0ef6fb38402",
         "build": {
             "date": "2026-10-19",
@@ -226,6 +266,11 @@
     "910aab961eb8caee189b61a29c9c832579aa7b381dce1e8bf300f53b56aa4704": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "910aab961eb8caee189b61a29c9c832579aa7b381dce1e8bf300f53b56aa4704",
         "build": {
             "date": "2026-10-20",
@@ -254,6 +299,11 @@
     "f48ae62d5204802e6eecc4cd1213e4463f4ddd7cf79b332e54d76ac8be8956ca": {
         "file_name": "claim.rue",
         "name": "--forge_campaign-puzzles-flpcr-claim",
+        "short_name": "claim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "f48ae62d5204802e6eecc4cd1213e4463f4ddd7cf79b332e54d76ac8be8956ca",
         "build": {
             "date": "2026-11-14",
@@ -282,6 +332,11 @@
     "4827fba2fed14434ade86fea00ff50e1be87c30d4e356a5a4d0f337311de2292": {
         "file_name": "collect.rue",
         "name": "--forge_campaign-puzzles-flpcr-collect",
+        "short_name": "collect",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "4827fba2fed14434ade86fea00ff50e1be87c30d4e356a5a4d0f337311de2292",
         "build": {
             "date": "2026-10-18",
@@ -310,6 +365,11 @@
     "534db5bc8601861bd130adc0d512dcb9c8156b2b0997cb010e63e5235a367dcd": {
         "file_name": "create.rue",
         "name": "--forge_campaign-puzzles-flpcr-create",
+        "short_name": "create",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "534db5bc8601861bd130adc0d512dcb9c8156b2b0997cb010e63e5235a367dcd",
         "build": {
             "date": "2026-10-18",
@@ -338,6 +398,11 @@
     "c5ab046bca9a3aaef88bfd705729811ef1021c0efeeee2b94d52957567b878b4": {
         "file_name": "create.rue",
         "name": "--forge_campaign-puzzles-flpcr-create",
+        "short_name": "create",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "c5ab046bca9a3aaef88bfd705729811ef1021c0efeeee2b94d52957567b878b4",
         "build": {
             "date": "2026-10-19",
@@ -366,6 +431,11 @@
     "5eb2f6a480cd624ba543bb1683637d33425f1b60fb85932267b464932d763917": {
         "file_name": "create.rue",
         "name": "--forge_campaign-puzzles-flpcr-create",
+        "short_name": "create",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "5eb2f6a480cd624ba543bb1683637d33425f1b60fb85932267b464932d763917",
         "build": {
             "date": "2026-10-20",
@@ -394,6 +464,11 @@
     "0ca90412646c724803dccc72acb1afc738c7c0be6c598439f5cb59f887de91b9": {
         "file_name": "create.rue",
         "name": "--forge_campaign-puzzles-flpcr-create",
+        "short_name": "create",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "0ca90412646c724803dccc72acb1afc738c7c0be6c598439f5cb59f887de91b9",
         "build": {
             "date": "2026-11-09",
@@ -422,6 +497,11 @@
     "d2b66d652d1f9f2e3974b9525c52f7d2882e8cbde8376666b31ec53383ec250a": {
         "file_name": "create.rue",
         "name": "--forge_campaign-puzzles-flpcr-create",
+        "short_name": "create",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "d2b66d652d1f9f2e3974b9525c52f7d2882e8cbde8376666b31ec53383ec250a",
         "build": {
             "date": "2026-11-14",
@@ -450,6 +530,11 @@
     "d4a5351f0225cb4a2100c55b9ddc6fbc8891eaf22d998fbeb13616ddbff330e8": {
         "file_name": "delegate.rue",
         "name": "--forge_campaign-puzzles-flpcr-delegate",
+        "short_name": "delegate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "d4a5351f0225cb4a2100c55b9ddc6fbc8891eaf22d998fbeb13616ddbff330e8",
         "build": {
             "date": "2026-10-19",
@@ -478,6 +563,11 @@
     "405c5fb71bd89da592e62fa250bda9cc4fb4706a907fca798a8d62dfd0ce99ce": {
         "file_name": "delegate.rue",
         "name": "--forge_campaign-puzzles-flpcr-delegate",
+        "short_name": "delegate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "405c5fb71bd89da592e62fa250bda9cc4fb4706a907fca798a8d62dfd0ce99ce",
         "build": {
             "date": "2026-10-19",
@@ -506,6 +596,11 @@
     "850f2cefc5be7d6036b77a37253f0201637c9f6c1801fd171aaecd3027f50428": {
         "file_name": "delegate.rue",
         "name": "--forge_campaign-puzzles-flpcr-delegate",
+        "short_name": "delegate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "850f2cefc5be7d6036b77a37253f0201637c9f6c1801fd171aaecd3027f50428",
         "build": {
             "date": "2026-10-20",
@@ -534,6 +629,11 @@
     "2602eb9d9cc0cbdccfdc12dc6625f1a57356688719b3508f0396f53467729edb": {
         "file_name": "delegate.rue",
         "name": "--forge_campaign-puzzles-flpcr-delegate",
+        "short_name": "delegate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "2602eb9d9cc0cbdccfdc12dc6625f1a57356688719b3508f0396f53467729edb",
         "build": {
             "date": "2026-11-14",
@@ -562,6 +662,11 @@
     "97d7baaf5d866071321f5048f7db3e51a252d0ac22163c9e6b18f5e3f2b5236d": {
         "file_name": "dispute.rue",
         "name": "--forge_campaign-puzzles-flpcr-dispute",
+        "short_name": "dispute",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "97d7baaf5d866071321f5048f7db3e51a252d0ac22163c9e6b18f5e3f2b5236d",
         "build": {
             "date": "2026-10-20",
@@ -590,6 +695,11 @@
     "c5de4f6b7a5426eb558b5e05667686d177042d1ad2f25baea2f525bbed15b014": {
         "file_name": "dispute.rue",
         "name": "--forge_campaign-puzzles-flpcr-dispute",
+        "short_name": "dispute",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "c5de4f6b7a5426eb558b5e05667686d177042d1ad2f25baea2f525bbed15b014",
         "build": {
             "date": "2026-11-09",
@@ -618,6 +728,11 @@
     "3716c72c54092e0d4c4bcd999d4b5eb742e6729f70a895cb4f24725242bcdf09": {
         "file_name": "dispute.rue",
         "name": "--forge_campaign-puzzles-flpcr-dispute",
+        "short_name": "dispute",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "3716c72c54092e0d4c4bcd999d4b5eb742e6729f70a895cb4f24725242bcdf09",
         "build": {
             "date": "2026-11-09",
@@ -646,6 +761,11 @@
     "83280306f7fcb49229a4cf6c7c82d24bdcee74ccb3742a93024a6daa2e68fbb1": {
         "file_name": "init.rue",
         "name": "--forge_campaign-puzzles-flpcr-init",
+        "short_name": "init",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "83280306f7fcb49229a4cf6c7c82d24bdcee74ccb3742a93024a6daa2e68fbb1",
         "build": {
             "date": "2026-10-18",
@@ -674,6 +794,11 @@
     "0ae74b3b5964f63fb27c581ec4c747d936ee3fdde517e7cc16c189470a9ca64a": {
         "file_name": "init.rue",
         "name": "--forge_campaign-puzzles-flpcr-init",
+        "short_name": "init",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "0ae74b3b5964f63fb27c581ec4c747d936ee3fdde517e7cc16c189470a9ca64a",
         "build": {
             "date": "2026-10-19",
@@ -702,6 +827,11 @@
     "35e27f0adc9f8936ca13f3665e93fdc45c9ee49465f6af2218a50719fba07f1c": {
         "file_name": "init.rue",
         "name": "--forge_campaign-puzzles-flpcr-init",
+        "short_name": "init",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "35e27f0adc9f8936ca13f3665e93fdc45c9ee49465f6af2218a50719fba07f1c",
         "build": {
             "date": "2026-10-20",
@@ -730,6 +860,11 @@
     "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d": {
         "file_name": "pinned_reserve_finalizer.rue",
         "name": "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer",
+        "short_name": "pinned_reserve_finalizer",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d",
         "build": {
             "date": "2026-11-14",
@@ -758,6 +893,11 @@
     "620d84a8c3ac5f89e94af0482f143bb4e96110ae83bd5cfb3b5cb688f6f66b5e": {
         "file_name": "post_root.rue",
         "name": "--forge_campaign-puzzles-flpcr-post_root",
+        "short_name": "post_root",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "620d84a8c3ac5f89e94af0482f143bb4e96110ae83bd5cfb3b5cb688f6f66b5e",
         "build": {
             "date": "2026-10-18",
@@ -786,6 +926,11 @@
     "94afc3e5794b27cf8a26e46a02400aec8eefe3c1ab19dc9a914b9faf482b3930": {
         "file_name": "post_root.rue",
         "name": "--forge_campaign-puzzles-flpcr-post_root",
+        "short_name": "post_root",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "94afc3e5794b27cf8a26e46a02400aec8eefe3c1ab19dc9a914b9faf482b3930",
         "build": {
             "date": "2026-10-19",
@@ -814,6 +959,11 @@
     "eaa49e6838c17f8d238fac08a26be560a696287008866369a429c7d65ad9d651": {
         "file_name": "post_root.rue",
         "name": "--forge_campaign-puzzles-flpcr-post_root",
+        "short_name": "post_root",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "eaa49e6838c17f8d238fac08a26be560a696287008866369a429c7d65ad9d651",
         "build": {
             "date": "2026-10-20",
@@ -842,6 +992,11 @@
     "68778cba8878ca278f30c62e0b913dce7236601cd0addcd1109a4fe5fc4a9c9f": {
         "file_name": "post_root.rue",
         "name": "--forge_campaign-puzzles-flpcr-post_root",
+        "short_name": "post_root",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "68778cba8878ca278f30c62e0b913dce7236601cd0addcd1109a4fe5fc4a9c9f",
         "build": {
             "date": "2026-11-14",
@@ -870,6 +1025,11 @@
     "cff40872111ffade08f9b720cdba9207a0aee40c5fec9318647262a440dd2da1": {
         "file_name": "reclaim.rue",
         "name": "--forge_campaign-puzzles-flpcr-reclaim",
+        "short_name": "reclaim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "cff40872111ffade08f9b720cdba9207a0aee40c5fec9318647262a440dd2da1",
         "build": {
             "date": "2026-10-18",
@@ -898,6 +1058,11 @@
     "6f9ffd3375380908607bbc94b19dc00c9cdc4de97b34929d18343500af1ffa1b": {
         "file_name": "reclaim.rue",
         "name": "--forge_campaign-puzzles-flpcr-reclaim",
+        "short_name": "reclaim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "6f9ffd3375380908607bbc94b19dc00c9cdc4de97b34929d18343500af1ffa1b",
         "build": {
             "date": "2026-10-19",
@@ -926,6 +1091,11 @@
     "934aa37100bbffc1032a9295bda30e182f8a39b006be54e644e22a4ec14c02e0": {
         "file_name": "reclaim.rue",
         "name": "--forge_campaign-puzzles-flpcr-reclaim",
+        "short_name": "reclaim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "934aa37100bbffc1032a9295bda30e182f8a39b006be54e644e22a4ec14c02e0",
         "build": {
             "date": "2026-10-19",
@@ -954,6 +1124,11 @@
     "c981669c2b52e3d073cdfaad0d5c03b05c556d75041e68217f0b4ae52733ca1b": {
         "file_name": "reclaim.rue",
         "name": "--forge_campaign-puzzles-flpcr-reclaim",
+        "short_name": "reclaim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "c981669c2b52e3d073cdfaad0d5c03b05c556d75041e68217f0b4ae52733ca1b",
         "build": {
             "date": "2026-10-20",
@@ -982,6 +1157,11 @@
     "b8e4e9335443fdf4e2dd3cd7069c91810be1cec744172f24c51db3cb5b2d4245": {
         "file_name": "reclaim.rue",
         "name": "--forge_campaign-puzzles-flpcr-reclaim",
+        "short_name": "reclaim",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "b8e4e9335443fdf4e2dd3cd7069c91810be1cec744172f24c51db3cb5b2d4245",
         "build": {
             "date": "2026-11-09",
@@ -1010,6 +1190,11 @@
     "a816e0862b837d11cd83aee42abaa36d30d2fb75e13130c3c3ddb4a0c71d3839": {
         "file_name": "resolve.rue",
         "name": "--forge_campaign-puzzles-flpcr-resolve",
+        "short_name": "resolve",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "a816e0862b837d11cd83aee42abaa36d30d2fb75e13130c3c3ddb4a0c71d3839",
         "build": {
             "date": "2026-10-20",
@@ -1038,6 +1223,11 @@
     "41dea284abd653111d137659f951108c9a8a996f5fdcd71a6a190206bf8096e8": {
         "file_name": "rotate.rue",
         "name": "--forge_campaign-puzzles-flpcr-rotate",
+        "short_name": "rotate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "41dea284abd653111d137659f951108c9a8a996f5fdcd71a6a190206bf8096e8",
         "build": {
             "date": "2026-10-18",
@@ -1066,6 +1256,11 @@
     "5def6b468c0d6b5efabf946c3024cde68d64acd7bbf02f20051d624333d09fac": {
         "file_name": "rotate.rue",
         "name": "--forge_campaign-puzzles-flpcr-rotate",
+        "short_name": "rotate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "5def6b468c0d6b5efabf946c3024cde68d64acd7bbf02f20051d624333d09fac",
         "build": {
             "date": "2026-10-19",
@@ -1094,6 +1289,11 @@
     "18e8284c309d9800bb0bad9ceab1f423af7db2bd9ae1927b19e32ca893d61066": {
         "file_name": "rotate.rue",
         "name": "--forge_campaign-puzzles-flpcr-rotate",
+        "short_name": "rotate",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "18e8284c309d9800bb0bad9ceab1f423af7db2bd9ae1927b19e32ca893d61066",
         "build": {
             "date": "2026-10-20",
@@ -1122,6 +1322,11 @@
     "582191a1d26a3ed309c118c2b94e83657b025a1ac6f45c6c6e14d41e351125ce": {
         "file_name": "veto.rue",
         "name": "--forge_campaign-puzzles-flpcr-veto",
+        "short_name": "veto",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "582191a1d26a3ed309c118c2b94e83657b025a1ac6f45c6c6e14d41e351125ce",
         "build": {
             "date": "2026-10-18",
@@ -1150,6 +1355,11 @@
     "de6a63a8d22a66a83a933438fb2fe1ad11424d61b09a022b241b656352eb2109": {
         "file_name": "veto.rue",
         "name": "--forge_campaign-puzzles-flpcr-veto",
+        "short_name": "veto",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "de6a63a8d22a66a83a933438fb2fe1ad11424d61b09a022b241b656352eb2109",
         "build": {
             "date": "2026-10-19",
@@ -1178,6 +1388,11 @@
     "5118a3bf2155fca153a29053dde4248e9366fb6e907f16dbd646d8e4203fca89": {
         "file_name": "veto.rue",
         "name": "--forge_campaign-puzzles-flpcr-veto",
+        "short_name": "veto",
+        "folders": [
+            "puzzles",
+            "flpcr"
+        ],
         "puzzle_hash": "5118a3bf2155fca153a29053dde4248e9366fb6e907f16dbd646d8e4203fca89",
         "build": {
             "date": "2026-10-20",

@@ -576,3 +576,56 @@ if '__main__' == __name__:
     print(time_ago(datetime.now() - timedelta(minutes=90)))   # 1h 30m ago
     print(time_ago(datetime.now() - timedelta(seconds=75)))   # 1m 15s ago
     print(time_ago(datetime.now() - timedelta(seconds=12)))   # 12s ago
+
+
+# ---------------------------------------------------------------- the filter text (ELEMENTS.FILTER_HELP)
+# here, not in ELEMENTStiller: the processes of the log search (CHIALOG.search_piece) use it without the UI
+
+def parse_filter(query: str) -> list:
+    """The groups of a filter text (FILTER_HELP): a list of groups, each a list of (negated, text),
+    casefolded. An unclosed quote runs to the end; a lone - is ignored; empty groups are dropped"""
+    groups, group = [], []
+    i, n = 0, len(query)
+    while i < n:
+        ch = query[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if ch == '|':
+            if group:
+                groups.append(group)
+            group = []
+            i += 1
+            continue
+        negated = ch == '-'
+        if negated:
+            i += 1
+        if i < n and query[i] == '"':
+            end = query.find('"', i + 1)
+            end = n if end == -1 else end
+            text = query[i + 1:end]
+            i = end + 1
+        else:
+            start = i
+            while i < n and not query[i].isspace() and query[i] not in '|"':
+                i += 1
+            text = query[start:i]
+        if text:
+            group.append((negated, text.casefold()))
+    if group:
+        groups.append(group)
+    return groups
+
+
+def filter_match(groups: list, texts) -> bool:
+    """Whether the texts (a string or a list of strings) match the parsed filter (parse_filter): a
+    word is found when it is in one of the texts. No groups: everything matches"""
+    if not groups:
+        return True
+    if isinstance(texts, str):
+        texts = [texts]
+    texts = [t.casefold() for t in texts]
+    for group in groups:
+        if all(any(text in t for t in texts) != negated for negated, text in group):
+            return True
+    return False

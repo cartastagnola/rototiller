@@ -2,6 +2,10 @@
     "15983ac86610454b088c2d2f950a6615bf8157df500602d4acca116d2572f8f7": {
         "file_name": "ach_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-ach_clawback",
+        "short_name": "ach_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "15983ac86610454b088c2d2f950a6615bf8157df500602d4acca116d2572f8f7",
         "build": {
             "date": "2022-03-09",
@@ -30,6 +34,10 @@
     "c2cacb893cce34f5d562629c7cb90071abfc17aa75963bb8cb7caebbe3a5fc54": {
         "file_name": "ach_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-ach_clawback",
+        "short_name": "ach_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "c2cacb893cce34f5d562629c7cb90071abfc17aa75963bb8cb7caebbe3a5fc54",
         "build": {
             "date": "2022-06-17",
@@ -58,6 +66,10 @@
     "377f9956c637227f4aca294ae5878c3ef2b1d093fe9ffc42c5c9417257c6c09f": {
         "file_name": "ach_completion.clsp",
         "name": "--chia_internal_custody-drop_coins-ach_completion",
+        "short_name": "ach_completion",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "377f9956c637227f4aca294ae5878c3ef2b1d093fe9ffc42c5c9417257c6c09f",
         "build": {
             "date": "2022-03-09",
@@ -86,6 +98,10 @@
     "1c73c8ad9e25f3884c14e34c1e60171b807dcd47bd5d6da1bab69edf2f10f7b5": {
         "file_name": "ach_completion.clsp",
         "name": "--chia_internal_custody-drop_coins-ach_completion",
+        "short_name": "ach_completion",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "1c73c8ad9e25f3884c14e34c1e60171b807dcd47bd5d6da1bab69edf2f10f7b5",
         "build": {
             "date": "2022-04-04",
@@ -114,6 +130,10 @@
     "a8e23a36dc74ee9e8ac52ea2776aab90640f707ef9258b43b67866c831db12b1": {
         "file_name": "p2_merkle_tree.clsp",
         "name": "--chia_internal_custody-drop_coins-p2_merkle_tree",
+        "short_name": "p2_merkle_tree",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "a8e23a36dc74ee9e8ac52ea2776aab90640f707ef9258b43b67866c831db12b1",
         "build": {
             "date": "2022-03-09",
@@ -142,6 +162,10 @@
     "4582943f7aac8c1ba821c44f2a2c8f8090b89bec68bc3fdf816b70103f6910cb": {
         "file_name": "p2_merkle_tree.clsp",
         "name": "--chia_internal_custody-drop_coins-p2_merkle_tree",
+        "short_name": "p2_merkle_tree",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "4582943f7aac8c1ba821c44f2a2c8f8090b89bec68bc3fdf816b70103f6910cb",
         "build": {
             "date": "2022-06-17",
@@ -170,6 +194,10 @@
     "cff8b2577bb6e06f80f0184b53696c46513ea8424702afd282feacd6f90d601b": {
         "file_name": "p2_new_lock_level.clsp",
         "name": "--chia_internal_custody-drop_coins-p2_new_lock_level",
+        "short_name": "p2_new_lock_level",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "cff8b2577bb6e06f80f0184b53696c46513ea8424702afd282feacd6f90d601b",
         "build": {
             "date": "2022-03-15",
@@ -198,6 +226,10 @@
     "db3a9c14916c5e3594ba01d8f0f1b984fa6e6fc742bde7165a84731c8c71ae18": {
         "file_name": "p2_new_lock_level.clsp",
         "name": "--chia_internal_custody-drop_coins-p2_new_lock_level",
+        "short_name": "p2_new_lock_level",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "db3a9c14916c5e3594ba01d8f0f1b984fa6e6fc742bde7165a84731c8c71ae18",
         "build": {
             "date": "2022-04-04",
@@ -226,6 +258,10 @@
     "b412a003df6df737d96defc7f9b21a152c5c42a105312fab7043b9cee6853b9b": {
         "file_name": "rekey_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_clawback",
+        "short_name": "rekey_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "b412a003df6df737d96defc7f9b21a152c5c42a105312fab7043b9cee6853b9b",
         "build": {
             "date": "2022-03-09",
@@ -254,6 +290,10 @@
     "1a9dd9c628c472537e83fc98244666123d68c5eb7a203f8b984faa8c64050457": {
         "file_name": "rekey_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_clawback",
+        "short_name": "rekey_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "1a9dd9c628c472537e83fc98244666123d68c5eb7a203f8b984faa8c64050457",
         "build": {
             "date": "2022-03-15",
@@ -282,6 +322,10 @@
     "837d1290624f4947296f556978bdd77ca3c6691566dd4d0e1e425fc51ec86a15": {
         "file_name": "rekey_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_clawback",
+        "short_name": "rekey_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "837d1290624f4947296f556978bdd77ca3c6691566dd4d0e1e425fc51ec86a15",
         "build": {
             "date": "2022-04-08",
@@ -310,6 +354,10 @@
     "04addf8a3d5f942e9d5158c5e5df8dfcbd3b5e5ad0ef7716085191a47fd187e9": {
         "file_name": "rekey_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_clawback",
+        "short_name": "rekey_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "04addf8a3d5f942e9d5158c5e5df8dfcbd3b5e5ad0ef7716085191a47fd187e9",
         "build": {
             "date": "2022-06-17",
@@ -338,6 +386,10 @@
     "e2c8718d14d32e620733288dcc815f7a99bb4f9f91b3e845748a3dbf875b18a4": {
         "file_name": "rekey_clawback.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_clawback",
+        "short_name": "rekey_clawback",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "e2c8718d14d32e620733288dcc815f7a99bb4f9f91b3e845748a3dbf875b18a4",
         "build": {
             "date": "2022-08-22",
@@ -366,6 +418,10 @@
     "15d02f2686e231c5a2bb28ed8bfd208d3b27fc76b3cd464b3b3d8106ebeeba49": {
         "file_name": "rekey_completion.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_completion",
+        "short_name": "rekey_completion",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "15d02f2686e231c5a2bb28ed8bfd208d3b27fc76b3cd464b3b3d8106ebeeba49",
         "build": {
             "date": "2022-03-09",
@@ -394,6 +450,10 @@
     "8967344b5a898843884dab17497cd728e8b3efafd9eb036ee43fdbe7a47a0fdc": {
         "file_name": "rekey_completion.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_completion",
+        "short_name": "rekey_completion",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "8967344b5a898843884dab17497cd728e8b3efafd9eb036ee43fdbe7a47a0fdc",
         "build": {
             "date": "2022-03-15",
@@ -422,6 +482,10 @@
     "5913d28ccd73b91adc6a90ac4d0f2c83f28486a3e057ddbcfa7a97fa267db836": {
         "file_name": "rekey_completion.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_completion",
+        "short_name": "rekey_completion",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "5913d28ccd73b91adc6a90ac4d0f2c83f28486a3e057ddbcfa7a97fa267db836",
         "build": {
             "date": "2022-04-04",
@@ -450,6 +514,10 @@
     "b7099c7c6a3626588922a6c4f3a6d455631f27bd4be04b995d3f2126677c3b4f": {
         "file_name": "rekey_completion.clsp",
         "name": "--chia_internal_custody-drop_coins-rekey_completion",
+        "short_name": "rekey_completion",
+        "folders": [
+            "drop_coins"
+        ],
         "puzzle_hash": "b7099c7c6a3626588922a6c4f3a6d455631f27bd4be04b995d3f2126677c3b4f",
         "build": {
             "date": "2022-08-22",
@@ -478,6 +546,10 @@
     "c11100a2283e65a9145af6648fbf40ee859ec506d41604684dfc8806078a03b9": {
         "file_name": "only_rekey.clsp",
         "name": "--chia_internal_custody-filters-only_rekey",
+        "short_name": "only_rekey",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "c11100a2283e65a9145af6648fbf40ee859ec506d41604684dfc8806078a03b9",
         "build": {
             "date": "2022-03-09",
@@ -506,6 +578,10 @@
     "9862c01dfd655b6d263e3de28c26bbbd0209e378a6ed409bbca2f10fbc15c7f2": {
         "file_name": "rekey_and_payment.clsp",
         "name": "--chia_internal_custody-filters-rekey_and_payment",
+        "short_name": "rekey_and_payment",
+        "folders": [
+            "filters"
+        ],
         "puzzle_hash": "9862c01dfd655b6d263e3de28c26bbbd0209e378a6ed409bbca2f10fbc15c7f2",
         "build": {
             "date": "2022-03-09",
@@ -534,6 +610,10 @@
     "c6858d3204eab924a5aa267213ad1e21cb4bf92a0d41e14acbfffdbdbccbe12c": {
         "file_name": "prefarm_inner.clsp",
         "name": "--chia_internal_custody-singleton-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "c6858d3204eab924a5aa267213ad1e21cb4bf92a0d41e14acbfffdbdbccbe12c",
         "build": {
             "date": "2022-03-02",
@@ -562,6 +642,10 @@
     "c543fba206dd86423bcae0483d5c81b901a214b3fbf19e3172e0aacce29c8bb2": {
         "file_name": "prefarm_inner.clsp",
         "name": "--chia_internal_custody-singleton-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "c543fba206dd86423bcae0483d5c81b901a214b3fbf19e3172e0aacce29c8bb2",
         "build": {
             "date": "2022-03-09",
@@ -590,6 +674,10 @@
     "daae373aadd3b0b8400174d04cdea271eef4b82867f3445b6da840ec879dd58f": {
         "file_name": "prefarm_inner.clsp",
         "name": "--chia_internal_custody-singleton-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "daae373aadd3b0b8400174d04cdea271eef4b82867f3445b6da840ec879dd58f",
         "build": {
             "date": "2022-03-15",
@@ -618,6 +706,10 @@
     "76387e08c9baf43cdd06eab22fcd3791d9c40a7e3f683ce8b609985fe7dca251": {
         "file_name": "prefarm_inner.clsp",
         "name": "--chia_internal_custody-singleton-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "76387e08c9baf43cdd06eab22fcd3791d9c40a7e3f683ce8b609985fe7dca251",
         "build": {
             "date": "2022-04-07",
@@ -646,6 +738,10 @@
     "53dbf39395baf6debac08ab5c3a19fc8263ee6f0997071cb84e1ef28f75970dc": {
         "file_name": "prefarm_inner.clsp",
         "name": "--chia_internal_custody-singleton-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "53dbf39395baf6debac08ab5c3a19fc8263ee6f0997071cb84e1ef28f75970dc",
         "build": {
             "date": "2022-06-17",
@@ -674,6 +770,10 @@
     "9b8087dd2b5c8a654e1bb9ab8d3485a1e48b3d5a72a0fa57eaf228f8cf2db534": {
         "file_name": "prefarm_inner.clsp",
         "name": "--chia_internal_custody-singleton-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "9b8087dd2b5c8a654e1bb9ab8d3485a1e48b3d5a72a0fa57eaf228f8cf2db534",
         "build": {
             "date": "2022-08-22",
@@ -702,6 +802,10 @@
     "bd937931653f25a170b89c56ce8a2cbc1afb1fcd3387ce0cf9f03217dc478b5b": {
         "file_name": "rl.clsp",
         "name": "--chia_internal_custody-singleton-rl",
+        "short_name": "rl",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "bd937931653f25a170b89c56ce8a2cbc1afb1fcd3387ce0cf9f03217dc478b5b",
         "build": {
             "date": "2022-02-16",
@@ -730,6 +834,10 @@
     "ac72ce55f3cbfbd52ec12e0743dada14e202fcac16ae2f64a9f79f3674d9c946": {
         "file_name": "rl.clsp",
         "name": "--chia_internal_custody-singleton-rl",
+        "short_name": "rl",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "ac72ce55f3cbfbd52ec12e0743dada14e202fcac16ae2f64a9f79f3674d9c946",
         "build": {
             "date": "2022-02-16",
@@ -758,6 +866,10 @@
     "ce5170229c1d5664d275e81aa71f3c6c10afd8292a8df32bfdf125c060b681a6": {
         "file_name": "rl.clsp",
         "name": "--chia_internal_custody-singleton-rl",
+        "short_name": "rl",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "ce5170229c1d5664d275e81aa71f3c6c10afd8292a8df32bfdf125c060b681a6",
         "build": {
             "date": "2022-02-17",
@@ -786,6 +898,10 @@
     "e2820465a15579c2fe085ea0ccfe923031beebf96e205a1409aa37f143a8979c": {
         "file_name": "rl.clsp",
         "name": "--chia_internal_custody-singleton-rl",
+        "short_name": "rl",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "e2820465a15579c2fe085ea0ccfe923031beebf96e205a1409aa37f143a8979c",
         "build": {
             "date": "2022-03-15",
@@ -814,6 +930,10 @@
     "57a618ffbcd01666c74d8845d758698ffdf8b04190a006f95d95e66c4ee94d25": {
         "file_name": "rl.clsp",
         "name": "--chia_internal_custody-singleton-rl",
+        "short_name": "rl",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "57a618ffbcd01666c74d8845d758698ffdf8b04190a006f95d95e66c4ee94d25",
         "build": {
             "date": "2022-04-15",
@@ -842,6 +962,10 @@
     "fead87832c13c8b042ac2eb0f994e1cc9c9cf7bb424e27a0bd8d9beed81eacdf": {
         "file_name": "rl.clsp",
         "name": "--chia_internal_custody-singleton-rl",
+        "short_name": "rl",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "fead87832c13c8b042ac2eb0f994e1cc9c9cf7bb424e27a0bd8d9beed81eacdf",
         "build": {
             "date": "2022-08-22",
@@ -870,6 +994,8 @@
     "6058b833987bd4a3d1f29f4c5a80c12ed92740b8f9cbe28c98c89badea4ec2c3": {
         "file_name": "singleton_top_layer_v1_1.clsp",
         "name": "--chia_internal_custody-singleton_top_layer_v1_1",
+        "short_name": "singleton_top_layer_v1_1",
+        "folders": [],
         "puzzle_hash": "6058b833987bd4a3d1f29f4c5a80c12ed92740b8f9cbe28c98c89badea4ec2c3",
         "build": {
             "date": "2022-02-14",

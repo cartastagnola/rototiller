@@ -2,6 +2,11 @@
     "32ee4e502a03f0f9fda91e547c4ced0023bd86543aa1fcac15afbb31ecd52fc0": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-catalog-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "32ee4e502a03f0f9fda91e547c4ced0023bd86543aa1fcac15afbb31ecd52fc0",
         "build": {
             "date": "2026-01-26",
@@ -28,6 +33,11 @@
     "61a62089bada309b624437d7aa8b5112f077c10a82e48968d93504b7b69bed6f": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-catalog-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "61a62089bada309b624437d7aa8b5112f077c10a82e48968d93504b7b69bed6f",
         "build": {
             "date": "2026-02-03",
@@ -56,6 +66,11 @@
     "ad293a8ba7393b2d23760cf2bdae38ae6e1407a1b2a26b89b39b0fd0cb0127a9": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-catalog-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "ad293a8ba7393b2d23760cf2bdae38ae6e1407a1b2a26b89b39b0fd0cb0127a9",
         "build": {
             "date": "2026-06-17",
@@ -84,6 +99,11 @@
     "d5ad15081d92ca582afa00c9bbff3d7ee635c10c03672d986e161b36d401d1d0": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-catalog-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "d5ad15081d92ca582afa00c9bbff3d7ee635c10c03672d986e161b36d401d1d0",
         "build": {
             "date": "2026-01-26",
@@ -110,6 +130,11 @@
     "787412f81be89208780b06a8e4c15a34a86b4338b95aabd9230d09a9bca70268": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-catalog-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "787412f81be89208780b06a8e4c15a34a86b4338b95aabd9230d09a9bca70268",
         "build": {
             "date": "2026-01-28",
@@ -136,6 +161,11 @@
     "058016cb3d9c0e84d7e8b2f410420bf31f970afd079593bfd2bffbcf264992ff": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-catalog-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "058016cb3d9c0e84d7e8b2f410420bf31f970afd079593bfd2bffbcf264992ff",
         "build": {
             "date": "2026-02-03",
@@ -164,6 +194,11 @@
     "3a612b0a170d9caae93d369f1b9015d473f8754adcaed649314707ca69378e85": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-catalog-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "3a612b0a170d9caae93d369f1b9015d473f8754adcaed649314707ca69378e85",
         "build": {
             "date": "2026-06-17",
@@ -192,6 +227,11 @@
     "ef66622bbd9ac5922df81baac96082e16f51ae0a8a69e40e93b13a44fff1f8cf": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-catalog-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "catalog"
+        ],
         "puzzle_hash": "ef66622bbd9ac5922df81baac96082e16f51ae0a8a69e40e93b13a44fff1f8cf",
         "build": {
             "date": "2026-07-25",
@@ -220,6 +260,11 @@
     "491ee66c8ffd29ef41bf820d3d4d766deb1b6f650932af09f26f807dab1a362f": {
         "file_name": "delegated_state.rue",
         "name": "--slot_machine_rue-actions-shared-delegated_state",
+        "short_name": "delegated_state",
+        "folders": [
+            "actions",
+            "shared"
+        ],
         "puzzle_hash": "491ee66c8ffd29ef41bf820d3d4d766deb1b6f650932af09f26f807dab1a362f",
         "build": {
             "date": "2026-01-26",
@@ -246,6 +291,11 @@
     "eef13a73bff559513093fae89404e798b801c447f4b725c1648fe068e12b3a69": {
         "file_name": "execute_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-execute_update",
+        "short_name": "execute_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "eef13a73bff559513093fae89404e798b801c447f4b725c1648fe068e12b3a69",
         "build": {
             "date": "2026-01-28",
@@ -272,6 +322,11 @@
     "d6534ea206347423685790f911d091513b9d5deb6205ed8a5a8b41018239f078": {
         "file_name": "execute_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-execute_update",
+        "short_name": "execute_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "d6534ea206347423685790f911d091513b9d5deb6205ed8a5a8b41018239f078",
         "build": {
             "date": "2026-01-28",
@@ -298,6 +353,11 @@
     "5091f4a95d94e13b3ae15f51add80cdda45ac8378f7dadc3525fdf1d7b702a1e": {
         "file_name": "execute_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-execute_update",
+        "short_name": "execute_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "5091f4a95d94e13b3ae15f51add80cdda45ac8378f7dadc3525fdf1d7b702a1e",
         "build": {
             "date": "2026-01-28",
@@ -324,6 +384,11 @@
     "743369017c9e26460703c2ef09c8f78891157925fd131fde589bb4c54058c0a7": {
         "file_name": "execute_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-execute_update",
+        "short_name": "execute_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "743369017c9e26460703c2ef09c8f78891157925fd131fde589bb4c54058c0a7",
         "build": {
             "date": "2026-06-17",
@@ -352,6 +417,11 @@
     "5ab577e34135251486330c53c8c16ed2b50d1b3da58096019c745b7faa94a631": {
         "file_name": "execute_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-execute_update",
+        "short_name": "execute_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "5ab577e34135251486330c53c8c16ed2b50d1b3da58096019c745b7faa94a631",
         "build": {
             "date": "2026-07-02",
@@ -380,6 +450,11 @@
     "dedf6328b3e7fef1fce1a09d28b622c50dfb42386ed68ace5bc8a49fec4a4d0d": {
         "file_name": "expire.rue",
         "name": "--slot_machine_rue-actions-xchandles-expire",
+        "short_name": "expire",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "dedf6328b3e7fef1fce1a09d28b622c50dfb42386ed68ace5bc8a49fec4a4d0d",
         "build": {
             "date": "2026-01-28",
@@ -406,6 +481,11 @@
     "bf2addcadd521d2e0a3708dfdc90ad870141c90d4329064b6011dfd72e20ae02": {
         "file_name": "expire.rue",
         "name": "--slot_machine_rue-actions-xchandles-expire",
+        "short_name": "expire",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "bf2addcadd521d2e0a3708dfdc90ad870141c90d4329064b6011dfd72e20ae02",
         "build": {
             "date": "2026-01-28",
@@ -432,6 +512,11 @@
     "ee1554255f27b737b73dbba2d3fc2e3d7e8de2954c35c8660341362410d5b4e0": {
         "file_name": "expire.rue",
         "name": "--slot_machine_rue-actions-xchandles-expire",
+        "short_name": "expire",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "ee1554255f27b737b73dbba2d3fc2e3d7e8de2954c35c8660341362410d5b4e0",
         "build": {
             "date": "2026-06-17",
@@ -460,6 +545,11 @@
     "01bd41d86abb6ef70f33ab3bb5dd53c9bfad730a6691904c000e0b69911f2811": {
         "file_name": "extend.rue",
         "name": "--slot_machine_rue-actions-xchandles-extend",
+        "short_name": "extend",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "01bd41d86abb6ef70f33ab3bb5dd53c9bfad730a6691904c000e0b69911f2811",
         "build": {
             "date": "2026-01-28",
@@ -486,6 +576,11 @@
     "731eb553801bd78234cebeee9e15102f829fd5ccc27030eb56bced0a756a6e93": {
         "file_name": "extend.rue",
         "name": "--slot_machine_rue-actions-xchandles-extend",
+        "short_name": "extend",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "731eb553801bd78234cebeee9e15102f829fd5ccc27030eb56bced0a756a6e93",
         "build": {
             "date": "2026-01-28",
@@ -512,6 +607,11 @@
     "490522c6759f840a455ff5ca5a00f3eb83db2dfd3c4590553d7ff67d210bc353": {
         "file_name": "extend.rue",
         "name": "--slot_machine_rue-actions-xchandles-extend",
+        "short_name": "extend",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "490522c6759f840a455ff5ca5a00f3eb83db2dfd3c4590553d7ff67d210bc353",
         "build": {
             "date": "2026-06-17",
@@ -540,6 +640,11 @@
     "c1e16228a1b4c8874dbe23b097ce8318f9eca184035a4869324294cef1b8cf88": {
         "file_name": "initiate_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-initiate_update",
+        "short_name": "initiate_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "c1e16228a1b4c8874dbe23b097ce8318f9eca184035a4869324294cef1b8cf88",
         "build": {
             "date": "2026-01-28",
@@ -566,6 +671,11 @@
     "4decc3b4b1de7ae78927b039cbfb6af049df4f5d1b10aa968e80be73ae11b1d8": {
         "file_name": "initiate_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-initiate_update",
+        "short_name": "initiate_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "4decc3b4b1de7ae78927b039cbfb6af049df4f5d1b10aa968e80be73ae11b1d8",
         "build": {
             "date": "2026-06-17",
@@ -594,6 +704,11 @@
     "23eeec5ecd731c2822adf82f23a2e73fdd4ad08df56558ad15873c68cadf68f8": {
         "file_name": "initiate_update.rue",
         "name": "--slot_machine_rue-actions-xchandles-initiate_update",
+        "short_name": "initiate_update",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "23eeec5ecd731c2822adf82f23a2e73fdd4ad08df56558ad15873c68cadf68f8",
         "build": {
             "date": "2026-07-02",
@@ -622,6 +737,11 @@
     "2647db165fc60f83c7afb267fb7ec780302f7fa2138ad54140e50bfdb8a19388": {
         "file_name": "oracle.rue",
         "name": "--slot_machine_rue-actions-xchandles-oracle",
+        "short_name": "oracle",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "2647db165fc60f83c7afb267fb7ec780302f7fa2138ad54140e50bfdb8a19388",
         "build": {
             "date": "2026-01-29",
@@ -648,6 +768,11 @@
     "b88f5893c65c65c7e6967adde6124cd6bbf424c6ad25def6e4914c58b679e6ab": {
         "file_name": "oracle.rue",
         "name": "--slot_machine_rue-actions-xchandles-oracle",
+        "short_name": "oracle",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "b88f5893c65c65c7e6967adde6124cd6bbf424c6ad25def6e4914c58b679e6ab",
         "build": {
             "date": "2026-01-28",
@@ -674,6 +799,11 @@
     "f6f82232ff1dead535602b757dcbe21ee6efb38ff01a0500e59c52161a582c1b": {
         "file_name": "oracle.rue",
         "name": "--slot_machine_rue-actions-xchandles-oracle",
+        "short_name": "oracle",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "f6f82232ff1dead535602b757dcbe21ee6efb38ff01a0500e59c52161a582c1b",
         "build": {
             "date": "2026-06-17",
@@ -702,6 +832,11 @@
     "844ed51e499b3b808cc0dd5c5f5d22ffe0c5fa90516b1fc02756cccd7af40f96": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-xchandles-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "844ed51e499b3b808cc0dd5c5f5d22ffe0c5fa90516b1fc02756cccd7af40f96",
         "build": {
             "date": "2026-01-29",
@@ -728,6 +863,11 @@
     "84f98ad725b2bef6ad06cd4519feadb0d7a938f6a4988c26a4ed4a45791fab98": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-xchandles-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "84f98ad725b2bef6ad06cd4519feadb0d7a938f6a4988c26a4ed4a45791fab98",
         "build": {
             "date": "2026-01-29",
@@ -754,6 +894,11 @@
     "99a7194bc44707e7afa9c49b0f384451a54864b5ca342d6b23326e9ad7b6c896": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-xchandles-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "99a7194bc44707e7afa9c49b0f384451a54864b5ca342d6b23326e9ad7b6c896",
         "build": {
             "date": "2026-01-28",
@@ -780,6 +925,11 @@
     "615b6e5146507c3319bdd1d703fc70094558cd351ed8e6596498e505a0376eec": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-xchandles-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "615b6e5146507c3319bdd1d703fc70094558cd351ed8e6596498e505a0376eec",
         "build": {
             "date": "2026-01-28",
@@ -806,6 +956,11 @@
     "b3d4f7cb4ca59aa2e4ae428e1a0547589364420b375e16153688dcc0988fbe8b": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-xchandles-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "b3d4f7cb4ca59aa2e4ae428e1a0547589364420b375e16153688dcc0988fbe8b",
         "build": {
             "date": "2026-01-30",
@@ -832,6 +987,11 @@
     "a11cc9b151475ef6cc4b6e1846089dcf9c042413b7a5a943e6b11c4e0f59fcc7": {
         "file_name": "refund.rue",
         "name": "--slot_machine_rue-actions-xchandles-refund",
+        "short_name": "refund",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "a11cc9b151475ef6cc4b6e1846089dcf9c042413b7a5a943e6b11c4e0f59fcc7",
         "build": {
             "date": "2026-06-17",
@@ -860,6 +1020,11 @@
     "89b65548e87b1188baa427f1d1b5d7cf6d38cd37c5810a864f60ad794373b3f4": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-xchandles-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "89b65548e87b1188baa427f1d1b5d7cf6d38cd37c5810a864f60ad794373b3f4",
         "build": {
             "date": "2026-01-29",
@@ -886,6 +1051,11 @@
     "335d6925bf555991f0fbf0c66db21afcfb34108c0e1c49016f79dfe948c15b8f": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-xchandles-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "335d6925bf555991f0fbf0c66db21afcfb34108c0e1c49016f79dfe948c15b8f",
         "build": {
             "date": "2026-01-28",
@@ -912,6 +1082,11 @@
     "d92df0bed260d231ebbc9a23768c22e1852b21c3659861b9e542a79c8377e263": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-xchandles-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "d92df0bed260d231ebbc9a23768c22e1852b21c3659861b9e542a79c8377e263",
         "build": {
             "date": "2026-01-28",
@@ -938,6 +1113,11 @@
     "150ae295efe60fa049b87cff5c05c0031fa768959ba466b425ef5a58b4a95ee8": {
         "file_name": "register.rue",
         "name": "--slot_machine_rue-actions-xchandles-register",
+        "short_name": "register",
+        "folders": [
+            "actions",
+            "xchandles"
+        ],
         "puzzle_hash": "150ae295efe60fa049b87cff5c05c0031fa768959ba466b425ef5a58b4a95ee8",
         "build": {
             "date": "2026-06-17",
@@ -966,6 +1146,10 @@
     "82d404eb122e5bef6b6367fefa761e8ae08a9b5832cb61d26e6463c2142e69c6": {
         "file_name": "NOT_WORKING_exponential_premium.rue",
         "name": "--slot_machine_rue-default_puzzles-NOT_WORKING_exponential_premium",
+        "short_name": "NOT_WORKING_exponential_premium",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "82d404eb122e5bef6b6367fefa761e8ae08a9b5832cb61d26e6463c2142e69c6",
         "build": {
             "date": "2026-01-26",
@@ -1001,6 +1185,10 @@
     "f8ad202a7757fee1caec257d3f286b0a3b11251cd4f4f1f57a72d26344db9ecc": {
         "file_name": "NOT_WORKING_factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-NOT_WORKING_factor_pricing",
+        "short_name": "NOT_WORKING_factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "f8ad202a7757fee1caec257d3f286b0a3b11251cd4f4f1f57a72d26344db9ecc",
         "build": {
             "date": "2026-01-26",
@@ -1036,6 +1224,10 @@
     "d6693f7aacfeb7e6901cd71a00f5e4b318d73234fbffd5b4d84da2c1371b3181": {
         "file_name": "default_cat_maker.rue",
         "name": "--slot_machine_rue-default_puzzles-default_cat_maker",
+        "short_name": "default_cat_maker",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "d6693f7aacfeb7e6901cd71a00f5e4b318d73234fbffd5b4d84da2c1371b3181",
         "build": {
             "date": "2026-01-26",
@@ -1062,6 +1254,10 @@
     "eec82d74678809577247f69adc8efdc5e8a342c4bb595e1dae00dc7f7aad1d10": {
         "file_name": "exponential_premium.rue",
         "name": "--slot_machine_rue-default_puzzles-exponential_premium",
+        "short_name": "exponential_premium",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "eec82d74678809577247f69adc8efdc5e8a342c4bb595e1dae00dc7f7aad1d10",
         "build": {
             "date": "2026-01-28",
@@ -1088,6 +1284,10 @@
     "a97833177d2e274fe4e130d911c9cf547f91590ce6942e2a0ea78fdc02c7dbe0": {
         "file_name": "factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-factor_pricing",
+        "short_name": "factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "a97833177d2e274fe4e130d911c9cf547f91590ce6942e2a0ea78fdc02c7dbe0",
         "build": {
             "date": "2026-01-28",
@@ -1114,6 +1314,10 @@
     "f2cd9e13fffd0f0a53f4d23e8fc3733a4e713ba8dc54f3ce7f32586b8a0ae256": {
         "file_name": "factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-factor_pricing",
+        "short_name": "factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "f2cd9e13fffd0f0a53f4d23e8fc3733a4e713ba8dc54f3ce7f32586b8a0ae256",
         "build": {
             "date": "2026-01-28",
@@ -1140,6 +1344,10 @@
     "5ce62bcde37977cba62ba44a2b5da9152277a8420ba962ea057941ab27313d02": {
         "file_name": "factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-factor_pricing",
+        "short_name": "factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "5ce62bcde37977cba62ba44a2b5da9152277a8420ba962ea057941ab27313d02",
         "build": {
             "date": "2026-02-04",
@@ -1168,6 +1376,10 @@
     "12e59a57b7abb7a9416eb01d846072148d1a8770d4401e347ea0bb7efcdb65b5": {
         "file_name": "factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-factor_pricing",
+        "short_name": "factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "12e59a57b7abb7a9416eb01d846072148d1a8770d4401e347ea0bb7efcdb65b5",
         "build": {
             "date": "2026-02-04",
@@ -1196,6 +1408,10 @@
     "24aebbd6d7a6c7ba7751c3a8a7beb28e31362cbc46cbee1fb58370050af530a2": {
         "file_name": "factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-factor_pricing",
+        "short_name": "factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "24aebbd6d7a6c7ba7751c3a8a7beb28e31362cbc46cbee1fb58370050af530a2",
         "build": {
             "date": "2026-02-04",
@@ -1224,6 +1440,10 @@
     "8876f129e711da8776b746cc07ae65f8336e8b1b7f08169de55a200ab287d1a2": {
         "file_name": "factor_pricing.rue",
         "name": "--slot_machine_rue-default_puzzles-factor_pricing",
+        "short_name": "factor_pricing",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "8876f129e711da8776b746cc07ae65f8336e8b1b7f08169de55a200ab287d1a2",
         "build": {
             "date": "2026-08-02",
@@ -1252,6 +1472,10 @@
     "f1b280e985d067fa79a86eca600d8fe9ca62bf2eaa5346a6ddaf23c7773ee955": {
         "file_name": "revocable_cat_maker.rue",
         "name": "--slot_machine_rue-default_puzzles-revocable_cat_maker",
+        "short_name": "revocable_cat_maker",
+        "folders": [
+            "default_puzzles"
+        ],
         "puzzle_hash": "f1b280e985d067fa79a86eca600d8fe9ca62bf2eaa5346a6ddaf23c7773ee955",
         "build": {
             "date": "2026-01-26",
@@ -1278,6 +1502,8 @@
     "4d5ba80f14b464a42a862990c434225f0f297bec1fe146117cb5c8b96d01166b": {
         "file_name": "main.rue",
         "name": "--slot_machine_rue-main",
+        "short_name": "main",
+        "folders": [],
         "puzzle_hash": "4d5ba80f14b464a42a862990c434225f0f297bec1fe146117cb5c8b96d01166b",
         "build": {
             "date": "2026-01-26",
@@ -1304,6 +1530,10 @@
     "cdadfbef6a84ef68b04f18775d3b27a27f31bcd10d694e1532189dff0f861c96": {
         "file_name": "uniqueness_prelauncher.rue",
         "name": "--slot_machine_rue-nft-uniqueness_prelauncher",
+        "short_name": "uniqueness_prelauncher",
+        "folders": [
+            "nft"
+        ],
         "puzzle_hash": "cdadfbef6a84ef68b04f18775d3b27a27f31bcd10d694e1532189dff0f861c96",
         "build": {
             "date": "2026-01-26",
@@ -1330,6 +1560,10 @@
     "e7fa797a8537895c571ae9556abdd2ebaba2d36957f2c63f37aba130f8f0c5ff": {
         "file_name": "uniqueness_prelauncher.rue",
         "name": "--slot_machine_rue-nft-uniqueness_prelauncher",
+        "short_name": "uniqueness_prelauncher",
+        "folders": [
+            "nft"
+        ],
         "puzzle_hash": "e7fa797a8537895c571ae9556abdd2ebaba2d36957f2c63f37aba130f8f0c5ff",
         "build": {
             "date": "2026-07-25",
@@ -1358,6 +1592,10 @@
     "dcc7d421a35b459c1f5b633a648bae28d5e75ee95ee380ce4622d4a8f2a88a84": {
         "file_name": "action.rue",
         "name": "--slot_machine_rue-singleton-action",
+        "short_name": "action",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "dcc7d421a35b459c1f5b633a648bae28d5e75ee95ee380ce4622d4a8f2a88a84",
         "build": {
             "date": "2026-01-26",
@@ -1384,6 +1622,10 @@
     "200ca3389723d7ee83a8179928cec651f47a7e4b189a0ca0e92aa41158bcc20a": {
         "file_name": "action.rue",
         "name": "--slot_machine_rue-singleton-action",
+        "short_name": "action",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "200ca3389723d7ee83a8179928cec651f47a7e4b189a0ca0e92aa41158bcc20a",
         "build": {
             "date": "2026-01-26",
@@ -1410,6 +1652,10 @@
     "ddce67597b2f47fa9a005527e19b637f7779da2f195e1a89d9907670863e4fa7": {
         "file_name": "action.rue",
         "name": "--slot_machine_rue-singleton-action",
+        "short_name": "action",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "ddce67597b2f47fa9a005527e19b637f7779da2f195e1a89d9907670863e4fa7",
         "build": {
             "date": "2026-01-26",
@@ -1436,6 +1682,10 @@
     "74289480088fdee0d1f70fc438edd44eb9a6944b8ff1d318b37a8e7b32a4dbc3": {
         "file_name": "action.rue",
         "name": "--slot_machine_rue-singleton-action",
+        "short_name": "action",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "74289480088fdee0d1f70fc438edd44eb9a6944b8ff1d318b37a8e7b32a4dbc3",
         "build": {
             "date": "2026-01-28",
@@ -1462,6 +1712,10 @@
     "e1312fc3c4075301cc8dfca2d8800d7a21b7a68cab7cfb893b2852d77fb42c67": {
         "file_name": "action.rue",
         "name": "--slot_machine_rue-singleton-action",
+        "short_name": "action",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "e1312fc3c4075301cc8dfca2d8800d7a21b7a68cab7cfb893b2852d77fb42c67",
         "build": {
             "date": "2026-02-16",
@@ -1490,6 +1744,10 @@
     "afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b": {
         "file_name": "action.rue",
         "name": "--slot_machine_rue-singleton-action",
+        "short_name": "action",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b",
         "build": {
             "date": "2026-04-27",
@@ -1599,6 +1857,10 @@
     "9d274de59aeaa128d1b0a802b52911838420ef9720d605c78942e8dadfc0810b": {
         "file_name": "finalizer.rue",
         "name": "--slot_machine_rue-singleton-finalizer",
+        "short_name": "finalizer",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "9d274de59aeaa128d1b0a802b52911838420ef9720d605c78942e8dadfc0810b",
         "build": {
             "date": "2026-01-26",
@@ -1726,6 +1988,10 @@
     "3f2358e5141470a084ab2f68126f6f07269f01a690994f364e67c9624bb6e05e": {
         "file_name": "p2_delegated_by_singleton.rue",
         "name": "--slot_machine_rue-singleton-p2_delegated_by_singleton",
+        "short_name": "p2_delegated_by_singleton",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "3f2358e5141470a084ab2f68126f6f07269f01a690994f364e67c9624bb6e05e",
         "build": {
             "date": "2026-01-26",
@@ -1823,6 +2089,10 @@
     "9b3be8822ce5583da2987336d59cf4bdded39d2747838249fd9afe0238cab6ea": {
         "file_name": "precommit.rue",
         "name": "--slot_machine_rue-singleton-precommit",
+        "short_name": "precommit",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "9b3be8822ce5583da2987336d59cf4bdded39d2747838249fd9afe0238cab6ea",
         "build": {
             "date": "2026-01-26",
@@ -1849,6 +2119,10 @@
     "c706430c3b133e70a78eb7dce5fd208c991840a0a88dd6f8aa69310008f39536": {
         "file_name": "reserve_finalizer.rue",
         "name": "--slot_machine_rue-singleton-reserve_finalizer",
+        "short_name": "reserve_finalizer",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "c706430c3b133e70a78eb7dce5fd208c991840a0a88dd6f8aa69310008f39536",
         "build": {
             "date": "2026-01-26",
@@ -1875,6 +2149,10 @@
     "ae918f1b4719df6a2d77e340e837aac7d346fab8e95c8257e8605c8425874f56": {
         "file_name": "reserve_finalizer.rue",
         "name": "--slot_machine_rue-singleton-reserve_finalizer",
+        "short_name": "reserve_finalizer",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "ae918f1b4719df6a2d77e340e837aac7d346fab8e95c8257e8605c8425874f56",
         "build": {
             "date": "2026-01-26",
@@ -1901,6 +2179,10 @@
     "5b406eb66d10998027924c9bdea4254966e27ca765a8992227f826cb0e868095": {
         "file_name": "reserve_finalizer.rue",
         "name": "--slot_machine_rue-singleton-reserve_finalizer",
+        "short_name": "reserve_finalizer",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "5b406eb66d10998027924c9bdea4254966e27ca765a8992227f826cb0e868095",
         "build": {
             "date": "2026-01-26",
@@ -1998,6 +2280,10 @@
     "8ab9f3b57a65d7f7a0810f79f7bc1e96bda680d16dd6f51d51e868e13fc7bbb3": {
         "file_name": "slot.rue",
         "name": "--slot_machine_rue-singleton-slot",
+        "short_name": "slot",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "8ab9f3b57a65d7f7a0810f79f7bc1e96bda680d16dd6f51d51e868e13fc7bbb3",
         "build": {
             "date": "2026-01-26",
@@ -2105,6 +2391,10 @@
     "8811d56e9efd2c9f449ea10cb00e00417b372f46d9d3a00ddf632f292de7e2c3": {
         "file_name": "state_scheduler.rue",
         "name": "--slot_machine_rue-singleton-state_scheduler",
+        "short_name": "state_scheduler",
+        "folders": [
+            "singleton"
+        ],
         "puzzle_hash": "8811d56e9efd2c9f449ea10cb00e00417b372f46d9d3a00ddf632f292de7e2c3",
         "build": {
             "date": "2026-01-26",

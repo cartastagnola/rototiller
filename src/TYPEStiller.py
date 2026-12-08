@@ -125,6 +125,7 @@ class PuzzleRecord:
     layered_puzzle_type: str  # the puzzle type text of the catalog, shown only
     layered_puzzle_name: str
     layered_puzzle_status: PuzzleStatus
+    layered_puzzle_auto_name: str = ''  # the label from the layers only (PUZ.auto_label), for debugging
 
 
 @dataclass
@@ -1005,6 +1006,34 @@ class ScopeActions():
             screen_state.footer_message = saved_message
             return scope.parent_scope.parent_scope
         return save
+
+    @staticmethod
+    def rename_in_watchlist(path, saved_message: str, old_name: str):
+        """The button of a rename banner (ELEMENTS.create_save_address_banner kind 'rename'): the
+        entry of value named old_name in the CSV at path (an address can be in it twice, with two
+        names) gets the name; an empty name, or one another entry uses, is refused"""
+        def entry(line):
+            return bool(line) and not line[0].startswith('#')
+
+        def is_it(line, value):
+            return entry(line) and line[0] == value and (line[1] if len(line) > 1 else '') == old_name
+
+        def rename(scope: Scope, screen_state: ScreenState, value: str, name: str, scope_prompt: Scope, *args):
+            name = name.strip()
+            lines = WDB.load_csv(path) if path.exists() else []
+            used = any(entry(line) and len(line) > 1 and line[1] == name and not is_it(line, value) for line in lines)
+            if not name or used:
+                scope_prompt.data["valid_data"] = False
+                scope_prompt.data["short_invalid_data_message"] = 'name exist' if used else 'no name'
+                screen_state.activeScope = scope.parent_scope
+                return scope.parent_scope
+            lines = [[line[0], name] + list(line[2:]) if is_it(line, value) else line for line in lines]
+            WDB.save_csv(path, lines)
+            scope_prompt.data['prompt'] = ''
+            screen_state.activeScope = scope.parent_scope.parent_scope
+            screen_state.footer_message = saved_message
+            return scope.parent_scope.parent_scope
+        return rename
 
     @staticmethod
     def save_address(scope: Scope, screen_state: ScreenState, address: str,

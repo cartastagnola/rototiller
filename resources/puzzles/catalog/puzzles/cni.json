@@ -2,6 +2,8 @@
     "d303eafa617bedf0bc05850dd014e10fbddf622187dc07891a2aacba9d8a93f6": {
         "file_name": "augmented_condition.clsp",
         "name": "--cni-augmented_condition",
+        "short_name": "augmented_condition",
+        "folders": [],
         "puzzle_hash": "d303eafa617bedf0bc05850dd014e10fbddf622187dc07891a2aacba9d8a93f6",
         "build": {
             "date": "2024-10-24",
@@ -41,6 +43,10 @@
     "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc": {
         "file_name": "cat_v1.clsp",
         "name": "--cni-cat_puzzles-cat_v1",
+        "short_name": "cat_v1",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc",
         "build": {
             "date": "2025-04-28",
@@ -90,6 +96,10 @@
     "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a": {
         "file_name": "cat_v2.clsp",
         "name": "--cni-cat_puzzles-cat_v2",
+        "short_name": "cat_v2",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
         "build": {
             "date": "2024-10-24",
@@ -150,6 +160,10 @@
     "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399": {
         "file_name": "delegated_tail.clsp",
         "name": "--cni-cat_puzzles-delegated_tail",
+        "short_name": "delegated_tail",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "999c3696e167f8a79d938adc11feba3a3dcb39ccff69a426d570706e7b8ec399",
         "build": {
             "date": "2024-10-24",
@@ -221,6 +235,10 @@
     "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89": {
         "file_name": "everything_with_signature.clsp",
         "name": "--cni-cat_puzzles-everything_with_signature",
+        "short_name": "everything_with_signature",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "1720d13250a7c16988eaf530331cefa9dd57a76b2c82236bec8bbbff91499b89",
         "build": {
             "date": "2024-10-24",
@@ -281,6 +299,10 @@
     "0876da2005fe6262d4504c27a1b6379227aba8adbbad3758cb0e329a4e74c6cc": {
         "file_name": "everything_with_singleton.clsp",
         "name": "--cni-cat_puzzles-everything_with_singleton",
+        "short_name": "everything_with_singleton",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "0876da2005fe6262d4504c27a1b6379227aba8adbbad3758cb0e329a4e74c6cc",
         "build": {
             "date": "2025-07-29",
@@ -309,6 +331,10 @@
     "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150": {
         "file_name": "genesis_by_coin_id.clsp",
         "name": "--cni-cat_puzzles-genesis_by_coin_id",
+        "short_name": "genesis_by_coin_id",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "493afb89eed93ab86741b2aa61b8f5de495d33ff9b781dfc8919e602b2afa150",
         "build": {
             "date": "2024-10-24",
@@ -391,6 +417,10 @@
     "40170305e3a71c3e7523f37fbcfc3188f9f949da0818a6331f28251e76e8c56f": {
         "file_name": "genesis_by_coin_id_or_singleton.clsp",
         "name": "--cni-cat_puzzles-genesis_by_coin_id_or_singleton",
+        "short_name": "genesis_by_coin_id_or_singleton",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "40170305e3a71c3e7523f37fbcfc3188f9f949da0818a6331f28251e76e8c56f",
         "build": {
             "date": "2024-10-24",
@@ -419,6 +449,10 @@
     "de5a6e06d41518be97ff6365694f4f89475dda773dede267caa33da63b434e36": {
         "file_name": "genesis_by_puzzle_hash.clsp",
         "name": "--cni-cat_puzzles-genesis_by_puzzle_hash",
+        "short_name": "genesis_by_puzzle_hash",
+        "folders": [
+            "cat_puzzles"
+        ],
         "puzzle_hash": "de5a6e06d41518be97ff6365694f4f89475dda773dede267caa33da63b434e36",
         "build": {
             "date": "2024-10-24",
@@ -469,6 +503,10 @@
     "94ec19077f9a34e0b11ad2456af0170f4cc03f11230ca42e3f82e6e644ac4f5d": {
         "file_name": "chialisp_deserialisation.clsp",
         "name": "--cni-consensus_puzzles-chialisp_deserialisation",
+        "short_name": "chialisp_deserialisation",
+        "folders": [
+            "consensus_puzzles"
+        ],
         "puzzle_hash": "94ec19077f9a34e0b11ad2456af0170f4cc03f11230ca42e3f82e6e644ac4f5d",
         "build": {
             "date": "2024-12-23",
@@ -508,6 +546,10 @@
     "161bade1f822dcd62ab712ebaf30f3922a301e48a639e4295c5685f8bece7bd9": {
         "file_name": "rom_bootstrap_generator.clsp",
         "name": "--cni-consensus_puzzles-rom_bootstrap_generator",
+        "short_name": "rom_bootstrap_generator",
+        "folders": [
+            "consensus_puzzles"
+        ],
         "puzzle_hash": "161bade1f822dcd62ab712ebaf30f3922a301e48a639e4295c5685f8bece7bd9",
         "build": {
             "date": "2024-12-23",
@@ -547,6 +589,10 @@
     "488f55bedaca5a599544dfd5ab341e2e5c7e6fca67d9b98a3d856f876c52f53e": {
         "file_name": "dao_cat_eve.clsp",
         "name": "--cni-dao_puzzles-dao_cat_eve",
+        "short_name": "dao_cat_eve",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "488f55bedaca5a599544dfd5ab341e2e5c7e6fca67d9b98a3d856f876c52f53e",
         "build": {
             "date": "2024-10-24",
@@ -586,6 +632,10 @@
     "a01a838d18d4e031e937c79fa3f80f213fa00a3e64af6c16a1f137770cd3a567": {
         "file_name": "dao_cat_launcher.clsp",
         "name": "--cni-dao_puzzles-dao_cat_launcher",
+        "short_name": "dao_cat_launcher",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "a01a838d18d4e031e937c79fa3f80f213fa00a3e64af6c16a1f137770cd3a567",
         "build": {
             "date": "2024-10-24",
@@ -625,6 +675,10 @@
     "694c99e1fb07671771bbca3d110880693a9ecc37a6529891ec979d0f3e760eba": {
         "file_name": "dao_finished_state.clsp",
         "name": "--cni-dao_puzzles-dao_finished_state",
+        "short_name": "dao_finished_state",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "694c99e1fb07671771bbca3d110880693a9ecc37a6529891ec979d0f3e760eba",
         "build": {
             "date": "2024-10-24",
@@ -664,6 +718,10 @@
     "d6215f0916715a69fbbf2d1a679f437fde81787adeb90c666642fb9c2deff7ce": {
         "file_name": "dao_lockup.clsp",
         "name": "--cni-dao_puzzles-dao_lockup",
+        "short_name": "dao_lockup",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "d6215f0916715a69fbbf2d1a679f437fde81787adeb90c666642fb9c2deff7ce",
         "build": {
             "date": "2024-10-24",
@@ -703,6 +761,10 @@
     "fe6d5c0373c1750598d137ce50b5b025a203655ccab4ab3329315abad49c3586": {
         "file_name": "dao_proposal.clsp",
         "name": "--cni-dao_puzzles-dao_proposal",
+        "short_name": "dao_proposal",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "fe6d5c0373c1750598d137ce50b5b025a203655ccab4ab3329315abad49c3586",
         "build": {
             "date": "2024-10-24",
@@ -742,6 +804,10 @@
     "1acd912fca662d1474f7a6c762280fc1430875bef518883387086c1125027526": {
         "file_name": "dao_proposal_timer.clsp",
         "name": "--cni-dao_puzzles-dao_proposal_timer",
+        "short_name": "dao_proposal_timer",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "1acd912fca662d1474f7a6c762280fc1430875bef518883387086c1125027526",
         "build": {
             "date": "2024-10-24",
@@ -781,6 +847,10 @@
     "92209b0f7efb2dbaaaa3aab94dcadcafa9d008d39661763841c7d92065b3fd34": {
         "file_name": "dao_proposal_validator.clsp",
         "name": "--cni-dao_puzzles-dao_proposal_validator",
+        "short_name": "dao_proposal_validator",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "92209b0f7efb2dbaaaa3aab94dcadcafa9d008d39661763841c7d92065b3fd34",
         "build": {
             "date": "2024-10-24",
@@ -820,6 +890,10 @@
     "7bc8942159e600f56a87e1d9c059c8705307ec2fb996a949503298dedfed00be": {
         "file_name": "dao_spend_p2_singleton_v2.clsp",
         "name": "--cni-dao_puzzles-dao_spend_p2_singleton_v2",
+        "short_name": "dao_spend_p2_singleton_v2",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "7bc8942159e600f56a87e1d9c059c8705307ec2fb996a949503298dedfed00be",
         "build": {
             "date": "2024-10-24",
@@ -859,6 +933,10 @@
     "637d78acd395b6bb03211bcfc5f5f2e878cba2d62b2f53871d49a8b928411b19": {
         "file_name": "dao_treasury.clsp",
         "name": "--cni-dao_puzzles-dao_treasury",
+        "short_name": "dao_treasury",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "637d78acd395b6bb03211bcfc5f5f2e878cba2d62b2f53871d49a8b928411b19",
         "build": {
             "date": "2024-10-24",
@@ -898,6 +976,10 @@
     "fc032384cfece9b542c3e1ea77ba119fb1013a3d74b622302c0b670447e4343d": {
         "file_name": "dao_update_proposal.clsp",
         "name": "--cni-dao_puzzles-dao_update_proposal",
+        "short_name": "dao_update_proposal",
+        "folders": [
+            "dao_puzzles"
+        ],
         "puzzle_hash": "fc032384cfece9b542c3e1ea77ba119fb1013a3d74b622302c0b670447e4343d",
         "build": {
             "date": "2024-10-24",
@@ -937,6 +1019,10 @@
     "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e": {
         "file_name": "did_innerpuz.clsp",
         "name": "--cni-did_puzzles-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [
+            "did_puzzles"
+        ],
         "puzzle_hash": "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e",
         "build": {
             "date": "2024-10-24",
@@ -987,6 +1073,10 @@
     "0893e36a88c064fddfa6f8abdb42c044584a98cb4273b80cccc83b4867b701a1": {
         "file_name": "graftroot_dl_offers.clsp",
         "name": "--cni-dl_puzzles-graftroot_dl_offers",
+        "short_name": "graftroot_dl_offers",
+        "folders": [
+            "dl_puzzles"
+        ],
         "puzzle_hash": "0893e36a88c064fddfa6f8abdb42c044584a98cb4273b80cccc83b4867b701a1",
         "build": {
             "date": "2024-12-17",
@@ -1026,6 +1116,10 @@
     "f0a38c8efe58895ae527c65c37f700a4238504691b83990e5dd91bd8b3c30eae": {
         "file_name": "block_program_zero.clsp",
         "name": "--cni-full_node_puzzles-block_program_zero",
+        "short_name": "block_program_zero",
+        "folders": [
+            "full_node_puzzles"
+        ],
         "puzzle_hash": "f0a38c8efe58895ae527c65c37f700a4238504691b83990e5dd91bd8b3c30eae",
         "build": {
             "date": "2025-01-02",
@@ -1065,6 +1159,10 @@
     "9d98ed08770d31be4bd1bde4705dab388db5e7e9c349f5a76fc3c347aa3a0b79": {
         "file_name": "decompress_coin_spend_entry.clsp",
         "name": "--cni-full_node_puzzles-decompress_coin_spend_entry",
+        "short_name": "decompress_coin_spend_entry",
+        "folders": [
+            "full_node_puzzles"
+        ],
         "puzzle_hash": "9d98ed08770d31be4bd1bde4705dab388db5e7e9c349f5a76fc3c347aa3a0b79",
         "build": {
             "date": "2025-01-02",
@@ -1104,6 +1202,10 @@
     "92aa4bc8060a8836355a1884075141b4791ce1b67ae6092bb166b2845954bc89": {
         "file_name": "decompress_coin_spend_entry_with_prefix.clsp",
         "name": "--cni-full_node_puzzles-decompress_coin_spend_entry_with_prefix",
+        "short_name": "decompress_coin_spend_entry_with_prefix",
+        "folders": [
+            "full_node_puzzles"
+        ],
         "puzzle_hash": "92aa4bc8060a8836355a1884075141b4791ce1b67ae6092bb166b2845954bc89",
         "build": {
             "date": "2025-01-02",
@@ -1143,6 +1245,10 @@
     "fe94c58f1117afe315e0450daca1c62460ec1a1c439cd4018d79967a5d7d1370": {
         "file_name": "decompress_puzzle.clsp",
         "name": "--cni-full_node_puzzles-decompress_puzzle",
+        "short_name": "decompress_puzzle",
+        "folders": [
+            "full_node_puzzles"
+        ],
         "puzzle_hash": "fe94c58f1117afe315e0450daca1c62460ec1a1c439cd4018d79967a5d7d1370",
         "build": {
             "date": "2025-01-02",
@@ -1182,6 +1288,10 @@
     "38b68260d64d38397da1cfa1116c5a968432410a9a4568bf7e5f900a0b925bea": {
         "file_name": "ach_clawback.clsp",
         "name": "--cni-internal_custody_puzzles-ach_clawback",
+        "short_name": "ach_clawback",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "38b68260d64d38397da1cfa1116c5a968432410a9a4568bf7e5f900a0b925bea",
         "build": {
             "date": "2026-11-14",
@@ -1221,6 +1331,10 @@
     "101df03a30c1098e2e9dbc3fff3cd4b75b064457a19ac05fc747d3af69f12564": {
         "file_name": "ach_completion.clsp",
         "name": "--cni-internal_custody_puzzles-ach_completion",
+        "short_name": "ach_completion",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "101df03a30c1098e2e9dbc3fff3cd4b75b064457a19ac05fc747d3af69f12564",
         "build": {
             "date": "2026-11-14",
@@ -1260,6 +1374,10 @@
     "a78393abb073577a1e60e4058e93b603a0bd06c398c87452bff070274d4ae159": {
         "file_name": "only_rekey.clsp",
         "name": "--cni-internal_custody_puzzles-only_rekey",
+        "short_name": "only_rekey",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "a78393abb073577a1e60e4058e93b603a0bd06c398c87452bff070274d4ae159",
         "build": {
             "date": "2026-11-14",
@@ -1299,6 +1417,10 @@
     "fa279361042957f4dd2c5dcb9ac082bf4c11f2b02d57fcb547347a4934344bf7": {
         "file_name": "p2_merkle_tree.clsp",
         "name": "--cni-internal_custody_puzzles-p2_merkle_tree",
+        "short_name": "p2_merkle_tree",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "fa279361042957f4dd2c5dcb9ac082bf4c11f2b02d57fcb547347a4934344bf7",
         "build": {
             "date": "2026-11-14",
@@ -1338,6 +1460,10 @@
     "6f2fb262b1710a17550a6567ca072e5e982ae5bb029f899cfb336bd320a9de01": {
         "file_name": "p2_new_lock_level.clsp",
         "name": "--cni-internal_custody_puzzles-p2_new_lock_level",
+        "short_name": "p2_new_lock_level",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "6f2fb262b1710a17550a6567ca072e5e982ae5bb029f899cfb336bd320a9de01",
         "build": {
             "date": "2026-11-14",
@@ -1377,6 +1503,10 @@
     "66f0fe81cbaf300b32f4b3ca19085ecd5b6378f0449e4c589f8590da0a6b9773": {
         "file_name": "prefarm_inner.clsp",
         "name": "--cni-internal_custody_puzzles-prefarm_inner",
+        "short_name": "prefarm_inner",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "66f0fe81cbaf300b32f4b3ca19085ecd5b6378f0449e4c589f8590da0a6b9773",
         "build": {
             "date": "2026-11-14",
@@ -1416,6 +1546,10 @@
     "89cb62c3c6b2fe873f78567143520a0fd6e1fca0f0f24cdc16374f734be6d56a": {
         "file_name": "rekey_and_payment.clsp",
         "name": "--cni-internal_custody_puzzles-rekey_and_payment",
+        "short_name": "rekey_and_payment",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "89cb62c3c6b2fe873f78567143520a0fd6e1fca0f0f24cdc16374f734be6d56a",
         "build": {
             "date": "2026-11-14",
@@ -1455,6 +1589,10 @@
     "7e81af82627c0907a322df54bcf56732275b58177eb4b29a3eb18ea1fe0b4ff8": {
         "file_name": "rekey_clawback.clsp",
         "name": "--cni-internal_custody_puzzles-rekey_clawback",
+        "short_name": "rekey_clawback",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "7e81af82627c0907a322df54bcf56732275b58177eb4b29a3eb18ea1fe0b4ff8",
         "build": {
             "date": "2026-11-14",
@@ -1494,6 +1632,10 @@
     "ef888df7b2edf0fcc20b57fc9dea3a53b761518170b7e3cc97718acbe1e17118": {
         "file_name": "rekey_completion.clsp",
         "name": "--cni-internal_custody_puzzles-rekey_completion",
+        "short_name": "rekey_completion",
+        "folders": [
+            "internal_custody_puzzles"
+        ],
         "puzzle_hash": "ef888df7b2edf0fcc20b57fc9dea3a53b761518170b7e3cc97718acbe1e17118",
         "build": {
             "date": "2026-11-14",
@@ -1533,6 +1675,11 @@
     "bcb9aa74893bebcfa2da87271b0330bf2773b6391144ae72262b6824d9c55939": {
         "file_name": "1_of_n.clsp",
         "name": "--cni-mips_puzzles-architecture_puzzles-1_of_n",
+        "short_name": "1_of_n",
+        "folders": [
+            "mips_puzzles",
+            "architecture_puzzles"
+        ],
         "puzzle_hash": "bcb9aa74893bebcfa2da87271b0330bf2773b6391144ae72262b6824d9c55939",
         "build": {
             "date": "2025-01-21",
@@ -1572,6 +1719,11 @@
     "9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd": {
         "file_name": "delegated_puzzle_feeder.clsp",
         "name": "--cni-mips_puzzles-architecture_puzzles-delegated_puzzle_feeder",
+        "short_name": "delegated_puzzle_feeder",
+        "folders": [
+            "mips_puzzles",
+            "architecture_puzzles"
+        ],
         "puzzle_hash": "9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd",
         "build": {
             "date": "2025-01-21",
@@ -1611,6 +1763,11 @@
     "de27deb2ebc7f1e1b77e1d38cc2f9d90fbd54d4b13dd4e6fa1f659177e36ed4f": {
         "file_name": "m_of_n.clsp",
         "name": "--cni-mips_puzzles-architecture_puzzles-m_of_n",
+        "short_name": "m_of_n",
+        "folders": [
+            "mips_puzzles",
+            "architecture_puzzles"
+        ],
         "puzzle_hash": "de27deb2ebc7f1e1b77e1d38cc2f9d90fbd54d4b13dd4e6fa1f659177e36ed4f",
         "build": {
             "date": "2025-01-21",
@@ -1650,6 +1807,11 @@
     "d4394f50cb1d6ef130788db2e69ab0087ef79b0737179f201c1d1d2a52df1e59": {
         "file_name": "n_of_n.clsp",
         "name": "--cni-mips_puzzles-architecture_puzzles-n_of_n",
+        "short_name": "n_of_n",
+        "folders": [
+            "mips_puzzles",
+            "architecture_puzzles"
+        ],
         "puzzle_hash": "d4394f50cb1d6ef130788db2e69ab0087ef79b0737179f201c1d1d2a52df1e59",
         "build": {
             "date": "2025-01-21",
@@ -1689,6 +1851,11 @@
     "a28d59d39f964a93159c986b1914694f6f2f1c9901178f91e8b0ba4045980eef": {
         "file_name": "restrictions.clsp",
         "name": "--cni-mips_puzzles-architecture_puzzles-restrictions",
+        "short_name": "restrictions",
+        "folders": [
+            "mips_puzzles",
+            "architecture_puzzles"
+        ],
         "puzzle_hash": "a28d59d39f964a93159c986b1914694f6f2f1c9901178f91e8b0ba4045980eef",
         "build": {
             "date": "2025-01-21",
@@ -1728,6 +1895,11 @@
     "21a3ae8b3ce64d41ca98d6d8df8f465c9e1bfb19ab40284a5da8479ba7fade78": {
         "file_name": "bls_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-bls_member",
+        "short_name": "bls_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "21a3ae8b3ce64d41ca98d6d8df8f465c9e1bfb19ab40284a5da8479ba7fade78",
         "build": {
             "date": "2025-01-21",
@@ -1767,6 +1939,11 @@
     "0db2c7260209fc59f28c2d188f62d8d85818f61744ade7794d675b4123acef19": {
         "file_name": "bls_member_puzzle_assert.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-bls_member_puzzle_assert",
+        "short_name": "bls_member_puzzle_assert",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "0db2c7260209fc59f28c2d188f62d8d85818f61744ade7794d675b4123acef19",
         "build": {
             "date": "2025-10-13",
@@ -1795,6 +1972,11 @@
     "35d2ad31aaf0df91c965909e5112294c57a18354ee4a5aae80572080ec3b6842": {
         "file_name": "bls_with_taproot_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-bls_with_taproot_member",
+        "short_name": "bls_with_taproot_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "35d2ad31aaf0df91c965909e5112294c57a18354ee4a5aae80572080ec3b6842",
         "build": {
             "date": "2025-01-21",
@@ -1834,6 +2016,11 @@
     "b9ca4641016fc97006e363e94195101bbdd97a8b95aaaca977aaea3dd8f36e89": {
         "file_name": "bls_with_taproot_member_puzzle_assert.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-bls_with_taproot_member_puzzle_assert",
+        "short_name": "bls_with_taproot_member_puzzle_assert",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "b9ca4641016fc97006e363e94195101bbdd97a8b95aaaca977aaea3dd8f36e89",
         "build": {
             "date": "2025-10-13",
@@ -1862,6 +2049,11 @@
     "34ede3eadc52ed750e405f2b9dea9891506547f651290bb606356d997c64f219": {
         "file_name": "fixed_puzzle_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-fixed_puzzle_member",
+        "short_name": "fixed_puzzle_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "34ede3eadc52ed750e405f2b9dea9891506547f651290bb606356d997c64f219",
         "build": {
             "date": "2025-01-21",
@@ -1901,6 +2093,11 @@
     "2877c080c18a408111ec86b108da56dd667f968ce38f87623ca084934127059c": {
         "file_name": "passkey_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-passkey_member",
+        "short_name": "passkey_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "2877c080c18a408111ec86b108da56dd667f968ce38f87623ca084934127059c",
         "build": {
             "date": "2025-01-21",
@@ -1940,6 +2137,11 @@
     "1d66225b71ec6caf33e3771ebaa7fcd50826fd31844dc8258116b37b3ff3c7ae": {
         "file_name": "passkey_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-passkey_member",
+        "short_name": "passkey_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "1d66225b71ec6caf33e3771ebaa7fcd50826fd31844dc8258116b37b3ff3c7ae",
         "build": {
             "date": "2025-01-23",
@@ -1968,6 +2170,11 @@
     "0bf2d91cf0442a139b2cb9f9c2a68a3ac3b497093fc66595b3c4c398ae94d206": {
         "file_name": "passkey_member_puzzle_assert.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-passkey_member_puzzle_assert",
+        "short_name": "passkey_member_puzzle_assert",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "0bf2d91cf0442a139b2cb9f9c2a68a3ac3b497093fc66595b3c4c398ae94d206",
         "build": {
             "date": "2025-01-21",
@@ -2007,6 +2214,11 @@
     "e6db5ba2eeded13c47216512a7a4662b95121c145580db6312cb711aaadcec32": {
         "file_name": "passkey_member_puzzle_assert.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-passkey_member_puzzle_assert",
+        "short_name": "passkey_member_puzzle_assert",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "e6db5ba2eeded13c47216512a7a4662b95121c145580db6312cb711aaadcec32",
         "build": {
             "date": "2025-01-23",
@@ -2035,6 +2247,11 @@
     "2b05daf134c9163acc8f2ac05b61f7d8328fca3dcc963154a28e89bcfc4dbfca": {
         "file_name": "secp256k1_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-secp256k1_member",
+        "short_name": "secp256k1_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "2b05daf134c9163acc8f2ac05b61f7d8328fca3dcc963154a28e89bcfc4dbfca",
         "build": {
             "date": "2025-01-21",
@@ -2074,6 +2291,11 @@
     "67d591ffeb00571269d401f41a6a43ceb927b5087074ad4446ff22400a010e87": {
         "file_name": "secp256k1_member_puzzle_assert.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-secp256k1_member_puzzle_assert",
+        "short_name": "secp256k1_member_puzzle_assert",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "67d591ffeb00571269d401f41a6a43ceb927b5087074ad4446ff22400a010e87",
         "build": {
             "date": "2025-01-21",
@@ -2113,6 +2335,11 @@
     "05aaa1f2fb6c48b5bce952b09f3da99afa4241989878a9919aafb7d74b70ac54": {
         "file_name": "secp256r1_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-secp256r1_member",
+        "short_name": "secp256r1_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "05aaa1f2fb6c48b5bce952b09f3da99afa4241989878a9919aafb7d74b70ac54",
         "build": {
             "date": "2025-01-21",
@@ -2152,6 +2379,11 @@
     "d77bbc050bff8dfe4eb4544fa2bf0d0fd0463b96801bf6445687bd35985e71db": {
         "file_name": "secp256r1_member_puzzle_assert.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-secp256r1_member_puzzle_assert",
+        "short_name": "secp256r1_member_puzzle_assert",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "d77bbc050bff8dfe4eb4544fa2bf0d0fd0463b96801bf6445687bd35985e71db",
         "build": {
             "date": "2025-01-21",
@@ -2191,6 +2423,11 @@
     "6f1cebc5a6d3661ad87d3558146259ca580729b244b7662757f8d1c34a6a9ad9": {
         "file_name": "singleton_member.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-singleton_member",
+        "short_name": "singleton_member",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "6f1cebc5a6d3661ad87d3558146259ca580729b244b7662757f8d1c34a6a9ad9",
         "build": {
             "date": "2025-01-21",
@@ -2230,6 +2467,11 @@
     "8c28a1715198a7ff97c84fa2437a2b0162c294579c69fc52efc653c37554e521": {
         "file_name": "singleton_member_with_mode.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-singleton_member_with_mode",
+        "short_name": "singleton_member_with_mode",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "8c28a1715198a7ff97c84fa2437a2b0162c294579c69fc52efc653c37554e521",
         "build": {
             "date": "2025-10-13",
@@ -2258,6 +2500,11 @@
     "a7611d7cf6246399ff07469211d6efed96e47a44fc3be6ac9375aee995b0e010": {
         "file_name": "singleton_member_with_mode.clsp",
         "name": "--cni-mips_puzzles-member_puzzles-singleton_member_with_mode",
+        "short_name": "singleton_member_with_mode",
+        "folders": [
+            "mips_puzzles",
+            "member_puzzles"
+        ],
         "puzzle_hash": "a7611d7cf6246399ff07469211d6efed96e47a44fc3be6ac9375aee995b0e010",
         "build": {
             "date": "2025-10-14",
@@ -2286,6 +2533,11 @@
     "6427724905f2dcf8187300ef9a0436a3c96198e4fcd17101d1ded9bc61c3f3bf": {
         "file_name": "add_dpuz_wrapper.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-add_dpuz_wrapper",
+        "short_name": "add_dpuz_wrapper",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles"
+        ],
         "puzzle_hash": "6427724905f2dcf8187300ef9a0436a3c96198e4fcd17101d1ded9bc61c3f3bf",
         "build": {
             "date": "2025-01-21",
@@ -2325,6 +2577,11 @@
     "1f94aa2381c1c02fec90687c0b045ef3cad4b458f8eac5bd90695b4d89624f09": {
         "file_name": "enforce_dpuz_wrappers.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-enforce_dpuz_wrappers",
+        "short_name": "enforce_dpuz_wrappers",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles"
+        ],
         "puzzle_hash": "1f94aa2381c1c02fec90687c0b045ef3cad4b458f8eac5bd90695b4d89624f09",
         "build": {
             "date": "2025-01-21",
@@ -2364,6 +2621,12 @@
     "4f7bc8f30deb6dad75a1e29ceacb67fd0fe0eda79173e45295ff2cfbb8de53c6": {
         "file_name": "force_1_of_2_w_restricted_variable.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-force_1_of_2_w_restricted_variable",
+        "short_name": "force_1_of_2_w_restricted_variable",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "4f7bc8f30deb6dad75a1e29ceacb67fd0fe0eda79173e45295ff2cfbb8de53c6",
         "build": {
             "date": "2025-01-21",
@@ -2403,6 +2666,12 @@
     "ca0daca027e5ebd4a61fad7e32cfe1e984ad5b561c2fc08dea30accf3a191fab": {
         "file_name": "force_assert_coin_announcement.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-force_assert_coin_announcement",
+        "short_name": "force_assert_coin_announcement",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "ca0daca027e5ebd4a61fad7e32cfe1e984ad5b561c2fc08dea30accf3a191fab",
         "build": {
             "date": "2025-01-21",
@@ -2442,6 +2711,12 @@
     "9618c96b30b96362f6c01716a11f76c630a786697d5bac92345f5ff90b882268": {
         "file_name": "force_coin_message.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-force_coin_message",
+        "short_name": "force_coin_message",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "9618c96b30b96362f6c01716a11f76c630a786697d5bac92345f5ff90b882268",
         "build": {
             "date": "2025-01-21",
@@ -2481,6 +2756,12 @@
     "a2e614754cd3cba865f8a1aa08a1071537982488d487cf8fca0e0402a4aa6c04": {
         "file_name": "prevent_condition_opcode.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_condition_opcode",
+        "short_name": "prevent_condition_opcode",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "a2e614754cd3cba865f8a1aa08a1071537982488d487cf8fca0e0402a4aa6c04",
         "build": {
             "date": "2025-02-04",
@@ -2509,6 +2790,12 @@
     "046dfa794bb1df14d5dc891b23764a0e31f119546d2c56cdc8df0d31daaa555f": {
         "file_name": "prevent_condition_opcode.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_condition_opcode",
+        "short_name": "prevent_condition_opcode",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "046dfa794bb1df14d5dc891b23764a0e31f119546d2c56cdc8df0d31daaa555f",
         "build": {
             "date": "2025-02-05",
@@ -2537,6 +2824,12 @@
     "0e45265e92e6c24634131540b21f42cc77349b989950840e26d606ff30572bfd": {
         "file_name": "prevent_create_coin_announcement.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_create_coin_announcement",
+        "short_name": "prevent_create_coin_announcement",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "0e45265e92e6c24634131540b21f42cc77349b989950840e26d606ff30572bfd",
         "build": {
             "date": "2025-02-04",
@@ -2565,6 +2858,12 @@
     "a23cc560cccf68b00143ba2696ae493855b3b06ee7a9fa44d7f5d239f5c1b5c5": {
         "file_name": "prevent_create_puzzle_announcement.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_create_puzzle_announcement",
+        "short_name": "prevent_create_puzzle_announcement",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "a23cc560cccf68b00143ba2696ae493855b3b06ee7a9fa44d7f5d239f5c1b5c5",
         "build": {
             "date": "2025-02-04",
@@ -2593,6 +2892,12 @@
     "93b8c8abeab8f6bdba4acb49ed49362ecba94b703a48b15c8784f966547b7846": {
         "file_name": "prevent_multiple_create_coins.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_multiple_create_coins",
+        "short_name": "prevent_multiple_create_coins",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "93b8c8abeab8f6bdba4acb49ed49362ecba94b703a48b15c8784f966547b7846",
         "build": {
             "date": "2025-02-04",
@@ -2621,6 +2926,12 @@
     "8af9590eb99575e8634983d1f831e0794122b9265413d7f34f9b33b38ce0729c": {
         "file_name": "prevent_receive_message.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_receive_message",
+        "short_name": "prevent_receive_message",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "8af9590eb99575e8634983d1f831e0794122b9265413d7f34f9b33b38ce0729c",
         "build": {
             "date": "2025-02-04",
@@ -2649,6 +2960,12 @@
     "540ab7f0a30f9c64bd8802f2e472021673f8269d718b830fece2997b3ddb226d": {
         "file_name": "prevent_send_message.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-prevent_send_message",
+        "short_name": "prevent_send_message",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "540ab7f0a30f9c64bd8802f2e472021673f8269d718b830fece2997b3ddb226d",
         "build": {
             "date": "2025-02-04",
@@ -2677,6 +2994,12 @@
     "8b71805f8e559ab8df3342691d5be28a6e57c541778753598fc88d7591699bd1": {
         "file_name": "recovery.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-recovery",
+        "short_name": "recovery",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "8b71805f8e559ab8df3342691d5be28a6e57c541778753598fc88d7591699bd1",
         "build": {
             "date": "2025-01-23",
@@ -2705,6 +3028,12 @@
     "a6f96d8ecf9bd29e8c41822d231408823707b587bc0d372e5db4ac9733cbea3c": {
         "file_name": "timelock.clsp",
         "name": "--cni-mips_puzzles-restriction_puzzles-wrappers-timelock",
+        "short_name": "timelock",
+        "folders": [
+            "mips_puzzles",
+            "restriction_puzzles",
+            "wrappers"
+        ],
         "puzzle_hash": "a6f96d8ecf9bd29e8c41822d231408823707b587bc0d372e5db4ac9733cbea3c",
         "build": {
             "date": "2025-01-21",
@@ -2744,6 +3073,10 @@
     "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445": {
         "file_name": "create_nft_launcher_from_did.clsp",
         "name": "--cni-nft_puzzles-create_nft_launcher_from_did",
+        "short_name": "create_nft_launcher_from_did",
+        "folders": [
+            "nft_puzzles"
+        ],
         "puzzle_hash": "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445",
         "build": {
             "date": "2024-10-24",
@@ -2816,6 +3149,10 @@
     "fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b": {
         "file_name": "nft_metadata_updater_default.clsp",
         "name": "--cni-nft_puzzles-nft_metadata_updater_default",
+        "short_name": "nft_metadata_updater_default",
+        "folders": [
+            "nft_puzzles"
+        ],
         "puzzle_hash": "fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b",
         "build": {
             "date": "2024-10-24",
@@ -2866,6 +3203,10 @@
     "0b1ffba1601777c06b78ab38636e9624f2f8da73be9b36e0ce17c8d8ef3bad9f": {
         "file_name": "nft_metadata_updater_updateable.clsp",
         "name": "--cni-nft_puzzles-nft_metadata_updater_updateable",
+        "short_name": "nft_metadata_updater_updateable",
+        "folders": [
+            "nft_puzzles"
+        ],
         "puzzle_hash": "0b1ffba1601777c06b78ab38636e9624f2f8da73be9b36e0ce17c8d8ef3bad9f",
         "build": {
             "date": "2024-10-24",
@@ -2905,6 +3246,10 @@
     "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--cni-nft_puzzles-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [
+            "nft_puzzles"
+        ],
         "puzzle_hash": "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
         "build": {
             "date": "2024-10-24",
@@ -2964,6 +3309,10 @@
     "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [
+            "nft_puzzles"
+        ],
         "puzzle_hash": "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f",
         "build": {
             "date": "2024-10-24",
@@ -3014,6 +3363,10 @@
     "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2": {
         "file_name": "nft_state_layer.clsp",
         "name": "--cni-nft_puzzles-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [
+            "nft_puzzles"
+        ],
         "puzzle_hash": "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
         "build": {
             "date": "2024-10-24",
@@ -3064,6 +3417,8 @@
     "b8b9d8ffca6d5cba5422ead7f477ecfc8f6aaaa1c024b8c3aeb1956b24a0ab1e": {
         "file_name": "notification.clsp",
         "name": "--cni-notification",
+        "short_name": "notification",
+        "folders": [],
         "puzzle_hash": "b8b9d8ffca6d5cba5422ead7f477ecfc8f6aaaa1c024b8c3aeb1956b24a0ab1e",
         "build": {
             "date": "2024-10-24",
@@ -3114,6 +3469,8 @@
     "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780": {
         "file_name": "p2_1_of_n.clsp",
         "name": "--cni-p2_1_of_n",
+        "short_name": "p2_1_of_n",
+        "folders": [],
         "puzzle_hash": "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780",
         "build": {
             "date": "2024-10-24",
@@ -3164,6 +3521,8 @@
     "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36": {
         "file_name": "p2_conditions.clsp",
         "name": "--cni-p2_conditions",
+        "short_name": "p2_conditions",
+        "folders": [],
         "puzzle_hash": "1c77d7d5efde60a7a1d2d27db6d746bc8e568aea1ef8586ca967a0d60b83cc36",
         "build": {
             "date": "2024-10-24",
@@ -3254,6 +3613,8 @@
     "0ff94726f1a8dea5c3f70d3121945190778d3b2b3fcda3735a1f290977e98341": {
         "file_name": "p2_delegated_conditions.clsp",
         "name": "--cni-p2_delegated_conditions",
+        "short_name": "p2_delegated_conditions",
+        "folders": [],
         "puzzle_hash": "0ff94726f1a8dea5c3f70d3121945190778d3b2b3fcda3735a1f290977e98341",
         "build": {
             "date": "2024-10-24",
@@ -3302,6 +3663,8 @@
     "542cde70d1102cd1b763220990873efc8ab15625ded7eae22cc11e21ef2e2f7c": {
         "file_name": "p2_delegated_puzzle.clsp",
         "name": "--cni-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "542cde70d1102cd1b763220990873efc8ab15625ded7eae22cc11e21ef2e2f7c",
         "build": {
             "date": "2024-10-24",
@@ -3352,6 +3715,8 @@
     "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clsp",
         "name": "--cni-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
         "build": {
             "date": "2024-10-24",
@@ -3440,6 +3805,8 @@
     "25fbd0d4586ff8266eb8b0fc4768b7714394d87f87824b0124fc10806ba87bb5": {
         "file_name": "p2_delegated_singleton_message.clsp",
         "name": "--cni-p2_delegated_singleton_message",
+        "short_name": "p2_delegated_singleton_message",
+        "folders": [],
         "puzzle_hash": "25fbd0d4586ff8266eb8b0fc4768b7714394d87f87824b0124fc10806ba87bb5",
         "build": {
             "date": "2025-01-21",
@@ -3479,6 +3846,8 @@
     "0f199d5263ac1a62b077c159404a71abd3f9691cc57520bf1d4c5cb501504457": {
         "file_name": "p2_m_of_n_delegate_direct.clsp",
         "name": "--cni-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "0f199d5263ac1a62b077c159404a71abd3f9691cc57520bf1d4c5cb501504457",
         "build": {
             "date": "2024-10-24",
@@ -3529,6 +3898,8 @@
     "b10ce2d0b18dcf8c21ddfaf55d9b9f0adcbf1e0beb55b1a8b9cad9bbff4e5f22": {
         "file_name": "p2_parent.clsp",
         "name": "--cni-p2_parent",
+        "short_name": "p2_parent",
+        "folders": [],
         "puzzle_hash": "b10ce2d0b18dcf8c21ddfaf55d9b9f0adcbf1e0beb55b1a8b9cad9bbff4e5f22",
         "build": {
             "date": "2024-10-24",
@@ -3568,6 +3939,8 @@
     "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363": {
         "file_name": "p2_puzzle_hash.clsp",
         "name": "--cni-p2_puzzle_hash",
+        "short_name": "p2_puzzle_hash",
+        "folders": [],
         "puzzle_hash": "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363",
         "build": {
             "date": "2024-10-24",
@@ -3629,6 +4002,8 @@
     "40f828d8dd55603f4ff9fbf6b73271e904e69406982f4fbefae2c8dcceaf9834": {
         "file_name": "p2_singleton.clsp",
         "name": "--cni-p2_singleton",
+        "short_name": "p2_singleton",
+        "folders": [],
         "puzzle_hash": "40f828d8dd55603f4ff9fbf6b73271e904e69406982f4fbefae2c8dcceaf9834",
         "build": {
             "date": "2024-10-24",
@@ -3668,6 +4043,8 @@
     "f79a31fcfe3736cc75720617b4cdcb4376b4b8f8f71108617710612b909a4924": {
         "file_name": "p2_singleton_aggregator.clsp",
         "name": "--cni-p2_singleton_aggregator",
+        "short_name": "p2_singleton_aggregator",
+        "folders": [],
         "puzzle_hash": "f79a31fcfe3736cc75720617b4cdcb4376b4b8f8f71108617710612b909a4924",
         "build": {
             "date": "2024-10-24",
@@ -3707,6 +4084,8 @@
     "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b": {
         "file_name": "p2_singleton_or_delayed_puzhash.clsp",
         "name": "--cni-p2_singleton_or_delayed_puzhash",
+        "short_name": "p2_singleton_or_delayed_puzhash",
+        "folders": [],
         "puzzle_hash": "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
         "build": {
             "date": "2024-10-24",
@@ -3756,6 +4135,8 @@
     "9590eaa169e45b655a31d3c06bbd355a3e2b2e3e410d3829748ce08ab249c39e": {
         "file_name": "p2_singleton_via_delegated_puzzle.clsp",
         "name": "--cni-p2_singleton_via_delegated_puzzle",
+        "short_name": "p2_singleton_via_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "9590eaa169e45b655a31d3c06bbd355a3e2b2e3e410d3829748ce08ab249c39e",
         "build": {
             "date": "2024-10-24",
@@ -3806,6 +4187,10 @@
     "a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494": {
         "file_name": "pool_member_innerpuz.clsp",
         "name": "--cni-pool_puzzles-pool_member_innerpuz",
+        "short_name": "pool_member_innerpuz",
+        "folders": [
+            "pool_puzzles"
+        ],
         "puzzle_hash": "a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494",
         "build": {
             "date": "2024-12-23",
@@ -3855,6 +4240,10 @@
     "a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307": {
         "file_name": "pool_waitingroom_innerpuz.clsp",
         "name": "--cni-pool_puzzles-pool_waitingroom_innerpuz",
+        "short_name": "pool_waitingroom_innerpuz",
+        "folders": [
+            "pool_puzzles"
+        ],
         "puzzle_hash": "a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307",
         "build": {
             "date": "2024-12-23",
@@ -3904,6 +4293,8 @@
     "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7": {
         "file_name": "settlement_payments.clsp",
         "name": "--cni-settlement_payments",
+        "short_name": "settlement_payments",
+        "folders": [],
         "puzzle_hash": "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
         "build": {
             "date": "2024-10-24",
@@ -3965,6 +4356,8 @@
     "bae24162efbd568f89bc7a340798a6118df0189eb9e3f8697bcea27af99f8f79": {
         "file_name": "settlement_payments_v1.clsp",
         "name": "--cni-settlement_payments_v1",
+        "short_name": "settlement_payments_v1",
+        "folders": [],
         "puzzle_hash": "bae24162efbd568f89bc7a340798a6118df0189eb9e3f8697bcea27af99f8f79",
         "build": {
             "date": "2025-04-28",
@@ -4026,6 +4419,8 @@
     "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9": {
         "file_name": "singleton_launcher.clsp",
         "name": "--cni-singleton_launcher",
+        "short_name": "singleton_launcher",
+        "folders": [],
         "puzzle_hash": "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
         "build": {
             "date": "2024-10-24",
@@ -4075,6 +4470,8 @@
     "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd": {
         "file_name": "singleton_top_layer.clsp",
         "name": "--cni-singleton_top_layer",
+        "short_name": "singleton_top_layer",
+        "folders": [],
         "puzzle_hash": "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
         "build": {
             "date": "2024-10-24",
@@ -4146,6 +4543,8 @@
     "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f": {
         "file_name": "singleton_top_layer_v1_1.clsp",
         "name": "--cni-singleton_top_layer_v1_1",
+        "short_name": "singleton_top_layer_v1_1",
+        "folders": [],
         "puzzle_hash": "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
         "build": {
             "date": "2024-10-24",
@@ -4207,6 +4606,10 @@
     "664e6e57ac6a184334a3e743c446c5d28c0dd2ae6f84bad6dacec29ab7a0bd43": {
         "file_name": "acs_transfer_program.clsp",
         "name": "--cni-vc_puzzles-acs_transfer_program",
+        "short_name": "acs_transfer_program",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "664e6e57ac6a184334a3e743c446c5d28c0dd2ae6f84bad6dacec29ab7a0bd43",
         "build": {
             "date": "2025-01-08",
@@ -4235,6 +4638,10 @@
     "b982796850336aabf9ab17c3f21e299f0c633444117ab5e9ebeafadf1860d9fc": {
         "file_name": "covenant_layer.clsp",
         "name": "--cni-vc_puzzles-covenant_layer",
+        "short_name": "covenant_layer",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "b982796850336aabf9ab17c3f21e299f0c633444117ab5e9ebeafadf1860d9fc",
         "build": {
             "date": "2024-10-24",
@@ -4263,6 +4670,11 @@
     "1a169582dc619f2542f8eb79f02823e1595ba0aca53820f503eda5ff20b47856": {
         "file_name": "conditions_w_fee_announce.clsp",
         "name": "--cni-vc_puzzles-cr_puzzles-conditions_w_fee_announce",
+        "short_name": "conditions_w_fee_announce",
+        "folders": [
+            "vc_puzzles",
+            "cr_puzzles"
+        ],
         "puzzle_hash": "1a169582dc619f2542f8eb79f02823e1595ba0aca53820f503eda5ff20b47856",
         "build": {
             "date": "2024-10-24",
@@ -4291,6 +4703,11 @@
     "2fdfc1f058cfd65e7ec4e253bfeb394da163ecd0036f508df8629b0a2b8fde96": {
         "file_name": "credential_restriction.clsp",
         "name": "--cni-vc_puzzles-cr_puzzles-credential_restriction",
+        "short_name": "credential_restriction",
+        "folders": [
+            "vc_puzzles",
+            "cr_puzzles"
+        ],
         "puzzle_hash": "2fdfc1f058cfd65e7ec4e253bfeb394da163ecd0036f508df8629b0a2b8fde96",
         "build": {
             "date": "2024-10-24",
@@ -4319,6 +4736,11 @@
     "fe2e3c631562fbb9be095297f762bf573705a0197164e9361ad5d50e045ba241": {
         "file_name": "flag_proofs_checker.clsp",
         "name": "--cni-vc_puzzles-cr_puzzles-flag_proofs_checker",
+        "short_name": "flag_proofs_checker",
+        "folders": [
+            "vc_puzzles",
+            "cr_puzzles"
+        ],
         "puzzle_hash": "fe2e3c631562fbb9be095297f762bf573705a0197164e9361ad5d50e045ba241",
         "build": {
             "date": "2024-10-24",
@@ -4347,6 +4769,10 @@
     "6a87946257f555ae82aca6a11b5205058b844f634ecb6c7dc6b0c54eb2996308": {
         "file_name": "eml_covenant_morpher.clsp",
         "name": "--cni-vc_puzzles-eml_covenant_morpher",
+        "short_name": "eml_covenant_morpher",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "6a87946257f555ae82aca6a11b5205058b844f634ecb6c7dc6b0c54eb2996308",
         "build": {
             "date": "2024-10-24",
@@ -4375,6 +4801,10 @@
     "4218fbebbb6f3c0907ebe8a672fa5d1e4bc655645a3a0073601e6c9b50b07c47": {
         "file_name": "eml_transfer_program_covenant_adapter.clsp",
         "name": "--cni-vc_puzzles-eml_transfer_program_covenant_adapter",
+        "short_name": "eml_transfer_program_covenant_adapter",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "4218fbebbb6f3c0907ebe8a672fa5d1e4bc655645a3a0073601e6c9b50b07c47",
         "build": {
             "date": "2024-10-24",
@@ -4403,6 +4833,10 @@
     "d3a9a1fc20f247d009b4b0e941707d50b91885c99d0b27ef882e1294e771139d": {
         "file_name": "eml_update_metadata_with_DID.clsp",
         "name": "--cni-vc_puzzles-eml_update_metadata_with_DID",
+        "short_name": "eml_update_metadata_with_DID",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "d3a9a1fc20f247d009b4b0e941707d50b91885c99d0b27ef882e1294e771139d",
         "build": {
             "date": "2024-10-24",
@@ -4442,6 +4876,10 @@
     "d5fd32e069fda83e230ccd8f6a7c4f652231aed5c755514b3d996cbeff4182b8": {
         "file_name": "exigent_metadata_layer.clsp",
         "name": "--cni-vc_puzzles-exigent_metadata_layer",
+        "short_name": "exigent_metadata_layer",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "d5fd32e069fda83e230ccd8f6a7c4f652231aed5c755514b3d996cbeff4182b8",
         "build": {
             "date": "2024-10-24",
@@ -4470,6 +4908,10 @@
     "c4d24c3c5349376f3e8f3aba202972091713b4ec4915f0f26192ae4ace0bd04d": {
         "file_name": "p2_announced_delegated_puzzle.clsp",
         "name": "--cni-vc_puzzles-p2_announced_delegated_puzzle",
+        "short_name": "p2_announced_delegated_puzzle",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "c4d24c3c5349376f3e8f3aba202972091713b4ec4915f0f26192ae4ace0bd04d",
         "build": {
             "date": "2024-10-24",
@@ -4498,6 +4940,10 @@
     "00848115554ea674131f89f311707a959ad3f4647482648f3fe91ba289131f51": {
         "file_name": "revocation_layer.clsp",
         "name": "--cni-vc_puzzles-revocation_layer",
+        "short_name": "revocation_layer",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "00848115554ea674131f89f311707a959ad3f4647482648f3fe91ba289131f51",
         "build": {
             "date": "2024-10-24",
@@ -4526,6 +4972,10 @@
     "fbce76408ebaf9b3d0b8cd90cc68607755eeca67cd7432d5eea85f3f498cc002": {
         "file_name": "standard_vc_revocation_puzzle.clsp",
         "name": "--cni-vc_puzzles-standard_vc_revocation_puzzle",
+        "short_name": "standard_vc_revocation_puzzle",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "fbce76408ebaf9b3d0b8cd90cc68607755eeca67cd7432d5eea85f3f498cc002",
         "build": {
             "date": "2024-10-24",
@@ -4554,6 +5004,10 @@
     "8c3f1dc2e46c0d7ec4c2cbd007e23c0368ff8f80c5bc0101647a5c27626ebce6": {
         "file_name": "std_parent_morpher.clsp",
         "name": "--cni-vc_puzzles-std_parent_morpher",
+        "short_name": "std_parent_morpher",
+        "folders": [
+            "vc_puzzles"
+        ],
         "puzzle_hash": "8c3f1dc2e46c0d7ec4c2cbd007e23c0368ff8f80c5bc0101647a5c27626ebce6",
         "build": {
             "date": "2024-10-24",

@@ -2,6 +2,8 @@
     "e016e18ebf275a5e0dfba0ba7d76c6969a727ef903de57a37386afef944fbe79": {
         "file_name": null,
         "name": "--chain-create_coin_from_solution",
+        "short_name": "create_coin_from_solution",
+        "folders": [],
         "puzzle_hash": "e016e18ebf275a5e0dfba0ba7d76c6969a727ef903de57a37386afef944fbe79",
         "bytecode": "0xff02ffff01ff04ffff04ff02ffff04ff05ffff04ff0bff80808080ff8080ffff04ffff0133ff018080",
         "bytecode_disassembled": "(a (q 4 (c 2 (c 5 (c 11 ()))) ()) (c (q . 51) 1))",

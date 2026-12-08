@@ -3133,8 +3133,8 @@ def tail_label(tail_fingerprint: str, lineage: bool = False) -> str:
     projects = sorted(PUZ.owner_projects(mod_hash) - {PUZ.CHIA_PROJECT, None})
     name = PUZ.catalog_short_name(mod_hash)
     if lineage:
-        middle = CONF.KNOWN_PUZZLES[mod_hash]['name'].lstrip('-').split('-')[1:-1]
-        name += f" {middle[0]}" if middle else f" {mod_hash[:8]}"
+        folders = PUZ.catalog_name_parts(mod_hash)[0]
+        name += f" {folders[0]}" if folders else f" {mod_hash[:8]}"
     label = f"{PUZ.project_label(' + '.join(projects))}{PUZ.PROJECT_SEPARATOR}{name}" if projects else name
     return '+' * again + label
 

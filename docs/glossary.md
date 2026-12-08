@@ -15,6 +15,10 @@ name, the entry says so.
     puzzles": the catalog has not been renamed yet.
   - **lineage**: one puzzle file of a source followed through the history of its repo, renames
     included. Its builds share one catalog name, from its newest path.
+  - **short name**: the end of a catalog name, what the screens show: the file stem
+    (`genesis-by-coin-id-with-0`), field `short_name`. The catalog name is
+    `--<project tag>-<folders>-<short name>`; the **folders** (field `folders`) are the
+    subfolders of the file in its source.
   - **build**: one version of a lineage, a puzzle hash: the catalog has every build of every
     lineage (field `build`: date, commit, number). The **current build** is the one in the
     lineage's last commit; the screens show an old build with its date, `slot (2025-07-26)`.
@@ -37,11 +41,22 @@ name, the entry says so.
 - **family**: how the coin lives, its coin type, from its outer layer: XCH (a plain coin), CAT,
   SINGLETON, UNKNOWN (the outer layer is not in the catalog). Never the project. A contract that
   keeps its own lineage is SINGLETON too.
+- **asset**: the token a coin carries, from the mod hash of its outer layer: XCH, CAT1, CAT2,
+  rCAT (a revocable CAT); none for a singleton. Set by the code only (list `assets` of
+  `puzzle_types.json`, its labels).
 - **puzzle type**: what the coin is: NFT, DID, plot NFT, vault, liquidity pool, launcher; with
-  none, the asset held. Not "kind": the screens say puzzle type (the block view tab is
-  PUZZLE TYPES).
-- **custody**: who can spend it: KEY, KEYS, SINGLETON, OFFER, ANYONE, CONTRACT, HIDDEN (the
-  inner puzzle is only a hash), UNKNOWN.
+  none, its asset (a singleton with no purpose: singleton). Not "kind": the screens say puzzle
+  type (the block view tab is PUZZLE TYPES).
+  - **vault rule**: a singleton whose inner puzzle starts with the MIPS layers
+    (`index_wrapper`, `delegated_puzzle_feeder`) is a vault, whatever its members.
+- **custody**: what a spend needs: KEY (a signature), KEYS (several), SINGLETON (a singleton's
+  approval), OFFER, ANYONE, CONTRACT, HIDDEN (the inner puzzle is only a hash), UNKNOWN. How a
+  coin is spent, not who owns it (see **held by**).
+- **held by**: who owns a coin, when its layers show it: VAULT (the vault's MIPS custody around
+  `singleton_member`: XCH, a CAT, an NFT of a vault); none otherwise. Set by the code only (list
+  `holders` of `puzzle_types.json`). Not "owner": an NFT has its own owner field. "Held by a
+  key" and "held by a contract" below say it in words for custody KEY and CONTRACT, where how
+  it is spent and who owns it are the same: the value is set only where they differ.
   - **held by a key**: custody KEY. An ordinary wallet coin: spending it needs a signature from
     one public key, which the standard puzzle checks. "XCH held by a key" is plain XCH in a wallet
     (the standard transaction); "CAT held by a key" is a token in a wallet (the CAT standard
@@ -54,7 +69,8 @@ name, the entry says so.
     puzzle (`clvm`, `sdk`). A source is its own project unless a project of
     `catalog/puzzle_types.json` groups it with others (`cni` and `chia_blockchain` are `chia`).
   - **hand fields**: the fields a person sets on a catalog puzzle (`family`, `puzzle_type`,
-    `custody`, `issuance`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`; and the names and
+    `custody`, `issuance`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`, by
+    lineage (the catalog name: every build) and by puzzle hash (one build); and the names and
     overrides of layered puzzles, in `catalog/layered_puzzle_hand_fields.json`. The builder
     never writes them. Each entry says who wrote it (`by`: a person, an AI's model id, or
     `unknown`) and, once a person confirmed it, when (`checked`).
@@ -75,7 +91,7 @@ name, the entry says so.
   "recognized", which is a status (every layer in the catalog).
 - **override**: a value set by hand in `catalog/layered_puzzle_hand_fields.json`.
 - **label** (of a layered puzzle): what the screens show for it: its name set by a person, or
-  made from its classification, `cni/CAT offer (auto)` (see `docs/classification.md`, "The
+  made from its classification, `cni/CAT2 offer (auto)` (see `docs/classification.md`, "The
   label"). Several puzzles can share a label.
 - **trust tag**: the end of a label that says how sure it is: `(auto)` (recognized, nobody
   checked it) or `(guess)` (it shows a custody inferred from code, or an unknown layer named by

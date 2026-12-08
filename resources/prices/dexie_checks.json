@@ -813,5 +813,693 @@
     "\ud83c\udf55 dd37f678 136001 for 1.041 XCH at 2026-11-25 00:49 (sell) 86cc99263f5518912dbd2b6a1b183907fc26692dcf0d52d7ea9bbcd218c4ff84"
    ]
   }
+ },
+ {
+  "run_at": "2026-12-01 14:38",
+  "days": 2.0,
+  "heights": [
+   9642720,
+   9651936
+  ],
+  "dates": [
+   "2026-11-29 14:39",
+   "2026-12-01 14:04"
+  ],
+  "offers": {
+   "checked": 158,
+   "found": 158,
+   "counts": {
+    "found": 158,
+    "nft or other": 142
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 94,
+   "found": 94,
+   "counts": {
+    "found offer": 94
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-04 09:38",
+  "days": 2.0,
+  "heights": [
+   9655569,
+   9664785
+  ],
+  "dates": [
+   "2026-12-02 09:01",
+   "2026-12-04 09:00"
+  ],
+  "offers": {
+   "checked": 180,
+   "found": 180,
+   "counts": {
+    "nft or other": 190,
+    "found": 180
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 178,
+   "found": 178,
+   "counts": {
+    "found offer": 178
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-04 10:43",
+  "days": 2.0,
+  "heights": [
+   9655766,
+   9664982
+  ],
+  "dates": [
+   "2026-12-02 10:03",
+   "2026-12-04 10:14"
+  ],
+  "offers": {
+   "checked": 180,
+   "found": 180,
+   "counts": {
+    "nft or other": 200,
+    "found": 180
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 192,
+   "found": 192,
+   "counts": {
+    "found offer": 192
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-04 10:46",
+  "days": 2.0,
+  "heights": [
+   9655776,
+   9664992
+  ],
+  "dates": [
+   "2026-12-02 10:06",
+   "2026-12-04 10:17"
+  ],
+  "offers": {
+   "checked": 180,
+   "found": 180,
+   "counts": {
+    "nft or other": 201,
+    "found": 180
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 192,
+   "found": 192,
+   "counts": {
+    "found offer": 192
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-04 12:37",
+  "days": 2.0,
+  "heights": [
+   9656133,
+   9665349
+  ],
+  "dates": [
+   "2026-12-02 11:54",
+   "2026-12-04 12:02"
+  ],
+  "offers": {
+   "checked": 186,
+   "found": 186,
+   "counts": {
+    "nft or other": 228,
+    "found": 186
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 196,
+   "found": 196,
+   "counts": {
+    "found offer": 196
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-04 20:18",
+  "days": 2.0,
+  "heights": [
+   9657578,
+   9666794
+  ],
+  "dates": [
+   "2026-12-02 19:28",
+   "2026-12-04 19:40"
+  ],
+  "offers": {
+   "checked": 156,
+   "found": 156,
+   "counts": {
+    "nft or other": 238,
+    "found": 156
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 335,
+   "found": 335,
+   "counts": {
+    "found offer": 335
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-05 05:16",
+  "days": 2.0,
+  "heights": [
+   9659324,
+   9668540
+  ],
+  "dates": [
+   "2026-12-03 04:32",
+   "2026-12-05 04:46"
+  ],
+  "offers": {
+   "checked": 172,
+   "found": 172,
+   "counts": {
+    "found": 172,
+    "nft or other": 273
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 359,
+   "found": 359,
+   "counts": {
+    "found offer": 359
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-05 05:41",
+  "days": 2.0,
+  "heights": [
+   9659416,
+   9668632
+  ],
+  "dates": [
+   "2026-12-03 05:02",
+   "2026-12-05 05:14"
+  ],
+  "offers": {
+   "checked": 172,
+   "found": 172,
+   "counts": {
+    "found": 172,
+    "nft or other": 273
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 359,
+   "found": 359,
+   "counts": {
+    "found offer": 359
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-05 05:43",
+  "days": 2.0,
+  "heights": [
+   9659421,
+   9668637
+  ],
+  "dates": [
+   "2026-12-03 05:04",
+   "2026-12-05 05:15"
+  ],
+  "offers": {
+   "checked": 172,
+   "found": 172,
+   "counts": {
+    "found": 172,
+    "nft or other": 273
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 359,
+   "found": 359,
+   "counts": {
+    "found offer": 359
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 03:40",
+  "days": 2.0,
+  "heights": [
+   9660736,
+   9669952
+  ],
+  "dates": [
+   "2026-12-03 11:50",
+   "2026-12-05 12:07"
+  ],
+  "offers": {
+   "checked": 143,
+   "found": 143,
+   "counts": {
+    "nft or other": 312,
+    "found": 143
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 329,
+   "found": 329,
+   "counts": {
+    "found offer": 329
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 04:16",
+  "days": 2.0,
+  "heights": [
+   9662812,
+   9672028
+  ],
+  "dates": [
+   "2026-12-03 22:52",
+   "2026-12-05 23:39"
+  ],
+  "offers": {
+   "checked": 243,
+   "found": 243,
+   "counts": {
+    "found": 243,
+    "nft or other": 237
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 419,
+   "found": 419,
+   "counts": {
+    "found offer": 419
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 05:33",
+  "days": 2.0,
+  "heights": [
+   9663851,
+   9673067
+  ],
+  "dates": [
+   "2026-12-04 04:08",
+   "2026-12-06 05:00"
+  ],
+  "offers": {
+   "checked": 262,
+   "found": 262,
+   "counts": {
+    "found": 262,
+    "nft or other": 220
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 436,
+   "found": 436,
+   "counts": {
+    "found offer": 436
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 05:34",
+  "days": 2.0,
+  "heights": [
+   9663857,
+   9673073
+  ],
+  "dates": [
+   "2026-12-04 04:08",
+   "2026-12-06 05:02"
+  ],
+  "offers": {
+   "checked": 262,
+   "found": 262,
+   "counts": {
+    "found": 262,
+    "nft or other": 220
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 436,
+   "found": 436,
+   "counts": {
+    "found offer": 436
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 05:35",
+  "days": 2.0,
+  "heights": [
+   9663862,
+   9673078
+  ],
+  "dates": [
+   "2026-12-04 04:11",
+   "2026-12-06 05:04"
+  ],
+  "offers": {
+   "checked": 261,
+   "found": 261,
+   "counts": {
+    "found": 261,
+    "nft or other": 220
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 436,
+   "found": 436,
+   "counts": {
+    "found offer": 436
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 05:36",
+  "days": 2.0,
+  "heights": [
+   9663870,
+   9673086
+  ],
+  "dates": [
+   "2026-12-04 04:13",
+   "2026-12-06 05:07"
+  ],
+  "offers": {
+   "checked": 261,
+   "found": 261,
+   "counts": {
+    "found": 261,
+    "nft or other": 220
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 436,
+   "found": 436,
+   "counts": {
+    "found offer": 436
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-06 05:42",
+  "days": 2.0,
+  "heights": [
+   9663887,
+   9673103
+  ],
+  "dates": [
+   "2026-12-04 04:20",
+   "2026-12-06 05:12"
+  ],
+  "offers": {
+   "checked": 261,
+   "found": 261,
+   "counts": {
+    "found": 261,
+    "nft or other": 220
+   },
+   "misses": []
+  },
+  "trades": {
+   "checked": 436,
+   "found": 436,
+   "counts": {
+    "found offer": 436
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:00",
+  "days": 2.0,
+  "heights": [
+   9669015,
+   9678231
+  ],
+  "dates": [
+   "2026-12-05 07:04",
+   "2026-12-07 08:26"
+  ],
+  "offers": {
+   "checked": 425,
+   "found": 424,
+   "counts": {
+    "found": 424,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 312,
+   "found": 312,
+   "counts": {
+    "found offer": 312
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:19",
+  "days": 2.0,
+  "heights": [
+   9669078,
+   9678294
+  ],
+  "dates": [
+   "2026-12-05 07:27",
+   "2026-12-07 08:47"
+  ],
+  "offers": {
+   "checked": 423,
+   "found": 422,
+   "counts": {
+    "found": 422,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 310,
+   "found": 310,
+   "counts": {
+    "found offer": 310
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:22",
+  "days": 2.0,
+  "heights": [
+   9669086,
+   9678302
+  ],
+  "dates": [
+   "2026-12-05 07:29",
+   "2026-12-07 08:50"
+  ],
+  "offers": {
+   "checked": 423,
+   "found": 422,
+   "counts": {
+    "found": 422,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 310,
+   "found": 310,
+   "counts": {
+    "found offer": 310
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:55",
+  "days": 2.0,
+  "heights": [
+   9669192,
+   9678408
+  ],
+  "dates": [
+   "2026-12-05 08:05",
+   "2026-12-07 09:24"
+  ],
+  "offers": {
+   "checked": 423,
+   "found": 422,
+   "counts": {
+    "found": 422,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 310,
+   "found": 310,
+   "counts": {
+    "found offer": 310
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:57",
+  "days": 2.0,
+  "heights": [
+   9669199,
+   9678415
+  ],
+  "dates": [
+   "2026-12-05 08:08",
+   "2026-12-07 09:24"
+  ],
+  "offers": {
+   "checked": 423,
+   "found": 422,
+   "counts": {
+    "found": 422,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 310,
+   "found": 310,
+   "counts": {
+    "found offer": 310
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:58",
+  "days": 2.0,
+  "heights": [
+   9669205,
+   9678421
+  ],
+  "dates": [
+   "2026-12-05 08:10",
+   "2026-12-07 09:26"
+  ],
+  "offers": {
+   "checked": 424,
+   "found": 423,
+   "counts": {
+    "found": 423,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 311,
+   "found": 311,
+   "counts": {
+    "found offer": 311
+   },
+   "misses": []
+  }
+ },
+ {
+  "run_at": "2026-12-07 09:59",
+  "days": 2.0,
+  "heights": [
+   9669207,
+   9678423
+  ],
+  "dates": [
+   "2026-12-05 08:10",
+   "2026-12-07 09:27"
+  ],
+  "offers": {
+   "checked": 424,
+   "found": 423,
+   "counts": {
+    "found": 423,
+    "nft or other": 109,
+    "not found": 1
+   },
+   "misses": [
+    "9678020 Rz1PxRmBqTVy4FBJtA5gmcsi9UoX7wkqgbhqhSyVBzd: offered {'e233f9c0': 2589154000} for {'xch': 2417000000000}"
+   ]
+  },
+  "trades": {
+   "checked": 311,
+   "found": 311,
+   "counts": {
+    "found offer": 311
+   },
+   "misses": []
+  }
  }
 ]

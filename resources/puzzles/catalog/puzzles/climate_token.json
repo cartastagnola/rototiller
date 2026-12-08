@@ -2,6 +2,8 @@
     "fefba8b35200d4def4e41aebb4640c4780351a3ce07ea40874c9cbb5a882448a": {
         "file_name": "delegated_tail_with_index.clsp",
         "name": "--climate_token-delegated_tail_with_index",
+        "short_name": "delegated_tail_with_index",
+        "folders": [],
         "puzzle_hash": "fefba8b35200d4def4e41aebb4640c4780351a3ce07ea40874c9cbb5a882448a",
         "build": {
             "date": "2022-10-18",
@@ -30,6 +32,8 @@
     "d2afe85dbab7d1504be2d0731e45b02bccd6e1caefc5724d390db4842f502542": {
         "file_name": "gateway_with_conditions.clsp",
         "name": "--climate_token-gateway_with_conditions",
+        "short_name": "gateway_with_conditions",
+        "folders": [],
         "puzzle_hash": "d2afe85dbab7d1504be2d0731e45b02bccd6e1caefc5724d390db4842f502542",
         "build": {
             "date": "2022-10-18",
@@ -58,6 +62,8 @@
     "efb380900d27a7e6413a1a1f148a48736d030048de9c63dea8b972f1ae09984a": {
         "file_name": "melt_all_by_anyone.clsp",
         "name": "--climate_token-melt_all_by_anyone",
+        "short_name": "melt_all_by_anyone",
+        "folders": [],
         "puzzle_hash": "efb380900d27a7e6413a1a1f148a48736d030048de9c63dea8b972f1ae09984a",
         "build": {
             "date": "2022-10-18",
@@ -86,6 +92,8 @@
     "b129b4273bdb675875ec5bfd15ed52f649e446ded11549b45a2fd822ddfe6378": {
         "file_name": "melt_all_with_signature.clsp",
         "name": "--climate_token-melt_all_with_signature",
+        "short_name": "melt_all_with_signature",
+        "folders": [],
         "puzzle_hash": "b129b4273bdb675875ec5bfd15ed52f649e446ded11549b45a2fd822ddfe6378",
         "build": {
             "date": "2022-10-18",
@@ -114,6 +122,8 @@
     "8ca79cd3dfdd9ef8a9cbecc331e382638829d9950a788073bd7c9ff1ba1874f6": {
         "file_name": "mint_with_signature.clsp",
         "name": "--climate_token-mint_with_signature",
+        "short_name": "mint_with_signature",
+        "folders": [],
         "puzzle_hash": "8ca79cd3dfdd9ef8a9cbecc331e382638829d9950a788073bd7c9ff1ba1874f6",
         "build": {
             "date": "2022-10-18",

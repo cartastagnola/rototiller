@@ -279,3 +279,27 @@ def calc_size_column(data_table, data_table_color, data_table_legend, scope, max
 
     return x_col_dim, x_col_start, max_dims
     #return x_col_dim, x_col_start, max_str_length
+
+
+def test_a_cut_cell_fits_its_columns_with_emoji():
+    # 🌱 takes 2 columns; ⏲️ is drawn without its selector, in 1: the frame after the cell stays in place
+    from src.ELEMENTStiller import cut_cell_text, text_width
+    for text in ["🌱 Updated peak to height 9677401, weight 57110677424, hh e901dd0ca9a249e177e4e902",
+                 "⏲️  Finished signage point 7/64: CC: 71b5b308052f0d5672626c5d0348c97c7b7d9",
+                 "short 🌱", "ascii " * 20]:
+        for room in (3, 8, 20, 41):
+            cell = cut_cell_text(text, room)
+            assert text_width(cell) <= room and '️' not in cell
+    assert cut_cell_text("short 🌱", 8) == "short 🌱"
+
+
+def test_home_goes_to_the_last_row_of_a_log():
+    from types import SimpleNamespace
+    from src.ELEMENTStiller import table_move
+    scope = SimpleNamespace(cursor=5, data={}, update_no_sub=lambda total, circular: None)
+    keys = SimpleNamespace(pageUp=False, pageDown=False, home=True)
+    rows = [['x']] * 10
+    table_move(scope, keys, rows, 10, 0, 3, False, home_last=True)
+    assert scope.cursor == 9
+    table_move(scope, keys, rows, 10, 0, 3, False)
+    assert scope.cursor == 0

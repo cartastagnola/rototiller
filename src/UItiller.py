@@ -327,7 +327,7 @@ def interFace(stdscr):
         path = CONF.USER_ADDX_WATCHLIST
         if not path.exists():
             # write and empty file
-            empty_line = [('#address', ' name', " 'some notes'")]
+            empty_line = [('#address', 'name', 'some notes')]
             WDB.save_csv(path, empty_line)
 
         # blockchain cache

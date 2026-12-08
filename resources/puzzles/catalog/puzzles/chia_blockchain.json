@@ -2,6 +2,8 @@
     "036661dec6b8eb15204b20b3a495d723b5871f29eb1e02ca9ec674f6dd8e3657": {
         "file_name": "block_program_zero.clsp",
         "name": "--chia_blockchain-block_program_zero",
+        "short_name": "block_program_zero",
+        "folders": [],
         "puzzle_hash": "036661dec6b8eb15204b20b3a495d723b5871f29eb1e02ca9ec674f6dd8e3657",
         "build": {
             "date": "2021-04-14",
@@ -30,6 +32,8 @@
     "d6a3e2a83979ef1c43811fac3abcdca92b561ee43e81d62aab837cabb9f4c8ac": {
         "file_name": "block_program_zero.clsp",
         "name": "--chia_blockchain-block_program_zero",
+        "short_name": "block_program_zero",
+        "folders": [],
         "puzzle_hash": "d6a3e2a83979ef1c43811fac3abcdca92b561ee43e81d62aab837cabb9f4c8ac",
         "build": {
             "date": "2021-04-18",
@@ -58,6 +62,8 @@
     "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e": {
         "file_name": "calculate_synthetic_public_key.clsp",
         "name": "--chia_blockchain-calculate_synthetic_public_key",
+        "short_name": "calculate_synthetic_public_key",
+        "folders": [],
         "puzzle_hash": "624c5d5704d0decadfc0503e71bbffb6cdfe45025bce7cf3e6864d1eafe8f65e",
         "build": {
             "date": "2021-04-03",
@@ -128,6 +134,8 @@
     "36032d90e6b1b22f1d7b5a5d788bc19da40e4c5efbc87a37a40d5c0abe121e7a": {
         "file_name": "calculate_synthetic_public_key.clvm",
         "name": "--chia_blockchain-calculate_synthetic_public_key",
+        "short_name": "calculate_synthetic_public_key",
+        "folders": [],
         "puzzle_hash": "36032d90e6b1b22f1d7b5a5d788bc19da40e4c5efbc87a37a40d5c0abe121e7a",
         "build": {
             "date": "2020-08-27",
@@ -156,6 +164,8 @@
     "6dc2216a6878b6c2d10506c0c2096f5a80bf40ad7b58d53e4c9ea87e291cde7a": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "6dc2216a6878b6c2d10506c0c2096f5a80bf40ad7b58d53e4c9ea87e291cde7a",
         "build": {
             "date": "2021-09-09",
@@ -184,6 +194,8 @@
     "3775a951f3027232a7c62bcf90315c25d5d7f35c4ea29ca1d022f80743a22e4c": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "3775a951f3027232a7c62bcf90315c25d5d7f35c4ea29ca1d022f80743a22e4c",
         "build": {
             "date": "2021-09-14",
@@ -212,6 +224,8 @@
     "07cfedf0db822b399cc7469dad91588ebf40a7dfcb49042c4034e355df0f00d8": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "07cfedf0db822b399cc7469dad91588ebf40a7dfcb49042c4034e355df0f00d8",
         "build": {
             "date": "2021-09-14",
@@ -240,6 +254,8 @@
     "a02bb72d25b89cbc98a09b5cbbe6ffcb4bce54cfa00db2a8c82162c0c731bb6f": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "a02bb72d25b89cbc98a09b5cbbe6ffcb4bce54cfa00db2a8c82162c0c731bb6f",
         "build": {
             "date": "2021-09-15",
@@ -268,6 +284,8 @@
     "78bb09492212d0e6e8f3898ca69a91abc6e815485604432193295facb04fb017": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "78bb09492212d0e6e8f3898ca69a91abc6e815485604432193295facb04fb017",
         "build": {
             "date": "2021-09-16",
@@ -296,6 +314,8 @@
     "874c6f67655d9018403efaa3e035ea8f6577d76c3a21a4e33d2ee935c1a4b23f": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "874c6f67655d9018403efaa3e035ea8f6577d76c3a21a4e33d2ee935c1a4b23f",
         "build": {
             "date": "2021-09-20",
@@ -324,6 +344,8 @@
     "7c7100d3e3c5b6250e099e93845e9740db9d65f703ea4efdf045cd01295455ae": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "7c7100d3e3c5b6250e099e93845e9740db9d65f703ea4efdf045cd01295455ae",
         "build": {
             "date": "2021-09-20",
@@ -352,6 +374,8 @@
     "aeea06fd13a76b94cabaa24e811c79c7e37be204cb29e515fc6035f104b7f6b6": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "aeea06fd13a76b94cabaa24e811c79c7e37be204cb29e515fc6035f104b7f6b6",
         "build": {
             "date": "2021-09-20",
@@ -380,6 +404,8 @@
     "df97ddb3b10256cecdf98f6758ad33200b06e42b2f33a12fc57da8b57188a649": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "df97ddb3b10256cecdf98f6758ad33200b06e42b2f33a12fc57da8b57188a649",
         "build": {
             "date": "2021-09-20",
@@ -408,6 +434,8 @@
     "e69e06158dd33f5b512f62336d901277ca7f25c95189a38eb6c18794f579f48a": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "e69e06158dd33f5b512f62336d901277ca7f25c95189a38eb6c18794f579f48a",
         "build": {
             "date": "2021-09-21",
@@ -436,6 +464,8 @@
     "54d85d473f10fb26b6119e37c88fcfb956c55345cf050a43d2f1f32b880decba": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "54d85d473f10fb26b6119e37c88fcfb956c55345cf050a43d2f1f32b880decba",
         "build": {
             "date": "2021-09-22",
@@ -464,6 +494,8 @@
     "e01cdf80420814bc07fb14afe40eb08b72d684eda7197d10868143ce9dba8fa9": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "e01cdf80420814bc07fb14afe40eb08b72d684eda7197d10868143ce9dba8fa9",
         "build": {
             "date": "2021-09-24",
@@ -492,6 +524,8 @@
     "b9030c8c13cf8da889fca5264671789af641f1d6505ec978057d16ed4d798092": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "b9030c8c13cf8da889fca5264671789af641f1d6505ec978057d16ed4d798092",
         "build": {
             "date": "2021-10-06",
@@ -520,6 +554,8 @@
     "7150edcd4680ee57e501b68514cd57927b2f83b38f9cf903b6d0f31414c639a3": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "7150edcd4680ee57e501b68514cd57927b2f83b38f9cf903b6d0f31414c639a3",
         "build": {
             "date": "2021-10-07",
@@ -548,6 +584,8 @@
     "be3d0967452049c4e60dc86e20019ff76835b2e7314454969c2d577fdae27e49": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "be3d0967452049c4e60dc86e20019ff76835b2e7314454969c2d577fdae27e49",
         "build": {
             "date": "2021-10-19",
@@ -576,6 +614,8 @@
     "362f847fbeb4b408de543fd918b85de58fef7cf930e73c9febafe4b515acf240": {
         "file_name": "cat.clvm",
         "name": "--chia_blockchain-cat",
+        "short_name": "cat",
+        "folders": [],
         "puzzle_hash": "362f847fbeb4b408de543fd918b85de58fef7cf930e73c9febafe4b515acf240",
         "build": {
             "date": "2021-10-26",
@@ -604,6 +644,8 @@
     "33d8f5d877c700aad093f5e2eb7131ac3b66ca6b402b9d7e0fdfb80a4409aa01": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "33d8f5d877c700aad093f5e2eb7131ac3b66ca6b402b9d7e0fdfb80a4409aa01",
         "build": {
             "date": "2020-08-24",
@@ -630,6 +672,8 @@
     "5d78bac5f0239d106021f09303580149665340c4ab6691957977c02ce9d5010b": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "5d78bac5f0239d106021f09303580149665340c4ab6691957977c02ce9d5010b",
         "build": {
             "date": "2021-04-03",
@@ -669,6 +713,8 @@
     "96fbe1d4d3468f1529eaa47e0d4b02d3073c3296d48c6e797b9c29699033f71c": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "96fbe1d4d3468f1529eaa47e0d4b02d3073c3296d48c6e797b9c29699033f71c",
         "build": {
             "date": "2020-08-27",
@@ -697,6 +743,8 @@
     "d4596fa7aa6eaa267ebce8d527546827de083d58fb4e14f4137c2448f7252e5c": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "d4596fa7aa6eaa267ebce8d527546827de083d58fb4e14f4137c2448f7252e5c",
         "build": {
             "date": "2021-04-14",
@@ -725,6 +773,8 @@
     "e2dd3ab3aa1c1f21e18be9bf0b653efcd127ba2c6c25f30a0652231fdfb3e79a": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "e2dd3ab3aa1c1f21e18be9bf0b653efcd127ba2c6c25f30a0652231fdfb3e79a",
         "build": {
             "date": "2020-09-03",
@@ -753,6 +803,8 @@
     "e9bf1654b6fa61c1b7fef72b6811653777e3876aaf9a7a6fb21bd4c461e4fb1e": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "e9bf1654b6fa61c1b7fef72b6811653777e3876aaf9a7a6fb21bd4c461e4fb1e",
         "build": {
             "date": "2021-08-09",
@@ -781,6 +833,8 @@
     "79960000d7a484c28ff8a4b4aa5fe81e1ef44929b3076e0d940e72d48cf0bf8b": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "79960000d7a484c28ff8a4b4aa5fe81e1ef44929b3076e0d940e72d48cf0bf8b",
         "build": {
             "date": "2020-09-03",
@@ -809,6 +863,8 @@
     "ecded8ce73b8549b5fe13f200d187479a88370bd004fb5537fa7f3d847b11488": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "ecded8ce73b8549b5fe13f200d187479a88370bd004fb5537fa7f3d847b11488",
         "build": {
             "date": "2021-08-09",
@@ -837,6 +893,8 @@
     "25e8638b69b42daee7675515881e9eeb32b9002bed9783a7f66ea55d68dee63a": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "25e8638b69b42daee7675515881e9eeb32b9002bed9783a7f66ea55d68dee63a",
         "build": {
             "date": "2020-09-04",
@@ -865,6 +923,8 @@
     "9e61fa11f7bd2ace6a5b517e91b3bc04938fb86c2682277b8c037b011ed94295": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "9e61fa11f7bd2ace6a5b517e91b3bc04938fb86c2682277b8c037b011ed94295",
         "build": {
             "date": "2021-08-09",
@@ -893,6 +953,8 @@
     "9bfe999ccbc5ac3029f3dc67e2186f27074d7323915e4e96660a38e5685578c5": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "9bfe999ccbc5ac3029f3dc67e2186f27074d7323915e4e96660a38e5685578c5",
         "build": {
             "date": "2020-09-04",
@@ -921,6 +983,8 @@
     "a6766df9d4b5daaa8a5a8095befb009c79043b4ff27ba5448ce48a17b2d30028": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "a6766df9d4b5daaa8a5a8095befb009c79043b4ff27ba5448ce48a17b2d30028",
         "build": {
             "date": "2021-08-10",
@@ -949,6 +1013,8 @@
     "0033d10ef23b94b8198f02dee7291565612ab5604ad60ffa7b6acd1945ccd101": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "0033d10ef23b94b8198f02dee7291565612ab5604ad60ffa7b6acd1945ccd101",
         "build": {
             "date": "2020-09-04",
@@ -977,6 +1043,8 @@
     "282aa8e4e14e4ba75c3e4577d6bbdabdea767a8290a1952e841448628250b9b8": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "282aa8e4e14e4ba75c3e4577d6bbdabdea767a8290a1952e841448628250b9b8",
         "build": {
             "date": "2021-08-10",
@@ -1005,6 +1073,8 @@
     "34d67732a57425aae8aa978b0c67b3d4191333a273c1684ebaea0a3607e412be": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "34d67732a57425aae8aa978b0c67b3d4191333a273c1684ebaea0a3607e412be",
         "build": {
             "date": "2021-08-12",
@@ -1033,6 +1103,8 @@
     "9d7cce5906901a31c5aafbe3385941eff4a0d1703c24e331093d042b8acac2ce": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "9d7cce5906901a31c5aafbe3385941eff4a0d1703c24e331093d042b8acac2ce",
         "build": {
             "date": "2020-09-04",
@@ -1061,6 +1133,8 @@
     "5634c9bc2f40f2a8979e6384092b48d7209b9ac824a4e1c91baac94b8ddc02a6": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "5634c9bc2f40f2a8979e6384092b48d7209b9ac824a4e1c91baac94b8ddc02a6",
         "build": {
             "date": "2021-02-10",
@@ -1089,6 +1163,8 @@
     "bcedbbbd8880756475b3e099a05ac746d8b017319891cd0c6cc9397f19cf1887": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "bcedbbbd8880756475b3e099a05ac746d8b017319891cd0c6cc9397f19cf1887",
         "build": {
             "date": "2021-08-16",
@@ -1117,6 +1193,8 @@
     "48aa3db3b48dcde6e0c283e8b038a678a950a872b489654fa2eeb51a535fd5c3": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "48aa3db3b48dcde6e0c283e8b038a678a950a872b489654fa2eeb51a535fd5c3",
         "build": {
             "date": "2021-08-25",
@@ -1145,6 +1223,8 @@
     "dd4266bcfdadaf1ef305c0b104a6e15097f03f4584076dfb88e0f4577d47839f": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "dd4266bcfdadaf1ef305c0b104a6e15097f03f4584076dfb88e0f4577d47839f",
         "build": {
             "date": "2021-02-10",
@@ -1173,6 +1253,8 @@
     "5750fa2cd98f2ea5f431ca2efe59efc349205ecba9dc44b1a65db82c78576ca8": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "5750fa2cd98f2ea5f431ca2efe59efc349205ecba9dc44b1a65db82c78576ca8",
         "build": {
             "date": "2021-08-26",
@@ -1201,6 +1283,8 @@
     "b01d7a722713907c631341493a50e38625908b58a9f58736fa527e6447dda5b4": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "b01d7a722713907c631341493a50e38625908b58a9f58736fa527e6447dda5b4",
         "build": {
             "date": "2021-02-16",
@@ -1229,6 +1313,8 @@
     "18498a839b07e549d62caaa1071166a98335095cdfe0deffc0f8fa3dade53965": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "18498a839b07e549d62caaa1071166a98335095cdfe0deffc0f8fa3dade53965",
         "build": {
             "date": "2021-02-16",
@@ -1257,6 +1343,8 @@
     "e28e61eeb773c67e0f73a27d9ff7baae65d2a4119b99298f1ce73f7822bb1b6f": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "e28e61eeb773c67e0f73a27d9ff7baae65d2a4119b99298f1ce73f7822bb1b6f",
         "build": {
             "date": "2021-08-27",
@@ -1285,6 +1373,8 @@
     "797b2f4bbcc68a104942577fe9fc3998d59979bedb42220ccf84fc61c525b87d": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "797b2f4bbcc68a104942577fe9fc3998d59979bedb42220ccf84fc61c525b87d",
         "build": {
             "date": "2021-02-17",
@@ -1313,6 +1403,8 @@
     "bca6620ac1f129f5849d628d89e8da746f280dae9b530009cf6755221ada7b69": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "bca6620ac1f129f5849d628d89e8da746f280dae9b530009cf6755221ada7b69",
         "build": {
             "date": "2021-09-01",
@@ -1341,6 +1433,8 @@
     "22daba342dc7a324e52f952d508a62fe35827105a189786e534b36d32c1a75ee": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "22daba342dc7a324e52f952d508a62fe35827105a189786e534b36d32c1a75ee",
         "build": {
             "date": "2021-02-22",
@@ -1369,6 +1463,8 @@
     "e23d8e85daebda1c456eb54ec5350244d10562f4a04133626515abef95626d37": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "e23d8e85daebda1c456eb54ec5350244d10562f4a04133626515abef95626d37",
         "build": {
             "date": "2021-09-01",
@@ -1397,6 +1493,8 @@
     "847ede0a55324912ef36be7e488951359dd73c5769f91a5e6ee75e6a7a9085a9": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "847ede0a55324912ef36be7e488951359dd73c5769f91a5e6ee75e6a7a9085a9",
         "build": {
             "date": "2021-09-07",
@@ -1425,6 +1523,8 @@
     "f0089078a8aea65708fdebe07222275196f70b7865d97cff8b0ec4de96062b1a": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "f0089078a8aea65708fdebe07222275196f70b7865d97cff8b0ec4de96062b1a",
         "build": {
             "date": "2021-02-22",
@@ -1453,6 +1553,8 @@
     "02155d12b9f7bf8c6e69e8d3028f3d399cd574d7e6d1110a32e5d4b39158314b": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "02155d12b9f7bf8c6e69e8d3028f3d399cd574d7e6d1110a32e5d4b39158314b",
         "build": {
             "date": "2021-02-22",
@@ -1481,6 +1583,8 @@
     "81c5e248621a378348dee361d93d442848d51c11e5d4853dbdb057e7cfc08468": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "81c5e248621a378348dee361d93d442848d51c11e5d4853dbdb057e7cfc08468",
         "build": {
             "date": "2021-09-07",
@@ -1509,6 +1613,8 @@
     "b72ca4bd8877287046cd3f9a58206ed7803eba14ea12af54e608a057c1fc82c0": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "b72ca4bd8877287046cd3f9a58206ed7803eba14ea12af54e608a057c1fc82c0",
         "build": {
             "date": "2021-02-22",
@@ -1537,6 +1643,8 @@
     "e2d5d4a86e1dd254012f0fff0a7f0870ed5dbd038a280453b349b5a7f96b3704": {
         "file_name": "cc.clvm",
         "name": "--chia_blockchain-cc",
+        "short_name": "cc",
+        "folders": [],
         "puzzle_hash": "e2d5d4a86e1dd254012f0fff0a7f0870ed5dbd038a280453b349b5a7f96b3704",
         "build": {
             "date": "2021-02-23",
@@ -1565,6 +1673,8 @@
     "d402dac5ac7307f6c8e39c81d722b7e382f24a049df020ed19b9f0873b5c1e95": {
         "file_name": "chialisp_deserialisation.clsp",
         "name": "--chia_blockchain-chialisp_deserialisation",
+        "short_name": "chialisp_deserialisation",
+        "folders": [],
         "puzzle_hash": "d402dac5ac7307f6c8e39c81d722b7e382f24a049df020ed19b9f0873b5c1e95",
         "build": {
             "date": "2021-04-03",
@@ -1604,6 +1714,8 @@
     "4bc89f6455077b0a1527adf2d19f1ee2315eaf11e5540a3d43fbf2824af41eb4": {
         "file_name": "chialisp_deserialisation.clsp",
         "name": "--chia_blockchain-chialisp_deserialisation",
+        "short_name": "chialisp_deserialisation",
+        "folders": [],
         "puzzle_hash": "4bc89f6455077b0a1527adf2d19f1ee2315eaf11e5540a3d43fbf2824af41eb4",
         "build": {
             "date": "2021-04-07",
@@ -1632,6 +1744,8 @@
     "90cb6c15eea38a1c4f3d72f66ee448c7c1dcc7b3bc4c121511f5d85eed0ba803": {
         "file_name": "claim_pool_rewards_dpuz.clsp",
         "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+        "short_name": "claim_pool_rewards_dpuz",
+        "folders": [],
         "puzzle_hash": "90cb6c15eea38a1c4f3d72f66ee448c7c1dcc7b3bc4c121511f5d85eed0ba803",
         "build": {
             "date": "2025-12-16",
@@ -1660,6 +1774,8 @@
     "d7e70674bedbdae8d3c9e6278f4458a584687683428aa27c0e81671a097f2e2b": {
         "file_name": "claim_pool_rewards_dpuz.clsp",
         "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+        "short_name": "claim_pool_rewards_dpuz",
+        "folders": [],
         "puzzle_hash": "d7e70674bedbdae8d3c9e6278f4458a584687683428aa27c0e81671a097f2e2b",
         "build": {
             "date": "2026-01-15",
@@ -1688,6 +1804,8 @@
     "a505dffda8f601f2cddf7e01b6272222614c21807d26bbc447256cae220f0e47": {
         "file_name": "claim_pool_rewards_dpuz.clsp",
         "name": "--chia_blockchain-claim_pool_rewards_dpuz",
+        "short_name": "claim_pool_rewards_dpuz",
+        "folders": [],
         "puzzle_hash": "a505dffda8f601f2cddf7e01b6272222614c21807d26bbc447256cae220f0e47",
         "build": {
             "date": "2026-01-21",
@@ -1716,6 +1834,8 @@
     "7d3df9f05b853cb6b4f492e43b70f21da4c44bb828e7b23d26445c7834d1956f": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "7d3df9f05b853cb6b4f492e43b70f21da4c44bb828e7b23d26445c7834d1956f",
         "build": {
             "date": "2020-08-12",
@@ -1744,6 +1864,8 @@
     "390fc69bbdfad52f888d34e787b0246f5637fce4e7f7423902d9cdc750232602": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "390fc69bbdfad52f888d34e787b0246f5637fce4e7f7423902d9cdc750232602",
         "build": {
             "date": "2020-08-12",
@@ -1772,6 +1894,8 @@
     "3caff7490e7b33c086079984f22cfc0540106b6815d9d143d0b1e6f60eab654a": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "3caff7490e7b33c086079984f22cfc0540106b6815d9d143d0b1e6f60eab654a",
         "build": {
             "date": "2020-08-13",
@@ -1800,6 +1924,8 @@
     "4cab43eb4254cb9de4404d5d87c7167713d0fdbe393b8394c3fcc317db4183fa": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "4cab43eb4254cb9de4404d5d87c7167713d0fdbe393b8394c3fcc317db4183fa",
         "build": {
             "date": "2020-08-13",
@@ -1828,6 +1954,8 @@
     "3441e4f87a7f83cf6b10108537088467f5cc5d234af50cc04e83d9a48b27a90d": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "3441e4f87a7f83cf6b10108537088467f5cc5d234af50cc04e83d9a48b27a90d",
         "build": {
             "date": "2020-08-13",
@@ -1856,6 +1984,8 @@
     "99a46b9ae2f3df746ce8b42effc6f0b92b2ce3ca86f08357f88beedc8d69d49b": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "99a46b9ae2f3df746ce8b42effc6f0b92b2ce3ca86f08357f88beedc8d69d49b",
         "build": {
             "date": "2020-08-13",
@@ -1884,6 +2014,8 @@
     "06e6fc61a70bef6f006659d33748836b768df5975f99432584b3b5f1caaf5b67": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "06e6fc61a70bef6f006659d33748836b768df5975f99432584b3b5f1caaf5b67",
         "build": {
             "date": "2020-08-26",
@@ -1912,6 +2044,8 @@
     "85084a8c71b1a302fcd8d548d9a25a0a84d5cc269cb71dd2b802e7f487150677": {
         "file_name": "coloured_coins.clvm",
         "name": "--chia_blockchain-coloured_coins",
+        "short_name": "coloured_coins",
+        "folders": [],
         "puzzle_hash": "85084a8c71b1a302fcd8d548d9a25a0a84d5cc269cb71dd2b802e7f487150677",
         "build": {
             "date": "2020-08-26",
@@ -1940,6 +2074,8 @@
     "b25dd85e418791aebb7d7486914b1998e117da989a66a40f00259f925b3ddb16": {
         "file_name": "dao_proposal.clsp",
         "name": "--chia_blockchain-dao_proposal",
+        "short_name": "dao_proposal",
+        "folders": [],
         "puzzle_hash": "b25dd85e418791aebb7d7486914b1998e117da989a66a40f00259f925b3ddb16",
         "build": {
             "date": "2023-09-30",
@@ -1968,6 +2104,8 @@
     "65bf3abac92f1390684e34d2955daecc5ae1dbb110782bb825ede09a1a77a1d5": {
         "file_name": "dao_proposal.clsp",
         "name": "--chia_blockchain-dao_proposal",
+        "short_name": "dao_proposal",
+        "folders": [],
         "puzzle_hash": "65bf3abac92f1390684e34d2955daecc5ae1dbb110782bb825ede09a1a77a1d5",
         "build": {
             "date": "2023-11-30",
@@ -1996,6 +2134,8 @@
     "507197e6645e3741efc200de19edc4556be1352c09ce1c9edaad7f1a4fc9d6a1": {
         "file_name": "dao_proposal_validator.clsp",
         "name": "--chia_blockchain-dao_proposal_validator",
+        "short_name": "dao_proposal_validator",
+        "folders": [],
         "puzzle_hash": "507197e6645e3741efc200de19edc4556be1352c09ce1c9edaad7f1a4fc9d6a1",
         "build": {
             "date": "2023-09-30",
@@ -2024,6 +2164,8 @@
     "e76c813d409e11ab58989a234eff1907b17d295496e6fc125781750d6a530a58": {
         "file_name": "dao_spend_p2_singleton_v2.clsp",
         "name": "--chia_blockchain-dao_spend_p2_singleton_v2",
+        "short_name": "dao_spend_p2_singleton_v2",
+        "folders": [],
         "puzzle_hash": "e76c813d409e11ab58989a234eff1907b17d295496e6fc125781750d6a530a58",
         "build": {
             "date": "2023-09-30",
@@ -2052,6 +2194,8 @@
     "a80ab006a05f8fa0156c4bec25b747075c61338c6d0c0ffe95fd04ea96c636d7": {
         "file_name": "dao_treasury.clsp",
         "name": "--chia_blockchain-dao_treasury",
+        "short_name": "dao_treasury",
+        "folders": [],
         "puzzle_hash": "a80ab006a05f8fa0156c4bec25b747075c61338c6d0c0ffe95fd04ea96c636d7",
         "build": {
             "date": "2023-09-30",
@@ -2080,6 +2224,8 @@
     "b7e01c04759d3be2df2646cfd73097d4ebe898d71e740a82aba183111cd8ef45": {
         "file_name": "database_layer.clvm",
         "name": "--chia_blockchain-database_layer",
+        "short_name": "database_layer",
+        "folders": [],
         "puzzle_hash": "b7e01c04759d3be2df2646cfd73097d4ebe898d71e740a82aba183111cd8ef45",
         "build": {
             "date": "2021-10-12",
@@ -2106,6 +2252,8 @@
     "fb10c4418a36b0c9357bfb2e7c83d5c9d5238ab51d499ce1d8c70490667c95ea": {
         "file_name": "database_layer.clvm",
         "name": "--chia_blockchain-database_layer",
+        "short_name": "database_layer",
+        "folders": [],
         "puzzle_hash": "fb10c4418a36b0c9357bfb2e7c83d5c9d5238ab51d499ce1d8c70490667c95ea",
         "build": {
             "date": "2021-10-13",
@@ -2134,6 +2282,8 @@
     "c47211b803b2e393b64f62823878612b79bdba333f5f7599fe8f9c048fb3cbcd": {
         "file_name": "database_layer.clvm",
         "name": "--chia_blockchain-database_layer",
+        "short_name": "database_layer",
+        "folders": [],
         "puzzle_hash": "c47211b803b2e393b64f62823878612b79bdba333f5f7599fe8f9c048fb3cbcd",
         "build": {
             "date": "2021-10-14",
@@ -2162,6 +2312,8 @@
     "0c4f6c7197363a700d8fda08f1b32f0a6f91568d03e1fd6f6dd345ee9483a0da": {
         "file_name": "database_layer.clvm",
         "name": "--chia_blockchain-database_layer",
+        "short_name": "database_layer",
+        "folders": [],
         "puzzle_hash": "0c4f6c7197363a700d8fda08f1b32f0a6f91568d03e1fd6f6dd345ee9483a0da",
         "build": {
             "date": "2021-10-19",
@@ -2190,6 +2342,8 @@
     "f61ed18a80aa40c5dd0338b44c03b08b7464d26335ee9a5bc8faf02820a57212": {
         "file_name": "database_layer.clvm",
         "name": "--chia_blockchain-database_layer",
+        "short_name": "database_layer",
+        "folders": [],
         "puzzle_hash": "f61ed18a80aa40c5dd0338b44c03b08b7464d26335ee9a5bc8faf02820a57212",
         "build": {
             "date": "2022-01-14",
@@ -2218,6 +2372,8 @@
     "dff4698ae98ada214a7e7f3b37482fab7927532f90fabe02ab6f5229df284f8f": {
         "file_name": "database_layer.clvm",
         "name": "--chia_blockchain-database_layer",
+        "short_name": "database_layer",
+        "folders": [],
         "puzzle_hash": "dff4698ae98ada214a7e7f3b37482fab7927532f90fabe02ab6f5229df284f8f",
         "build": {
             "date": "2022-02-04",
@@ -2246,6 +2402,8 @@
     "2946b81453830081bf84e022585e1f0f11b7332e9f262eaa7da797b35dd4f47d": {
         "file_name": "database_offer.clvm",
         "name": "--chia_blockchain-database_offer",
+        "short_name": "database_offer",
+        "folders": [],
         "puzzle_hash": "2946b81453830081bf84e022585e1f0f11b7332e9f262eaa7da797b35dd4f47d",
         "build": {
             "date": "2021-10-13",
@@ -2274,6 +2432,8 @@
     "6b5c5137fddf15424f97953a00111589838d42eb2bf314f1cc37e71144009881": {
         "file_name": "database_offer.clvm",
         "name": "--chia_blockchain-database_offer",
+        "short_name": "database_offer",
+        "folders": [],
         "puzzle_hash": "6b5c5137fddf15424f97953a00111589838d42eb2bf314f1cc37e71144009881",
         "build": {
             "date": "2022-01-18",
@@ -2302,6 +2462,8 @@
     "f890a7866079009517ae0b652d530268d2531bbac99670aaba461d604bc0ff0c": {
         "file_name": "decompress_block_spends.clvm",
         "name": "--chia_blockchain-decompress_block_spends",
+        "short_name": "decompress_block_spends",
+        "folders": [],
         "puzzle_hash": "f890a7866079009517ae0b652d530268d2531bbac99670aaba461d604bc0ff0c",
         "build": {
             "date": "2022-07-25",
@@ -2330,6 +2492,8 @@
     "5f5bd2fe143857ca65933b467bab298d6d11e525d4e51c27c96dc1cbf37796cf": {
         "file_name": "decompress_coin_spend_entry.clsp",
         "name": "--chia_blockchain-decompress_coin_spend_entry",
+        "short_name": "decompress_coin_spend_entry",
+        "folders": [],
         "puzzle_hash": "5f5bd2fe143857ca65933b467bab298d6d11e525d4e51c27c96dc1cbf37796cf",
         "build": {
             "date": "2021-04-14",
@@ -2358,6 +2522,8 @@
     "69792020ee4bc07f9654aa784c0d14796e812d368d098a98a095ff9788e9f629": {
         "file_name": "decompress_coin_spend_entry_with_prefix.clsp",
         "name": "--chia_blockchain-decompress_coin_spend_entry_with_prefix",
+        "short_name": "decompress_coin_spend_entry_with_prefix",
+        "folders": [],
         "puzzle_hash": "69792020ee4bc07f9654aa784c0d14796e812d368d098a98a095ff9788e9f629",
         "build": {
             "date": "2021-04-14",
@@ -2386,6 +2552,8 @@
     "c3724dc44124cf20b92e4a2cad3485c9679749fbd2b563036d622fff72fb681a": {
         "file_name": "delegated_genesis_checker.clvm",
         "name": "--chia_blockchain-delegated_genesis_checker",
+        "short_name": "delegated_genesis_checker",
+        "folders": [],
         "puzzle_hash": "c3724dc44124cf20b92e4a2cad3485c9679749fbd2b563036d622fff72fb681a",
         "build": {
             "date": "2021-09-10",
@@ -2414,6 +2582,8 @@
     "8f58f0784ce9a6c56b74bfc879c69396c935c88cc879348bc769529037cba762": {
         "file_name": "delegated_genesis_checker.clvm",
         "name": "--chia_blockchain-delegated_genesis_checker",
+        "short_name": "delegated_genesis_checker",
+        "folders": [],
         "puzzle_hash": "8f58f0784ce9a6c56b74bfc879c69396c935c88cc879348bc769529037cba762",
         "build": {
             "date": "2021-09-14",
@@ -2442,6 +2612,8 @@
     "1c36e26397765bb8dd289eafe5fd06aa533cdb9d3307c45d0fa65cdcc9547981": {
         "file_name": "delegated_genesis_checker.clvm",
         "name": "--chia_blockchain-delegated_genesis_checker",
+        "short_name": "delegated_genesis_checker",
+        "folders": [],
         "puzzle_hash": "1c36e26397765bb8dd289eafe5fd06aa533cdb9d3307c45d0fa65cdcc9547981",
         "build": {
             "date": "2021-09-21",
@@ -2470,6 +2642,8 @@
     "d5eae13eb8203bb9a11760d09da2019fff6949e0d0c95026c98592ed720e842e": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "d5eae13eb8203bb9a11760d09da2019fff6949e0d0c95026c98592ed720e842e",
         "build": {
             "date": "2021-04-07",
@@ -2498,6 +2672,8 @@
     "5cee7b4783e96d5d6fa6d365d373c8d536e8908cb8fd5ad893b86ac5fcfab405": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "5cee7b4783e96d5d6fa6d365d373c8d536e8908cb8fd5ad893b86ac5fcfab405",
         "build": {
             "date": "2021-04-14",
@@ -2526,6 +2702,8 @@
     "9396a2ddf3480e0f141ce40c0277c8715ad72ff9985f606c7b4f6ebbd370e3b6": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "9396a2ddf3480e0f141ce40c0277c8715ad72ff9985f606c7b4f6ebbd370e3b6",
         "build": {
             "date": "2021-04-15",
@@ -2554,6 +2732,8 @@
     "2f6e9a0237d200ac3b989d7c825ab68d732db6a2d1c8018e9f79d4be329eeed0": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "2f6e9a0237d200ac3b989d7c825ab68d732db6a2d1c8018e9f79d4be329eeed0",
         "build": {
             "date": "2021-04-27",
@@ -2582,6 +2762,8 @@
     "f2356bc00a27abf46c72b809ba7d1d53bde533d94a7a3da8954155afe54304c4": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "f2356bc00a27abf46c72b809ba7d1d53bde533d94a7a3da8954155afe54304c4",
         "build": {
             "date": "2021-06-29",
@@ -2610,6 +2792,8 @@
     "ef41902d9964f6050f87de98b5c4e34512b7d2abded3fe700f7850ff20323bf2": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "ef41902d9964f6050f87de98b5c4e34512b7d2abded3fe700f7850ff20323bf2",
         "build": {
             "date": "2021-09-07",
@@ -2638,6 +2822,8 @@
     "ec1d9936165cea3b024b354ca9dd63333a8c245f8590be5d5fb083b067506c17": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "ec1d9936165cea3b024b354ca9dd63333a8c245f8590be5d5fb083b067506c17",
         "build": {
             "date": "2022-01-27",
@@ -2666,6 +2852,8 @@
     "50eeae9050383d54806f19bc93b0f86af2df7272e381053e438f5143542517ac": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "50eeae9050383d54806f19bc93b0f86af2df7272e381053e438f5143542517ac",
         "build": {
             "date": "2022-01-27",
@@ -2694,6 +2882,8 @@
     "0f5fe8a3936c882c4172c1906a924c34075bd3a12ef4b579e521cb863093a7ab": {
         "file_name": "did_innerpuz.clsp",
         "name": "--chia_blockchain-did_innerpuz",
+        "short_name": "did_innerpuz",
+        "folders": [],
         "puzzle_hash": "0f5fe8a3936c882c4172c1906a924c34075bd3a12ef4b579e521cb863093a7ab",
         "build": {
             "date": "2022-04-19",
@@ -2722,6 +2912,8 @@
     "29efba39f5562170f52d96664ea04794c5964bcc78981a39d65bb790727bf674": {
         "file_name": "everything_with_signature.clsp",
         "name": "--chia_blockchain-everything_with_signature",
+        "short_name": "everything_with_signature",
+        "folders": [],
         "puzzle_hash": "29efba39f5562170f52d96664ea04794c5964bcc78981a39d65bb790727bf674",
         "build": {
             "date": "2021-09-08",
@@ -2750,6 +2942,8 @@
     "2352dc292fe4e5e2d4f4bed5454a8e99637c268947ee5a8e1ecd382e4c0362c5": {
         "file_name": "everything_with_signature.clsp",
         "name": "--chia_blockchain-everything_with_signature",
+        "short_name": "everything_with_signature",
+        "folders": [],
         "puzzle_hash": "2352dc292fe4e5e2d4f4bed5454a8e99637c268947ee5a8e1ecd382e4c0362c5",
         "build": {
             "date": "2021-09-14",
@@ -2778,6 +2972,8 @@
     "30ff80b32a9bc5febcfedf4890752823b85f27348ee1c0007e1df26ccfea0153": {
         "file_name": "everything_with_signature.clsp",
         "name": "--chia_blockchain-everything_with_signature",
+        "short_name": "everything_with_signature",
+        "folders": [],
         "puzzle_hash": "30ff80b32a9bc5febcfedf4890752823b85f27348ee1c0007e1df26ccfea0153",
         "build": {
             "date": "2021-09-21",
@@ -2806,6 +3002,8 @@
     "d5058d5a2437b793f71fa8e5fbb32f5433314b9bb0208dd16821635a34f720c0": {
         "file_name": "everything_with_signature.clsp",
         "name": "--chia_blockchain-everything_with_signature",
+        "short_name": "everything_with_signature",
+        "folders": [],
         "puzzle_hash": "d5058d5a2437b793f71fa8e5fbb32f5433314b9bb0208dd16821635a34f720c0",
         "build": {
             "date": "2021-10-06",
@@ -2834,6 +3032,8 @@
     "db11ed2af1ed92c759f99d8cfeeb7a945c2fc81ee846fc0a61b0e048d6aeb770": {
         "file_name": "forward_to_pool_puzzle_hash_dpuz.clsp",
         "name": "--chia_blockchain-forward_to_pool_puzzle_hash_dpuz",
+        "short_name": "forward_to_pool_puzzle_hash_dpuz",
+        "folders": [],
         "puzzle_hash": "db11ed2af1ed92c759f99d8cfeeb7a945c2fc81ee846fc0a61b0e048d6aeb770",
         "build": {
             "date": "2026-06-17",
@@ -2862,6 +3062,8 @@
     "e9bf31799b8d34d96537fa33bce053845318b3678db5b3d249166387f8284268": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "e9bf31799b8d34d96537fa33bce053845318b3678db5b3d249166387f8284268",
         "build": {
             "date": "2020-12-02",
@@ -2890,6 +3092,8 @@
     "a7b6a81a8009c5ce12b9c408fba1049cc80e2bea6c703e029590004b041a24e8": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "a7b6a81a8009c5ce12b9c408fba1049cc80e2bea6c703e029590004b041a24e8",
         "build": {
             "date": "2020-12-02",
@@ -2918,6 +3122,8 @@
     "c64aea69d86868e7fd9f37fb53b91b3f2b3b14bbf4c995d9f6e1fbd9055cca6d": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "c64aea69d86868e7fd9f37fb53b91b3f2b3b14bbf4c995d9f6e1fbd9055cca6d",
         "build": {
             "date": "2020-12-11",
@@ -2946,6 +3152,8 @@
     "9643d20f499cac1f84f799a0bd9f6558334c21f3e0980c77a0017a1e6fb49ef5": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "9643d20f499cac1f84f799a0bd9f6558334c21f3e0980c77a0017a1e6fb49ef5",
         "build": {
             "date": "2020-12-11",
@@ -2974,6 +3182,8 @@
     "20d9685683ab8ac458576e3a14e057cb64001041906c4f55747bd7bcfa519852": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "20d9685683ab8ac458576e3a14e057cb64001041906c4f55747bd7bcfa519852",
         "build": {
             "date": "2021-02-16",
@@ -3002,6 +3212,8 @@
     "fc6553d3b639d178f0f57143cfd6886608b5b7cffb65f8794ba76cde520fa7f3": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "fc6553d3b639d178f0f57143cfd6886608b5b7cffb65f8794ba76cde520fa7f3",
         "build": {
             "date": "2021-02-16",
@@ -3030,6 +3242,8 @@
     "00767b4cc15f9836532083b97f52a96e9fe5f99fe3af655ac58f19f780943e68": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "00767b4cc15f9836532083b97f52a96e9fe5f99fe3af655ac58f19f780943e68",
         "build": {
             "date": "2021-02-22",
@@ -3058,6 +3272,8 @@
     "406b967077bf21dd9529f19959916e7529c2ed3b360c256d4ebdd9bdc9f57fab": {
         "file_name": "generator.clvm",
         "name": "--chia_blockchain-generator",
+        "short_name": "generator",
+        "folders": [],
         "puzzle_hash": "406b967077bf21dd9529f19959916e7529c2ed3b360c256d4ebdd9bdc9f57fab",
         "build": {
             "date": "2021-02-23",
@@ -3086,6 +3302,8 @@
     "0672b5bfcd874cffecabe97d1f07fa73eb0c5ca2f0b8f832209fd4c48b54086b": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "0672b5bfcd874cffecabe97d1f07fa73eb0c5ca2f0b8f832209fd4c48b54086b",
         "build": {
             "date": "2021-04-03",
@@ -3125,6 +3343,8 @@
     "7f0f146a8c83c7e1910e3d5cfb730b3efb2b94253bde2cf0affdb7187e77fa6c": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "7f0f146a8c83c7e1910e3d5cfb730b3efb2b94253bde2cf0affdb7187e77fa6c",
         "build": {
             "date": "2020-12-15",
@@ -3153,6 +3373,8 @@
     "36eb5e14fe0d5bc23c245457b35b6bf5c712edcaa1482caa660a1569e27ebf18": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "36eb5e14fe0d5bc23c245457b35b6bf5c712edcaa1482caa660a1569e27ebf18",
         "build": {
             "date": "2020-12-15",
@@ -3181,6 +3403,8 @@
     "8ea7edc47445c786702254ee6fb5ab2ee2f236a6020b339957f08c27f0967eab": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "8ea7edc47445c786702254ee6fb5ab2ee2f236a6020b339957f08c27f0967eab",
         "build": {
             "date": "2021-04-18",
@@ -3209,6 +3433,8 @@
     "303e2eeba68fd2d490a4af51dc9d175fcb33ae97a0ed242f9f08abc92c21898e": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "303e2eeba68fd2d490a4af51dc9d175fcb33ae97a0ed242f9f08abc92c21898e",
         "build": {
             "date": "2021-04-19",
@@ -3237,6 +3463,8 @@
     "cac601470a72020c78e650ea20e26e9e3e3bb3ad0ddfe9f55b1d251530ebfa3c": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "cac601470a72020c78e650ea20e26e9e3e3bb3ad0ddfe9f55b1d251530ebfa3c",
         "build": {
             "date": "2021-02-16",
@@ -3265,6 +3493,8 @@
     "64019fdc1899c2c037ecb7634f31da0951c3ca4c5fa8e4fe75a2b41caead6c08": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "64019fdc1899c2c037ecb7634f31da0951c3ca4c5fa8e4fe75a2b41caead6c08",
         "build": {
             "date": "2021-02-16",
@@ -3293,6 +3523,8 @@
     "9eb0d58814fff6aec8e9eb9522c08a68d8f004bf1506e6c98388758beee2f80e": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "9eb0d58814fff6aec8e9eb9522c08a68d8f004bf1506e6c98388758beee2f80e",
         "build": {
             "date": "2021-08-24",
@@ -3321,6 +3553,8 @@
     "4f8b0caa7306b42114e812970fe728a1940ab1f47e791a69ae8c3b1c6a2ef7ef": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "4f8b0caa7306b42114e812970fe728a1940ab1f47e791a69ae8c3b1c6a2ef7ef",
         "build": {
             "date": "2021-02-17",
@@ -3349,6 +3583,8 @@
     "950b29009cb17a28b5db48b7913791091acaf009e9344813f10e31a7558c3bea": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "950b29009cb17a28b5db48b7913791091acaf009e9344813f10e31a7558c3bea",
         "build": {
             "date": "2021-02-22",
@@ -3377,6 +3613,8 @@
     "7971f791117fa1cd4e034977460f23efa56863ea0b859162833167a7154e2b0d": {
         "file_name": "generator_for_single_coin.clvm",
         "name": "--chia_blockchain-generator_for_single_coin",
+        "short_name": "generator_for_single_coin",
+        "folders": [],
         "puzzle_hash": "7971f791117fa1cd4e034977460f23efa56863ea0b859162833167a7154e2b0d",
         "build": {
             "date": "2021-02-23",
@@ -3405,6 +3643,8 @@
     "258008f81f21c270f4b58488b108a46a35e5df43ca5b0313ac83e900a5e44a5f": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "258008f81f21c270f4b58488b108a46a35e5df43ca5b0313ac83e900a5e44a5f",
         "build": {
             "date": "2021-04-03",
@@ -3444,6 +3684,8 @@
     "b60ae136961941e50ada8d65d791a075190ca71f3b69a2d9a90b42a08b36ee93": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "b60ae136961941e50ada8d65d791a075190ca71f3b69a2d9a90b42a08b36ee93",
         "build": {
             "date": "2020-08-24",
@@ -3470,6 +3712,8 @@
     "33b8469e7f105ee00d0a9550bfde0947dba4d112ccb1e6e2913ccc76938df98d": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "33b8469e7f105ee00d0a9550bfde0947dba4d112ccb1e6e2913ccc76938df98d",
         "build": {
             "date": "2021-08-12",
@@ -3498,6 +3742,8 @@
     "ccab2c36902a46946413f834dda8e81a954e7524a0715847dff9bef558771060": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "ccab2c36902a46946413f834dda8e81a954e7524a0715847dff9bef558771060",
         "build": {
             "date": "2020-08-27",
@@ -3526,6 +3772,8 @@
     "68706ede53af4060f1614fcc6aadc7c877c5812dcd7e1bfcbe8ea97bb8e647e7": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "68706ede53af4060f1614fcc6aadc7c877c5812dcd7e1bfcbe8ea97bb8e647e7",
         "build": {
             "date": "2020-09-02",
@@ -3554,6 +3802,8 @@
     "cc928677960bb13b6fdd825a284fae0ab258b352afadf54c57504dc55240a1e3": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "cc928677960bb13b6fdd825a284fae0ab258b352afadf54c57504dc55240a1e3",
         "build": {
             "date": "2021-09-01",
@@ -3582,6 +3832,8 @@
     "e89789f2666af9ed2eeed4de31a6c73d20502dc6016f3423cb8d9a597f5dba39": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "e89789f2666af9ed2eeed4de31a6c73d20502dc6016f3423cb8d9a597f5dba39",
         "build": {
             "date": "2021-09-07",
@@ -3610,6 +3862,8 @@
     "ed2ce3266162307a101b91f578dd7a35acbc6d60c804af13aebcf0e75c59d832": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "ed2ce3266162307a101b91f578dd7a35acbc6d60c804af13aebcf0e75c59d832",
         "build": {
             "date": "2020-09-02",
@@ -3638,6 +3892,8 @@
     "9d17f09b7ffcd98a01df87d3853c72c9390be4daf79746051d9ed7bd1dc7773a": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "9d17f09b7ffcd98a01df87d3853c72c9390be4daf79746051d9ed7bd1dc7773a",
         "build": {
             "date": "2020-09-03",
@@ -3666,6 +3922,8 @@
     "aefab0e76a7b5ad74bebe57b49f7c5dbc06ea0ce07b7ff9af93c797d00874395": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "aefab0e76a7b5ad74bebe57b49f7c5dbc06ea0ce07b7ff9af93c797d00874395",
         "build": {
             "date": "2021-09-07",
@@ -3694,6 +3952,8 @@
     "4f58faa06c6e96afaab8b774dcf631e24d59693bf03de3356cd237f818f696c9": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "4f58faa06c6e96afaab8b774dcf631e24d59693bf03de3356cd237f818f696c9",
         "build": {
             "date": "2021-09-09",
@@ -3722,6 +3982,8 @@
     "5e7cf33f0cac6b522875c6147ea75879412bd0325041049485221293093f25cc": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "5e7cf33f0cac6b522875c6147ea75879412bd0325041049485221293093f25cc",
         "build": {
             "date": "2020-09-03",
@@ -3750,6 +4012,8 @@
     "423f990b7eba87e326b23c65fc906dfa05e20e9d4ae433124d741b3ffaac139b": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "423f990b7eba87e326b23c65fc906dfa05e20e9d4ae433124d741b3ffaac139b",
         "build": {
             "date": "2021-09-14",
@@ -3778,6 +4042,8 @@
     "134d92281366087a52d3c9402627c05a477f70500ad4313c1b76a60b814437bf": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "134d92281366087a52d3c9402627c05a477f70500ad4313c1b76a60b814437bf",
         "build": {
             "date": "2021-09-21",
@@ -3806,6 +4072,8 @@
     "8873dec41640be59861169a819cc7725636d65effd9dfe6e770e943eda10da3d": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "8873dec41640be59861169a819cc7725636d65effd9dfe6e770e943eda10da3d",
         "build": {
             "date": "2020-09-04",
@@ -3834,6 +4102,8 @@
     "a80ff62038ad7f49350b908d9117981b35421dd82033d37e536220f5c8637371": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "a80ff62038ad7f49350b908d9117981b35421dd82033d37e536220f5c8637371",
         "build": {
             "date": "2021-02-16",
@@ -3862,6 +4132,8 @@
     "f2005084a43a0cec956901775d2537e95cf8bf7b0ce767e03671cda1e559a14b": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "f2005084a43a0cec956901775d2537e95cf8bf7b0ce767e03671cda1e559a14b",
         "build": {
             "date": "2021-10-06",
@@ -3890,6 +4162,8 @@
     "213b7f3d076a54d0d7e0fe371534c35ce1154edd5b9b53e014cf3257cd1da4e1": {
         "file_name": "genesis-by-coin-id-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-coin-id-with-0",
+        "short_name": "genesis-by-coin-id-with-0",
+        "folders": [],
         "puzzle_hash": "213b7f3d076a54d0d7e0fe371534c35ce1154edd5b9b53e014cf3257cd1da4e1",
         "build": {
             "date": "2021-02-22",
@@ -3918,6 +4192,8 @@
     "795964e0324fbc08e8383d67659194a70455956ad1ebd2329ccf20008da00936": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "795964e0324fbc08e8383d67659194a70455956ad1ebd2329ccf20008da00936",
         "build": {
             "date": "2021-04-03",
@@ -3957,6 +4233,8 @@
     "9794fa0b7aeb2eba6c06d492985aa7137dc01c91a0ef08f321df929ee7995f75": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "9794fa0b7aeb2eba6c06d492985aa7137dc01c91a0ef08f321df929ee7995f75",
         "build": {
             "date": "2020-09-02",
@@ -3985,6 +4263,8 @@
     "95dad85939ff8fcf16ad19a0da2a94078541cf5efebc015adf987b85a40dc41f": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "95dad85939ff8fcf16ad19a0da2a94078541cf5efebc015adf987b85a40dc41f",
         "build": {
             "date": "2020-09-02",
@@ -4013,6 +4293,8 @@
     "c86355391fe8c0326898fc4aa7c339f304ea583cf4c7e717402cc028dd44280e": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "c86355391fe8c0326898fc4aa7c339f304ea583cf4c7e717402cc028dd44280e",
         "build": {
             "date": "2021-08-12",
@@ -4041,6 +4323,8 @@
     "7de1c27efdfb998f6746947be1e7386f8a9de34bbc950c13cad665ac7eeb7a84": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "7de1c27efdfb998f6746947be1e7386f8a9de34bbc950c13cad665ac7eeb7a84",
         "build": {
             "date": "2020-09-03",
@@ -4069,6 +4353,8 @@
     "94de696f034842fa564cfc05f45390caaebf5578999710188a0cee250a65ed62": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "94de696f034842fa564cfc05f45390caaebf5578999710188a0cee250a65ed62",
         "build": {
             "date": "2021-09-01",
@@ -4097,6 +4383,8 @@
     "99b4de895a3f1538548b77f63e7c722ae8c7592e2a983efb5f7bab19a8b4d8f5": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "99b4de895a3f1538548b77f63e7c722ae8c7592e2a983efb5f7bab19a8b4d8f5",
         "build": {
             "date": "2020-09-03",
@@ -4125,6 +4413,8 @@
     "c9a137d0dd93324628b1a9f0df7ed7f462a254f37fca4ead81ec96c38a3eada3": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "c9a137d0dd93324628b1a9f0df7ed7f462a254f37fca4ead81ec96c38a3eada3",
         "build": {
             "date": "2021-09-08",
@@ -4153,6 +4443,8 @@
     "9b2852887365d890548a1c0129203442166ab9a501d2bbe05ed63811c93d00f4": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "9b2852887365d890548a1c0129203442166ab9a501d2bbe05ed63811c93d00f4",
         "build": {
             "date": "2021-09-09",
@@ -4181,6 +4473,8 @@
     "29e563f9cbb501d9867a4fe329354a78e8bc550e8aa8adc749f0f1840c06753b": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "29e563f9cbb501d9867a4fe329354a78e8bc550e8aa8adc749f0f1840c06753b",
         "build": {
             "date": "2020-09-04",
@@ -4209,6 +4503,8 @@
     "8c4e84ec2f35fa3d6049034317be1390f87620021fea34ed189871b0bbb95309": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "8c4e84ec2f35fa3d6049034317be1390f87620021fea34ed189871b0bbb95309",
         "build": {
             "date": "2021-09-14",
@@ -4237,6 +4533,8 @@
     "02e12db73826db6b009a285a87d5049a6439e4ae9992b5b2097ab99adde5c207": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "02e12db73826db6b009a285a87d5049a6439e4ae9992b5b2097ab99adde5c207",
         "build": {
             "date": "2021-09-21",
@@ -4265,6 +4563,8 @@
     "a8b7255f459e67c203935818b179cb03703e2317749b93f98c3d1228f45fd2a6": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "a8b7255f459e67c203935818b179cb03703e2317749b93f98c3d1228f45fd2a6",
         "build": {
             "date": "2021-02-16",
@@ -4293,6 +4593,8 @@
     "18fa3d36bb54e5343efd7d1dcce0dc937ff41d6e55760d06a311c3dc8a2d34e3": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "18fa3d36bb54e5343efd7d1dcce0dc937ff41d6e55760d06a311c3dc8a2d34e3",
         "build": {
             "date": "2021-10-06",
@@ -4321,6 +4623,8 @@
     "8d538e78d645715af548f8bf4956b73e9dbcb877172b3f03d25e2f0d78d703d4": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "8d538e78d645715af548f8bf4956b73e9dbcb877172b3f03d25e2f0d78d703d4",
         "build": {
             "date": "2021-02-17",
@@ -4349,6 +4653,8 @@
     "bbabca6897685a731470810f2d4b54a8a64c4d24d9496dcc18f4a5675e2b7187": {
         "file_name": "genesis-by-puzzle-hash-with-0.clvm",
         "name": "--chia_blockchain-genesis-by-puzzle-hash-with-0",
+        "short_name": "genesis-by-puzzle-hash-with-0",
+        "folders": [],
         "puzzle_hash": "bbabca6897685a731470810f2d4b54a8a64c4d24d9496dcc18f4a5675e2b7187",
         "build": {
             "date": "2021-02-22",
@@ -4377,6 +4683,8 @@
     "53aa3a028b1ee2aba42b2562cdd86310e58f2f94fcf93ca21f6f4587d0bcd20c": {
         "file_name": "genesis_with_signature.clvm",
         "name": "--chia_blockchain-genesis_with_signature",
+        "short_name": "genesis_with_signature",
+        "folders": [],
         "puzzle_hash": "53aa3a028b1ee2aba42b2562cdd86310e58f2f94fcf93ca21f6f4587d0bcd20c",
         "build": {
             "date": "2021-08-18",
@@ -4405,6 +4713,8 @@
     "63a63a8855b783612fbdb724a489ff38e9477e63b7c8f9628533320d20741f76": {
         "file_name": "genesis_with_signature.clvm",
         "name": "--chia_blockchain-genesis_with_signature",
+        "short_name": "genesis_with_signature",
+        "folders": [],
         "puzzle_hash": "63a63a8855b783612fbdb724a489ff38e9477e63b7c8f9628533320d20741f76",
         "build": {
             "date": "2021-09-01",
@@ -4433,6 +4743,8 @@
     "552d86a58084342c4bac746749ed9fabbc73ea4122d938678a1262d7517fbca6": {
         "file_name": "graftroot_dl_offers.clsp",
         "name": "--chia_blockchain-graftroot_dl_offers",
+        "short_name": "graftroot_dl_offers",
+        "folders": [],
         "puzzle_hash": "552d86a58084342c4bac746749ed9fabbc73ea4122d938678a1262d7517fbca6",
         "build": {
             "date": "2022-07-01",
@@ -4461,6 +4773,8 @@
     "15e174e3966d391b01a312598f7be9222322e1cdec567a8deeea16022fd04ad1": {
         "file_name": "graftroot_dl_offers.clsp",
         "name": "--chia_blockchain-graftroot_dl_offers",
+        "short_name": "graftroot_dl_offers",
+        "folders": [],
         "puzzle_hash": "15e174e3966d391b01a312598f7be9222322e1cdec567a8deeea16022fd04ad1",
         "build": {
             "date": "2022-07-11",
@@ -4489,6 +4803,8 @@
     "51fdff57cfbfce14cf3fced2b442871fc2e6ac2070a59e451d97cd9ad5886473": {
         "file_name": "graftroot_dl_offers.clsp",
         "name": "--chia_blockchain-graftroot_dl_offers",
+        "short_name": "graftroot_dl_offers",
+        "folders": [],
         "puzzle_hash": "51fdff57cfbfce14cf3fced2b442871fc2e6ac2070a59e451d97cd9ad5886473",
         "build": {
             "date": "2022-07-11",
@@ -4517,6 +4833,8 @@
     "d2584736ac75d814bcbeec523757a39de23f249ddd6927ccfe464769d46375db": {
         "file_name": "graftroot_dl_offers.clsp",
         "name": "--chia_blockchain-graftroot_dl_offers",
+        "short_name": "graftroot_dl_offers",
+        "folders": [],
         "puzzle_hash": "d2584736ac75d814bcbeec523757a39de23f249ddd6927ccfe464769d46375db",
         "build": {
             "date": "2022-07-13",
@@ -4545,6 +4863,8 @@
     "438ec889ffd832ce34d2bd46862cecee5871dbccef891e2046bec7e0311c341a": {
         "file_name": "graftroot_dl_offers.clsp",
         "name": "--chia_blockchain-graftroot_dl_offers",
+        "short_name": "graftroot_dl_offers",
+        "folders": [],
         "puzzle_hash": "438ec889ffd832ce34d2bd46862cecee5871dbccef891e2046bec7e0311c341a",
         "build": {
             "date": "2022-07-20",
@@ -4573,6 +4893,8 @@
     "c18923bc1b8a0a80b6edb296547b0ce5b4ed5801645d89a4311b0a480326621c": {
         "file_name": "nft_cat_payment_proof.clvm",
         "name": "--chia_blockchain-nft_cat_payment_proof",
+        "short_name": "nft_cat_payment_proof",
+        "folders": [],
         "puzzle_hash": "c18923bc1b8a0a80b6edb296547b0ce5b4ed5801645d89a4311b0a480326621c",
         "build": {
             "date": "2022-02-28",
@@ -4599,6 +4921,8 @@
     "8c2421503f72bd6c43cdfe6b6a6b4afdac634c747864cd9ae59e2c37065948a5": {
         "file_name": "nft_graftroot_request.clvm",
         "name": "--chia_blockchain-nft_graftroot_request",
+        "short_name": "nft_graftroot_request",
+        "folders": [],
         "puzzle_hash": "8c2421503f72bd6c43cdfe6b6a6b4afdac634c747864cd9ae59e2c37065948a5",
         "build": {
             "date": "2022-06-10",
@@ -4627,6 +4951,8 @@
     "3e8cc0b30ec8c5f6fa142f4ba3e2ae7c5aa470d2b0c098e8721bfc0c42e9cfb8": {
         "file_name": "nft_graftroot_transfer.clvm",
         "name": "--chia_blockchain-nft_graftroot_transfer",
+        "short_name": "nft_graftroot_transfer",
+        "folders": [],
         "puzzle_hash": "3e8cc0b30ec8c5f6fa142f4ba3e2ae7c5aa470d2b0c098e8721bfc0c42e9cfb8",
         "build": {
             "date": "2022-05-31",
@@ -4655,6 +4981,8 @@
     "6ea6f7f6cff200522d8ace880f1474112c5fe237a18a2138bd316c59c8193c86": {
         "file_name": "nft_graftroot_transfer.clvm",
         "name": "--chia_blockchain-nft_graftroot_transfer",
+        "short_name": "nft_graftroot_transfer",
+        "folders": [],
         "puzzle_hash": "6ea6f7f6cff200522d8ace880f1474112c5fe237a18a2138bd316c59c8193c86",
         "build": {
             "date": "2022-06-09",
@@ -4683,6 +5011,8 @@
     "1706ae50179362501d05b65b91f1a1e8417891c24e0b0019a744568c77e07546": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "1706ae50179362501d05b65b91f1a1e8417891c24e0b0019a744568c77e07546",
         "build": {
             "date": "2022-01-19",
@@ -4711,6 +5041,8 @@
     "d2ef9d3f7c16fae9074f581614cb7730edef0d59a9c4a816c5dc9cf4999ee31f": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "d2ef9d3f7c16fae9074f581614cb7730edef0d59a9c4a816c5dc9cf4999ee31f",
         "build": {
             "date": "2022-01-19",
@@ -4739,6 +5071,8 @@
     "8f7e053b52a7450161a0682805f561be2f537b12ae57c0e01709c1c4de464403": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "8f7e053b52a7450161a0682805f561be2f537b12ae57c0e01709c1c4de464403",
         "build": {
             "date": "2022-01-24",
@@ -4767,6 +5101,8 @@
     "b2496d8fa2fb3e5b614e6e6d90181b74e34dfee716613d28c14e831d427175b1": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "b2496d8fa2fb3e5b614e6e6d90181b74e34dfee716613d28c14e831d427175b1",
         "build": {
             "date": "2022-01-25",
@@ -4795,6 +5131,8 @@
     "8f53368294e9bec8b26bb96adcb6784483192def91fa8ec7249f93bcb6b6c435": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "8f53368294e9bec8b26bb96adcb6784483192def91fa8ec7249f93bcb6b6c435",
         "build": {
             "date": "2022-01-27",
@@ -4823,6 +5161,8 @@
     "c088a7a0152b69b5d70a7431fc70cfcc6f0f809857e23ed594655bf5371a16f1": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "c088a7a0152b69b5d70a7431fc70cfcc6f0f809857e23ed594655bf5371a16f1",
         "build": {
             "date": "2022-02-07",
@@ -4851,6 +5191,8 @@
     "6e85945c146caf2f18d7d8faac0240a6e80e98bb613576e2a488a9a5bee54e0f": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "6e85945c146caf2f18d7d8faac0240a6e80e98bb613576e2a488a9a5bee54e0f",
         "build": {
             "date": "2022-02-21",
@@ -4879,6 +5221,8 @@
     "b7c9d849ff8b122bcc1c167e61c3310fcc9b7321a4faddb25a53c3ca26a54c7e": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "b7c9d849ff8b122bcc1c167e61c3310fcc9b7321a4faddb25a53c3ca26a54c7e",
         "build": {
             "date": "2022-02-21",
@@ -4907,6 +5251,8 @@
     "486d175903d8ccefa600cfffbcd85c383dd50fbea23630e8313c8d46dcff8cb4": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "486d175903d8ccefa600cfffbcd85c383dd50fbea23630e8313c8d46dcff8cb4",
         "build": {
             "date": "2022-02-21",
@@ -4935,6 +5281,8 @@
     "7139d40860ea6cb8e3c1c715ef449b3060916b9b4caa3ae9e2439a8c4edd7ec5": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "7139d40860ea6cb8e3c1c715ef449b3060916b9b4caa3ae9e2439a8c4edd7ec5",
         "build": {
             "date": "2022-02-23",
@@ -4963,6 +5311,8 @@
     "060ddb4e17bfd9cfd56a742c9bc90d3bf2b0f23758c48883da35a1b3a575387e": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "060ddb4e17bfd9cfd56a742c9bc90d3bf2b0f23758c48883da35a1b3a575387e",
         "build": {
             "date": "2022-02-24",
@@ -4991,6 +5341,8 @@
     "fdc03ddbd349306578afb4182513c06751c018ce37d5abaad79db611c5f9497a": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "fdc03ddbd349306578afb4182513c06751c018ce37d5abaad79db611c5f9497a",
         "build": {
             "date": "2022-02-28",
@@ -5019,6 +5371,8 @@
     "7b7bd956bb41794a5c10f89e2b9350560959d4f20de2384303f20698b87bf8a0": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "7b7bd956bb41794a5c10f89e2b9350560959d4f20de2384303f20698b87bf8a0",
         "build": {
             "date": "2022-03-08",
@@ -5047,6 +5401,8 @@
     "ae8ee2bf9e0bcc189d4d8efa3c8281235981abd75ade592ba71930aa6881f820": {
         "file_name": "nft_innerpuz.clvm",
         "name": "--chia_blockchain-nft_innerpuz",
+        "short_name": "nft_innerpuz",
+        "folders": [],
         "puzzle_hash": "ae8ee2bf9e0bcc189d4d8efa3c8281235981abd75ade592ba71930aa6881f820",
         "build": {
             "date": "2022-04-14",
@@ -5075,6 +5431,8 @@
     "32d9e19c92fdedcfa3ae623de4bf7777cbb82c8397332bd924290053c9a08881": {
         "file_name": "nft_metadata_updater.clvm",
         "name": "--chia_blockchain-nft_metadata_updater",
+        "short_name": "nft_metadata_updater",
+        "folders": [],
         "puzzle_hash": "32d9e19c92fdedcfa3ae623de4bf7777cbb82c8397332bd924290053c9a08881",
         "build": {
             "date": "2022-04-28",
@@ -5103,6 +5461,8 @@
     "3df9de54667a96f32eba322635f14d3474edadf23f396ba5a3e2e077a89a682a": {
         "file_name": "nft_metadata_updater.clvm",
         "name": "--chia_blockchain-nft_metadata_updater",
+        "short_name": "nft_metadata_updater",
+        "folders": [],
         "puzzle_hash": "3df9de54667a96f32eba322635f14d3474edadf23f396ba5a3e2e077a89a682a",
         "build": {
             "date": "2022-04-28",
@@ -5131,6 +5491,8 @@
     "81970d352e6a39a241eaf8ca510a0e669e40d778ba612621c60a50ef6cf29c7b": {
         "file_name": "nft_metadata_updater_default.clsp",
         "name": "--chia_blockchain-nft_metadata_updater_default",
+        "short_name": "nft_metadata_updater_default",
+        "folders": [],
         "puzzle_hash": "81970d352e6a39a241eaf8ca510a0e669e40d778ba612621c60a50ef6cf29c7b",
         "build": {
             "date": "2022-05-09",
@@ -5159,6 +5521,8 @@
     "c7842da77bc6a6a7c4f8700533c68263a33d976a69b2a8b5131e5079d2a62d65": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "c7842da77bc6a6a7c4f8700533c68263a33d976a69b2a8b5131e5079d2a62d65",
         "build": {
             "date": "2022-05-16",
@@ -5187,6 +5551,8 @@
     "9359a845e029bea2972b28bd67c58a269db752d260b6d29d2548cd04a2b33763": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "9359a845e029bea2972b28bd67c58a269db752d260b6d29d2548cd04a2b33763",
         "build": {
             "date": "2022-05-18",
@@ -5215,6 +5581,8 @@
     "54ac27762ac990beafe80deed284eb00565ac8fdb0d31a9410e25621a6648073": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "54ac27762ac990beafe80deed284eb00565ac8fdb0d31a9410e25621a6648073",
         "build": {
             "date": "2022-05-24",
@@ -5243,6 +5611,8 @@
     "ac27f2b2903a58d803bd007814295cb15d1e1e1d6c185d1582b7becd43c79101": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "ac27f2b2903a58d803bd007814295cb15d1e1e1d6c185d1582b7becd43c79101",
         "build": {
             "date": "2022-05-25",
@@ -5271,6 +5641,8 @@
     "59d2c5ac094c3e07628a044ba4bd2e2e7a9e9ad637ac39c4a4ae34aa8e72f7bb": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "59d2c5ac094c3e07628a044ba4bd2e2e7a9e9ad637ac39c4a4ae34aa8e72f7bb",
         "build": {
             "date": "2022-05-25",
@@ -5299,6 +5671,8 @@
     "eac1f8160a4bd458818d12880c6373bcbd266f3a5a8e8a1aaf2dd7ec0cc031e2": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "eac1f8160a4bd458818d12880c6373bcbd266f3a5a8e8a1aaf2dd7ec0cc031e2",
         "build": {
             "date": "2022-05-31",
@@ -5327,6 +5701,8 @@
     "55fafc81423208de675092273ad048b61fa36458acd4386b5e75be3b8125bfe0": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "55fafc81423208de675092273ad048b61fa36458acd4386b5e75be3b8125bfe0",
         "build": {
             "date": "2022-06-10",
@@ -5355,6 +5731,8 @@
     "e69d8a1cb978402a023140d4747d24c8ce13e7c53e29eef99b147a5dab086112": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "e69d8a1cb978402a023140d4747d24c8ce13e7c53e29eef99b147a5dab086112",
         "build": {
             "date": "2022-06-12",
@@ -5383,6 +5761,8 @@
     "e282e67eb95ce921f4fd210aa572852d5e0738f0b61b69f623c4134eadefa944": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "e282e67eb95ce921f4fd210aa572852d5e0738f0b61b69f623c4134eadefa944",
         "build": {
             "date": "2022-06-13",
@@ -5411,6 +5791,8 @@
     "60eef19f2b336a31b041643c10f962dc042ef6f8becb009195ffdff8dadcc340": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "60eef19f2b336a31b041643c10f962dc042ef6f8becb009195ffdff8dadcc340",
         "build": {
             "date": "2022-06-13",
@@ -5439,6 +5821,8 @@
     "dacf3308015a4dd77e45a3f79c8b3cea7ec637d05554894c3eb5f779b17f379b": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "dacf3308015a4dd77e45a3f79c8b3cea7ec637d05554894c3eb5f779b17f379b",
         "build": {
             "date": "2022-06-13",
@@ -5467,6 +5851,8 @@
     "ac5258ba3be8903f4f8f3c33a252bdbf221e6c490bbf4013b22a5871955631d3": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "ac5258ba3be8903f4f8f3c33a252bdbf221e6c490bbf4013b22a5871955631d3",
         "build": {
             "date": "2022-06-14",
@@ -5495,6 +5881,8 @@
     "78b4462709594b0f380110b83dfb33708597638100f0c08367ee9a05ee16329f": {
         "file_name": "nft_ownership_layer.clsp",
         "name": "--chia_blockchain-nft_ownership_layer",
+        "short_name": "nft_ownership_layer",
+        "folders": [],
         "puzzle_hash": "78b4462709594b0f380110b83dfb33708597638100f0c08367ee9a05ee16329f",
         "build": {
             "date": "2022-06-14",
@@ -5523,6 +5911,8 @@
     "0100155ab1f494e334d909282e53a1a500b89dbcb2a87a5d3d820dcb4a2d6661": {
         "file_name": "nft_ownership_transfer_program.clvm",
         "name": "--chia_blockchain-nft_ownership_transfer_program",
+        "short_name": "nft_ownership_transfer_program",
+        "folders": [],
         "puzzle_hash": "0100155ab1f494e334d909282e53a1a500b89dbcb2a87a5d3d820dcb4a2d6661",
         "build": {
             "date": "2022-05-02",
@@ -5551,6 +5941,8 @@
     "03557552e0bf8b200d8be8089f54786195ab8c07e3e07c39641f2f4f1fc2e48e": {
         "file_name": "nft_ownership_transfer_program.clvm",
         "name": "--chia_blockchain-nft_ownership_transfer_program",
+        "short_name": "nft_ownership_transfer_program",
+        "folders": [],
         "puzzle_hash": "03557552e0bf8b200d8be8089f54786195ab8c07e3e07c39641f2f4f1fc2e48e",
         "build": {
             "date": "2022-05-03",
@@ -5579,6 +5971,8 @@
     "d9235f0ead00b650669968e4cbd72c7d1fed8f9016978cbdec7b52a91f6982ff": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "d9235f0ead00b650669968e4cbd72c7d1fed8f9016978cbdec7b52a91f6982ff",
         "build": {
             "date": "2022-05-16",
@@ -5607,6 +6001,8 @@
     "3b0c0f181e51ee219d82eb99a89b31a864802904a18da9352bcf01c3fe52ba8c": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "3b0c0f181e51ee219d82eb99a89b31a864802904a18da9352bcf01c3fe52ba8c",
         "build": {
             "date": "2022-05-17",
@@ -5635,6 +6031,8 @@
     "682a250b17c2e2f367988c318f9d27a6b036acf514aec9261facce1840d2cbf2": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "682a250b17c2e2f367988c318f9d27a6b036acf514aec9261facce1840d2cbf2",
         "build": {
             "date": "2022-06-01",
@@ -5674,6 +6072,8 @@
     "7480553b5118ee8dcbcf28d8649ff3551b05ac1f915ad81629b3bbd95d8f89f4": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "7480553b5118ee8dcbcf28d8649ff3551b05ac1f915ad81629b3bbd95d8f89f4",
         "build": {
             "date": "2022-06-06",
@@ -5702,6 +6102,8 @@
     "35631276389fcfde1b26b619801ece5c4fa1e6e3bf32cef270700c337a7126e1": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "35631276389fcfde1b26b619801ece5c4fa1e6e3bf32cef270700c337a7126e1",
         "build": {
             "date": "2022-06-06",
@@ -5730,6 +6132,8 @@
     "07da7c3689c8a5f31520eac3a3fd40a21ab7aa807484f355fb7be69f357169d9": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "07da7c3689c8a5f31520eac3a3fd40a21ab7aa807484f355fb7be69f357169d9",
         "build": {
             "date": "2022-06-06",
@@ -5758,6 +6162,8 @@
     "17d54ff78e24936e7894bef77a97d66c32821e9f624c3021334d42e698a65262": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "17d54ff78e24936e7894bef77a97d66c32821e9f624c3021334d42e698a65262",
         "build": {
             "date": "2022-06-06",
@@ -5786,6 +6192,8 @@
     "91297ae7d71ca3720277c4170a047444f4f275e3ed9af4ba178d9e29806058a4": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "91297ae7d71ca3720277c4170a047444f4f275e3ed9af4ba178d9e29806058a4",
         "build": {
             "date": "2022-06-10",
@@ -5814,6 +6222,8 @@
     "ece103c7ba49494662492108d6f24ad335e18d08dffe591d0170591fb0d08313": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "ece103c7ba49494662492108d6f24ad335e18d08dffe591d0170591fb0d08313",
         "build": {
             "date": "2022-06-12",
@@ -5853,6 +6263,8 @@
     "3ab54ac75c10e7b3672d47f48762f14645cc12252f9e79207cbd62ac4453152f": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "3ab54ac75c10e7b3672d47f48762f14645cc12252f9e79207cbd62ac4453152f",
         "build": {
             "date": "2022-06-12",
@@ -5881,6 +6293,8 @@
     "a1d8a6b55005270d3a27214d6ddb2762ec7d2814e67132c6b542fdd6874a6887": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "a1d8a6b55005270d3a27214d6ddb2762ec7d2814e67132c6b542fdd6874a6887",
         "build": {
             "date": "2022-06-13",
@@ -5909,6 +6323,8 @@
     "4c5950c64410ffd029e98d6ba5925e6e0434ee722a2150716433d5c3e47eba5c": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "4c5950c64410ffd029e98d6ba5925e6e0434ee722a2150716433d5c3e47eba5c",
         "build": {
             "date": "2022-06-13",
@@ -5937,6 +6353,8 @@
     "b85ecd45b81ec12f11a738cff62aa8e7b6aab892265c9cc9dcb0ec384eb3a42a": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties.clsp",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties",
+        "folders": [],
         "puzzle_hash": "b85ecd45b81ec12f11a738cff62aa8e7b6aab892265c9cc9dcb0ec384eb3a42a",
         "build": {
             "date": "2022-06-16",
@@ -5965,6 +6383,8 @@
     "5970121546930ded7c8ab64dd27ab9635654beca7cd0c2690b9a6f0d67522659": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties_new.clvm",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties_new",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties_new",
+        "folders": [],
         "puzzle_hash": "5970121546930ded7c8ab64dd27ab9635654beca7cd0c2690b9a6f0d67522659",
         "build": {
             "date": "2022-05-25",
@@ -5993,6 +6413,8 @@
     "d9a4a7ce1eb04dc477fa653f13d8d70dab4edbc62c341203b46220cefeae441c": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties_new.clvm",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties_new",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties_new",
+        "folders": [],
         "puzzle_hash": "d9a4a7ce1eb04dc477fa653f13d8d70dab4edbc62c341203b46220cefeae441c",
         "build": {
             "date": "2022-05-26",
@@ -6021,6 +6443,8 @@
     "1ba78fd36e36ff5e5ade71864527d2ce3980b4b43ddf7cdc3f714945f4b734a7": {
         "file_name": "nft_ownership_transfer_program_one_way_claim_with_royalties_new.clvm",
         "name": "--chia_blockchain-nft_ownership_transfer_program_one_way_claim_with_royalties_new",
+        "short_name": "nft_ownership_transfer_program_one_way_claim_with_royalties_new",
+        "folders": [],
         "puzzle_hash": "1ba78fd36e36ff5e5ade71864527d2ce3980b4b43ddf7cdc3f714945f4b734a7",
         "build": {
             "date": "2022-05-26",
@@ -6049,6 +6473,8 @@
     "a3a30bba905fc689092a714e8a7c0852aa8512a390a188b68879ea2177ee4cbf": {
         "file_name": "nft_percentage_program.clvm",
         "name": "--chia_blockchain-nft_percentage_program",
+        "short_name": "nft_percentage_program",
+        "folders": [],
         "puzzle_hash": "a3a30bba905fc689092a714e8a7c0852aa8512a390a188b68879ea2177ee4cbf",
         "build": {
             "date": "2022-01-19",
@@ -6077,6 +6503,8 @@
     "1b45188804fc37a68f0a7bc022167d0dd80a2b70fe2c19a0eab38ceda346d0ef": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "1b45188804fc37a68f0a7bc022167d0dd80a2b70fe2c19a0eab38ceda346d0ef",
         "build": {
             "date": "2022-04-26",
@@ -6105,6 +6533,8 @@
     "e523d7661f2eaed18c41cd8d0fa40285dd5b01524fd764a648376acd886d1b8b": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "e523d7661f2eaed18c41cd8d0fa40285dd5b01524fd764a648376acd886d1b8b",
         "build": {
             "date": "2022-04-27",
@@ -6133,6 +6563,8 @@
     "a6123017d91d78546c72d406457f58331cf3fc6374354a28d03d2ca43805defd": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "a6123017d91d78546c72d406457f58331cf3fc6374354a28d03d2ca43805defd",
         "build": {
             "date": "2022-04-28",
@@ -6161,6 +6593,8 @@
     "ffecad64285e13ac1a8fcb6372f2f53b56cb763d966c9ae316035c71ae466d68": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "ffecad64285e13ac1a8fcb6372f2f53b56cb763d966c9ae316035c71ae466d68",
         "build": {
             "date": "2022-04-28",
@@ -6189,6 +6623,8 @@
     "177c674eb7aa782ddebe0dc28b2664e1676bded98a14ba561b11431ce2d88299": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "177c674eb7aa782ddebe0dc28b2664e1676bded98a14ba561b11431ce2d88299",
         "build": {
             "date": "2022-05-02",
@@ -6217,6 +6653,8 @@
     "d74cb37517813243fd496c4bea55ae47d43b7b55617992fb9590382d28a92b5b": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "d74cb37517813243fd496c4bea55ae47d43b7b55617992fb9590382d28a92b5b",
         "build": {
             "date": "2022-05-04",
@@ -6245,6 +6683,8 @@
     "29ea2dee6ad649d7d52e561d2e7d72419b52493a58d697749f830db4d92cfbec": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "29ea2dee6ad649d7d52e561d2e7d72419b52493a58d697749f830db4d92cfbec",
         "build": {
             "date": "2022-05-05",
@@ -6273,6 +6713,8 @@
     "9ab97667ae66eee8e5008e6f3182671d4759e89ccabf885b3aaa3266630ce819": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "9ab97667ae66eee8e5008e6f3182671d4759e89ccabf885b3aaa3266630ce819",
         "build": {
             "date": "2022-05-09",
@@ -6301,6 +6743,8 @@
     "f4e01cb7d6cc313dc85267f90b692eda59cad88032c70e8e39dc0c9679b77ce9": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "f4e01cb7d6cc313dc85267f90b692eda59cad88032c70e8e39dc0c9679b77ce9",
         "build": {
             "date": "2022-05-09",
@@ -6329,6 +6773,8 @@
     "dd8135d546e291df295b376aa89fc409c8c50d7f655d1ff4e845637901bc2f8f": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "dd8135d546e291df295b376aa89fc409c8c50d7f655d1ff4e845637901bc2f8f",
         "build": {
             "date": "2022-05-10",
@@ -6357,6 +6803,8 @@
     "82c43faa12f37f9910c88249ccad82f2fc46df1516fd4c0f3151418677fca42e": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "82c43faa12f37f9910c88249ccad82f2fc46df1516fd4c0f3151418677fca42e",
         "build": {
             "date": "2022-05-20",
@@ -6385,6 +6833,8 @@
     "2e360d2c68c5b205ba9d66fe1a63316e0a571d028c0ef8ee591501eab5b5c790": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "2e360d2c68c5b205ba9d66fe1a63316e0a571d028c0ef8ee591501eab5b5c790",
         "build": {
             "date": "2022-05-20",
@@ -6413,6 +6863,8 @@
     "3cb215c818b13f6d18d0f33a0b8d2ef156483982cfe4bc0a5937b038ef28b03b": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "3cb215c818b13f6d18d0f33a0b8d2ef156483982cfe4bc0a5937b038ef28b03b",
         "build": {
             "date": "2022-05-31",
@@ -6441,6 +6893,8 @@
     "ac7c47c470fc4d5e125b3c703f9e4923ff59983e6da163c621ef24176eac07d2": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "ac7c47c470fc4d5e125b3c703f9e4923ff59983e6da163c621ef24176eac07d2",
         "build": {
             "date": "2022-06-10",
@@ -6469,6 +6923,8 @@
     "d3debc3c8a558c17b258fd1b8e9d1d7327cee5128291d05bc3c1f8d935a7c1fb": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "d3debc3c8a558c17b258fd1b8e9d1d7327cee5128291d05bc3c1f8d935a7c1fb",
         "build": {
             "date": "2022-06-12",
@@ -6497,6 +6953,8 @@
     "31f5e810e2ad078817e8b047306c877ad82c77511aa235179c4a98af413f162a": {
         "file_name": "nft_state_layer.clsp",
         "name": "--chia_blockchain-nft_state_layer",
+        "short_name": "nft_state_layer",
+        "folders": [],
         "puzzle_hash": "31f5e810e2ad078817e8b047306c877ad82c77511aa235179c4a98af413f162a",
         "build": {
             "date": "2022-06-13",
@@ -6525,6 +6983,8 @@
     "ce3b2ec81e33bb9e695c120edd2e8628172e2f2b125ec89059022b39165c038a": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "ce3b2ec81e33bb9e695c120edd2e8628172e2f2b125ec89059022b39165c038a",
         "build": {
             "date": "2022-01-19",
@@ -6553,6 +7013,8 @@
     "142c2bed80f8cb07dd7e554d9af4743b6ed56b93a1d31d5e82bdca2058b95c68": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "142c2bed80f8cb07dd7e554d9af4743b6ed56b93a1d31d5e82bdca2058b95c68",
         "build": {
             "date": "2022-02-21",
@@ -6581,6 +7043,8 @@
     "3cea378c720748ae7bbe0201eb2c262d804b91cb931adc5c9b3248fd847e424e": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "3cea378c720748ae7bbe0201eb2c262d804b91cb931adc5c9b3248fd847e424e",
         "build": {
             "date": "2022-02-23",
@@ -6609,6 +7073,8 @@
     "3f3a6b90274dd1fc1edc08da4c010983deac2cb5e23271682538c8d86e60e68b": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "3f3a6b90274dd1fc1edc08da4c010983deac2cb5e23271682538c8d86e60e68b",
         "build": {
             "date": "2022-02-24",
@@ -6637,6 +7103,8 @@
     "abc2c701a06aafc9ffb583103e7cce181a19ea3b6a178aeab63fdac9cbff65d8": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "abc2c701a06aafc9ffb583103e7cce181a19ea3b6a178aeab63fdac9cbff65d8",
         "build": {
             "date": "2022-02-28",
@@ -6665,6 +7133,8 @@
     "71a95a51fc4854ebdfe75823493fbf5b0b9c3b60033d0817afb66386f539f462": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "71a95a51fc4854ebdfe75823493fbf5b0b9c3b60033d0817afb66386f539f462",
         "build": {
             "date": "2022-03-01",
@@ -6693,6 +7163,8 @@
     "9e374c61496ba8bb62710eacd649d74e44d63fee8f8790c5f9a442e8bc3e6fea": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "9e374c61496ba8bb62710eacd649d74e44d63fee8f8790c5f9a442e8bc3e6fea",
         "build": {
             "date": "2022-04-14",
@@ -6721,6 +7193,8 @@
     "7a8eab2b686de12a31c71b2566c88195479f5520e3c1a35cd11ec7ad59dc67db": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "7a8eab2b686de12a31c71b2566c88195479f5520e3c1a35cd11ec7ad59dc67db",
         "build": {
             "date": "2022-04-19",
@@ -6749,6 +7223,8 @@
     "519b806c31cce5280fa37695149521a301f13f5696d1fd1eeee1856c2d14965c": {
         "file_name": "nft_transfer_program.clvm",
         "name": "--chia_blockchain-nft_transfer_program",
+        "short_name": "nft_transfer_program",
+        "folders": [],
         "puzzle_hash": "519b806c31cce5280fa37695149521a301f13f5696d1fd1eeee1856c2d14965c",
         "build": {
             "date": "2022-04-28",
@@ -6777,6 +7253,8 @@
     "e5953689657509e66b386ba36275b3ca96e634b6811874a6416c3dc2f6e6bfe0": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "e5953689657509e66b386ba36275b3ca96e634b6811874a6416c3dc2f6e6bfe0",
         "build": {
             "date": "2022-05-09",
@@ -6805,6 +7283,8 @@
     "e31e5e2999ed34668b245c0a454f9a3f50ef077e85342593b6be104e72964150": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "e31e5e2999ed34668b245c0a454f9a3f50ef077e85342593b6be104e72964150",
         "build": {
             "date": "2022-05-11",
@@ -6833,6 +7313,8 @@
     "4b476f7d76c1dd326f6d10e7c94c2ee36612e2da2afd7be86e30b724617a7866": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "4b476f7d76c1dd326f6d10e7c94c2ee36612e2da2afd7be86e30b724617a7866",
         "build": {
             "date": "2022-05-16",
@@ -6861,6 +7343,8 @@
     "19b7b5c1905cf190327f464ec11946c327e31f90999f67b4fd1c1977d27dd9d5": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "19b7b5c1905cf190327f464ec11946c327e31f90999f67b4fd1c1977d27dd9d5",
         "build": {
             "date": "2022-05-17",
@@ -6889,6 +7373,8 @@
     "10fc3dd44ca0e1f4894a1b2bc28cc55bb1cf30196b246bcea5878670470d928a": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "10fc3dd44ca0e1f4894a1b2bc28cc55bb1cf30196b246bcea5878670470d928a",
         "build": {
             "date": "2022-05-18",
@@ -6917,6 +7403,8 @@
     "498e188a6ba094f4c78c8ce32f8003827221b6701d2bb7c6dcfc6b2fb50f071c": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "498e188a6ba094f4c78c8ce32f8003827221b6701d2bb7c6dcfc6b2fb50f071c",
         "build": {
             "date": "2022-05-20",
@@ -6945,6 +7433,8 @@
     "b43de49276a8543e7f7ae46f9d4f0540a4a7c4eb418b6753ebb13a0329805562": {
         "file_name": "nft_v1_innerpuz.clvm",
         "name": "--chia_blockchain-nft_v1_innerpuz",
+        "short_name": "nft_v1_innerpuz",
+        "folders": [],
         "puzzle_hash": "b43de49276a8543e7f7ae46f9d4f0540a4a7c4eb418b6753ebb13a0329805562",
         "build": {
             "date": "2022-05-20",
@@ -6973,6 +7463,8 @@
     "f61b6038979ab9202abe51d77496dd50d6d408023918746add8abe89b571fda2": {
         "file_name": "p2_conditions.clvm",
         "name": "--chia_blockchain-p2_conditions",
+        "short_name": "p2_conditions",
+        "folders": [],
         "puzzle_hash": "f61b6038979ab9202abe51d77496dd50d6d408023918746add8abe89b571fda2",
         "build": {
             "date": "2020-08-27",
@@ -7001,6 +7493,8 @@
     "14ee2b68499577bf2a7fc6cdcdbeb1c1a42058c30abc8efa5b53652a3ef5e836": {
         "file_name": "p2_conditions.clvm",
         "name": "--chia_blockchain-p2_conditions",
+        "short_name": "p2_conditions",
+        "folders": [],
         "puzzle_hash": "14ee2b68499577bf2a7fc6cdcdbeb1c1a42058c30abc8efa5b53652a3ef5e836",
         "build": {
             "date": "2020-08-27",
@@ -7029,6 +7523,8 @@
     "14a42de94200a97f19dedc3cd8d6949cf39a23ea99350d7c69ae81aa2b4057a4": {
         "file_name": "p2_conditions.clvm",
         "name": "--chia_blockchain-p2_conditions",
+        "short_name": "p2_conditions",
+        "folders": [],
         "puzzle_hash": "14a42de94200a97f19dedc3cd8d6949cf39a23ea99350d7c69ae81aa2b4057a4",
         "build": {
             "date": "2021-02-16",
@@ -7057,6 +7553,8 @@
     "b11d23f3534638ef255337871cedca9e6fc60d4ed42bdb627c16323b659772c1": {
         "file_name": "p2_delegated_conditions.clsp",
         "name": "--chia_blockchain-p2_delegated_conditions",
+        "short_name": "p2_delegated_conditions",
+        "folders": [],
         "puzzle_hash": "b11d23f3534638ef255337871cedca9e6fc60d4ed42bdb627c16323b659772c1",
         "build": {
             "date": "2021-04-03",
@@ -7118,6 +7616,8 @@
     "eda5c8fb1726467464ff3a724700eb0b0fe3f6358b8a3dc40e5f144e9d70beec": {
         "file_name": "p2_delegated_conditions.clvm",
         "name": "--chia_blockchain-p2_delegated_conditions",
+        "short_name": "p2_delegated_conditions",
+        "folders": [],
         "puzzle_hash": "eda5c8fb1726467464ff3a724700eb0b0fe3f6358b8a3dc40e5f144e9d70beec",
         "build": {
             "date": "2021-02-16",
@@ -7146,6 +7646,8 @@
     "6c199b85b3ee050810bfc3caac93d133a3639a65da8cbd0ae11a26e40d661a60": {
         "file_name": "p2_delegated_conditions.clvm",
         "name": "--chia_blockchain-p2_delegated_conditions",
+        "short_name": "p2_delegated_conditions",
+        "folders": [],
         "puzzle_hash": "6c199b85b3ee050810bfc3caac93d133a3639a65da8cbd0ae11a26e40d661a60",
         "build": {
             "date": "2021-02-22",
@@ -7174,6 +7676,8 @@
     "76f18c9df26a18d87e9fe22e17fa1e36d031c1b73752649659c9a86e2efcf471": {
         "file_name": "p2_delegated_conditions.clvm",
         "name": "--chia_blockchain-p2_delegated_conditions",
+        "short_name": "p2_delegated_conditions",
+        "folders": [],
         "puzzle_hash": "76f18c9df26a18d87e9fe22e17fa1e36d031c1b73752649659c9a86e2efcf471",
         "build": {
             "date": "2021-02-22",
@@ -7202,6 +7706,8 @@
     "fdc746afe69a97548e0ff298209bb000e4a649ab3a2a3e3db18c97cf01e0d8b5": {
         "file_name": "p2_delegated_or_hidden_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_or_hidden_secp",
+        "short_name": "p2_delegated_or_hidden_secp",
+        "folders": [],
         "puzzle_hash": "fdc746afe69a97548e0ff298209bb000e4a649ab3a2a3e3db18c97cf01e0d8b5",
         "build": {
             "date": "2023-12-21",
@@ -7230,6 +7736,8 @@
     "007b927c693b5594c777ce0a433d5bce0c1c3a101140c1897301f74b0ae103f5": {
         "file_name": "p2_delegated_or_hidden_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_or_hidden_secp",
+        "short_name": "p2_delegated_or_hidden_secp",
+        "folders": [],
         "puzzle_hash": "007b927c693b5594c777ce0a433d5bce0c1c3a101140c1897301f74b0ae103f5",
         "build": {
             "date": "2023-12-22",
@@ -7258,6 +7766,8 @@
     "88bb2f500407842240e91830c9252371c1445140bd9a41e37ba23e6e9545651a": {
         "file_name": "p2_delegated_or_hidden_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_or_hidden_secp",
+        "short_name": "p2_delegated_or_hidden_secp",
+        "folders": [],
         "puzzle_hash": "88bb2f500407842240e91830c9252371c1445140bd9a41e37ba23e6e9545651a",
         "build": {
             "date": "2024-04-08",
@@ -7286,6 +7796,8 @@
     "080e8203662657fad76436275bda484e44032b7ebc73d13c7629b9b2453a97d1": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "080e8203662657fad76436275bda484e44032b7ebc73d13c7629b9b2453a97d1",
         "build": {
             "date": "2020-08-27",
@@ -7314,6 +7826,8 @@
     "9a31a2fb6047a09e0dfb6f8dd93ee4e3298d3c7ee5e13edb1409164f189edced": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "9a31a2fb6047a09e0dfb6f8dd93ee4e3298d3c7ee5e13edb1409164f189edced",
         "build": {
             "date": "2020-08-27",
@@ -7342,6 +7856,8 @@
     "a7e3a6e3dc146df114137ff833cc9ba4f6970e50cc75f3eb4f928723989f93c4": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "a7e3a6e3dc146df114137ff833cc9ba4f6970e50cc75f3eb4f928723989f93c4",
         "build": {
             "date": "2020-11-03",
@@ -7370,6 +7886,8 @@
     "40b9bccd816286b76e683c952d15d75766046a268efc7d9c6fcf3a5a65201b5c": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "40b9bccd816286b76e683c952d15d75766046a268efc7d9c6fcf3a5a65201b5c",
         "build": {
             "date": "2020-11-03",
@@ -7398,6 +7916,8 @@
     "20f5e9be460f1dadc7e25b85bc95faebf8a679fd0d85d75049585a0be6d5c91b": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "20f5e9be460f1dadc7e25b85bc95faebf8a679fd0d85d75049585a0be6d5c91b",
         "build": {
             "date": "2021-02-16",
@@ -7426,6 +7946,8 @@
     "b4689258e839fd9f7e59abb53048a9d8723ecab5324beb330f5b52038dcc55d9": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "b4689258e839fd9f7e59abb53048a9d8723ecab5324beb330f5b52038dcc55d9",
         "build": {
             "date": "2021-02-22",
@@ -7454,6 +7976,8 @@
     "2f838019ea6cea4a118f9ca0df78bfc270ecebf591d12cf239feafa63c16e83b": {
         "file_name": "p2_delegated_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle",
+        "short_name": "p2_delegated_puzzle",
+        "folders": [],
         "puzzle_hash": "2f838019ea6cea4a118f9ca0df78bfc270ecebf591d12cf239feafa63c16e83b",
         "build": {
             "date": "2021-02-22",
@@ -7482,6 +8006,8 @@
     "5b4d267071282f38df805b171905858797db17d544b29b6116e9cdc128f9ebd4": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "5b4d267071282f38df805b171905858797db17d544b29b6116e9cdc128f9ebd4",
         "build": {
             "date": "2020-01-17",
@@ -7509,6 +8035,8 @@
     "992670399e4d411eb2bf57a083842c51a73e221ab9f3aeee754369a1eca6d62d": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "992670399e4d411eb2bf57a083842c51a73e221ab9f3aeee754369a1eca6d62d",
         "build": {
             "date": "2020-08-27",
@@ -7537,6 +8065,8 @@
     "9f3d2e3fb5e8ab7810f326b8b090cc53a90c822ec43b0bf038ca9ef449075e45": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "9f3d2e3fb5e8ab7810f326b8b090cc53a90c822ec43b0bf038ca9ef449075e45",
         "build": {
             "date": "2020-08-27",
@@ -7565,6 +8095,8 @@
     "f2a609113e76034eb9cd00ffd514c2ebf84c2e7d0f2ce70e52aa3a3bd844a34b": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "f2a609113e76034eb9cd00ffd514c2ebf84c2e7d0f2ce70e52aa3a3bd844a34b",
         "build": {
             "date": "2020-11-24",
@@ -7593,6 +8125,8 @@
     "a036d4d7cc8cb2bc130bc9625d8293715ad2e5f2e9e0343bd58db7f159744ad7": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "a036d4d7cc8cb2bc130bc9625d8293715ad2e5f2e9e0343bd58db7f159744ad7",
         "build": {
             "date": "2020-11-24",
@@ -7621,6 +8155,8 @@
     "668e04f14d283ac469c3e51ffb9ae174b5deb780b174db229d312cf5629352cf": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "668e04f14d283ac469c3e51ffb9ae174b5deb780b174db229d312cf5629352cf",
         "build": {
             "date": "2021-02-16",
@@ -7649,6 +8185,8 @@
     "dc81a689b6df88604fdeb90b4e5b2c08f17ae7c9feb58b2834088a1fecbf945e": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "dc81a689b6df88604fdeb90b4e5b2c08f17ae7c9feb58b2834088a1fecbf945e",
         "build": {
             "date": "2021-02-16",
@@ -7677,6 +8215,8 @@
     "8963b02de790e45f20b37b9dc4e7b262128e4be0e2fd8f629bd14bf68b98dcc7": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "8963b02de790e45f20b37b9dc4e7b262128e4be0e2fd8f629bd14bf68b98dcc7",
         "build": {
             "date": "2021-02-22",
@@ -7705,6 +8245,8 @@
     "0a88e04a9c7801661e3c636270189614bd560e9ca9c2ee9e151c595f2b9f51bc": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "0a88e04a9c7801661e3c636270189614bd560e9ca9c2ee9e151c595f2b9f51bc",
         "build": {
             "date": "2021-02-22",
@@ -7733,6 +8275,8 @@
     "cc1f2ee70b41f08b7b233cb40dc1c1a324debee4dbffe00da2a5d7bf153d25ab": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "cc1f2ee70b41f08b7b233cb40dc1c1a324debee4dbffe00da2a5d7bf153d25ab",
         "build": {
             "date": "2021-02-22",
@@ -7761,6 +8305,8 @@
     "a9e0569909bb3944e1b15d86c837691b90a58201908eef041eeeb308b8f58f71": {
         "file_name": "p2_delegated_puzzle_or_hidden_puzzle.clvm",
         "name": "--chia_blockchain-p2_delegated_puzzle_or_hidden_puzzle",
+        "short_name": "p2_delegated_puzzle_or_hidden_puzzle",
+        "folders": [],
         "puzzle_hash": "a9e0569909bb3944e1b15d86c837691b90a58201908eef041eeeb308b8f58f71",
         "build": {
             "date": "2021-02-23",
@@ -7789,6 +8335,8 @@
     "f02d79588cbfea39018c8e4e9defd6edf17eca7f47f8df8a433702c406e3c47a": {
         "file_name": "p2_delegated_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_secp",
+        "short_name": "p2_delegated_secp",
+        "folders": [],
         "puzzle_hash": "f02d79588cbfea39018c8e4e9defd6edf17eca7f47f8df8a433702c406e3c47a",
         "build": {
             "date": "2023-11-17",
@@ -7817,6 +8365,8 @@
     "05a1a73d30933e9a3236bde0e00a04ded7f2277cb6645d539bb3c8bb2e3ce50f": {
         "file_name": "p2_delegated_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_secp",
+        "short_name": "p2_delegated_secp",
+        "folders": [],
         "puzzle_hash": "05a1a73d30933e9a3236bde0e00a04ded7f2277cb6645d539bb3c8bb2e3ce50f",
         "build": {
             "date": "2023-11-21",
@@ -7845,6 +8395,8 @@
     "282533d811a01d8cc2fcf3e7d93142c376c62b569ac6bdee4fea65d172d716e7": {
         "file_name": "p2_delegated_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_secp",
+        "short_name": "p2_delegated_secp",
+        "folders": [],
         "puzzle_hash": "282533d811a01d8cc2fcf3e7d93142c376c62b569ac6bdee4fea65d172d716e7",
         "build": {
             "date": "2023-11-26",
@@ -7873,6 +8425,8 @@
     "a62156ff2e5672b0bdab35de52d0db14f8ad80c61d4bee26f110e5a629fe6d1a": {
         "file_name": "p2_delegated_secp.clsp",
         "name": "--chia_blockchain-p2_delegated_secp",
+        "short_name": "p2_delegated_secp",
+        "folders": [],
         "puzzle_hash": "a62156ff2e5672b0bdab35de52d0db14f8ad80c61d4bee26f110e5a629fe6d1a",
         "build": {
             "date": "2023-12-19",
@@ -7901,6 +8455,8 @@
     "fd07bfbe6babb6cabde4fd98a71eafbd3b27e24e1880d02d95c9ad80bb08725c": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "fd07bfbe6babb6cabde4fd98a71eafbd3b27e24e1880d02d95c9ad80bb08725c",
         "build": {
             "date": "2020-01-17",
@@ -7928,6 +8484,8 @@
     "c87d979b9113cf10d87cd68e1382809cd16b3236ea6bf30faf96053d53208411": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "c87d979b9113cf10d87cd68e1382809cd16b3236ea6bf30faf96053d53208411",
         "build": {
             "date": "2020-08-27",
@@ -7954,6 +8512,8 @@
     "f69b7e9358e49999517cb072c7370bff3b332cb4db29802f08e41f0c26b24b10": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "f69b7e9358e49999517cb072c7370bff3b332cb4db29802f08e41f0c26b24b10",
         "build": {
             "date": "2021-02-16",
@@ -7980,6 +8540,8 @@
     "35112b5143c48595489faab4ea57b45f4b06b2c19546034c16706062285ef7b1": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "35112b5143c48595489faab4ea57b45f4b06b2c19546034c16706062285ef7b1",
         "build": {
             "date": "2021-02-16",
@@ -8008,6 +8570,8 @@
     "4bff17c23ae5a821b039809ae9f9543a19277957fc58235726eae3ec2572b78f": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "4bff17c23ae5a821b039809ae9f9543a19277957fc58235726eae3ec2572b78f",
         "build": {
             "date": "2021-02-22",
@@ -8036,6 +8600,8 @@
     "32f1f9a2b8077c49a49cc1078f4e49ba29585580f3740f9010b4070d158c2ec2": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "32f1f9a2b8077c49a49cc1078f4e49ba29585580f3740f9010b4070d158c2ec2",
         "build": {
             "date": "2021-02-22",
@@ -8064,6 +8630,8 @@
     "f75ae2b89708433b67835a129085cabc8e6701ffacd472340cdf2b532489d744": {
         "file_name": "p2_m_of_n_delegate_direct.clvm",
         "name": "--chia_blockchain-p2_m_of_n_delegate_direct",
+        "short_name": "p2_m_of_n_delegate_direct",
+        "folders": [],
         "puzzle_hash": "f75ae2b89708433b67835a129085cabc8e6701ffacd472340cdf2b532489d744",
         "build": {
             "date": "2021-02-22",
@@ -8092,6 +8660,8 @@
     "ad42d5bd0cfd130178ca67addf1d68ec0bc3922936c2390c9e9fe740ac9477db": {
         "file_name": "p2_parent.clsp",
         "name": "--chia_blockchain-p2_parent",
+        "short_name": "p2_parent",
+        "folders": [],
         "puzzle_hash": "ad42d5bd0cfd130178ca67addf1d68ec0bc3922936c2390c9e9fe740ac9477db",
         "build": {
             "date": "2022-07-28",
@@ -8118,6 +8688,8 @@
     "f19ccb9379192948fb3d6f34cc787fba3e284582a0ecbfca5408f0e541ffa02b": {
         "file_name": "p2_parent.clsp",
         "name": "--chia_blockchain-p2_parent",
+        "short_name": "p2_parent",
+        "folders": [],
         "puzzle_hash": "f19ccb9379192948fb3d6f34cc787fba3e284582a0ecbfca5408f0e541ffa02b",
         "build": {
             "date": "2022-07-29",
@@ -8146,6 +8718,8 @@
     "9abc773cdf6f0561bb53637916aa131d23e10d9390ff6ac712be0841f63d658d": {
         "file_name": "p2_puzzle_hash.clvm",
         "name": "--chia_blockchain-p2_puzzle_hash",
+        "short_name": "p2_puzzle_hash",
+        "folders": [],
         "puzzle_hash": "9abc773cdf6f0561bb53637916aa131d23e10d9390ff6ac712be0841f63d658d",
         "build": {
             "date": "2020-08-27",
@@ -8172,6 +8746,8 @@
     "063d22a844b2cc822876580b79e25ba49c81dff7cf429ef6a20b4485fcba95ec": {
         "file_name": "p2_puzzle_hash.clvm",
         "name": "--chia_blockchain-p2_puzzle_hash",
+        "short_name": "p2_puzzle_hash",
+        "folders": [],
         "puzzle_hash": "063d22a844b2cc822876580b79e25ba49c81dff7cf429ef6a20b4485fcba95ec",
         "build": {
             "date": "2021-02-16",
@@ -8200,6 +8776,8 @@
     "280c4117ee8214d4aab8554f0fbc8ee6fdde2258e35baf4a1b0b17a0a457e44c": {
         "file_name": "p2_puzzle_hash.clvm",
         "name": "--chia_blockchain-p2_puzzle_hash",
+        "short_name": "p2_puzzle_hash",
+        "folders": [],
         "puzzle_hash": "280c4117ee8214d4aab8554f0fbc8ee6fdde2258e35baf4a1b0b17a0a457e44c",
         "build": {
             "date": "2021-02-22",
@@ -8228,6 +8806,8 @@
     "f537d6ec44aa42f45da8180d9c172663d215828f5dbcc6e2f82a96e6536a30c3": {
         "file_name": "p2_singleton_aggregator.clsp",
         "name": "--chia_blockchain-p2_singleton_aggregator",
+        "short_name": "p2_singleton_aggregator",
+        "folders": [],
         "puzzle_hash": "f537d6ec44aa42f45da8180d9c172663d215828f5dbcc6e2f82a96e6536a30c3",
         "build": {
             "date": "2023-09-30",
@@ -8256,6 +8836,8 @@
     "56bb476b46b1a45433a6b7678feb39ff0d439292f4fc7c78e51d38b14521f64e": {
         "file_name": "p2_singleton_via_delegated_puzzle_safe.clsp",
         "name": "--chia_blockchain-p2_singleton_via_delegated_puzzle_safe",
+        "short_name": "p2_singleton_via_delegated_puzzle_safe",
+        "folders": [],
         "puzzle_hash": "56bb476b46b1a45433a6b7678feb39ff0d439292f4fc7c78e51d38b14521f64e",
         "build": {
             "date": "2024-06-17",
@@ -8284,6 +8866,8 @@
     "ca336579834fad16c1b56946f4ad697aa7c37975836332178320e242b482bebd": {
         "file_name": "p2_singleton_via_delegated_puzzle_safe.clsp",
         "name": "--chia_blockchain-p2_singleton_via_delegated_puzzle_safe",
+        "short_name": "p2_singleton_via_delegated_puzzle_safe",
+        "folders": [],
         "puzzle_hash": "ca336579834fad16c1b56946f4ad697aa7c37975836332178320e242b482bebd",
         "build": {
             "date": "2024-07-09",
@@ -8312,6 +8896,8 @@
     "20f2e0c7e3ccc1dc035f23fb70d4cbeb32b232615a916d56bc7d04d1d15b3121": {
         "file_name": "p2_singleton_via_delegated_puzzle_safe.clsp",
         "name": "--chia_blockchain-p2_singleton_via_delegated_puzzle_safe",
+        "short_name": "p2_singleton_via_delegated_puzzle_safe",
+        "folders": [],
         "puzzle_hash": "20f2e0c7e3ccc1dc035f23fb70d4cbeb32b232615a916d56bc7d04d1d15b3121",
         "build": {
             "date": "2024-07-22",
@@ -8340,6 +8926,8 @@
     "3e82031f5d1fc19362dbf91cd5aa2bf627393e4f9d0c436c1f3ca8dceb6a9eae": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "3e82031f5d1fc19362dbf91cd5aa2bf627393e4f9d0c436c1f3ca8dceb6a9eae",
         "build": {
             "date": "2021-04-03",
@@ -8379,6 +8967,8 @@
     "d881375678d6ccca865d944be3d167f1419094cdf59485208165c4344c60ee7a": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "d881375678d6ccca865d944be3d167f1419094cdf59485208165c4344c60ee7a",
         "build": {
             "date": "2021-01-27",
@@ -8405,6 +8995,8 @@
     "5b0d86903955a093903d7d606af96e6a66e79803fd56351846c181260c7b9daf": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "5b0d86903955a093903d7d606af96e6a66e79803fd56351846c181260c7b9daf",
         "build": {
             "date": "2021-01-27",
@@ -8431,6 +9023,8 @@
     "f663796a8c522b85bd9472cbea2bf7f138e8351e8e4032706fc0539e87f94faf": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "f663796a8c522b85bd9472cbea2bf7f138e8351e8e4032706fc0539e87f94faf",
         "build": {
             "date": "2021-04-14",
@@ -8459,6 +9053,8 @@
     "f2d945b3f9f5cdd135cbe7baa4e5bfa8f5d103aac144f9c424ac98c7364b2b8f": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "f2d945b3f9f5cdd135cbe7baa4e5bfa8f5d103aac144f9c424ac98c7364b2b8f",
         "build": {
             "date": "2021-01-27",
@@ -8485,6 +9081,8 @@
     "ebc0b64a0f5131f1f49eeb08623abaf5db3bf78f11f8b4178acefb76797ad0fd": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "ebc0b64a0f5131f1f49eeb08623abaf5db3bf78f11f8b4178acefb76797ad0fd",
         "build": {
             "date": "2021-01-27",
@@ -8511,6 +9109,8 @@
     "05453c8c680e861713a30a9234a987ca4ec20979dd161552bdbb73dda3c83519": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "05453c8c680e861713a30a9234a987ca4ec20979dd161552bdbb73dda3c83519",
         "build": {
             "date": "2021-01-27",
@@ -8537,6 +9137,8 @@
     "278791887f8efbe2a0b56742aea61342647e040758ed16cf75b305c616f28743": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "278791887f8efbe2a0b56742aea61342647e040758ed16cf75b305c616f28743",
         "build": {
             "date": "2021-01-27",
@@ -8563,6 +9165,8 @@
     "90a7b74096208756d63d456d752412f0aa22f020f8f979e565121d8b37f2a1ad": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "90a7b74096208756d63d456d752412f0aa22f020f8f979e565121d8b37f2a1ad",
         "build": {
             "date": "2021-01-27",
@@ -8589,6 +9193,8 @@
     "394eaefc4c580b6f84ab109df2966f81db5aea4d86795393b7c539b812ab1b78": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "394eaefc4c580b6f84ab109df2966f81db5aea4d86795393b7c539b812ab1b78",
         "build": {
             "date": "2021-01-27",
@@ -8615,6 +9221,8 @@
     "f56ea7201d7cf60db4806c160cce39393d5df54611f21fc62e4e124bcfb661a4": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "f56ea7201d7cf60db4806c160cce39393d5df54611f21fc62e4e124bcfb661a4",
         "build": {
             "date": "2021-01-27",
@@ -8641,6 +9249,8 @@
     "c031f3a107a8831b0d90ddf89b47b3d5de842277fdfff493027a8c4f9ee3e704": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "c031f3a107a8831b0d90ddf89b47b3d5de842277fdfff493027a8c4f9ee3e704",
         "build": {
             "date": "2021-01-27",
@@ -8667,6 +9277,8 @@
     "2e6b8da1eb68792cfef8ad8150ae6c75f9301000999cc8e45685c2172714f9bd": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "2e6b8da1eb68792cfef8ad8150ae6c75f9301000999cc8e45685c2172714f9bd",
         "build": {
             "date": "2021-01-28",
@@ -8693,6 +9305,8 @@
     "ec1ea139df903834504143862ab8373ecc87316864221edb58d0f89eb1b06679": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "ec1ea139df903834504143862ab8373ecc87316864221edb58d0f89eb1b06679",
         "build": {
             "date": "2021-01-28",
@@ -8719,6 +9333,8 @@
     "d0972ea7d9fbbbfd8903bfc8baadf0ce87386ce4fa4a3484210daa2a4c3d98cb": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "d0972ea7d9fbbbfd8903bfc8baadf0ce87386ce4fa4a3484210daa2a4c3d98cb",
         "build": {
             "date": "2021-01-29",
@@ -8745,6 +9361,8 @@
     "6ae290825f0b52b5738f3fb94f80f79ab8c797fce168548a121a8e7e75b11914": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "6ae290825f0b52b5738f3fb94f80f79ab8c797fce168548a121a8e7e75b11914",
         "build": {
             "date": "2021-01-29",
@@ -8771,6 +9389,8 @@
     "2ec60b4bed8389beb248701dfd049beb9ef62ef5fcbd4ff2cad59570283b5532": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "2ec60b4bed8389beb248701dfd049beb9ef62ef5fcbd4ff2cad59570283b5532",
         "build": {
             "date": "2021-01-30",
@@ -8797,6 +9417,8 @@
     "316438254f4ef6973bcb8f3315398cb57a00432602fc04d238c7cdad2d6b6fc4": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "316438254f4ef6973bcb8f3315398cb57a00432602fc04d238c7cdad2d6b6fc4",
         "build": {
             "date": "2021-02-10",
@@ -8825,6 +9447,8 @@
     "6860970829455fd77fb74adc8f54e386531edd7295785bd1c28eab848b98a77b": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "6860970829455fd77fb74adc8f54e386531edd7295785bd1c28eab848b98a77b",
         "build": {
             "date": "2021-02-10",
@@ -8853,6 +9477,8 @@
     "d878aa9558b0850cee07027b330321d46b6fa88e4bc24ef9007b4fd6e5b9b97e": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "d878aa9558b0850cee07027b330321d46b6fa88e4bc24ef9007b4fd6e5b9b97e",
         "build": {
             "date": "2021-02-16",
@@ -8881,6 +9507,8 @@
     "1d018139daf674a4c9916a35b9a176cd7f9403893d753e51592541ad45014f79": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "1d018139daf674a4c9916a35b9a176cd7f9403893d753e51592541ad45014f79",
         "build": {
             "date": "2021-02-17",
@@ -8909,6 +9537,8 @@
     "4de97357eb54b529d997b8b155ca87becb582693134c4beea060a6e75d7620bc": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "4de97357eb54b529d997b8b155ca87becb582693134c4beea060a6e75d7620bc",
         "build": {
             "date": "2021-02-22",
@@ -8937,6 +9567,8 @@
     "273279ae2dc430ff0abc2271bb247dfb2313ed387747e2f809e04755fec23e9f": {
         "file_name": "rl.clvm",
         "name": "--chia_blockchain-rl",
+        "short_name": "rl",
+        "folders": [],
         "puzzle_hash": "273279ae2dc430ff0abc2271bb247dfb2313ed387747e2f809e04755fec23e9f",
         "build": {
             "date": "2021-02-22",
@@ -8965,6 +9597,8 @@
     "99683fa71cd40cc72bb16308f248400dd0e42d915c454daec42400a23c192a8b": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "99683fa71cd40cc72bb16308f248400dd0e42d915c454daec42400a23c192a8b",
         "build": {
             "date": "2021-04-03",
@@ -9004,6 +9638,8 @@
     "9a13bcae619d60590f3ca26ca65a9fb0da4291d8d11589d536467ec39484b0d8": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "9a13bcae619d60590f3ca26ca65a9fb0da4291d8d11589d536467ec39484b0d8",
         "build": {
             "date": "2021-01-30",
@@ -9030,6 +9666,8 @@
     "007400187f63927ee023a7172bb88f14d49aaa4beb790ecaf7dde7c1a79b6481": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "007400187f63927ee023a7172bb88f14d49aaa4beb790ecaf7dde7c1a79b6481",
         "build": {
             "date": "2021-04-14",
@@ -9058,6 +9696,8 @@
     "839a91bdf22f0e482d05cea1347cd1e36b6c847c5904152f2aeb1434e8ff31f8": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "839a91bdf22f0e482d05cea1347cd1e36b6c847c5904152f2aeb1434e8ff31f8",
         "build": {
             "date": "2021-02-10",
@@ -9086,6 +9726,8 @@
     "ad90e6122941dc91c7b613a6dc80e29bdda78ee38ba0555a62ac1e4484138473": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "ad90e6122941dc91c7b613a6dc80e29bdda78ee38ba0555a62ac1e4484138473",
         "build": {
             "date": "2021-02-10",
@@ -9114,6 +9756,8 @@
     "12e8e8537fd8250c96f032d8e973cbf6158e16ed43784426286884f76ba1a2dd": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "12e8e8537fd8250c96f032d8e973cbf6158e16ed43784426286884f76ba1a2dd",
         "build": {
             "date": "2021-02-16",
@@ -9142,6 +9786,8 @@
     "79c505e2c97f8806329fd0ebf6b0bac8eb205782b7a4de0afa4ad687f3e0e078": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "79c505e2c97f8806329fd0ebf6b0bac8eb205782b7a4de0afa4ad687f3e0e078",
         "build": {
             "date": "2021-02-22",
@@ -9170,6 +9816,8 @@
     "80a3a5e97194e1204798ff83b08d891293ffa930e3146de565b2c796f3f30766": {
         "file_name": "rl_aggregation.clvm",
         "name": "--chia_blockchain-rl_aggregation",
+        "short_name": "rl_aggregation",
+        "folders": [],
         "puzzle_hash": "80a3a5e97194e1204798ff83b08d891293ffa930e3146de565b2c796f3f30766",
         "build": {
             "date": "2021-02-22",
@@ -9198,6 +9846,8 @@
     "352859e971feb2bbea735c6fa05f06d6c30c495fa789bf4ec7310fd4c11a95d4": {
         "file_name": "rom_bootstrap_generator.clsp",
         "name": "--chia_blockchain-rom_bootstrap_generator",
+        "short_name": "rom_bootstrap_generator",
+        "folders": [],
         "puzzle_hash": "352859e971feb2bbea735c6fa05f06d6c30c495fa789bf4ec7310fd4c11a95d4",
         "build": {
             "date": "2021-04-18",
@@ -9226,6 +9876,8 @@
     "cd6cb71a93dd12c6966fd28a3a601c0872bf02b4d93dcdc5ab0ff7151b39c862": {
         "file_name": "rom_bootstrap_generator.clsp",
         "name": "--chia_blockchain-rom_bootstrap_generator",
+        "short_name": "rom_bootstrap_generator",
+        "folders": [],
         "puzzle_hash": "cd6cb71a93dd12c6966fd28a3a601c0872bf02b4d93dcdc5ab0ff7151b39c862",
         "build": {
             "date": "2021-04-18",
@@ -9254,6 +9906,8 @@
     "495f4953806c73e52436af804b3a16a6e8df21f7cbe7028ead5e519d80095ce2": {
         "file_name": "rom_bootstrap_generator.clsp",
         "name": "--chia_blockchain-rom_bootstrap_generator",
+        "short_name": "rom_bootstrap_generator",
+        "folders": [],
         "puzzle_hash": "495f4953806c73e52436af804b3a16a6e8df21f7cbe7028ead5e519d80095ce2",
         "build": {
             "date": "2021-04-18",
@@ -9282,6 +9936,8 @@
     "a6f3398035b4ffdde92f6aab165d3b5a9e6a8180fef021a948621bbb1e8627f6": {
         "file_name": "rom_bootstrap_generator.clsp",
         "name": "--chia_blockchain-rom_bootstrap_generator",
+        "short_name": "rom_bootstrap_generator",
+        "folders": [],
         "puzzle_hash": "a6f3398035b4ffdde92f6aab165d3b5a9e6a8180fef021a948621bbb1e8627f6",
         "build": {
             "date": "2021-04-18",
@@ -9310,6 +9966,8 @@
     "8d7f1402b1ccc9bbafc31617c786c8bcb9365fb32f55783eb3546621d716d8d6": {
         "file_name": "rom_bootstrap_generator2.clsp",
         "name": "--chia_blockchain-rom_bootstrap_generator2",
+        "short_name": "rom_bootstrap_generator2",
+        "folders": [],
         "puzzle_hash": "8d7f1402b1ccc9bbafc31617c786c8bcb9365fb32f55783eb3546621d716d8d6",
         "build": {
             "date": "2023-05-02",
@@ -9338,6 +9996,8 @@
     "fae4b90d1f0a18bf9b7e5771da787dcc288e4ab5113d526841f54d32a5777db9": {
         "file_name": "rom_bootstrap_generator2.clsp",
         "name": "--chia_blockchain-rom_bootstrap_generator2",
+        "short_name": "rom_bootstrap_generator2",
+        "folders": [],
         "puzzle_hash": "fae4b90d1f0a18bf9b7e5771da787dcc288e4ab5113d526841f54d32a5777db9",
         "build": {
             "date": "2023-05-04",
@@ -9366,6 +10026,8 @@
     "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac": {
         "file_name": "send_message_banned.clsp",
         "name": "--chia_blockchain-send_message_banned",
+        "short_name": "send_message_banned",
+        "folders": [],
         "puzzle_hash": "74d33c679add06271714c1fa88195e32384c86c2b1ff67f3740c8be0f54298ac",
         "build": {
             "date": "2025-12-16",
@@ -9404,6 +10066,8 @@
     "eb4ead6576048c9d730b5ced00646c7fdd390649cfdf48a00de1590cdd8ee18f": {
         "file_name": "sha256tree_module.clsp",
         "name": "--chia_blockchain-sha256tree_module",
+        "short_name": "sha256tree_module",
+        "folders": [],
         "puzzle_hash": "eb4ead6576048c9d730b5ced00646c7fdd390649cfdf48a00de1590cdd8ee18f",
         "build": {
             "date": "2021-04-03",
@@ -9441,6 +10105,8 @@
     "e461cd19ca9a0b4a05cc1fd1b165543a16b4e3cc2e27c8f1aaa1fed61c6cb3aa": {
         "file_name": "sha256tree_module.clvm",
         "name": "--chia_blockchain-sha256tree_module",
+        "short_name": "sha256tree_module",
+        "folders": [],
         "puzzle_hash": "e461cd19ca9a0b4a05cc1fd1b165543a16b4e3cc2e27c8f1aaa1fed61c6cb3aa",
         "build": {
             "date": "2021-02-13",
@@ -9469,6 +10135,8 @@
     "0905ac25010c7bd35e398f636848126e00c1a03938d66013f281369119a29547": {
         "file_name": "sha256tree_module.clvm",
         "name": "--chia_blockchain-sha256tree_module",
+        "short_name": "sha256tree_module",
+        "folders": [],
         "puzzle_hash": "0905ac25010c7bd35e398f636848126e00c1a03938d66013f281369119a29547",
         "build": {
             "date": "2021-02-16",
@@ -9497,6 +10165,8 @@
     "07f65519f39b9fbebe018de2152f6051febebb16b740b414ebaab560631cbb5e": {
         "file_name": "sha256tree_module.clvm",
         "name": "--chia_blockchain-sha256tree_module",
+        "short_name": "sha256tree_module",
+        "folders": [],
         "puzzle_hash": "07f65519f39b9fbebe018de2152f6051febebb16b740b414ebaab560631cbb5e",
         "build": {
             "date": "2021-02-22",
@@ -9525,6 +10195,8 @@
     "7c7be1e764ad6fae7f4ce1cbf6553c3e02d6bbdae36caf38a52ebeb74cd3b4b6": {
         "file_name": "shatree_escape.clvm",
         "name": "--chia_blockchain-shatree_escape",
+        "short_name": "shatree_escape",
+        "folders": [],
         "puzzle_hash": "7c7be1e764ad6fae7f4ce1cbf6553c3e02d6bbdae36caf38a52ebeb74cd3b4b6",
         "build": {
             "date": "2021-08-25",
@@ -9553,6 +10225,8 @@
     "16cdcc16e1ae4bf9895cde32545554344d73742ba5f24609a7296fc43c94fd62": {
         "file_name": "singleton_top_layer.clsp",
         "name": "--chia_blockchain-singleton_top_layer",
+        "short_name": "singleton_top_layer",
+        "folders": [],
         "puzzle_hash": "16cdcc16e1ae4bf9895cde32545554344d73742ba5f24609a7296fc43c94fd62",
         "build": {
             "date": "2021-04-07",
@@ -9581,6 +10255,8 @@
     "3170dc469d2a593053d4cf2720ad072ae0cc68145ba41acc37a349ce4e262155": {
         "file_name": "singleton_top_layer.clsp",
         "name": "--chia_blockchain-singleton_top_layer",
+        "short_name": "singleton_top_layer",
+        "folders": [],
         "puzzle_hash": "3170dc469d2a593053d4cf2720ad072ae0cc68145ba41acc37a349ce4e262155",
         "build": {
             "date": "2021-04-14",
@@ -9609,6 +10285,8 @@
     "cb48893e85dfbcee15ceb21187cec39a31764381fd887d604f4727e8ff30e0b5": {
         "file_name": "singleton_top_layer.clsp",
         "name": "--chia_blockchain-singleton_top_layer",
+        "short_name": "singleton_top_layer",
+        "folders": [],
         "puzzle_hash": "cb48893e85dfbcee15ceb21187cec39a31764381fd887d604f4727e8ff30e0b5",
         "build": {
             "date": "2021-04-27",
@@ -9637,6 +10315,8 @@
     "ffc0846eea5898e9aefea956b7d0e08df97a1c080910648270d979a4900d88aa": {
         "file_name": "singleton_top_layer_atari_only.clvm",
         "name": "--chia_blockchain-singleton_top_layer_atari_only",
+        "short_name": "singleton_top_layer_atari_only",
+        "folders": [],
         "puzzle_hash": "ffc0846eea5898e9aefea956b7d0e08df97a1c080910648270d979a4900d88aa",
         "build": {
             "date": "2022-06-13",
@@ -9697,6 +10377,8 @@
     "ac512e3c101d139a75447b05abde22dff3ce5ebc28b49157ca09b51d60040c4f": {
         "file_name": "singleton_top_layer_v1_1.clsp",
         "name": "--chia_blockchain-singleton_top_layer_v1_1",
+        "short_name": "singleton_top_layer_v1_1",
+        "folders": [],
         "puzzle_hash": "ac512e3c101d139a75447b05abde22dff3ce5ebc28b49157ca09b51d60040c4f",
         "build": {
             "date": "2021-10-13",
@@ -9725,6 +10407,8 @@
     "9fbba21f85572233b6dc968c271af7ac99ef870d093fdbd6745b017dfa57f8ef": {
         "file_name": "singleton_top_layer_v1_1.clsp",
         "name": "--chia_blockchain-singleton_top_layer_v1_1",
+        "short_name": "singleton_top_layer_v1_1",
+        "folders": [],
         "puzzle_hash": "9fbba21f85572233b6dc968c271af7ac99ef870d093fdbd6745b017dfa57f8ef",
         "build": {
             "date": "2022-02-11",
@@ -9753,6 +10437,8 @@
     "f1e8350cec62f8204aaf867cc3c12cae369f619258206616108c6cfd7be760b3": {
         "file_name": "singleton_top_layer_v1_1.clsp",
         "name": "--chia_blockchain-singleton_top_layer_v1_1",
+        "short_name": "singleton_top_layer_v1_1",
+        "folders": [],
         "puzzle_hash": "f1e8350cec62f8204aaf867cc3c12cae369f619258206616108c6cfd7be760b3",
         "build": {
             "date": "2022-04-25",
@@ -9781,6 +10467,8 @@
     "52add794fc76e89512e4a063c383418bda084c8a78c74055abe80179e4a7832c": {
         "file_name": "test_generator_deserialize.clsp",
         "name": "--chia_blockchain-test_generator_deserialize",
+        "short_name": "test_generator_deserialize",
+        "folders": [],
         "puzzle_hash": "52add794fc76e89512e4a063c383418bda084c8a78c74055abe80179e4a7832c",
         "build": {
             "date": "2021-04-14",
@@ -9809,6 +10497,8 @@
     "156dafbddc3e1d3bfe1f2a84e48e5e46b287b8358bf65c3c091c93e855fbfc5b": {
         "file_name": "test_multiple_generator_input_arguments.clsp",
         "name": "--chia_blockchain-test_multiple_generator_input_arguments",
+        "short_name": "test_multiple_generator_input_arguments",
+        "folders": [],
         "puzzle_hash": "156dafbddc3e1d3bfe1f2a84e48e5e46b287b8358bf65c3c091c93e855fbfc5b",
         "build": {
             "date": "2021-04-20",
@@ -9837,6 +10527,8 @@
     "dba16216348c39fed35fde431c9ad5b0f81e8f7cf9bd6d470ccabc235fa04b14": {
         "file_name": "vault_p2_recovery.clsp",
         "name": "--chia_blockchain-vault_p2_recovery",
+        "short_name": "vault_p2_recovery",
+        "folders": [],
         "puzzle_hash": "dba16216348c39fed35fde431c9ad5b0f81e8f7cf9bd6d470ccabc235fa04b14",
         "build": {
             "date": "2023-11-17",
@@ -9865,6 +10557,8 @@
     "8f09bc0c13b0ee0f23f169ee4de7167dbec145b24aa4944746186bc8914ef40f": {
         "file_name": "vault_p2_recovery.clsp",
         "name": "--chia_blockchain-vault_p2_recovery",
+        "short_name": "vault_p2_recovery",
+        "folders": [],
         "puzzle_hash": "8f09bc0c13b0ee0f23f169ee4de7167dbec145b24aa4944746186bc8914ef40f",
         "build": {
             "date": "2023-11-19",
@@ -9893,6 +10587,8 @@
     "5bcfac8571e7464ab8852794b37b428ce23c55976d0a6b092227fd0a6b0e07c5": {
         "file_name": "vault_p2_recovery.clsp",
         "name": "--chia_blockchain-vault_p2_recovery",
+        "short_name": "vault_p2_recovery",
+        "folders": [],
         "puzzle_hash": "5bcfac8571e7464ab8852794b37b428ce23c55976d0a6b092227fd0a6b0e07c5",
         "build": {
             "date": "2023-12-19",
@@ -9921,6 +10617,8 @@
     "b34c99238167b8b1d8011e7cdb0b15341621c6c9742675bad2a3675b0b985838": {
         "file_name": "vault_p2_recovery.clsp",
         "name": "--chia_blockchain-vault_p2_recovery",
+        "short_name": "vault_p2_recovery",
+        "folders": [],
         "puzzle_hash": "b34c99238167b8b1d8011e7cdb0b15341621c6c9742675bad2a3675b0b985838",
         "build": {
             "date": "2024-01-09",
@@ -9949,6 +10647,8 @@
     "59d20b29c583990dca222583cf6fa6b03189841b18ad866e1271aeeec9774828": {
         "file_name": "vault_p2_recovery.clsp",
         "name": "--chia_blockchain-vault_p2_recovery",
+        "short_name": "vault_p2_recovery",
+        "folders": [],
         "puzzle_hash": "59d20b29c583990dca222583cf6fa6b03189841b18ad866e1271aeeec9774828",
         "build": {
             "date": "2024-05-20",
@@ -9977,6 +10677,8 @@
     "751f07d363747c2d1c9fd8a2ac7ee3aca0c03a806f3f7553259642365ec8e56c": {
         "file_name": "vault_p2_recovery.clsp",
         "name": "--chia_blockchain-vault_p2_recovery",
+        "short_name": "vault_p2_recovery",
+        "folders": [],
         "puzzle_hash": "751f07d363747c2d1c9fd8a2ac7ee3aca0c03a806f3f7553259642365ec8e56c",
         "build": {
             "date": "2024-07-22",
@@ -10005,6 +10707,8 @@
     "0b2d3925e9a5097d95734f80f9205b4f6e37d69c317907cbc01a208f37fa9b40": {
         "file_name": "vault_recovery_escape.clsp",
         "name": "--chia_blockchain-vault_recovery_escape",
+        "short_name": "vault_recovery_escape",
+        "folders": [],
         "puzzle_hash": "0b2d3925e9a5097d95734f80f9205b4f6e37d69c317907cbc01a208f37fa9b40",
         "build": {
             "date": "2023-11-17",
@@ -10033,6 +10737,8 @@
     "14cb5fba485853fee53316849e52948916cc5893657632f431e367a889fd37c7": {
         "file_name": "vault_recovery_finish.clsp",
         "name": "--chia_blockchain-vault_recovery_finish",
+        "short_name": "vault_recovery_finish",
+        "folders": [],
         "puzzle_hash": "14cb5fba485853fee53316849e52948916cc5893657632f431e367a889fd37c7",
         "build": {
             "date": "2023-11-17",

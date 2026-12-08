@@ -243,11 +243,24 @@ def code_fingerprint_name(fingerprint: str):
 # Family, puzzle type, custody and project come from fields set by hand on the base puzzles
 # (catalog/puzzle_hand_fields.json, merged into the catalog: family on the family layers, puzzle_type on the purpose layers,
 # custody on the p2 puzzles, inner_arg on the layers that wrap an inner puzzle, project where
-# the sources give no single one), read by hash; an entry of layered_puzzle_hand_fields.json can
+# the sources give no single one), set by lineage or by puzzle hash and read by hash; an entry of layered_puzzle_hand_fields.json can
 # override them. The names, types and families are for people: no code decides from them.
+# The asset, the vault rule and held_by come from the code: the mod hashes below, fixed facts
+# of puzzles deployed on chain (docs/classification.md).
 
 HELD_CUSTODIES = ('KEY', 'KEYS', 'OFFER', 'SINGLETON', 'ANYONE')  # someone holds the coin
-FAMILY_ASSET = {'XCH': 'XCH', 'CAT': 'CAT', 'SINGLETON': 'SINGLETON'}  # the type of a held coin
+CAT_V1_MOD_HASH = '72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc'
+CAT_V2_MOD_HASH = '37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a'  # chia's CAT_MOD_HASH
+REVOCATION_LAYER_MOD_HASH = '00848115554ea674131f89f311707a959ad3f4647482648f3fe91ba289131f51'
+# the MIPS custody of chia's vault: the vault singleton's inner puzzle starts with these two, and
+# the coins it holds are these two around singleton_member (the vault singleton approves)
+MIPS_INDEX_WRAPPER_MOD_HASH = '847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657'
+MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HASH = '9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd'
+MIPS_SINGLETON_MEMBER_MOD_HASH = '6f1cebc5a6d3661ad87d3558146259ca580729b244b7662757f8d1c34a6a9ad9'
+MIPS_PREFIX = [MIPS_INDEX_WRAPPER_MOD_HASH, MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HASH]
+CAT_ASSETS = {CAT_V1_MOD_HASH: 'CAT1', CAT_V2_MOD_HASH: 'CAT2'}  # the outer layer -> the asset
+TOKEN_ASSETS = ('CAT1', 'CAT2', 'REVOCABLE_CAT')  # the assets that are CATs
+HELD_SINGLETON = 'SINGLETON'  # the type of a held singleton with no purpose layer (it has no asset)
 CHIA_PROJECT = 'chia'
 _custody_cache = {}  # layered puzzle fingerprint -> (custody, origin): puzzles.json is read once, at start
 
@@ -449,9 +462,10 @@ def known_projects() -> list:
 # every list of puzzle_types.json (families, types, custodies, issuances, projects) maps an id to
 # a label: the code and the json files keep the id, the screens show the label, so a value is
 # renamed by changing its label only. Only a power user reading the json sees the ids.
-# issuance: set by hand on the TAIL mods (who can mint and melt the CATs of a TAIL)
+# issuance: set by hand on the TAIL mods (who can mint and melt the CATs of a TAIL); asset and
+# held_by: set by the code only (their ids are the code's, the lists give their labels)
 FIELD_LISTS = {'family': 'families', 'puzzle_type': 'types', 'custody': 'custodies', 'issuance': 'issuances',
-               'project': 'projects'}
+               'project': 'projects', 'asset': 'assets', 'held_by': 'holders'}
 
 
 def field_entries(field: str) -> dict:
@@ -492,7 +506,9 @@ def project_id(label: str) -> str:
 
 # the ids the code decides from: they can be renamed (label) but not deleted
 CODE_VALUES = {'family': {'XCH', 'CAT', 'SINGLETON', 'UNKNOWN'},
-               'puzzle_type': set(FAMILY_ASSET.values()),
+               'puzzle_type': {'XCH', HELD_SINGLETON, 'VAULT'} | set(CAT_ASSETS.values()) | set(TOKEN_ASSETS),
+               'asset': {'XCH'} | set(CAT_ASSETS.values()) | set(TOKEN_ASSETS),
+               'held_by': {'VAULT'},
                'custody': set(HELD_CUSTODIES) | {'CONTRACT', 'HIDDEN', 'UNKNOWN'},
                'issuance': {'UNKNOWN'},
                'project': {CHIA_PROJECT, 'unknown'}}
@@ -626,8 +642,21 @@ def unknown_layer_hashes(layered_puzzle_fingerprint: str) -> list:
             and not h.startswith(SHAPE_FINGERPRINT_PREFIX)]
 
 
+def layers_asset(layers: list, family: str) -> tuple:
+    """(asset, origin) of a layer combination: the token it carries, from the mod hash of its
+    outer layer. CAT1, CAT2; REVOCABLE_CAT for a CAT2 around the revocation layer; XCH for a
+    coin with no family layer; None for a singleton (its type says what it is) and the rest"""
+    if layers and layers[0] in CAT_ASSETS:
+        if layers[0] == CAT_V2_MOD_HASH and len(layers) > 1 and layers[1] == REVOCATION_LAYER_MOD_HASH:
+            return 'REVOCABLE_CAT', 'layer 2'
+        return CAT_ASSETS[layers[0]], 'layer 1'
+    if family == 'XCH':
+        return 'XCH', 'no family layer'
+    return None, 'singleton' if family == 'SINGLETON' else 'not known'
+
+
 def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = None, overrides: bool = True) -> dict:
-    """name, family, puzzle_type, custody, project of a layer combination, each value with
+    """name, family, puzzle_type, custody, asset, held_by, project of a layer combination, each value with
     its origin: 'set' (layered_puzzle_hand_fields.json), 'layer N', 'walk', 'guessed', 'held', ...
     puzzle: a puzzle reveal with this fingerprint, for the custody (cached per fingerprint).
     overrides=False: what the layers give, without the entry's overrides."""
@@ -635,12 +664,14 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
     out = {'name': entry.get('name')}
     if layered_puzzle_fingerprint == QUOTED_CONDITIONS_FINGERPRINT:
         out.update(family=('XCH', 'quoted conditions'), custody=('ANYONE', 'quoted conditions'),
-                   puzzle_type=('XCH', 'held'), project=(CHIA_PROJECT, 'quoted conditions'),
+                   puzzle_type=('XCH', 'held'), asset=('XCH', 'quoted conditions'),
+                   held_by=(None, 'not known'), project=(CHIA_PROJECT, 'quoted conditions'),
                    project_dependencies=([], 'quoted conditions'))
         return out
     if layered_puzzle_fingerprint.startswith(SHAPE_FINGERPRINT_PREFIX):
         out.update(family=('UNKNOWN', 'unknown code'), custody=('UNKNOWN', 'unknown code'),
-                   puzzle_type=(None, 'unknown code'), project=('unknown', 'unknown code'),
+                   puzzle_type=(None, 'unknown code'), asset=(None, 'unknown code'),
+                   held_by=(None, 'unknown code'), project=('unknown', 'unknown code'),
                    project_dependencies=([], 'unknown code'))
         return out
     layers = layer_hashes(layered_puzzle_fingerprint)
@@ -675,19 +706,37 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
     else:
         out['custody'] = (None, 'no example')
 
-    # type: the outermost purpose layer inside the family layer, else the asset of a held coin
+    # asset: the token the coin carries, from the outer layer's mod hash (never set by hand)
+    out['asset'] = layers_asset(layers, out['family'][0])
+
+    # type: the outermost purpose layer inside the family layer, else a vault (the vault rule),
+    # else for a held coin its asset (a singleton with no purpose: SINGLETON)
+    start = 1 if family_layer else 0
+    inner = layers[start:]
     if 'puzzle_type' in entry:
         out['puzzle_type'] = (entry['puzzle_type'], 'set')
     else:
-        start = 1 if family_layer else 0
         found = next(((f['puzzle_type'], f'layer {i + 1}') for i, f in enumerate(fields)
                       if i >= start and 'puzzle_type' in f), None)
         if found:
             out['puzzle_type'] = found
-        elif out['custody'][0] in HELD_CUSTODIES:
-            out['puzzle_type'] = (FAMILY_ASSET.get(out['family'][0]), 'held')
+        elif out['family'][0] == 'SINGLETON' and family_layer and inner[:2] == MIPS_PREFIX:
+            out['puzzle_type'] = ('VAULT', 'vault rule')
+        elif out['custody'][0] in HELD_CUSTODIES or out['custody'][0] == 'HIDDEN':
+            # HIDDEN: someone holds it, its inner puzzle is only a hash (a revocable CAT)
+            held = out['asset'][0] or (HELD_SINGLETON if out['family'][0] == 'SINGLETON' else None)
+            out['puzzle_type'] = (held, 'held')
         else:
             out['puzzle_type'] = (None, 'app contract' if out['custody'][0] == 'CONTRACT' else 'not known')
+
+    # held by: who owns the coin, when the layers show it (custody is what a spend needs).
+    # VAULT: its innermost puzzle is the vault's MIPS custody around singleton_member, wherever
+    # it is (XCH, a CAT, an NFT inside its NFT layers); the vault itself ends with its members
+    # (1_of_n, m_of_n). It assumes the singleton is a vault: its launcher id is not followed
+    if layers[-3:] == MIPS_PREFIX + [MIPS_SINGLETON_MEMBER_MOD_HASH]:
+        out['held_by'] = ('VAULT', 'vault rule')
+    else:
+        out['held_by'] = (None, 'not known')
 
     # project: the lead, the projects of the layers (owner_projects) with the strongest role
     # (app > framework > base); the other ones, without the base, are its dependencies
@@ -813,7 +862,7 @@ def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
         start = 1 if fields and 'family' in fields[0] and 'inner_arg' in fields[0] else 0
         core = next((h for h in layers[start:] if h in CONF.KNOWN_PUZZLES), None)
         if core:
-            label = CONF.KNOWN_PUZZLES[core]['name'].lstrip('-').split('-')[-1]
+            label = catalog_name_parts(core)[1]
             dates = [build_date(core)]
         else:
             family = c['family'][0]
@@ -1139,6 +1188,14 @@ def compare_unrolled_puzzle_to_known_layered_puzzles(sub_puzzle_hashes: list, pu
                             [compare_to_known_puzzles(h) for h in sub_puzzle_hashes])
     c = classify_fingerprint(layered_puzzle_fingerprint, puzzle)
     return value_label('puzzle_type', c['puzzle_type'][0]) or '-', classification_label(c, layered_puzzle_fingerprint)
+
+
+def auto_label(layered_puzzle_fingerprint: str, puzzle: PyProgram = None) -> str:
+    """The label a combination gets from its layers only: without the name and the overrides a
+    person saved in layered_puzzle_hand_fields.json (classify_fingerprint overrides=False). The
+    coin view shows it under the puzzle name, to see what the code makes of a puzzle"""
+    c = classify_fingerprint(layered_puzzle_fingerprint, puzzle, overrides=False)
+    return classification_label(c, layered_puzzle_fingerprint)
 
 
 def print_tree_path(path: list, level):
@@ -1747,13 +1804,24 @@ def parse_tree_fingerprint(text: str):
     return node(0)[0]
 
 
-def catalog_short_name(puzzle_hash: str, separator: str = None) -> str:
-    """The short name of a catalog puzzle (the last part of its name), with the date of its build
-    when it is an old one of its lineage: 'slot', 'slot (2025-07-26)', or with a separator
-    'slot 2025-07-26'. A lineage is one file of a source followed through its history, its
-    builds share the name (catalog field "build")"""
+def catalog_name_parts(puzzle_hash: str) -> tuple:
+    """(folders, short name) of a catalog puzzle, the parts of its name
+    --<project tag>-<folders>-<short name>, as the builder wrote them (fields "folders",
+    "short_name": a file stem may have a -, genesis-by-coin-id-with-0); split from the name for a
+    catalog written before those fields"""
     entry = CONF.KNOWN_PUZZLES[puzzle_hash]
-    name = entry['name'].lstrip('-').split('-')[-1]
+    if 'short_name' in entry:
+        return entry.get('folders') or [], entry['short_name']
+    *folders, short_name = entry['name'].lstrip('-').split('-')[1:]
+    return folders, short_name
+
+
+def catalog_short_name(puzzle_hash: str, separator: str = None) -> str:
+    """The short name of a catalog puzzle (field "short_name": the file stem), with the date of
+    its build when it is an old one of its lineage: 'slot', 'slot (2025-07-26)', or with a
+    separator 'slot 2025-07-26'. A lineage is one file of a source followed through its history,
+    its builds share the name (catalog field "build")"""
+    name = catalog_name_parts(puzzle_hash)[1]
     date = build_date(puzzle_hash)
     if date and separator is not None:
         return f"{name}{separator}{date}"
@@ -2196,7 +2264,8 @@ def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):
             layered_puzzle_type, layered_puzzle_name = compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
 
             puz = TYPES.PuzzleRecord(out, puzzle_disassembled, unroll_puzzles, layered_puzzle_type, layered_puzzle_name,
-                                     layered_puzzle_status('|'.join(puz_hashes)))
+                                     layered_puzzle_status('|'.join(puz_hashes)),
+                                     auto_label('|'.join(puz_hashes), program))
 
         except Exception as e:
             logging(debug_logger, "DEBUG", f"LOAD program exc {e}")

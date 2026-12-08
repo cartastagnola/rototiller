@@ -2,6 +2,8 @@
     "55a5483a275ab1bbb5d24cab18192840f07f68676657941a5075753911477dc3": {
         "file_name": "checkpoint_inner.rue",
         "name": "--l2_consensus-checkpoint_inner",
+        "short_name": "checkpoint_inner",
+        "folders": [],
         "puzzle_hash": "55a5483a275ab1bbb5d24cab18192840f07f68676657941a5075753911477dc3",
         "build": {
             "date": "2026-04-10",
@@ -29,6 +31,8 @@
     "cd6636b3bd2a5ba3111a38e654f5528f8ea1f97ca62b4dafbf8b3f9ac7421383": {
         "file_name": "checkpoint_inner.rue",
         "name": "--l2_consensus-checkpoint_inner",
+        "short_name": "checkpoint_inner",
+        "folders": [],
         "puzzle_hash": "cd6636b3bd2a5ba3111a38e654f5528f8ea1f97ca62b4dafbf8b3f9ac7421383",
         "build": {
             "date": "2026-04-10",
@@ -56,6 +60,8 @@
     "a5ab9c0f24fb913cc2affe69e26df3991e816c733ee0a5e52e811e931fcc3d16": {
         "file_name": "checkpoint_inner.rue",
         "name": "--l2_consensus-checkpoint_inner",
+        "short_name": "checkpoint_inner",
+        "folders": [],
         "puzzle_hash": "a5ab9c0f24fb913cc2affe69e26df3991e816c733ee0a5e52e811e931fcc3d16",
         "build": {
             "date": "2026-04-11",
@@ -83,6 +89,8 @@
     "82cf72c615a69946a63da1a5b079afe75807ba94d4148988b1b29720d595ba6c": {
         "file_name": "checkpoint_inner.rue",
         "name": "--l2_consensus-checkpoint_inner",
+        "short_name": "checkpoint_inner",
+        "folders": [],
         "puzzle_hash": "82cf72c615a69946a63da1a5b079afe75807ba94d4148988b1b29720d595ba6c",
         "build": {
             "date": "2026-08-21",
@@ -111,6 +119,8 @@
     "c94cfb994fa5ccb78214b6f562f5e21eb409ce896339175ee9192ca3bf6d69f6": {
         "file_name": "network_coin_inner.rue",
         "name": "--l2_consensus-network_coin_inner",
+        "short_name": "network_coin_inner",
+        "folders": [],
         "puzzle_hash": "c94cfb994fa5ccb78214b6f562f5e21eb409ce896339175ee9192ca3bf6d69f6",
         "build": {
             "date": "2026-04-10",
@@ -138,6 +148,8 @@
     "81865e9faae271365aa4eeac8a05fe0a37fead6a96507c751cffe2c45a95dd20": {
         "file_name": "network_coin_inner.rue",
         "name": "--l2_consensus-network_coin_inner",
+        "short_name": "network_coin_inner",
+        "folders": [],
         "puzzle_hash": "81865e9faae271365aa4eeac8a05fe0a37fead6a96507c751cffe2c45a95dd20",
         "build": {
             "date": "2026-04-12",
@@ -165,6 +177,8 @@
     "cde089e3a8016118492faab8c37f30105d858397cf41c8499ed167aae6b7cf1e": {
         "file_name": "network_coin_inner.rue",
         "name": "--l2_consensus-network_coin_inner",
+        "short_name": "network_coin_inner",
+        "folders": [],
         "puzzle_hash": "cde089e3a8016118492faab8c37f30105d858397cf41c8499ed167aae6b7cf1e",
         "build": {
             "date": "2026-08-21",
@@ -193,6 +207,8 @@
     "3aff1ef63e87e35a33671a5a38710f9be6c16336c51a4bcde2760c261e57ab05": {
         "file_name": "registration_coin.rue",
         "name": "--l2_consensus-registration_coin",
+        "short_name": "registration_coin",
+        "folders": [],
         "puzzle_hash": "3aff1ef63e87e35a33671a5a38710f9be6c16336c51a4bcde2760c261e57ab05",
         "build": {
             "date": "2026-04-10",
@@ -220,6 +236,8 @@
     "4737df022f9c4efc9873b8c1638661915d614f63eeacdc3cfc6480398f7da385": {
         "file_name": "registration_coin.rue",
         "name": "--l2_consensus-registration_coin",
+        "short_name": "registration_coin",
+        "folders": [],
         "puzzle_hash": "4737df022f9c4efc9873b8c1638661915d614f63eeacdc3cfc6480398f7da385",
         "build": {
             "date": "2026-04-11",
@@ -247,6 +265,8 @@
     "8e6a277b006c878ff0460b50621decb59b0b372966bd686fc77001ed0f4154c6": {
         "file_name": "registration_coin.rue",
         "name": "--l2_consensus-registration_coin",
+        "short_name": "registration_coin",
+        "folders": [],
         "puzzle_hash": "8e6a277b006c878ff0460b50621decb59b0b372966bd686fc77001ed0f4154c6",
         "build": {
             "date": "2026-04-12",
@@ -274,6 +294,8 @@
     "5f5ab1bd89b7592c57a5c770d42d060d03dab21b50e02a94ee686aa075a50f19": {
         "file_name": "withdraw_delay_coin.rue",
         "name": "--l2_consensus-withdraw_delay_coin",
+        "short_name": "withdraw_delay_coin",
+        "folders": [],
         "puzzle_hash": "5f5ab1bd89b7592c57a5c770d42d060d03dab21b50e02a94ee686aa075a50f19",
         "build": {
             "date": "2026-04-12",
@@ -301,6 +323,8 @@
     "744bef9c15142dcee2b1b8031125814680eb390d88e6daaa7541f807b1194433": {
         "file_name": "withdraw_delay_coin.rue",
         "name": "--l2_consensus-withdraw_delay_coin",
+        "short_name": "withdraw_delay_coin",
+        "folders": [],
         "puzzle_hash": "744bef9c15142dcee2b1b8031125814680eb390d88e6daaa7541f807b1194433",
         "build": {
             "date": "2026-08-21",

@@ -23,7 +23,7 @@ def label(*layers, custody=None):
 
 def test_project_of_the_naming_source_not_the_copies():
     assert PUZ.owner_projects(CAT_V2) == {'chia'}  # also built by crypto_utils and wallet_lib
-    assert label(CAT_V2, SETTLEMENT, custody=('OFFER', 'walk')) == 'cni/CAT offer (auto)'
+    assert label(CAT_V2, SETTLEMENT, custody=('OFFER', 'walk')) == 'cni/CAT2 offer (auto)'
 
 
 def test_the_subtype_tells_the_plot_nft_states_apart():
@@ -35,7 +35,7 @@ def test_the_subtype_tells_the_plot_nft_states_apart():
 
 def test_unknown_layers_no_project_and_a_guess_only_when_shown():
     assert label(CAT_V2, UNKNOWN, custody=('UNKNOWN', 'walk')) == 'CAT + ?abababab'  # no type: the family
-    assert label(CAT_V2, UNKNOWN, custody=('ANYONE', 'inferred')) == 'CAT anyone + ?abababab (guess)'
+    assert label(CAT_V2, UNKNOWN, custody=('ANYONE', 'inferred')) == 'CAT2 anyone + ?abababab (guess)'
     assert label(UNKNOWN) == '?abababab'
 
 
