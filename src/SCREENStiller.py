@@ -11066,13 +11066,36 @@ def scopeAction_live_log_open_match(scope: Scope, screenState: ScreenState, key=
     return scope
 
 
+def live_log_labels(win, screenState: ScreenState, pos: UIgraph.Point, width: int, state: str, P_state,
+                    title: str = None):
+    """The labels of the live log table, one row right above it, drawn after it: at the left the
+    title of what it shows when it is not only the log (the search results, a line opened from
+    them: with the text searched; the reorg of a fork), dark on white; at the right its state (following, stopped,
+    the reorg of a fork), in the color of the tab titles, ending with the table background (the
+    frame after it is half a column). The state is cut when the two do not fit"""
+    right = pos.x + width - 1  # the frame of the table is the last column
+    x_title = pos.x
+    if title:
+        text = fit_text(f" {title} ", right - pos.x)
+        put_text(win, pos, text, screenState.colorPairs["filter_match"], bold=True)
+        x_title += len(text) + 2
+    room = right - x_title
+    if room < 6:
+        return
+    text = fit_text(f" {state} ", room)
+    x = right - len(text)
+    put_text(win, UIgraph.Point(x, pos.y), text, P_state)
+
+
 def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The current chia log as it is written, like `tail -F` (CHIALOG.LIVE_LOG). The table follows
     the new lines while the screen is active; enter goes into it and stops it: the whole log and
     its archive (CHIALOG.LogLoader, read in pieces as the table scrolls) from its last line, to
-    scroll and copy; esc follows again. At the top a filter: the column it looks in (all, time,
-    service, level, message) and the filter prompt, enter in it goes into the table. Text in the
-    filter stops the table and searches the whole log (CHIALOG.LogSearch, in processes, 0.3 s
+    scroll and copy; leaving the table follows again only from the last line (else it stays
+    stopped). A label at the top right of the table says which (live_log_labels); the search
+    results have one at the top left. At the top a search: the column it looks in (all, time,
+    service, level, message) and the search prompt, enter in it goes into the table. Text in the
+    search stops the table and searches the whole log (CHIALOG.LogSearch, in processes, 0.3 s
     after the last key): the newest SEARCH_MAX lines found, a bar beside the column while it
     runs; enter on one opens it in the log, on white.
     Opened from a fork (main_scope.data['reorg_fork'], scopeAction_open_reorg_log): the whole log,
@@ -11143,9 +11166,9 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     # drop-down, drawn again at the end: its open list goes over the table)
     column_width = max(len(c) for c in LIVE_LOG_FILTER_COLUMNS)
     column_button = len('column') + 2 + column_width + 7  # with its selection line
-    prompt_length = max(min(50, main_win_size.x - pos.x - len("filter: ") - 3 - column_button - 14), 10)
+    prompt_length = max(min(50, main_win_size.x - pos.x - len("search: ") - 3 - column_button - 14), 10)
     filter_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'live_log_filter',
-                                          pos + UIgraph.Point(0, 1), "filter: ", prompt_length,
+                                          pos + UIgraph.Point(0, 1), "search: ", prompt_length,
                                           P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table('live_log'),
                                           search=True)
@@ -11158,11 +11181,12 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         with whole.lock:
             whole.anchor = (piece, line)
             whole.marked = set(data.get('reorg_marks') or ()) | {(piece, line)}
+        data['opened_query'] = filter_scope.data.get('prompt', '')  # the label still says it
         filter_scope.data['prompt'] = ''
         filter_scope.data['cursor'] = 0
         data['table_mode'] = None
     query = filter_scope.data.get('prompt', '')
-    pos_column = pos + UIgraph.Point(len("filter: ") + prompt_length + 3, 0)
+    pos_column = pos + UIgraph.Point(len("search: ") + prompt_length + 3, 0)
     draw_column = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'column',
                                                                 list(LIVE_LOG_FILTER_COLUMNS), pos_column,
                                                                 only_init, value_width=column_width)
@@ -11184,10 +11208,14 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     tab_scope = screenState.scopes[scope_name]
 
     # stopped while the table is active or the filter has text (it searches the whole log): the
-    # whole log, from the last line when it was entered; it stays so in the filter and its column,
-    # esc there with an empty filter follows again
+    # whole log, from the last line when it was entered. It stays so in the filter and its column,
+    # and out of the table when the cursor is not on the last line (at_last: the table sets it)
+    table_selected = screenState.activeScope is main_scope and main_scope.sub_scope_selected is tab_scope
+    if fork is None and table_selected and keyboardState.home and not query.strip():
+        data['at_last'] = True  # 0 or home on the selected table: the last line, following again
     paused = fork is None and (screenState.activeScope is tab_scope or bool(query.strip())
-                               or ('paused' in data and screenState.activeScope in (filter_scope, column_scope)))
+                               or ('paused' in data and (screenState.activeScope in (filter_scope, column_scope)
+                                                         or not data.get('at_last', True))))
     if paused:
         if 'paused' not in data:
             data['paused'] = (lines, count)  # the count, for the new lines
@@ -11198,60 +11226,59 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                 data['loader'] = whole
             data['table_mode'] = None
             data['focused'] = False  # on the last line
+            data['at_last'] = True
         paused_count = data['paused'][1]
         loader = data.get('loader')
         lines = loader.get_items_hot_chunks()[0] if loader else data['paused'][0]  # for the filter
     elif fork is None and 'loader' in data:  # following again
+        data.pop('opened_query', None)
         del data['loader']
         data['table_mode'] = None
         live_log_stop_search(data)
 
-    if loader is not None:
-        text = (f"the chia log and its archive | ~{loader.total_row_count:,} lines | "
-                f"{loader.source_name(loader.anchor[0])}")
-    elif fork is None:
-        text = f"{tail.path} | {len(lines):,} lines"
-    elif found:
-        text = (f"the chia log and its archive | ~{loader.total_row_count:,} lines | "
-                f"{loader.source_name(loader.anchor[0])}")
-    else:
-        text = f"the fork at height {fork.tip_height:,}"
-    put_text(win, pos, fit_text(text, main_win_size.x - 2), P_text)
-    pos += UIgraph.Point(0, 1)
-    search = data.get('reorg_search')
+    # what the table shows: the labels on top of it (live_log_labels); a message with no table
+    search_state = data.get('reorg_search')
+    message, P_message = None, P_text
+    fork_label = None  # from a fork: the fork and its reorg, on the left label
     if fork is not None:
-        if search == 'running':
-            put_text(win, pos, "searching the chia log and its archive...", P_text, bold=True)
-        elif search != 'done':
-            put_text(win, pos, fit_text(search, main_win_size.x - 2), P_error, bold=True)
+        if search_state == 'running':
+            state = "searching the log..."
+            message = "searching the chia log and its archive..."
+        elif search_state != 'done':
+            state, message, P_message = "not read", search_state, P_error
         elif found is None:
-            put_text(win, pos, fit_text("not in the chia log: no block of this fork was the peak of the node, or "
-                                        "the log has no INFO lines (peak lines) for that time", main_win_size.x - 2),
-                     P_text, bold=True)
+            state = "not in the log"
+            message = ("not in the chia log: no block of this fork was the peak of the node, or the log has no "
+                       "INFO lines (peak lines) for that time")
         else:
-            put_text(win, pos, f"the reorg of the fork at height {fork.tip_height:,}, at {data['reorg_time']}"
-                     if found['reorg'] is not None else "the fork became the peak, no reorg line after it",
-                     P_text, bold=True)
+            state = (f"reorg at {data['reorg_time'].replace('T', ' ')}" if found['reorg'] is not None
+                     else "the fork became the peak, no reorg after it")
             screenState.help_notes.append("the white rows: the lines that name a block of the fork (it becomes the "
                                           "peak, why it is dropped) and the next peak forked under it, the switch "
                                           "to the other chain")
-    elif tail.error:
-        put_text(win, pos, fit_text(tail.error, main_win_size.x - 2), P_error, bold=True)
+        fork_label = f"fork at height {fork.fork_height:,}, depth {fork.depth} | {state}"  # as in the table of forks
+        state = "stopped"
     elif paused:
         new = count - paused_count
-        put_text(win, pos, f"stopped | {new:,} new lines" if new else "stopped", P_text, bold=True)
+        state = f"stopped | {new:,} new line{'s' if new != 1 else ''}" if new else "stopped"
     else:
-        put_text(win, pos, "following", P_text)
-    pos += UIgraph.Point(0, 2)
+        state = "following"
+    P_state = screenState.colorPairs["title"]
+    if fork is None and tail.error:
+        state, P_state = tail.error, screenState.colorPairs["error_white"]
+    pos_labels = pos  # the labels, the row right above the table
+    pos += UIgraph.Point(0, 1)
     if loader is not None:
-        screenState.help_notes.append(f"the filter searches the whole log and its archive, the 'all' column in "
+        screenState.help_notes.append(f"the search looks in the whole log and its archive, the 'all' column in "
                                       f"the whole line as chia wrote it; the newest {CHIALOG.SEARCH_MAX:,} lines "
                                       f"found are shown, enter on one opens it in the log")
 
-    if paused:
-        screenState.footer_text += "| follow=esc "
-    elif screenState.activeScope is main_scope and main_scope.sub_scope_selected is tab_scope:
-        screenState.footer_text += "| scroll=enter " if fork is not None else "| stop and scroll=enter "
+    if paused and screenState.activeScope is tab_scope and not query.strip():  # the search results: enter
+        screenState.footer_text += "| follow=esc " if data.get('at_last', True) else "| follow=0 then esc "
+    elif table_selected:
+        screenState.footer_text += "| scroll=enter " if fork is not None or paused else "| stop and scroll=enter "
+        if paused and not query.strip():
+            screenState.footer_text += "| follow=0 "
 
     # stopped (or from a fork): the whole log from the loader, or with a filter what the search of
     # the whole log found; following (or no log to read): the lines of the tail, filtered
@@ -11260,6 +11287,8 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     search = live_log_search(data, loader, query, column) if searching else None
     if not searching:
         live_log_stop_search(data)
+    else:
+        data.pop('opened_query', None)  # a new search
     rows_key = (query, column)
     if search is not None:
         with search.lock:
@@ -11329,7 +11358,10 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, data['search_keys'],
                             data['search_colors'], False, pos, tab_size, keyboardState,
                             scopeAction_live_log_open_match, True, False, list(LIVE_LOG_LEGEND), widths,
-                            prepped_scope=tab_scope, home_last=True, cycle=False)
+                            prepped_scope=tab_scope, home_last=True, cycle=False,
+                            highlight=ELEMENTS.filter_words(ELEMENTS.parse_filter(query)),  # ui rule 19
+                            highlight_columns=({LIVE_LOG_LEGEND.index(column)} if column in LIVE_LOG_LEGEND
+                                               else None))
         if 0 <= tab_scope.cursor < len(rows):
             data['search_cursor'] = data['search_keys'][tab_scope.cursor]
         data['search_drawn'] = tab_scope.cursor
@@ -11364,6 +11396,8 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                             list(LIVE_LOG_LEGEND), widths, chunk_loader=loader, prepped_scope=tab_scope,
                             marked_rows=loader.marked_rows(), home_last=True, cycle=False)
         data['loader_drawn'] = tab_scope.cursor
+        if fork is None:
+            data['at_last'] = tab_scope.cursor >= loader.total_row_count - 1
     else:
         data['table_mode'] = 'rows'
         ELEMENTS.create_tab(win,
@@ -11384,6 +11418,16 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                             widths,
                             prepped_scope=tab_scope,
                             home_last=True, cycle=False)
+    if message is not None:  # no table yet, or none: in its first row
+        put_text(win, pos + UIgraph.Point(1, 3), fit_text(message, tab_size.x - 4).ljust(tab_size.x - 4),
+                 P_message, bold=True)
+    if searching:  # from the first key, before the search starts (LIVE_LOG_SEARCH_DELAY)
+        title = f"search results: {query.strip()} | enter: open in the log"
+    elif data.get('opened_query') and loader is not None:
+        title = f"from the search: {data['opened_query'].strip()}"
+    else:
+        title = fork_label
+    live_log_labels(win, screenState, pos_labels, tab_size.x, state, P_state, title)
     draw_column(False)  # last: its open list goes over the table
     if not data.get('opened'):  # it opens on the table (the second row): enter stops it, as before
         data['opened'] = True

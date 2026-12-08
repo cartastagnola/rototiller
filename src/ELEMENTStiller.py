@@ -975,6 +975,7 @@ class TableLook:
     text on the middle one; highlight: texts shown in the filter_match color where a cell has
     them, case-insensitive (filter_words: what a filter prompt found), or its <...> when they are
     in the part of the cell cut away; not None, the table adds HIGHLIGHT_NOTE to the keys banner;
+    highlight_columns: the columns highlight looks in (the one a filter searched), None: all;
     marked_rows: the rows (indexes) drawn dark on white, the filter_match color, the whole row
     (e.g. the lines of a reorg in the live log), except the selected one while the table is active;
     half_rows: a row is 2 lines tall, its text line with half a
@@ -991,6 +992,7 @@ class TableLook:
     row_height: int = 1
     cell_attrs: dict = None  # {(row, column): curses attribute}: the underline of a link (rule 17)
     highlight: list = None
+    highlight_columns: set = None  # the columns (indexes) highlight looks in: None, all
     marked_rows: set = None
     home_last: bool = False  # 0 or home go to the last row (the newest line of a log), not the first
     half_rows: bool = False
@@ -1401,7 +1403,8 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
             table.addstr(y, x, cell)
             if attr:
                 table.attroff(attr)
-            if look.highlight and P_match is not None:  # the found words again, over the cell, in their color
+            if look.highlight and P_match is not None and (look.highlight_columns is None
+                                                           or col in look.highlight_columns):  # the found words again, in their color
                 for a, b in cell_highlight_spans(text[col], cell, look.highlight):
                     table.addstr(y, x + text_width(cell[:a]), cell[a:b], curses.color_pair(P_match) | curses.A_BOLD)
             table.attron(P_row)
@@ -1461,12 +1464,13 @@ def create_tab(scr, screenState: ScreenState, parent_scope: Scope, tab_name: str
                multipleSelection=False, data_table_legend=None, column_widths=None, formatters=None,
                chunk_loader: WDB.DataChunkLoader = None, chunk_data_parser=None, prepped_scope=None,
                no_cache=False, background_like=None, P_frame=None, P_row_select=None, cycle=None,
-               row_height=1, marked_rows=None, home_last=False):
+               row_height=1, marked_rows=None, home_last=False, highlight=None, highlight_columns=None):
     """The old signature of create_table (the screens move to it one at a time). active and
     multipleSelection are not used"""
     source = TableSource(dataTable, data_table_keys, data_table_color, transpose, chunk_loader, chunk_data_parser)
     look = TableLook(data_table_legend, column_widths, formatters, background_like, P_frame, P_row_select, cycle,
-                     row_height, marked_rows=marked_rows, home_last=home_last)
+                     row_height, marked_rows=marked_rows, home_last=home_last, highlight=highlight,
+                     highlight_columns=highlight_columns)
     return create_table(scr, screenState, parent_scope, tab_name, source, look, position, size,
                         keyboardState, scope_activation_func, prepped_scope, no_cache)
 

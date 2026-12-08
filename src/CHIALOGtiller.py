@@ -242,6 +242,11 @@ class LogLoader:
         self.pieces = []
         for i, path in enumerate(self.sources):
             self.pieces += self._source_pieces(i, path)
+        # a piece without a time (an index written without it, a file that starts in a traceback):
+        # the time of the piece before, else find_reorg could not leave it out of its window
+        for before, piece in zip(self.pieces, self.pieces[1:]):
+            if piece.time is None:
+                piece.time = before.time
         self.version = 0  # +1 when the pieces or their lines change
         self._starts = None  # (version, the index of the first line of each piece)
         self._hot = None  # (version, piece, rows, first index)

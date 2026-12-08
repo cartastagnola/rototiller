@@ -235,3 +235,19 @@ def test_a_piece_read_after_the_index_does_not_move_the_cursor(tmp_path):
     # a move is read from the anchor: one up is the line before it
     loader.update_offset(loader.anchor_index() - 1)
     assert loader.anchor == (last, 2)
+
+
+def test_a_piece_without_a_time_takes_the_one_before(tmp_path):
+    # an index written without the time of some members (by an older version): the reorg window
+    # must still be able to leave them out
+    import json
+    loader = build(tmp_path)
+    archive = sorted((tmp_path / "archive").glob("*.gz"))[1]
+    index = json.loads((archive.parent / (archive.name + ".idx")).read_text())
+    for member in index['members'][1:]:
+        member[3] = None
+    (archive.parent / (archive.name + ".idx")).write_text(json.dumps(index))
+    loader = LogLoader(loader.sources[-2:], tmp_path / "archive", piece_bytes=400)
+    pieces = [p for p in loader.pieces if loader.sources[p.source] == str(archive)]
+    assert len(pieces) > 1
+    assert all(p.time == pieces[0].time is not None for p in pieces)

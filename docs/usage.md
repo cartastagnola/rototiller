@@ -101,7 +101,7 @@ opens the CAT's price graph.
 
 ## Filters
 
-Every `filter:` prompt (trading, known CATs, live log) reads the text the same way,
+Every `filter:` prompt (trading, known CATs) and the `search:` of the live log read the text the same way,
 case-insensitive; the footer reminds it while you type:
 
 | You type | It keeps |
@@ -273,24 +273,36 @@ the background (balance, coin counts, memos). See [Data and storage](data.md).
 ## Live log
 
 The current chia log (`debug.log`) as it is written, like `tail -F`: time (with its date, as
-chia writes it: `2026-12-03T11:02:43.564`, so a filter finds a day), service, level and
+chia writes it: `2026-12-03T11:02:43.564`, so a search finds a day), service, level and
 message, errors in red and warnings in yellow. It opens on the last lines of the file and keeps
 the last 2,000. When chia rotates the file, it goes on in the new one.
 
-The table follows the new lines. `Enter` stops it, to scroll and copy (`y`); the status line
-counts the lines written since. `Esc` follows again.
+The table follows the new lines. `Enter` stops it, to scroll and copy (`y`). A label at the top
+right of the table says `following` or `stopped`, with the lines written since. Leaving the
+table (`Esc`) follows again only from the last line: anywhere else it stays stopped, and the
+footer says `follow=0 then esc`; out of the table, with the table still selected, `0` or `Home`
+alone goes to the last line and follows again (`follow=0`).
 
-At the top, a filter: the `filter:` prompt (`/` from anywhere in the screen, see
+At the top, a search: the `search:` prompt (`/` from anywhere in the screen, see
 [Filters](#filters)), then the **column** drop-down, where it looks (`all`, `time`, `service`,
 `level`, `message`). `Enter` in the prompt goes into the table, as in trading.
 
-The filter searches the **whole log and its archive**, so typing one stops the table (`Esc` in
-the empty prompt follows again). The search runs in background processes, a fraction of a
+It searches the **whole log and its archive**, so typing stops the table (`Esc` in the empty
+prompt follows again). The search runs in background processes, a fraction of a
 second after you stop typing: a bar beside the column drop-down
 fills while the pieces are read, then `N found` (with `the newest 10,000 shown` when there are
-more). The `all` column looks in the whole line as chia wrote it. The newest lines found come
-first in view, at the bottom; `Enter` on one clears the filter and opens the log on that line,
-on white.
+more). The `all` column looks in the whole line as chia wrote it. The table of the lines found
+has the label `search results: <what you typed> | enter: open in the log` at its top left, from
+the first key typed (the rows below change when the search starts). The words found are dark on
+white in the rows (only in the chosen column, when there is one). The
+newest come first in view, at the bottom; `Enter` on one clears the search and opens the log on
+that line, on white, and the label becomes `from the search: <what you typed>` until a new search
+or until the log follows again.
+
+Opened from a fork (reorgs), the white label at the top left names the fork and its reorg
+(`fork at height 9,656,682, depth 5 | reorg at 2026-12-02 15:50:14.615`), the right one says
+`stopped`; a fork whose blocks never were the peak of the node
+is not in the log, and the table says so.
 
 ## Coin record
 

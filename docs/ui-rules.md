@@ -32,6 +32,14 @@ buttons and other tables come under it.
 - draw the titles with `ELEMENTS.create_tab_titles`: when they do not fit the width they
   scroll, the selected one always visible; the first title always starts with the table, and
   after the last one `◀` and `▶` show on which side there are more.
+- a table without tabs can carry labels of one row, on the row right above its top border (the
+  border stays as it is under them): on the right its state,
+  in `title`, ending at the table's last column (not on the half column of its frame) (the live
+  log: `following`, `stopped | N new lines`); on the left, in lowercase, the title of what it
+  shows when it is not only its usual content, dark on white (`filter_match`: the live log's
+  `search results: <text> | enter: open in the log`, it says what enter does, the one hint in a
+  body, rule 3; then `from the search: <text>` on the line opened; from a fork, the fork and its
+  reorg) (`SCREENS.live_log_labels`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
@@ -134,7 +142,8 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   screen, and the footer says `| search=/` while the focus is elsewhere (named after the
   prompt's label: `| filter=/` for a `filter:` prompt)
   (`create_prompt(..., search=True)`). One search prompt per screen.
-- A search prompt over a table filters it while the text is typed, and its label is `filter:`;
+- A search prompt over a table filters it while the text is typed, and its label is `filter:`
+  (`search:` when it searches more than the table shows: the live log, the whole log);
   enter in the prompt goes to
   the table, on its selected row, so ↑↓ move through the results
   (`custom_scope_function=scopeAction_search_to_table(tab_name)`, the screen keeps the row count
@@ -461,6 +470,9 @@ does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
   filter; the negated words (`-word`) have nothing to show;
 - when the found text is in the part of a cell that does not fit, the cell's `<...>` is
   highlighted instead, so the row says why it is there;
+- a filter or search that looks in one column highlights only that column
+  (`TableLook.highlight_columns`): the live log's search results with a column chosen;
+- the live log's `search:` results highlight the same way (the opened log does not);
 - a table with `highlight` (an empty list too) adds its note to the keys banner by itself
   (`ELEMENTS.HIGHLIGHT_NOTE`, rule 3); the screen adds only what is its own (which columns the
   filter looks in).
