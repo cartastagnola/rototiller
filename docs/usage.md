@@ -291,7 +291,7 @@ CAT as parent).
 | `s` | Toggle hiding spent coins |
 | `t` | Toggle hiding self transactions |
 | `i` | Outbound tab only: show sibling coins (outputs that did not go to this address) |
-| `w` | Save the address to the watchlist (opens a banner for name and notes) |
+| `w` | Save the address to the watchlist: a banner opens with the cursor in its name field, `Enter` saves, `Esc` closes it (every save and rename banner works so) |
 | `Enter` on a coin | Open its coin record |
 
 The viewer reloads automatically when the node reports a new block.

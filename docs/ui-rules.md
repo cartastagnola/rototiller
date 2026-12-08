@@ -189,6 +189,12 @@ as wide as its content and a quarter of it more on each side, with one row above
 
 Example: `screen_cache_db` (clear cache, delete address); the quit banner (`UI.interFace`).
 
+A banner that asks a name (save or rename in a watchlist, watch later:
+`ELEMENTS.create_save_address_banner`) has no button: it opens with the cursor in the name
+field, `Enter` saves, `Esc` closes it. At the end of the field, joined to it, `<action> <what> >`
+in `chia_green` (white, bold) says what enter does (`save address >`, `rename address >`). A name
+refused (empty, taken) is said inside the field, and the cursor stays there.
+
 ## 6. Slow work runs in a thread
 
 Anything that can take more than a frame (DB queries on big tables, RPC calls, deletes,

@@ -4618,8 +4618,8 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
         save_scope = screenState.scopes[banner_name]
     # TODO:
     # change the way the banner is drawn, checking if it is the main scope is not optimal if there are subscope inside
-    if 'w' in keyboardState.keys:
-        screenState.activeScope = save_scope
+    if 'w' in keyboardState.keys and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        screenState.activeScope = save_scope  # None the first time: the banner makes its scope
 
     # an NFT: L opens its lineage (not while a text field takes the keys)
     with address_loaders.lock:
@@ -7102,7 +7102,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         if save_scope is None or screenState.activeScope not in (save_scope, *save_scope.sub_scopes.values()):
             screenState.activeScope = save_scope  # None the first time: the banner makes its scope
         ELEMENTS.create_save_address_banner(tx_win, screenState, main_scope, spend_bundle_hash, 'bundle',
-                                            save_to_watch_later, start_typing=True)
+                                            save_to_watch_later)
 
 
     ### saved spendbundle -> folder with the spend save clearly

@@ -315,7 +315,14 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
         if search and pre_text.strip().rstrip(':') == 'filter':
             screen_state.footer_text += FILTER_HELP  # how to write a filter (rule 4)
         P_select = P_selected
-        scope.data["valid_data"] = True
+        # an error stays until the text changes (a banner that saves from its field keeps the cursor there)
+        if not scope.data["valid_data"]:
+            if 'invalid_text' not in scope.data:
+                scope.data['invalid_text'] = scope.data['prompt']
+            elif scope.data['invalid_text'] != scope.data['prompt']:
+                scope.data["valid_data"] = True
+        if scope.data["valid_data"]:
+            scope.data.pop('invalid_text', None)
     scope.data["P_frame"] = P_select  # the selection line: create_prompt_dropdown draws it around its menu
 
     # text area
@@ -1719,12 +1726,13 @@ def draw_cell_frame(stdscr, screenState: ScreenState, pos: UIgraph.Point, width:
 
 def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
                                address: str, what: str = 'address', save_action=None, kind: str = 'save',
-                               prefill: str = None, start_typing: bool = False):
+                               prefill: str = None):
     """The banner that saves a value to a watchlist with a name. what: the word for the value
-    ('address', 'coin'), its scope is {kind}_{what}_banner; save_action: the save button
-    (ScopeActions.save_address by default). kind 'rename': the banner renames an entry, prefill
-    (given on the frame it opens) is its current name, put in the text field. start_typing: the
-    banner opens in the name field, enter there saves and esc closes the banner"""
+    ('address', 'coin'), its scope is {kind}_{what}_banner; save_action: what enter in the name
+    field does (ScopeActions.save_address by default). kind 'rename': the banner renames an
+    entry, prefill (given on the frame it opens) is its current name, put in the text field.
+    It opens in the name field: enter saves, esc closes the banner. No button: the green
+    '{kind} {what} >' at the end of the field says what enter does"""
     scope_name = f"{kind}_{what}_banner"
 
     ### init scope and add to paren
@@ -1760,7 +1768,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     temp_vec = stdscr.getmaxyx()
     win_dim = UIgraph.Point(temp_vec[1], temp_vec[0])
     width = int(win_dim.x * 0.85)
-    height = 11
+    height = 7  # blank, the question, the value, blank, the name field, blank; the last line is the body
     pos_x = (win_dim.x - width) // 2
     pos_y = win_dim.y // 2 - height // 2
 
@@ -1803,29 +1811,29 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
         prompt_scope.data["prompt"] = prefill
         prompt_scope.data["cursor"] = len(prefill)
         prompt_scope.data["valid_data"] = True
-    if start_typing:
-        action = save_action or ScopeActions.save_address
+    action = save_action or ScopeActions.save_address
 
-        def save_from_prompt(prompt: Scope, screen_state: ScreenState, *args):
-            return action(prompt, screen_state, address, prompt.data['prompt'], prompt)
+    def save_from_prompt(prompt: Scope, screen_state: ScreenState, *args):
+        return action(prompt, screen_state, address, prompt.data['prompt'], prompt)
 
-        def close_banner(prompt: Scope, screen_state: ScreenState, *args):
-            prompt.data['prompt'], prompt.data['cursor'] = '', 0
-            screen_state.activeScope = scope.parent_scope
-            return scope.parent_scope
+    def close_banner(prompt: Scope, screen_state: ScreenState, *args):
+        prompt.data['prompt'], prompt.data['cursor'] = '', 0
+        screen_state.activeScope = scope.parent_scope
+        return scope.parent_scope
 
-        prompt_scope.exec_own = save_from_prompt  # every frame: the value is this frame's
-        prompt_scope.exec_esc = close_banner
-        if screenState.activeScope is scope:  # just opened: straight into the name field
-            scope.select_sub_scope(prompt_scope)
-            screenState.activeScope = prompt_scope
-        if screenState.activeScope is prompt_scope:
-            screenState.footer_text += f"| {kind} {what}=enter | cancel=esc "
+    prompt_scope.exec_own = save_from_prompt  # every frame: the value is this frame's
+    prompt_scope.exec_esc = close_banner
+    if screenState.activeScope is scope:  # just opened, or a name refused: straight into the name field
+        scope.select_sub_scope(prompt_scope)
+        screenState.activeScope = prompt_scope
+    if screenState.activeScope is prompt_scope:
+        screenState.footer_text += f"| {kind} {what}=enter | cancel=esc "
 
     pre_text = f"{what.capitalize()} name: "
     prompt_len = 40
     tot_len = len(pre_text) + prompt_len
-    bbox = UIgraph.Point(tot_len, 1)
+    label = f" {kind} {what} > "  # what enter does, at the end of the field
+    bbox = UIgraph.Point(tot_len + 1 + len(label), 1)  # the label after the frame of the field (▌)
     margin += UIgraph.Point(0,2)
     pos = align_bounding_box(banner, bbox, margin, align_h=1)
     create_prompt(banner, screenState, KeyboardState, scope, prompt_name, pos,
@@ -1834,23 +1842,10 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
                   P_text_field=screenState.colorPairs['text_field_banner'],
                   C_selected=screenState.colors['chia_green'])
 
-    scope_exec_args.append(prompt_scope.data['prompt'])
-    scope_exec_args.append(prompt_scope)
-
-    button_name = f"{kind} {what}"
-    button_lenght = len(button_name) + 6
-    bbox = UIgraph.Point(button_lenght, 1)
-    margin += UIgraph.Point(0,2)
-    pos = align_bounding_box(banner, bbox, margin, align_h=1)
-    scope_search_button: Scope = create_button(banner, screenState, scope, button_name, pos,
-                                               custom_scope_function=save_action or ScopeActions.save_address,
-                                               button_type='execution',
-                                               C_background=screenState.colors['tab_softer'],      # background
-                                               C_text=screenState.colors['white'],                    # text
-                                               C_button=screenState.colors['chia_green'],  # button color
-                                               #C_button=screenState.colors['orange_btc'],  # button color
-                                               C_selection=screenState.colors['gray'],           # when selected
-                                               )
+    if pos.x + tot_len + 1 + len(label) <= width:
+        P_label = UIgraph.addCustomColorTuple((screenState.colors['white'], screenState.colors['chia_green']),
+                                              screenState.cursesColors)
+        banner.addstr(pos.y, pos.x + tot_len + 1, label, curses.color_pair(P_label) | curses.A_BOLD)
 
 
 # now we save the banner in screenState.pending_action, so only init should not be neccessary anymore...
