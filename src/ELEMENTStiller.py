@@ -1833,7 +1833,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     prompt_len = 40
     tot_len = len(pre_text) + prompt_len
     label = f" {kind} {what} > "  # what enter does, at the end of the field
-    bbox = UIgraph.Point(tot_len + 1 + len(label), 1)  # the label after the frame of the field (▌)
+    bbox = UIgraph.Point(tot_len + len(label) + 1, 1)  # the field, the label, the frame (▌)
     margin += UIgraph.Point(0,2)
     pos = align_bounding_box(banner, bbox, margin, align_h=1)
     create_prompt(banner, screenState, KeyboardState, scope, prompt_name, pos,
@@ -1842,10 +1842,18 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
                   P_text_field=screenState.colorPairs['text_field_banner'],
                   C_selected=screenState.colors['chia_green'])
 
-    if pos.x + tot_len + 1 + len(label) <= width:
+    # the label goes inside the selection line of the field: the ▀ under it and the ▌ ▘ after it,
+    # in the field's frame color, so the field and the label make one shape
+    x = pos.x + tot_len
+    if x + len(label) + 1 <= width:
         P_label = UIgraph.addCustomColorTuple((screenState.colors['white'], screenState.colors['chia_green']),
                                               screenState.cursesColors)
-        banner.addstr(pos.y, pos.x + tot_len + 1, label, curses.color_pair(P_label) | curses.A_BOLD)
+        banner.addstr(pos.y, x, label, curses.color_pair(P_label) | curses.A_BOLD)
+        if prompt_scope.selected():
+            P_frame = curses.color_pair(prompt_scope.data['P_frame'])
+            banner.addstr(pos.y + 1, x, u'\u2580' * len(label), P_frame)
+            banner.addstr(pos.y, x + len(label), u'\u258c', P_frame)
+            banner.addstr(pos.y + 1, x + len(label), u'\u2598', P_frame)
 
 
 # now we save the banner in screenState.pending_action, so only init should not be neccessary anymore...
