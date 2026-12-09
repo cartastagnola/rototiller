@@ -11824,14 +11824,15 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                 data['search_keys'] = [(piece, line) for piece, line, _ in search.matches]
                 data['search_colors'] = [[live_log_color(screenState, row[2])] * len(row) for row in data['search_rows']]
             count_found, done, total, finished = search.count, search.done, search.total, search.finished
+        # what the search found goes in the state label of the table (ui rule 20: no text alone),
+        # before the state; its bar while the pieces are read
         shown = len(data['search_rows'])
-        text = f"{count_found:,} found" + (f", the newest {shown:,} shown" if count_found > shown else "")
+        text = f"{count_found:,} found" + (f", newest {shown:,} shown" if count_found > shown else "")
         if not finished:
             text = _progress_bar(done, max(total, 1), 12) + "  " + text
-        put_text(win, pos_column + UIgraph.Point(column_button + 2, 1),
-                 fit_text(text, max(main_win_size.x - pos_column.x - column_button - 4, 1)), P_text)
+        state = f"{text} | {state}"
         if search.error:
-            put_text(win, pos_column + UIgraph.Point(column_button + 2, 2), fit_text(search.error, 60), P_error)
+            state, P_state = search.error, screenState.colorPairs["error_white"]
     elif use_loader:
         rows, _ = loader.get_items_hot_chunks()
         if data.get('colors_of') is not rows:
@@ -11853,8 +11854,8 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         data['live_log_rows'] = len(data['search_rows'])
     else:
         data['live_log_rows'] = loader.total_row_count if use_loader else len(data.get('rows', []))
-    if query.strip() and 'rows' in data and not searching:  # the search draws its own
-        put_text(win, pos_column + UIgraph.Point(column_button + 2, 1), f"{len(data['rows']):,} found", P_text)
+    if query.strip() and 'rows' in data and not searching:  # no log to search: the tail, filtered
+        state = f"{len(data['rows']):,} found | {state}"
     if screenState.activeScope is filter_scope and data['live_log_rows']:
         screenState.footer_text += "| results=enter "
     # the message takes the rest of the table (create_tab: width - 3), less a separator of 3 after

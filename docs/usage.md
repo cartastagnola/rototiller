@@ -333,9 +333,9 @@ At the top, a search: the `search:` prompt (`/` from anywhere in the screen, see
 
 It searches the **whole log and its archive**, so typing stops the table (`Esc` in the empty
 prompt follows again). The search runs in background processes, a fraction of a
-second after you stop typing: a bar beside the column drop-down
-fills while the pieces are read, then `N found` (with `the newest 10,000 shown` when there are
-more). The `all` column looks in the whole line as chia wrote it. The table of the lines found
+second after you stop typing: the label at the top right of the
+table says what it found, before `stopped`: a bar while the pieces are read, then `N found` (with
+`newest 10,000 shown` when there are more). The `all` column looks in the whole line as chia wrote it. The table of the lines found
 has the label `search results: <what you typed> | enter: open in the log` at its top left, from
 the first key typed (the rows below change when the search starts). The words found are dark on
 white in the rows (only in the chosen column, when there is one). The

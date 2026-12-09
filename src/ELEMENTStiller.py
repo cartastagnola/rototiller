@@ -1782,7 +1782,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
         create_text(banner, UIgraph.Point(0, i), ' ' * ban_dim.x, P_banner, True)
 
     margin = UIgraph.Point(0,1)
-    text = f"Do you want to {kind} the following {what}?"
+    text = f"do you want to {kind} the following {what}?"  # lowercase, ui rule 8
     create_text_aligned(banner, margin, text, P_banner, align_h=1)
     margin += UIgraph.Point(0,1)
     create_text_aligned(banner, margin, f"{address}", P_banner, bold=True, align_h=1)
@@ -1829,7 +1829,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     if screenState.activeScope is prompt_scope:
         screenState.footer_text += f"| {kind} {what}=enter | cancel=esc "
 
-    pre_text = f"{what.capitalize()} name: "
+    pre_text = f"{what} name: "
     prompt_len = 40
     tot_len = len(pre_text) + prompt_len
     label = f" {kind} {what} > "  # what enter does, at the end of the field
@@ -1846,9 +1846,7 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     # in the field's frame color, so the field and the label make one shape
     x = pos.x + tot_len
     if x + len(label) + 1 <= width:
-        P_label = UIgraph.addCustomColorTuple((screenState.colors['white'], screenState.colors['chia_green']),
-                                              screenState.cursesColors)
-        banner.addstr(pos.y, x, label, curses.color_pair(P_label) | curses.A_BOLD)
+        banner.addstr(pos.y, x, label, curses.color_pair(screenState.colorPairs["xch"]) | curses.A_BOLD)
         if prompt_scope.selected():
             P_frame = curses.color_pair(prompt_scope.data['P_frame'])
             banner.addstr(pos.y + 1, x, u'\u2580' * len(label), P_frame)

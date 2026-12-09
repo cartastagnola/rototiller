@@ -36,7 +36,8 @@ buttons and other tables come under it.
 - a table without tabs can carry labels of one row, on the row right above its top border (the
   border stays as it is under them): on the right its state,
   in `title`, ending at the table's last column (not on the half column of its frame) (the live
-  log: `following`, `stopped | N new lines`); on the left, in lowercase, the title of what it
+  log: `following`, `stopped | N new lines`; while it searches, what it found before them, with
+  its bar while it runs: `██░░ 19%  2,675,626 found, newest 10,000 shown | stopped`); on the left, in lowercase, the title of what it
   shows when it is not only its usual content, dark on white (`filter_match`: the live log's
   `search results: <text> | enter: open in the log`, it says what enter does, the one hint in a
   body, rule 3; then `from the search: <text>` on the line opened; from a fork, the fork and its
@@ -137,7 +138,9 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   stop at the ends; 0 or home go to the first row (in a log, the newest line is the last one:
   `TableLook(home_last=True)`, `0` goes there and the footer says `last=0`; its ↑↓ stop at the
   ends, `cycle=False`, as in the live log); the title of a
-  section is skipped (rule 16).
+  section is skipped (rule 16). A log that follows its new lines (the live log) follows again
+  from its last line: `0` or home on the table while it is only selected (not entered) goes there
+  and follows (`| follow=0`); in the table the footer says `| follow=0 then esc`.
   Home comes from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
 - A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
   screen, and the footer says `| search=/` while the focus is elsewhere (named after the
@@ -156,10 +159,12 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   one exact text, spaces included (an unclosed quote runs to the end). `warn | error -rpc` is
   warn, or error without rpc. While the prompt is active the footer says how
   (`ELEMENTS.FILTER_HELP`: `| and=space or=| not=-word exact="words"`).
+- A text field's error (`valid_data` false: its short message at the end of the field) stays
+  until its text changes, also while the cursor is in it (`create_prompt`).
 
 Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button),
 `screen_known_cats` and `screen_trading` (search prompt + table), `screen_live_log` (a column
-drop-down and a filter prompt on one row, `update_2d`, + table).
+drop-down and a `search:` prompt on one row, `update_2d`, + table).
 
 ## 5. Destructive actions ask for a confirmation
 
@@ -188,13 +193,6 @@ service, in `orange_ee` like quit (it loses nothing saved either); cancel is the
 as wide as its content and a quarter of it more on each side, with one row above and one under.
 
 Example: `screen_cache_db` (clear cache, delete address); the quit banner (`UI.interFace`).
-
-A banner that asks a name (save or rename in a watchlist, watch later:
-`ELEMENTS.create_save_address_banner`) has no button: it opens with the cursor in the name
-field, `Enter` saves, `Esc` closes it. At the end of the field, inside its selection line (the
-`▀` and `▌` go on around it, one shape with the field), `<action> <what> >` in `chia_green`
-(white, bold) says what enter does (`save address >`, `rename address >`). A name
-refused (empty, taken) is said inside the field, and the cursor stays there.
 
 ## 6. Slow work runs in a thread
 
@@ -248,6 +246,8 @@ dropdown and the label, on one row. Under the label, down to that line, the back
 `tab_soft` on every row. The
 dropdown rows have the colors of a table: `tab_soft` and `tab_dark` alternating, the selected
 row `tab_select`.
+
+The selection line of the name field of a name banner goes around its `save … >` too (rule 21).
 
 Example: `create_tab` (tables), `create_time_heatmap` (graphs). No screen uses the dropdown
 prompt now (`create_prompt_dropdown`, kept for later).
@@ -488,7 +488,8 @@ does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
   filter looks in).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`, the spend bundles views
-(`_screen_spend_bundles_view`: patterns, all spend bundles, watch later). Still to do: `screen_live_log` and the other screens with a `filter:` prompt.
+(`_screen_spend_bundles_view`: patterns, all spend bundles, watch later), `screen_live_log` (the
+results of its `search:`). Still to do: the other screens with a `filter:` prompt.
 
 ## 20. No text outside a table
 
@@ -507,6 +508,18 @@ elements.
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`. Still to
 do: the screens with status lines under their title or between their elements.
+
+## 21. A banner that asks a name has no button
+
+A banner that asks a name (save or rename in a watchlist, watch later:
+`ELEMENTS.create_save_address_banner`) opens with the cursor in the name field: `Enter` saves,
+`Esc` closes it, there is no button. At the end of the field, inside its selection line (the `▀`
+and `▌` go on around it, one shape with the field, rule 9), `<action> <what> >` white on green,
+bold (`xch`), says what enter does (`save address >`, `rename address >`). A name refused (empty,
+taken) is said inside the field (rule 4), and the cursor stays there. Its text is lowercase
+(rule 8): `do you want to save the following address?`, `address name:`.
+
+Example: `w` in the address viewer and on a coin, `r` in the watchlist, watch later of a bundle.
 
 ## 15. Colors: only the palette, each color for its role
 
@@ -536,6 +549,8 @@ color in a new role, is a decision of the user: ask first.
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
 | Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |
+| What a table shows when it is not its usual content, the label above it | dark on `white` (`filter_match`, rule 2: the live log's `search results: …`) |
+| What enter does in a name banner | white on green, bold (`xch`, rule 21: `save address >`) |
 | Rows a screen points out, in a table | dark on `white`, the whole row (`filter_match`, `TableLook.marked_rows`: the lines of a reorg in the live log) |
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
