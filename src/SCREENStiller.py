@@ -11558,6 +11558,9 @@ LIVE_LOG_WIDTHS = [23, 11, 8]  # the message takes the rest; the time with its d
 LIVE_LOG_FILTER_COLUMNS = ['all'] + LIVE_LOG_LEGEND  # where the filter looks
 
 
+LIVE_LOG_COLUMN_GAP = 3  # the columns between the search prompt and the column drop-down
+
+
 def live_log_filter(lines: list, query: str, column: str) -> list:
     """The indexes of the lines that match the filter text (and, or, not, exact text:
     ELEMENTS.FILTER_HELP) in the column, or in the whole line for 'all'"""
@@ -11712,10 +11715,11 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         count = len(lines)
 
     # the filter: the prompt, on the text row of the button after it, the column it looks in (a
-    # drop-down, drawn again at the end: its open list goes over the table)
+    # drop-down, drawn again at the end: its open list goes over the table), LIVE_LOG_COLUMN_GAP
+    # columns after the right line of the prompt
     column_width = max(len(c) for c in LIVE_LOG_FILTER_COLUMNS)
     column_button = len('column') + 2 + column_width + 7  # with its selection line
-    prompt_length = max(min(50, main_win_size.x - pos.x - len("search: ") - 3 - column_button - 14), 10)
+    prompt_length = max(min(50, main_win_size.x - pos.x - 1 - LIVE_LOG_COLUMN_GAP - column_button - 2), 10)
     filter_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'live_log_filter',
                                           pos + UIgraph.Point(0, 1), "search: ", prompt_length,
                                           P_text, True, False,
@@ -11735,13 +11739,13 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         filter_scope.data['cursor'] = 0
         data['table_mode'] = None
     query = filter_scope.data.get('prompt', '')
-    pos_column = pos + UIgraph.Point(len("search: ") + prompt_length + 3, 0)
+    pos_column = pos + UIgraph.Point(prompt_length + 1 + LIVE_LOG_COLUMN_GAP, 0)  # 1: the right line
     draw_column = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'column',
                                                                 list(LIVE_LOG_FILTER_COLUMNS), pos_column,
                                                                 only_init, value_width=column_width)
     column_scope = draw_column(True)
     column = LIVE_LOG_FILTER_COLUMNS[column_scope.cursor % len(LIVE_LOG_FILTER_COLUMNS)]
-    pos += UIgraph.Point(0, 4)
+    pos += UIgraph.Point(0, 3)  # the labels of the table right under the bottom row of the button
 
     # the scope of the table: enter on the screen goes into it, esc comes back here
     tab_name = "live_log"
