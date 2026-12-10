@@ -144,6 +144,8 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   section is skipped (rule 16). A log that follows its new lines (the live log) follows again
   from its last line: `0` or home on the table while it is only selected (not entered) goes there
   and follows (`| follow=0`); in the table the footer says `| follow=0 then esc`.
+  A heat map zooms with `i` and `o` also while it is only selected (`| graph=enter | zoom=i o`),
+  without entering it (`create_time_heatmap`).
   Home comes from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
 - A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
   screen, and the footer says `| search=/` while the focus is elsewhere (named after the
@@ -167,7 +169,8 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
 
 Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button),
 `screen_known_cats` and `screen_trading` (search prompt + table), `screen_live_log` (a column
-drop-down and a `search:` prompt on one row, `update_2d`, + table).
+drop-down and a `search:` prompt on one row, the drop-down 3 columns after the right line of
+the prompt, `update_2d`, + table).
 
 ## 5. Destructive actions ask for a confirmation
 
@@ -224,6 +227,8 @@ Example: `screen_cache_db` (`start_cache_job`, stats loading).
   (`VDF_FULL_FROM_ROWS`): below that it shows a compact graph, and below 33 rows
   (`VDF_TABS_FROM_ROWS`) the tabs under it open with enter.
 - Keep one empty line between blocks (title, status, buttons, table).
+  Not between a prompt and the table it filters or searches: they are one block, the labels of
+  the table right under the bottom row of the prompt (`screen_live_log`).
 
 ## 8. Labels
 

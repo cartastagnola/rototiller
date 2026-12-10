@@ -3963,8 +3963,13 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
                                         + enter_hint)
         if keyboardState.home:
             view.go_now()
-    elif selected:
-        screenState.footer_text += "| graph=enter "
+    elif selected:  # the zoom also without entering the graph (ui rule 4)
+        keys = keyboardState.keys
+        if 'i' in keys:
+            view.zoom_in(has_data=lambda t0, t1: series.count(t0, t1) > 0)
+        if 'o' in keys:
+            view.zoom_out()
+        screenState.footer_text += "| graph=enter | zoom=i o "
 
     now = time.time()
     n_lines = max(1, size.y - 3)
