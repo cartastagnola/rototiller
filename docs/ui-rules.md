@@ -41,7 +41,10 @@ buttons and other tables come under it.
   shows when it is not only its usual content, dark on white (`filter_match`: the live log's
   `search results: <text> | enter: open in the log`, it says what enter does, the one hint in a
   body, rule 3; then `from the search: <text>` on the line opened; from a fork, the fork and its
-  reorg) (`SCREENS.live_log_labels`).
+  reorg). The spend bundles views (patterns, all spend bundles, watch later) carry them too: at the
+  right `N found` (`, the newest N shown`, `reading the bundles...`), at the left
+  `search results: <text>` while the `filter:` has text and `filtered: N column filters` with only
+  column filters (`SCREENS.table_labels`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),

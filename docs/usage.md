@@ -209,7 +209,8 @@ recorder saved:
 A `filter:` prompt (`/`) filters the table on each screen (in **watch later** it finds the
 names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
 `solution action`, `height`, `hash/tx_id`). The words the `filter:` found are highlighted in the
-table.
+table. Labels on top of the table, as in the live log, say how many bundles it found (top right) and,
+when the table is filtered, `search results: <text>` or `filtered: N column filters` (top left).
 
 A single spend bundle view has nine tabs (`←→`):
 

@@ -2576,8 +2576,20 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         if watched:
             widths = [24] + widths
     data['sb_view_rows'] = len(rows)
-    put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), shown[:max(width - prompt_length - 3, 0)], P_text)
-    pos += UIgraph.Point(0, 3)
+    # the labels on top of the table, as in the live log (rule 2): at the left what it shows when it
+    # is not every bundle (the filter, the column filters), at the right how many it found
+    # (the column filters themselves are named next to the filters button: here only how many)
+    search_text = search.strip()
+    filters_count = f"{len(filters)} column filter{'s' if len(filters) != 1 else ''}" if filters else ''
+    if search_text:
+        label_title = f"search results: {search_text}" + (f" | {filters_count}" if filters_count else '')
+    elif filters_count:
+        label_title = f"filtered: {filters_count}"
+    else:
+        label_title = None
+    P_state = screenState.colorPairs["error_white" if data.get('sb_page_error') else "title"]
+    pos_labels = pos + UIgraph.Point(0, 3)
+    pos += UIgraph.Point(0, 4)
 
     tab_name = 'sb_view'
     full_name = f"{main_scope.id}_{tab_name}"
@@ -2605,6 +2617,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
                  "no watched bundle: w in a bundle view adds it" if watched and not search and not filters
                  else "nothing found",
                  P_text)
+    table_labels(win, screenState, pos_labels, main_win_size.x - 2, shown, P_state, label_title)
 
     for draw in sorted(menus, key=lambda draw: draw(True) is screenState.activeScope):
         draw(False)
@@ -11592,12 +11605,13 @@ def scopeAction_live_log_open_match(scope: Scope, screenState: ScreenState, key=
     return scope
 
 
-def live_log_labels(win, screenState: ScreenState, pos: UIgraph.Point, width: int, state: str, P_state,
-                    title: str = None):
-    """The labels of the live log table, one row right above it, drawn after it: at the left the
-    title of what it shows when it is not only the log (the search results, a line opened from
-    them: with the text searched; the reorg of a fork), dark on white; at the right its state (following, stopped,
-    the reorg of a fork), in the color of the tab titles, ending with the table background (the
+def table_labels(win, screenState: ScreenState, pos: UIgraph.Point, width: int, state: str, P_state,
+                 title: str = None):
+    """The labels of a table without tabs, one row right above it, drawn after it (the live log, the
+    spend bundles views): at the left the title of what it shows when it is not only its usual
+    content (the search results, a line opened from them: with the text searched; the reorg of a
+    fork; the bundles filtered), dark on white; at the right its state (following, stopped, how
+    many found), in the color of the tab titles, ending with the table background (the
     frame after it is half a column). The state is cut when the two do not fit"""
     right = pos.x + width - 1  # the frame of the table is the last column
     x_title = pos.x
@@ -11618,7 +11632,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     the new lines while the screen is active; enter goes into it and stops it: the whole log and
     its archive (CHIALOG.LogLoader, read in pieces as the table scrolls) from its last line, to
     scroll and copy; leaving the table follows again only from the last line (else it stays
-    stopped). A label at the top right of the table says which (live_log_labels); the search
+    stopped). A label at the top right of the table says which (table_labels); the search
     results have one at the top left. At the top a search: the column it looks in (all, time,
     service, level, message) and the search prompt, enter in it goes into the table. Text in the
     search stops the table and searches the whole log (CHIALOG.LogSearch, in processes, 0.3 s
@@ -11762,7 +11776,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         data['table_mode'] = None
         live_log_stop_search(data)
 
-    # what the table shows: the labels on top of it (live_log_labels); a message with no table
+    # what the table shows: the labels on top of it (table_labels); a message with no table
     search_state = data.get('reorg_search')
     message, P_message = None, P_text
     fork_label = None  # from a fork: the fork and its reorg, on the left label
@@ -11954,7 +11968,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         title = f"from the search: {data['opened_query'].strip()}"
     else:
         title = fork_label
-    live_log_labels(win, screenState, pos_labels, tab_size.x, state, P_state, title)
+    table_labels(win, screenState, pos_labels, tab_size.x, state, P_state, title)
     draw_column(False)  # last: its open list goes over the table
     if not data.get('opened'):  # it opens on the table (the second row): enter stops it, as before
         data['opened'] = True
