@@ -8,6 +8,14 @@ Screens are functions in `src/SCREENStiller.py`; the elements (tabs, buttons, ba
 prompts) are in `src/ELEMENTStiller.py`. See [Architecture](architecture.md) for scopes
 and the main loop.
 
+Screens checked against every rule (a review with the user; a screen changed later is checked
+again):
+
+| Screen | Function | Checked |
+|---|---|---|
+| live log | `screen_live_log` | 2026-12-10 |
+| reorgs, reorgs in a cell | `screen_reorgs`, `screen_reorg_cell` | 2026-12-10 |
+
 ## 1. Title
 
 The screen title is `ELEMENTS.create_text_double_space(...)` at `UIgraph.Point(1, 1)`,
@@ -520,6 +528,8 @@ elements.
 - what is not text in this sense: the screen title (rule 1), the tab titles (rule 2), the
   buttons, a banner (rule 5), a graph and its labels;
 - the output of a job (log lines) is a table too, one line a row.
+- a table without rows is drawn empty, and says why in its first row, bold (`no fork in the node
+  DB`, `no fork in this cell`; the live log while it reads or searches).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
 `screen_reorgs` and `screen_reorg_cell` (the state of the scan, what the cell holds). Still to
