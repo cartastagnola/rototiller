@@ -11080,26 +11080,26 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
         with screenState.lock:
             screenState.running_threads.append(scan_thread)
 
+    # the state of the scan: a table of one row (rule 20), the explanation in the keys banner
+    screenState.help_notes.append("a fork of depth 1 can also be a block that lost the race and was never the peak")
     if scanner.scanned_height is None:
+        rows = [['job', "scanning the whole node DB for blocks out of the main chain..."]]
         if scanner.error:
-            put_text(win, pos, scanner.error, P_error, bold=True)
-        else:
-            put_text(win, pos, "scanning the whole node DB for blocks out of the main chain...", P_text, bold=True)
+            rows = [['error', scanner.error]]
+        state_row(win, screenState, keyboardState, main_scope, 'reorgs_state', rows, pos, main_win_size)
         return
 
     forks = list(scanner.forks)
     deepest = max((f.depth for f in forks), default=0)
-    text = (f"{len(scanner.orphans)} blocks out of the main chain in {len(forks)} forks | "
-            f"deepest: {deepest} blocks | scanned up to height {scanner.scanned_height:,}")
+    rows = [['blocks out of chain', f"{len(scanner.orphans):,}"],
+            ['forks', f"{len(forks):,}"],
+            ['deepest fork', f"{deepest} block{'s' if deepest != 1 else ''}"],
+            ['scanned up to height', f"{scanner.scanned_height:,}"]]
     if scanner.lock.locked():
-        text += " | scanning..."
-    put_text(win, pos, text, P_text)
-    pos += UIgraph.Point(0,1)
+        rows.append(['job', "scanning..."])
     if scanner.error:
-        put_text(win, pos, scanner.error, P_error)
-    else:
-        put_text(win, pos, "a fork of depth 1 can also be a block that lost the race and was never the peak", P_text)
-    pos += UIgraph.Point(0,2)
+        rows.append(['error', scanner.error])
+    pos = state_row(win, screenState, keyboardState, main_scope, 'reorgs_state', rows, pos, main_win_size)
 
     view = REORG_VIEWS[main_scope.cursor_x % len(REORG_VIEWS)]
     pos_tab_title = pos
@@ -11149,6 +11149,9 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
                 screenState.footer_text += "| open log entry=enter "
         else:
             put_text(win, pos + UIgraph.Point(0, 1), "no fork in the node DB", P_text)
+    if not main_scope.data.get('opened') and len(main_scope.sub_scopes) > 1:
+        main_scope.data['opened'] = True  # it opens on the graph or the table, under the state
+        main_scope.cursor = 1
 
     P_tab_title = screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
@@ -11195,15 +11198,14 @@ def screen_reorg_cell(stdscr, keyboardState, screenState, fullNodeState: FullNod
     forks = [f for f in scanner.forks if f.timestamp is not None and t0 <= f.timestamp < t1]
     forks.sort(key=lambda f: f.timestamp)
     deepest = max((f.depth for f in forks), default=0)
-    text = (f"{ELEMENTS.heatmap_time_text(t0, t1 - t0)} → {ELEMENTS.heatmap_time_text(t1, t1 - t0)}"
-            f" | {len(forks)} forks | deepest depth: {deepest}")
-    put_text(win, pos, text, P_text)
-    pos += UIgraph.Point(0, 1)
+    # what the cell holds: a table of one row (rule 20)
+    rows = [['time', f"{ELEMENTS.heatmap_time_text(t0, t1 - t0)} → {ELEMENTS.heatmap_time_text(t1, t1 - t0)}"],
+            ['forks', f"{len(forks):,}"],
+            ['deepest fork', f"{deepest} block{'s' if deepest != 1 else ''}"]]
     missing = sum(1 for f in scanner.forks if f.timestamp is None)
     if missing:
-        put_text(win, pos, f"{missing} forks have no block time and are only in the by depth table", P_text)
-        pos += UIgraph.Point(0, 1)
-    pos += UIgraph.Point(0, 1)
+        rows.append(['no block time', f"{missing:,} forks, only in the by depth table"])
+    pos = state_row(win, screenState, keyboardState, main_scope, 'reorg_cell_state', rows, pos, main_win_size)
 
     now = datetime.now().timestamp()
     rows, keys = reorg_table_rows(forks, now)
@@ -11230,6 +11232,9 @@ def screen_reorg_cell(stdscr, keyboardState, screenState, fullNodeState: FullNod
                                         prepped_scope=tab_scope)
         if screenState.activeScope is tab_scope:
             screenState.footer_text += "| open log entry=enter "
+        if not main_scope.data.get('opened'):
+            main_scope.data['opened'] = True  # it opens on the forks, under the state of the cell
+            main_scope.cursor = 1
     else:
         put_text(win, pos + UIgraph.Point(0, 1), "no fork in this cell", P_text)
 
@@ -12063,6 +12068,23 @@ def tab_properties(win, screenState: ScreenState, keyboardState, main_scope: Sco
                               ELEMENTS.TableLook(['property', 'value'],
                                                  widths=[TAB_PROPERTY_WIDTH,
                                                          last_column_width(main_win_size, [TAB_PROPERTY_WIDTH])]),
+                              pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, None)
+    return pos + UIgraph.Point(0, max(height, 0) + 1)
+
+
+def state_row(win, screenState: ScreenState, keyboardState, main_scope: Scope, name: str, items: list,
+              pos: UIgraph.Point, main_win_size: UIgraph.Point) -> UIgraph.Point:
+    """A state of a few short values above the main element of a screen (rule 20): a table of one
+    row, a column per property (items: [property, value]), each as wide as its title or value, the
+    last one to the end (a long value, an error, cut there). Returns the place under it, after an
+    empty line (rule 7)"""
+    height = min(5, main_win_size.y - pos.y - 2)
+    if height >= 5:
+        widths = [max(len(p), len(v)) for p, v in items[:-1]]
+        ELEMENTS.create_table(win, screenState, main_scope, name,
+                              ELEMENTS.TableSource([[v for _, v in items]], [name], None),
+                              ELEMENTS.TableLook([p for p, _ in items],
+                                                 widths=widths + [last_column_width(main_win_size, widths)]),
                               pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, None)
     return pos + UIgraph.Point(0, max(height, 0) + 1)
 
