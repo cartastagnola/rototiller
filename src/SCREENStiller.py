@@ -2588,8 +2588,8 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     else:
         label_title = None
     P_state = screenState.colorPairs["error_white" if data.get('sb_page_error') else "title"]
-    pos_labels = pos + UIgraph.Point(0, 3)
-    pos += UIgraph.Point(0, 4)
+    pos_labels = pos + UIgraph.Point(0, 2)  # right under the bottom row of the prompt (rule 7)
+    pos += UIgraph.Point(0, 3)
 
     tab_name = 'sb_view'
     full_name = f"{main_scope.id}_{tab_name}"
@@ -7720,17 +7720,20 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
         rows.append(row)
         keys.append(tx.tx_id)
     main_scope.data[f"{tab_name}_rows"] = len(rows)
-    if groups:
-        found = f"{len(rows):,} of {len(txs):,} found"
-        put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), found[:max(main_win_size.x - prompt_length - 5, 0)],
-                 P_text)
-    pos += UIgraph.Point(0, 2)  # the table right under the selection line of the filter
+    # the labels of the table right under the bottom row of the prompt (rules 2 and 7), while the
+    # filter has text: at the left what it searched, at the right how many it found
+    pos_labels = pos + UIgraph.Point(0, 2)
+    pos += UIgraph.Point(0, 3)
 
     # an element of the main scope (not the only one): enter goes into it
     tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 1)
     ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors),
                           ELEMENTS.TableLook(legend, highlight=ELEMENTS.filter_words(groups)), pos, tab_size,
                           keyboardState, ScopeActions.open_transaction)
+    if groups:
+        table_labels(win, screenState, pos_labels, tab_size.x, f"{len(rows):,} of {len(txs):,} found",
+                     screenState.colorPairs["title"],
+                     f"search results: {search_scope.data.get('prompt', '').strip()}")
 
 
 # the mempool totals table, its height: the legend (3 rows), its row and the end line of the table

@@ -46,7 +46,8 @@ buttons and other tables come under it.
   `search results: <text>` while the `filter:` has text and `filtered: N column filters` with only
   column filters. A warning about what the table holds is a left label too, red on white, not bold
   (`error_label`): the mempool's totals while the node syncs, `the node is syncing, the mempool
-  stays empty until it is synced` (`SCREENS.table_labels`).
+  stays empty until it is synced`; the mempool's transactions, while the `filter:` has text:
+  `search results: <text>` and `N of M found` (`SCREENS.table_labels`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
@@ -230,7 +231,8 @@ Example: `screen_cache_db` (`start_cache_job`, stats loading).
   (`VDF_TABS_FROM_ROWS`) the tabs under it open with enter.
 - Keep one empty line between blocks (title, status, buttons, table).
   Not between a prompt and the table it filters or searches: they are one block, the labels of
-  the table right under the bottom row of the prompt (`screen_live_log`).
+  the table right under the bottom row of the prompt (`screen_live_log`, `screen_mempool`, the
+  spend bundles views).
 
 ## 8. Labels
 
