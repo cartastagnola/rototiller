@@ -11130,29 +11130,28 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
     else:
         forks.sort(key=lambda f: (f.depth, f.tip_height), reverse=True)
         rows, keys = reorg_table_rows(forks, now)
-        if rows:
-            tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
-            tab_scope = ELEMENTS.create_tab(win,
-                                            screenState,
-                                            main_scope,
-                                            tab_name,
-                                            rows,
-                                            keys,
-                                            fresh_table_colors(rows),
-                                            False,
-                                            pos,
-                                            tab_size,
-                                            keyboardState,
-                                            scopeAction_open_reorg_log,
-                                            True,
-                                            False,
-                                            list(REORG_TABLE_LEGEND),
-                                            column_widths=list(REORG_TABLE_WIDTHS))
-            tab_scope.exec_own = scopeAction_open_reorg_log
-            if screenState.activeScope is tab_scope:
-                screenState.footer_text += "| open log entry=enter "
-        else:
-            put_text(win, pos + UIgraph.Point(0, 1), "no fork in the node DB", P_text)
+        tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
+        tab_scope = ELEMENTS.create_tab(win,
+                                        screenState,
+                                        main_scope,
+                                        tab_name,
+                                        rows,
+                                        keys,
+                                        fresh_table_colors(rows),
+                                        False,
+                                        pos,
+                                        tab_size,
+                                        keyboardState,
+                                        scopeAction_open_reorg_log,
+                                        True,
+                                        False,
+                                        list(REORG_TABLE_LEGEND),
+                                        column_widths=list(REORG_TABLE_WIDTHS))
+        tab_scope.exec_own = scopeAction_open_reorg_log
+        if not rows:  # no text alone (ui rule 20): in the first row of the empty table, like the live log
+            put_text(win, pos + UIgraph.Point(1, 3), fit_text("no fork in the node DB", tab_size.x - 4), P_text, bold=True)
+        elif screenState.activeScope is tab_scope:
+            screenState.footer_text += "| open log entry=enter "
     if not main_scope.data.get('opened') and len(main_scope.sub_scopes) > 1:
         main_scope.data['opened'] = True  # it opens on the graph or the table, under the state
         main_scope.cursor = 1
@@ -11216,31 +11215,31 @@ def screen_reorg_cell(stdscr, keyboardState, screenState, fullNodeState: FullNod
     tab_name = 'reorg_cell_forks'
     tab_scope = list_tab_scope(screenState, main_scope, tab_name, scopeAction_open_reorg_log)
     tab_scope.exec_own = scopeAction_open_reorg_log
-    if rows:
-        tab_scope = ELEMENTS.create_tab(win,
-                                        screenState,
-                                        main_scope,
-                                        tab_name,
-                                        rows,
-                                        keys,
-                                        fresh_table_colors(rows),
-                                        False,
-                                        pos,
-                                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                                        keyboardState,
-                                        scopeAction_open_reorg_log,
-                                        True,
-                                        False,
-                                        list(REORG_TABLE_LEGEND),
-                                        column_widths=list(REORG_TABLE_WIDTHS),
-                                        prepped_scope=tab_scope)
-        if screenState.activeScope is tab_scope:
-            screenState.footer_text += "| open log entry=enter "
-        if not main_scope.data.get('opened'):
-            main_scope.data['opened'] = True  # it opens on the forks, under the state of the cell
-            main_scope.cursor = 1
-    else:
-        put_text(win, pos + UIgraph.Point(0, 1), "no fork in this cell", P_text)
+    tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
+    tab_scope = ELEMENTS.create_tab(win,
+                                    screenState,
+                                    main_scope,
+                                    tab_name,
+                                    rows,
+                                    keys,
+                                    fresh_table_colors(rows),
+                                    False,
+                                    pos,
+                                    tab_size,
+                                    keyboardState,
+                                    scopeAction_open_reorg_log,
+                                    True,
+                                    False,
+                                    list(REORG_TABLE_LEGEND),
+                                    column_widths=list(REORG_TABLE_WIDTHS),
+                                    prepped_scope=tab_scope)
+    if not rows:  # no text alone (ui rule 20): in the first row of the empty table, like the live log
+        put_text(win, pos + UIgraph.Point(1, 3), fit_text("no fork in this cell", tab_size.x - 4), P_text, bold=True)
+    elif screenState.activeScope is tab_scope:
+        screenState.footer_text += "| open log entry=enter "
+    if not main_scope.data.get('opened'):
+        main_scope.data['opened'] = True  # it opens on the forks, under the state of the cell
+        main_scope.cursor = 1
 
 
 # the chia log: debug.log and its rotated files (debug.log.1 is the newest of them)
