@@ -7624,7 +7624,6 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     C_background = screenState.colors["background"]
     P_text = screenState.colorPairs["body"]
     P_title = screenState.colorPairs["xch"]
-    P_error = screenState.colorPairs["error"]
 
     pos = UIgraph.Point(1,1)
     ELEMENTS.create_text_double_space(win, screenState, pos, 'mempool', P_title, C_background,
@@ -7663,8 +7662,10 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     pending_txs = [tx for tx in txs if tx.validated_at is None]
     total_cost = sum(tx.cost for tx in pending_txs)
     total_fee = sum(tx.fee for tx in pending_txs)
-    if fullNodeState.full_node_meta.synced is False:
-        put_text(win, pos, "the node is syncing, the mempool stays empty until it is synced", P_error, bold=True)
+    if fullNodeState.full_node_meta.synced is False:  # a label on the totals table (rule 2), red on white
+        table_labels(win, screenState, pos, main_win_size.x - 2, None, None,
+                     "the node is syncing, the mempool stays empty until it is synced",
+                     screenState.colorPairs["error_label"], bold_title=False)
         pos += UIgraph.Point(0,1)
 
     # the totals: a table of one row, the titles as its legend; ←→ move between them, y copies them
@@ -7677,7 +7678,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
                           pos, UIgraph.Point(main_win_size.x - 2, MEMPOOL_TOTALS_ROWS), keyboardState, None)
     screenState.help_notes.append("blocks: the cost of the transactions over the cost of a full block, an estimate")
     screenState.help_notes.append("fee per block: the total fee over the estimated blocks")
-    pos += UIgraph.Point(0, MEMPOOL_TOTALS_ROWS + 1)  # one empty line under the table
+    pos += UIgraph.Point(0, MEMPOOL_TOTALS_ROWS + 2)  # one empty line under the table and its selection line
 
     legend = list(MEMPOOL_TX_LEGEND)
     C_validated = screenState.colors["white"]  # just validated: white, then the usual green
@@ -7723,7 +7724,7 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
         found = f"{len(rows):,} of {len(txs):,} found"
         put_text(win, pos + UIgraph.Point(prompt_length + 3, 0), found[:max(main_win_size.x - prompt_length - 5, 0)],
                  P_text)
-    pos += UIgraph.Point(0, 3)
+    pos += UIgraph.Point(0, 2)  # the table right under the selection line of the filter
 
     # an element of the main scope (not the only one): enter goes into it
     tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 1)
@@ -8045,7 +8046,7 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
     # text, on the left
     texts = [("text", "body"), ("not available", None), ("error", "error"), ("warning", None),
              ("second warning", None), ("highlight for a moment", "down"), ("title of a sub menu", "menu_title"),
-             ("text a filter found", "filter_match")]
+             ("text a filter found", "filter_match"), (" warning label of a table ", "error_label")]
     extra = {"not available": C["gray"], "warning": C["yellow_bee"], "second warning": C["orange_ee"]}
     p = UIgraph.Point(pos.x, pos.y)
     for text, pair_name in texts:
@@ -11611,20 +11612,23 @@ def scopeAction_live_log_open_match(scope: Scope, screenState: ScreenState, key=
 
 
 def table_labels(win, screenState: ScreenState, pos: UIgraph.Point, width: int, state: str, P_state,
-                 title: str = None):
+                 title: str = None, P_title=None, bold_title: bool = True):
     """The labels of a table without tabs, one row right above it, drawn after it (the live log, the
     spend bundles views): at the left the title of what it shows when it is not only its usual
     content (the search results, a line opened from them: with the text searched; the reorg of a
     fork; the bundles filtered), dark on white; at the right its state (following, stopped, how
     many found), in the color of the tab titles, ending with the table background (the
-    frame after it is half a column). The state is cut when the two do not fit"""
+    frame after it is half a column). The state is cut when the two do not fit; no state, no right
+    label. P_title: another color for the title (error_label: a warning, red on white, not bold)"""
     right = pos.x + width - 1  # the frame of the table is the last column
     x_title = pos.x
     if title:
         text = fit_text(f" {title} ", right - pos.x)
-        put_text(win, pos, text, screenState.colorPairs["filter_match"], bold=True)
+        put_text(win, pos, text, P_title or screenState.colorPairs["filter_match"], bold=bold_title)
         x_title += len(text) + 2
     room = right - x_title
+    if not state:
+        return
     if room < 6:
         return
     text = fit_text(f" {state} ", room)

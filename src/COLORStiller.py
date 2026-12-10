@@ -162,6 +162,10 @@ def init_colors(screen_state):  # UItiller.ScreenState
     screen_state.colorPairs["error_white"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["white"], screen_state.colors["red"]),
         screen_state.cursesColors)
+    # a label over a table that warns (SCREENS.table_labels: the mempool while the node syncs): red on white
+    screen_state.colorPairs["error_label"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["red"], screen_state.colors["white"]),
+        screen_state.cursesColors)
     # the text a filter found, in a table (TableLook.highlight, ui rule 19): dark on white, as / in vim
     screen_state.colorPairs["filter_match"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["background"], screen_state.colors["white"]),

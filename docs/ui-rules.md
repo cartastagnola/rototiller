@@ -44,7 +44,9 @@ buttons and other tables come under it.
   reorg). The spend bundles views (patterns, all spend bundles, watch later) carry them too: at the
   right `N found` (`, the newest N shown`, `reading the bundles...`), at the left
   `search results: <text>` while the `filter:` has text and `filtered: N column filters` with only
-  column filters (`SCREENS.table_labels`).
+  column filters. A warning about what the table holds is a left label too, red on white, not bold
+  (`error_label`): the mempool's totals while the node syncs, `the node is syncing, the mempool
+  stays empty until it is synced` (`SCREENS.table_labels`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
@@ -559,6 +561,7 @@ color in a new role, is a decision of the user: ask first.
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
 | Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |
 | What a table shows when it is not its usual content, the label above it | dark on `white` (`filter_match`, rule 2: the live log's `search results: …`) |
+| A warning about a table, the label above it | `red` on `white`, not bold (`error_label`, rule 2: the mempool's `the node is syncing, …`) |
 | What enter does in a name banner | white on green, bold (`xch`, rule 21: `save address >`) |
 | Rows a screen points out, in a table | dark on `white`, the whole row (`filter_match`, `TableLook.marked_rows`: the lines of a reorg in the live log) |
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
