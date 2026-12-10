@@ -278,14 +278,16 @@ not by more labels:
 - the names of all the scales, the length of their macro column, are on the row of the tab
   titles above the graph, at its right end: ` year  month  day  hour  24 minutes `, bold, white
   on the tab background (`title`), the selected scale white on green (`xch`); no half line above
-  them, the half line under them in the tab background. They end at the right line, which goes
-  up to their top row while the graph is selected (without the frame, the tab background takes
-  its place);
+  them, the row under them in the tab background: they control the graph, so they touch it,
+  like a tab its content. They end at the right line, which goes up to their top row while the
+  graph is selected (without the frame, the tab background takes its place);
 - on their left, on the same row and each after a gap of 2 columns: the color legend (a `■` in
   the color and its label in white, the zero color named after what is counted, `no warnings`,
   the last color with its value, `busiest 1,234`, or `3+` on a fixed scale),
   then the value of the selection (`warnings: 12 | column 6m, square 2.1s`). Both are white on
-  the tab background with the half line under it, like the scale names. Without space (they
+  the tab background; they only describe the graph, so under them the half line of the tabs
+  (`▀`, `tab_dark_bg`) stays, a gap between them and the graph, like the labels above the live
+  log table. Without space (they
   stop 2 columns after the tabs) the value loses its column and square part, then it is not
   drawn, then the legend. There is nothing under the graph: no selection line, no legend.
 
@@ -500,13 +502,17 @@ elements.
 - a state is a table of properties, `property` and `value` (`SCREENS.tab_properties` in a tab):
   `coverage`, `full scan`, `live scan`; the job of rule 6 is a row `job`, its result a row
   `last action`; an error a row `error`; data not read yet a row with `loading...` as its value;
+- a state of a few short values above the main element of a screen (a graph, a table) is a
+  table of one row, a column per property, each as wide as its title or value
+  (`SCREENS.state_row`): `blocks out of chain`, `forks`, `deepest fork` in `screen_reorgs`;
 - an explanation (what the screen is, what a table means, how a number is made) is a note of the
   keys banner (`screenState.help_notes`, rule 3), never in the body;
 - what is not text in this sense: the screen title (rule 1), the tab titles (rule 2), the
   buttons, a banner (rule 5), a graph and its labels;
 - the output of a job (log lines) is a table too, one line a row.
 
-The screens move to it one at a time, when they are reviewed. Done: `screen_services`. Still to
+The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
+`screen_reorgs` and `screen_reorg_cell` (the state of the scan, what the cell holds). Still to
 do: the screens with status lines under their title or between their elements.
 
 ## 21. A banner that asks a name has no button

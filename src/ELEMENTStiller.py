@@ -4060,9 +4060,11 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
             put(y, x0 + sel_x0, row_text[sel_x0:sel_x1 + 1], P_axis_selection)
     # the names of all the scales (their macro column) 2 rows above the graph (the row of the tab
     # titles), at its right end, in the colors of the tab bar, the selected one in green (xch): no
-    # half line above them, the half line under them (the row above the graph) in their background.
-    # They end at the right line, which goes up to their top row while the graph is selected
-    # (without the frame, their background takes its place)
+    # half line above them, the row under them (above the graph) in their background: they control
+    # the graph, so they touch it, like a tab its content (the legend and the value only describe
+    # it: under them the half line of the tabs stays, a gap). They end at the right line, which
+    # goes up to their top row while the graph is selected (without the frame, their background
+    # takes its place)
     names = [(f" {text} ", scale == view.scale_name) for scale, text in HEATMAP_SCALE_TEXT.items()]
     x_names = x = x_right - sum(len(text) for text, _ in names)
     P_scale = curses.color_pair(screenState.colorPairs["title"])
@@ -4103,7 +4105,7 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
 
     # on the row of the scale names, on their left, each after a gap of HEATMAP_INFO_GAP: the color
     # legend, then the value of the selection on its left. Both white on the tab background, with
-    # the half line under them, like the scale names. They stop at top_left (the end of the tabs):
+    # the half line of the tabs under them, like the scale names. They stop at top_left (the end of the tabs):
     # without space the value loses its column and square part, then it is not drawn, then the legend
     square = view.square_seconds(cursor_col)
     count = value_func(t0_sel, t1_sel)
@@ -4119,7 +4121,6 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
     x_legend = x_names - HEATMAP_INFO_GAP - legend_w
     if x_legend >= x_min:
         try:
-            win.addstr(pos.y - 1, x_legend, ' ' * legend_w, P_scale)
             x = x_legend
             win.addstr(pos.y - 2, x, ' ', P_scale)
             x += 1
@@ -4136,7 +4137,6 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
             for text in (f" {value}{column_text} ", f" {value} "):
                 if x_end - len(text) >= x_min:
                     win.addstr(pos.y - 2, x_end - len(text), text, P_scale)
-                    win.addstr(pos.y - 1, x_end - len(text), ' ' * len(text), P_scale)
                     break
         except curses.error:
             pass
