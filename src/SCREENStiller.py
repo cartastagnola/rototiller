@@ -2255,22 +2255,55 @@ def _sb_filter_text(field: str, value: str, names: dict) -> str:
     return f"{label}: {display}"
 
 
-def _sb_page_load(loaded: dict, watched: bool, filters: list, groups: list) -> tuple:
+class _SbSearchStopped(Exception):
+    """A search replaced by another one: its thread stops, the next frame starts the new one"""
+
+
+def sb_search_target(text: str):
+    """What the filter: text of a bundle list is when it is not words to find in the rows:
+    ('address', its puzzle hash) for a whole address, ('hex', 32 bytes) for 64 hex characters, 0x or
+    not (a bundle hash, a coin id or a puzzle hash); None for any other text"""
+    text = text.strip()
+    if re.fullmatch(r'(0[xX])?[0-9a-fA-F]{64}', text):
+        return 'hex', bytes.fromhex(text[-64:])
+    if text.lower().startswith(CONF.ADD_PREFIX + '1') and ' ' not in text:
+        try:
+            return 'address', bytes(decode_puzzle_hash(text.lower()))
+        except Exception:
+            return None
+    return None
+
+
+def _sb_node_conn():
+    """The node DB, read only, for the search by coin and address; None when it can not be opened
+    (then only the bundles that keep their coins are found)"""
+    try:
+        return sqlite3.connect(CONF.DB_BLOCKCHAIN_RO, uri=True, timeout=SQL_TIMEOUT)
+    except sqlite3.Error:
+        UTILS.logging_traceback("SB NODE DB")
+        return None
+
+
+def _sb_page_load(loaded: dict, watched: bool, filters: list, search: str, groups: list, progress) -> tuple:
     """(rows of WDB.bundle_page, how many) of a bundle list: watched only or all, matching the
     column filters (done by the database: the values of one field are alternatives, the fields
-    must all match) and the filter: prompt, the newest first"""
+    must all match) and the filter: prompt, the newest first. A whole address or 64 hex characters
+    in the prompt are found by the indexes (WDB.bundles_of_search), any other text in the rows.
+    progress(phase, done, total, found): 'coins' (the node DB lists them), 'bundles' (the coins
+    looked up), 'rows' (the rows read by the text)"""
     values = {}
     for field, value in filters:
         values.setdefault(field, []).append(value)
     pattern_ids = None
     if 'pattern' in values:
         pattern_ids = [i for i, p in loaded['pattern_of'].items() if p in values['pattern']]
+    target = sb_search_target(search)
     names = SCAN.solution_action_names()
     match, found = None, None
     if set(values) <= {'pattern'} and not groups and not watched:
         # how many: from the kept statistics, not a count of the bundles
         found = loaded['bundles'] if pattern_ids is None else sum(loaded['pattern_bundles'].get(i, 0) for i in pattern_ids)
-    if groups:
+    if groups and target is None:
         def match(row):
             return ELEMENTS.filter_match(groups, [row.get('name') or '', row['status'],
                                                   _sb_solution_actions_text(row, names),
@@ -2278,30 +2311,55 @@ def _sb_page_load(loaded: dict, watched: bool, filters: list, groups: list) -> t
                                                   f"0x{row['hash']}"])
     conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
     try:
+        ids = None
+        if target is not None:
+            kind, value = target
+            progress('coins', 0, 0, 0)
+            node_conn = _sb_node_conn()
+            try:
+                ids = WDB.bundles_of_search(conn, node_conn, bundle_hash=value if kind == 'hex' else None,
+                                            coin_id=value if kind == 'hex' else None, puzzle_hash=value,
+                                            progress=lambda done, total, n: progress('bundles', done, total, n))
+            finally:
+                if node_conn is not None:
+                    node_conn.close()
         return WDB.bundle_page(conn, pattern_ids, values.get('solution_action'), watched=watched, match=match,
                                limit=SB_VIEW_MAX_ROWS, found=found, statuses=values.get('status'),
-                               heights=values.get('height'), hashes=values.get('hash'))
+                               heights=values.get('height'), hashes=values.get('hash'), ids=ids,
+                               progress=(lambda done, total, n: progress('rows', done, total, n)) if match else None)
     finally:
         conn.close()
 
 
 def _sb_page(screenState: ScreenState, data: dict, signature: tuple, fn):
     """The page of the bundles for this signature (selection, filter), read in a thread when it
-    changes (rule 6): data['sb_page'] = (signature, result). Returns the last page read, maybe of
-    another signature while the new one is read"""
+    changes (rule 6): data['sb_page'] = (signature, result), fn(progress) reads it. While it runs
+    data['sb_progress'] = (phase, done, total, found) for the bar of the label; a new signature
+    stops it at its next step. Returns the last page read, maybe of another signature while the
+    new one is read"""
+    data['sb_page_want'] = signature
     page = data.get('sb_page')
     if (page is None or page[0] != signature) and not data.get('sb_page_loading'):
         data['sb_page_loading'] = True
 
+        def progress(phase, done, total, found):
+            if data.get('sb_page_want') != signature:
+                raise _SbSearchStopped()
+            data['sb_progress'] = (phase, done, total, found)
+
         def run():
+            data['sb_progress'] = None
             try:
-                data['sb_page'] = (signature, fn())
+                data['sb_page'] = (signature, fn(progress))
                 data['sb_page_error'] = None
+            except _SbSearchStopped:
+                pass
             except Exception as e:
                 UTILS.logging_traceback("SB PAGE")
                 data['sb_page'], data['sb_page_error'] = (signature, ([], 0)), f"reading the bundles: error: {e}"
             finally:
                 data['sb_page_loading'] = False
+                data['sb_progress'] = None
 
         _start_screen_thread(screenState, "reading the bundles", run)
     return page
@@ -2562,15 +2620,25 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         filters_snapshot = list(filters)
         page_signature = (mode, search, tuple(filters_snapshot), loaded['generation'])
         page = _sb_page(screenState, data, page_signature,
-                        lambda: _sb_page_load(loaded, watched, filters_snapshot, groups))
+                        lambda progress: _sb_page_load(loaded, watched, filters_snapshot, search, groups, progress))
         page_rows, found = page[1] if page is not None else ([], 0)
         rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], names, with_name=watched)
+        progress = data.get('sb_progress')
         if page is None or page[0] != page_signature:
-            shown = "reading the bundles..."
+            # a slow search: its bar, as in the live log (a fast one is done before a frame shows it)
+            if progress and progress[0] == 'coins':
+                shown = "reading the coins..."
+            elif progress and progress[2]:
+                shown = _progress_bar(progress[1], progress[2], 12) + f"  {progress[3]:,} found"
+            else:
+                shown = "reading the bundles..."
         elif data.get('sb_page_error'):
             shown = data['sb_page_error']
         else:
             shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
+        screenState.help_notes.append(
+            "filter: a whole address, or 64 hex characters (a bundle hash, a coin id, a puzzle hash): the "
+            "bundles that have it, or spend or create its coins, the coins hinted to the address too (CATs, NFTs)")
         legend = list(SB_WATCH_LATER_LEGEND if watched else SB_BUNDLES_LEGEND)
         widths = [16, 9, None, None, None, None, 28, max(24, main_win_size.x - 155), None]
         if watched:

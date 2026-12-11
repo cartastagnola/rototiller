@@ -163,7 +163,12 @@ ms, whatever the number of bundles), classifies the new bundles, reads them agai
 newest bundles (`WDB.bundle_page`, how many there are from the statistics), not every spend. The
 column filters of **all spend bundles** are done by the database: pattern, status (on the index
 on `(status, first_seen)`) and solution action by an index; a part of a height or of a hash (any
-case) on the ids of an index first, then the rows of those that fit in the page. Only the
+case) on the ids of an index first, then the rows of those that fit in the page. A whole address
+or 64 hex characters in the `filter:` (`WDB.bundles_of_search`) are found by indexes too: the bundle
+hash; the coin id and puzzle hash indexes of `coin_spends` and `created_coins`; the coins of the
+puzzle hash and those hinted to it from the node DB (`coin_record`, `hints`). A trimmed bundle no
+longer has its created coins: the parents of the coins are read from the node DB and found among
+the coins it spent. The ids found go in a temporary table, which the page reads. Only the
 `filter:` prompt reads every bundle of the selection, and checks it in Python. The
 three screens of the view share one copy of the groups in memory (`SCAN.SAVED_GROUPS`): a screen
 draws the last one at once and asks a new one after 60 s or a change of watch later; it is read

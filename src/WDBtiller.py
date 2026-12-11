@@ -1205,6 +1205,8 @@ def create_spend_bundle_db(conn):
             "UNIQUE (spend_bundle_id, spend_index));")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_cs_bundle ON coin_spends(spend_bundle_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_cs_coin_id ON coin_spends(coin_id);")
+        # the search by address: also a coin not on chain yet (spent by a pending bundle)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cs_puzzle_hash ON coin_spends(puzzle_hash);")
 
         # the coins a full row creates (a trimmed row finds them in the node DB, by parent)
         conn.execute(
@@ -1849,12 +1851,13 @@ def _sql_in(values) -> str:
 
 def bundle_page(conn, pattern_ids: list = None, solution_actions: list = None, watched: bool = False,
                 match=None, limit: int = 5_000, found: int = None, statuses: list = None,
-                heights: list = None, hashes: list = None) -> tuple:
+                heights: list = None, hashes: list = None, ids=None, progress=None) -> tuple:
     """The saved bundles newest first that pass the column filters, and that match takes (a
     function of the row; None: all): (the first limit rows, how many there are). The column
     filters, done by the database, each None for all: pattern_ids, solution_actions (any of them),
     watched only, statuses, heights (a part of the height, any), hashes (a part of the hash in hex,
-    any). A row: id, hash (hex), first_seen, status, block_height, fee, cost, keep, pattern_id,
+    any), ids (only these bundle ids: what bundles_of_search found). progress(done, total, found):
+    called while match reads the rows, it may raise to stop. A row: id, hash (hex), first_seen, status, block_height, fee, cost, keep, pattern_id,
     spends, solution_actions (ids), and with watched its name in watch later ('name'). Without
     match the rows are a LIMIT and a COUNT; with it every row of the selection is read"""
     where, params = [], []
@@ -1875,6 +1878,11 @@ def bundle_page(conn, pattern_ids: list = None, solution_actions: list = None, w
     if hashes is not None:  # a part of the hash in hex, 0x or not, any case (hex() is upper case)
         where.append("(" + (' OR '.join(["instr(hex(spend_bundle_hash), ?) > 0"] * len(hashes)) or "0") + ")")
         params += [h.removeprefix('0x').removeprefix('0X').upper() for h in hashes]
+    if ids is not None:  # in a temporary table: more ids than the ? a query can have
+        conn.execute("DROP TABLE IF EXISTS temp.sb_selection;")
+        conn.execute("CREATE TEMP TABLE sb_selection (id INTEGER PRIMARY KEY);")
+        conn.executemany("INSERT INTO temp.sb_selection VALUES (?);", [(i,) for i in ids])
+        where.append("id IN (SELECT id FROM temp.sb_selection)")
     if watched:
         where.append("keep = 1")
     where_sql = f"WHERE {' AND '.join(where)}" if where else ""
@@ -1893,9 +1901,9 @@ def bundle_page(conn, pattern_ids: list = None, solution_actions: list = None, w
             row['name'] = r[11]
         return row
 
-    if match is None and (heights is not None or hashes is not None):
+    if match is None and (heights is not None or hashes is not None or ids is not None):
         # a part of a value: no index finds it, and the page would walk the table (wide rows) to find
-        # a few. The ids that match are read from an index first (a covering one: a few times faster);
+        # a few (the bundles a search found, the same way). The ids that match are read from an index first (a covering one: a few times faster);
         # when they fit in a page, their rows are read by id
         ids = [r[0] for r in conn.execute(f"SELECT id FROM spend_bundles {where_sql};", params)]
         if len(ids) <= limit:
@@ -1912,13 +1920,64 @@ def bundle_page(conn, pattern_ids: list = None, solution_actions: list = None, w
             found = conn.execute(f"SELECT COUNT(*) FROM spend_bundles {where_sql};", params).fetchone()[0]
         return rows, found
     rows, found = [], 0
-    for r in conn.execute(f"{sql};", params):
+    total = conn.execute(f"SELECT COUNT(*) FROM spend_bundles {where_sql};", params).fetchone()[0] if progress else 0
+    for done, r in enumerate(conn.execute(f"{sql};", params)):
+        if progress and done % 2_000 == 0:
+            progress(done, total, found)
         row = row_of(r)
         if match(row):
             found += 1
             if len(rows) < limit:
                 rows.append(row)
     return rows, found
+
+
+SEARCH_BATCH = 900  # coins per query of a search: under the ? a query can have, and a step of its bar
+
+
+def bundles_of_search(conn, node_conn, bundle_hash: bytes = None, coin_id: bytes = None,
+                      puzzle_hash: bytes = None, progress=None) -> set:
+    """The ids of the saved bundles that have the bundle hash, or spend or create the coin, or spend
+    or create a coin of the puzzle hash (an address), also the coins hinted to it (CATs, NFTs).
+    Each by an index: the coins of a puzzle hash and the parents of the coins come from the node DB
+    (node_conn, None: without it), since a trimmed bundle no longer keeps the coins it created: it
+    is found by their parent, among the coins it spent. progress(done, total, found): before each
+    batch of coins, it may raise to stop"""
+    ids = set()
+    if bundle_hash is not None:
+        ids |= {r[0] for r in conn.execute("SELECT id FROM spend_bundles WHERE spend_bundle_hash = ?;", (bundle_hash,))}
+    coins = {}  # coin id -> parent (None: not in the node DB)
+    if coin_id is not None:
+        coins[coin_id] = None
+    if puzzle_hash is not None:
+        ids |= {r[0] for r in conn.execute("SELECT spend_bundle_id FROM coin_spends WHERE puzzle_hash = ?;", (puzzle_hash,))}
+        ids |= {r[0] for r in conn.execute("SELECT spend_bundle_id FROM created_coins WHERE puzzle_hash = ?;",
+                                           (puzzle_hash,))}
+    if node_conn is not None:
+        if coin_id is not None:
+            coins.update((bytes(c), bytes(p)) for c, p in node_conn.execute(
+                "SELECT coin_name, coin_parent FROM coin_record WHERE coin_name = ?;", (coin_id,)))
+        if puzzle_hash is not None:
+            coins.update((bytes(c), bytes(p)) for c, p in node_conn.execute(
+                "SELECT coin_name, coin_parent FROM coin_record WHERE puzzle_hash = ?;", (puzzle_hash,)))
+            coins.update((bytes(c), bytes(p)) for c, p in node_conn.execute(
+                "SELECT c.coin_name, c.coin_parent FROM hints h JOIN coin_record c ON c.coin_name = h.coin_id "
+                "WHERE h.hint = ?;", (puzzle_hash,)))
+    items = list(coins.items())
+    for start in range(0, len(items), SEARCH_BATCH):
+        if progress:
+            progress(start, len(items), len(ids))
+        part = items[start:start + SEARCH_BATCH]
+        coin_ids = [c for c, _ in part]
+        ids |= {r[0] for r in conn.execute(
+            f"SELECT spend_bundle_id FROM coin_spends WHERE coin_id IN ({_sql_in(coin_ids)}) "
+            f"UNION SELECT spend_bundle_id FROM created_coins WHERE coin_id IN ({_sql_in(coin_ids)});", coin_ids * 2)}
+        parents = list({p for _, p in part if p is not None})
+        if parents:
+            ids |= {r[0] for r in conn.execute(
+                f"SELECT cs.spend_bundle_id FROM coin_spends cs JOIN spend_bundles s ON s.id = cs.spend_bundle_id "
+                f"WHERE cs.coin_id IN ({_sql_in(parents)}) AND s.trimmed != 0;", parents)}
+    return ids
 
 
 BUNDLE_COLUMNS = ("id, spend_bundle_hash, first_seen, last_seen, status, block_height, fee, cost, "

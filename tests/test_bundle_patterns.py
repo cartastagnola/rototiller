@@ -123,6 +123,79 @@ def test_the_column_filters_are_done_by_the_database(tmp_path):
     assert seen(statuses=['confirmed'], match=lambda r: r['first_seen'] > 1) == ([3, 2], 2)  # and the filter: prompt
 
 
+def make_node_db(tmp_path, coins, hints=()):
+    """A node DB with its coin_record (coin_name, coin_parent, puzzle_hash) and hints (coin_id, hint)"""
+    conn = sqlite3.connect(tmp_path / 'node.db')
+    conn.execute("CREATE TABLE coin_record (coin_name BLOB PRIMARY KEY, coin_parent BLOB, puzzle_hash BLOB);")
+    conn.execute("CREATE TABLE hints (coin_id BLOB, hint BLOB);")
+    conn.executemany("INSERT INTO coin_record VALUES (?, ?, ?);", coins)
+    conn.executemany("INSERT INTO hints VALUES (?, ?);", hints)
+    return conn
+
+
+def test_a_search_finds_the_bundles_of_a_hash_a_coin_or_an_address(tmp_path):
+    conn = make_db(tmp_path, BUNDLES)  # bundle n has the hash n and spends the coins bytes([n, i]) * 16
+    alice, bob = b'\xaa' * 32, b'\xbb' * 32
+    created, child, cat = b'\x07' * 32, b'\x08' * 32, b'\x0c' * 32
+    conn.execute("INSERT INTO created_coins VALUES (3, ?, ?, ?);", (created, alice, b'\0' * 8))  # kept, pending
+    conn.execute("UPDATE coin_spends SET puzzle_hash = ? WHERE spend_bundle_id = 5;", (bob,))  # a coin not on chain
+    conn.execute("UPDATE spend_bundles SET trimmed = 2 WHERE id IN (2, 4);")  # their created coins dropped
+    node = make_node_db(tmp_path, [(child, bytes([4, 0]) * 16, alice),  # created by the trimmed bundle 4
+                                   (bytes([1, 0]) * 16, b'\1' * 32, alice),  # spent by bundle 1
+                                   (cat, bytes([2, 1]) * 16, b'\xcc' * 32)],  # a CAT of alice, created by 2
+                        hints=[(cat, alice)])
+    search = lambda **kw: WDB.bundles_of_search(conn, node, **kw)
+    assert search(bundle_hash=(4).to_bytes(32, 'big')) == {4}
+    assert search(coin_id=bytes([2, 1]) * 16) == {2}  # spent
+    assert search(coin_id=created) == {3}  # created, kept by the bundle (not on chain yet)
+    assert search(coin_id=child) == {4}  # created by a trimmed bundle: by its parent in the node DB
+    assert WDB.bundles_of_search(conn, None, coin_id=child) == set()  # without the node DB
+    assert search(coin_id=b'\x09' * 32) == set()
+    assert search(puzzle_hash=alice) == {1, 2, 3, 4}  # spent, created, and the CAT hinted to it
+    assert search(puzzle_hash=bob) == {5}  # spent by a pending bundle: the coin is not on chain
+    steps = []
+    search(puzzle_hash=alice, progress=lambda done, total, found: steps.append((done, total)))
+    assert steps == [(0, 3)]  # one batch of its 3 coins
+
+
+def test_a_page_of_the_bundles_a_search_found(tmp_path):
+    conn = make_db(tmp_path, BUNDLES)
+    seen = lambda **kw: ([r['id'] for r in WDB.bundle_page(conn, **kw)[0]], WDB.bundle_page(conn, **kw)[1])
+    assert seen(ids={1, 3, 4}) == ([3, 4, 1], 3)  # newest first: first_seen 5, 3, 1
+    assert seen(ids={1, 3, 4}, statuses=['confirmed']) == ([4, 1], 2)  # with the column filters: all of them
+    assert seen(ids=set()) == ([], 0)
+    assert seen(ids=set(range(1, 40_000))) == ([3, 5, 4, 2, 1], 5)  # more ids than the ? a query can have
+
+
+def test_the_text_search_reports_its_progress_and_can_be_stopped(tmp_path):
+    conn = make_db(tmp_path, BUNDLES)
+    steps = []
+    rows, found = WDB.bundle_page(conn, match=lambda r: r['status'] == 'confirmed',
+                                  progress=lambda done, total, n: steps.append((done, total, n)))
+    assert found == 3 and steps == [(0, 5, 0)]  # a step every 2,000 rows, of the 5 of the selection
+
+    def stop(done, total, n):
+        raise RuntimeError('stopped')
+    try:
+        WDB.bundle_page(conn, match=lambda r: True, progress=stop)
+        assert False
+    except RuntimeError:
+        pass
+
+
+def test_what_the_filter_text_searches():
+    import src.SCREENStiller as SCREENS
+    hex64 = '2deb324008e7fb2f2a523b3d3ca41bc9a3d324ab414b8274db926a280c489a91'
+    assert SCREENS.sb_search_target(hex64) == ('hex', bytes.fromhex(hex64))
+    assert SCREENS.sb_search_target(' 0X' + hex64.upper() + ' ') == ('hex', bytes.fromhex(hex64))
+    assert SCREENS.sb_search_target(hex64[:-1]) is None  # a part of one: text
+    address = 'xch1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs0wg4qq'  # b'\1' * 32
+    assert SCREENS.sb_search_target(address) == ('address', b'\1' * 32)
+    assert SCREENS.sb_search_target(address[:-1]) is None  # not a valid address: text
+    assert SCREENS.sb_search_target('xch1 confirmed') is None
+    assert SCREENS.sb_search_target('confirmed') is None
+
+
 def test_a_bundle_in_watch_later_has_the_name_it_was_saved_with(tmp_path):
     conn = make_db(tmp_path, BUNDLES)
     assert WDB.add_spend_bundles_to_watch_later(conn, (2).to_bytes(32, 'big').hex(), 'my swap')

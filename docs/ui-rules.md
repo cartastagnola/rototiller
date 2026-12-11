@@ -50,7 +50,8 @@ buttons and other tables come under it.
   `search results: <text> | enter: open in the log`, it says what enter does, the one hint in a
   body, rule 3; then `from the search: <text>` on the line opened; from a fork, the fork and its
   reorg). The spend bundles views (patterns, all spend bundles, watch later) carry them too: at the
-  right `N found` (`, the newest N shown`, `reading the bundles...`), at the left
+  right `N found` (`, the newest N shown`, `reading the bundles...`, `reading the coins...`, and the bar
+  of a slow search with what it found so far, as in the live log), at the left
   `search results: <text>` while the `filter:` has text and `filtered: N column filters` with only
   column filters. A warning about what the table holds is a left label too, red on white, not bold
   (`error_label`): the mempool's totals while the node syncs, `the node is syncing, the mempool
