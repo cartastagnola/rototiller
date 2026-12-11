@@ -128,7 +128,7 @@ text prompts switch to *insert* mode when selected.
 | `p` or `ctrl-v` | Paste | `ctrl-v` pastes |
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
-| `/` or `ctrl-f` | Go to the filter prompt (screens with one, like known CATs or trading) | `/` types `/` |
+| `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like known CATs, trading or the live log) | `/` types `/` |
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
 | `?` | The list of all the keys (any key closes it) | Types `?` |
 

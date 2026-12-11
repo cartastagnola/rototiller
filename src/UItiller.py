@@ -75,15 +75,20 @@ def quit_banner_open(screenState: ScreenState) -> bool:
 FOOTER_GENERAL = ['move=←↑↓→', 'open=enter', 'back=esc', 'quit=q ctrl-q', 'help=?']
 HELP_GENERAL = [('←↑↓→ hjkl', 'move'), ('ctrl-← ctrl-→', 'jump'), ('enter', 'open, confirm'),
                 ('esc', 'back'), ('q ctrl-q', 'quit (asks)'), ('y', 'copy'), ('p ctrl-v', 'paste'),
-                ('/ ctrl-f', 'filter prompt'), ('0 home', 'start, the peak'), ('pgup pgdn', 'page'),
+                ('/ ctrl-f', 'filter or search prompt'), ('0 home', 'start, the peak'), ('pgup pgdn', 'page'),
                 ('F', 'big menu font'), ('?', 'this list')]
-# the "filter" section of the keys banner, for every filter: prompt (ELEMENTS.parse_filter)
+# how to write a filter, in the section of the keys banner of every filter: prompt and search:
+# prompt (ELEMENTS.parse_filter), named after it
 HELP_FILTER = [('a b', 'and: rows with a and with b'),
                ('a | b', 'or: rows with a, or with b'),
                ('-a', 'not: rows without a (in its group)'),
                ('"a b"', 'exact text, the space too'),
                ('a -b | c', 'groups: (a and not b) or c'),
                ('Tran', 'any case, part of a word is enough: transaction')]
+
+# the table that highlights what a filter: or search: found (ELEMENTS.HIGHLIGHT_NOTE), in its section
+HELP_HIGHLIGHT = [('dark on white', 'what it found, in the table'),
+                  ('<...>', 'dark on white: found in the hidden part of a cell')]
 
 def footer_items(text: str) -> list:
     """The keys of a footer text ("| a=b | c=d"), one item each. Only a | after a space splits:
@@ -107,7 +112,8 @@ HELP_NOTE_WIDTH = 72  # the notes of a screen in the keys banner wrap at this wi
 
 def help_banner(stdscr, screenState: ScreenState) -> bool:
     """The banner of ?: what the screen says about itself (screenState.help_notes), the keys of the
-    screen (its footer), the keys of every screen and, with a filter prompt, how to write a filter.
+    screen (its footer), the keys of every screen and, with a filter: or search: prompt, how to
+    write a filter, in a section named after the prompt, after the lines the screen adds to it.
     Taller than the screen it scrolls (screenState.help_scroll, ↑↓): True then. Any other key closes it"""
     pairs = []
     filter_help = ELEMENTS.FILTER_HELP.strip(' |')
@@ -120,16 +126,25 @@ def help_banner(stdscr, screenState: ScreenState) -> bool:
         pairs.append((key or action, action if key else ''))
         has_filter = has_filter or action == 'filter'
     sections = [(HELP_SCREEN_SECTION, pairs)]
-    # the element brings its section (a filter: prompt on the screen), the footer too (older screens)
-    if has_filter or 'filter' in screenState.help_sections_shown:
-        sections.append(("filter", HELP_FILTER))
+    # the element brings its section (a filter: or search: prompt on the screen), the footer too
+    # (older screens: a filter section)
+    shown = dict(screenState.help_sections_shown)
+    if has_filter and not shown:
+        shown['filter'] = []
+    notes_shown = list(screenState.help_notes_shown)
+    # what the prompt found, highlighted by the table (rule 19): at the end of its section, not a note
+    highlight = ELEMENTS.HIGHLIGHT_NOTE in notes_shown and bool(shown)
+    if highlight:
+        notes_shown.remove(ELEMENTS.HIGHLIGHT_NOTE)
+    for label, lines in shown.items():
+        sections.append((label, list(lines) + HELP_FILTER + (HELP_HIGHLIGHT if highlight else [])))
     sections.append(("every screen", HELP_GENERAL))
 
     height, width = stdscr.getmaxyx()
     mx, my = HELP_MARGIN.x, HELP_MARGIN.y
     # a note longer than the banner can be goes on more lines, the next ones indented
     note_w = max(min(HELP_NOTE_WIDTH, width - 2 - 2 * mx - 2), 20)
-    notes = [line for note in screenState.help_notes_shown
+    notes = [line for note in notes_shown
              for line in textwrap.wrap(note, note_w, subsequent_indent='  ')]
 
     banner = screenState.colorPairs["copy_banner"]
@@ -624,7 +639,7 @@ def interFace(stdscr):
                     screenState.help_notes_shown = screenState.help_notes
                     screenState.help_sections_shown = screenState.help_sections
                 screenState.help_notes = []
-                screenState.help_sections = set()
+                screenState.help_sections = {}
                 footerText = footer_line(screenState.footer_text, width)
                 screenState.footer_text = ""
                 nLines = 1

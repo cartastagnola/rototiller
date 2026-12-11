@@ -121,11 +121,15 @@ screenState.help_notes.append("a mempool block: its transactions, the highest fe
 - like the footer, `help_notes` is emptied every frame: append it every frame.
 
 **3. What the banner adds by itself.** What an element explains comes with the element, so a
-screen never writes it: a `filter:` prompt, or a `search:` prompt of a screen (`search=True`), (`create_prompt`) adds the "filter" section
-(`UI.HELP_FILTER`, how to write a filter: and, or, not, exact text, the groups, any case and part
-of a word; the same for every filter) through `screenState.help_sections`, rebuilt every frame
-like the notes (the footer's filter help or `filter` key bring it too); a table that highlights
-what a filter found adds its note (rule 19). And the
+screen never writes it: a `filter:` prompt, or a `search:` prompt of a screen (`search=True`), (`create_prompt`) adds its
+section, named after its label, "filter" or "search" (`UI.HELP_FILTER`, how to write a filter: and,
+or, not, exact text, the groups, any case and part of a word; the same for every filter) through
+`screenState.help_sections`, rebuilt every frame like the notes (the footer's filter help or
+`filter` key bring a "filter" section too). What else a search finds goes first in its section, as
+keys, not as a note: the screen adds the lines (`screenState.help_sections['search']`, the bundle
+lists: `xch1…` a whole address, `64 hex` a bundle hash, a coin id or a puzzle hash; what does not
+work with them is a note: `no and, or, not`); a table that highlights what a filter found adds how
+to read it at the end of that section (rule 19). And the
 "every screen" section (`UI.HELP_GENERAL`). A key of every screen goes there, not in the footer
 of each screen.
 
@@ -507,8 +511,10 @@ does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
 - a filter or search that looks in one column highlights only that column
   (`TableLook.highlight_columns`): the live log's search results with a column chosen;
 - the live log's `search:` results highlight the same way (the opened log does not);
-- a table with `highlight` (an empty list too) adds its note to the keys banner by itself
-  (`ELEMENTS.HIGHLIGHT_NOTE`, rule 3); the screen adds only what is its own (which columns the
+- a table with `highlight` (an empty list too) adds how to read it to the keys banner by itself
+  (`ELEMENTS.HIGHLIGHT_NOTE`, rule 3): the banner shows it at the end of the section of the prompt
+  (`UI.HELP_HIGHLIGHT`, `dark on white` and `<...>`), as a note of "current screen" only when the
+  screen has no filter: or search: prompt; the screen adds only what is its own (which columns the
   filter looks in).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`, the spend bundles views

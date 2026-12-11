@@ -2234,6 +2234,14 @@ SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 
 SB_WATCH_LATER_LEGEND = ['name'] + SB_BUNDLES_LEGEND  # the name given when it was saved
 
 
+# the lines of the bundle lists in the search section of the keys banner, before how to write a filter
+# (as wide as its lines: the banner fits in 80 columns)
+SB_SEARCH_HELP = [('xch1…', 'a whole address: its coins, CATs and NFTs'),
+                  ('64 hex', 'bundle hash, coin id or puzzle hash, 0x or not')]
+SB_SEARCH_NOTE = "an address or 64 hex is searched alone: no and, or, not"  # one line at 80 columns
+
+
+
 SB_FILTER_FIELDS = [('pattern', 'pattern'), ('status', 'status'), ('solution_action', 'solution action'),
                     ('height', 'height'), ('hash', 'hash/tx_id')]
 SB_TEXT_FILTERS = {'height', 'hash'}
@@ -2610,6 +2618,9 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
                                           search=True)
     search = search_scope.data.get('prompt', '')
     groups = ELEMENTS.parse_filter(search)
+    if mode != 'patterns':  # what else the search finds, first in its section of the keys banner
+        screenState.help_sections.setdefault('search', [])[:0] = SB_SEARCH_HELP
+        screenState.help_notes.append(SB_SEARCH_NOTE)
     page = None
     watched = mode == 'watch_later'
     if mode == 'patterns':
@@ -2638,9 +2649,6 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
             shown = data['sb_page_error']
         else:
             shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
-        screenState.help_notes.append(
-            "search: a whole address, or 64 hex characters (a bundle hash, a coin id, a puzzle hash): the "
-            "bundles that have it, or spend or create its coins, the coins hinted to the address too (CATs, NFTs)")
         legend = list(SB_WATCH_LATER_LEGEND if watched else SB_BUNDLES_LEGEND)
         widths = [16, 9, None, None, None, None, 28, max(24, main_win_size.x - 155), None]
         if watched:

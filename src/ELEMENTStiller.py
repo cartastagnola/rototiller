@@ -289,9 +289,10 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
         scope.visible = True
     scope.base_point = pos
     # filter: and search: read the same text (parse_filter): the keys banner explains how (ui rule 3)
-    filter_syntax = pre_text.strip().rstrip(':') == 'filter' or (search and pre_text.strip().rstrip(':') == 'search')
-    if filter_syntax:
-        screen_state.help_sections.add('filter')
+    label = pre_text.strip().rstrip(':')
+    filter_syntax = label == 'filter' or (search and label == 'search')
+    if filter_syntax:  # its section, named after it: the screen can add its lines to it
+        screen_state.help_sections.setdefault(label, [])
     if search and scope is not screen_state.activeScope and screen_state.activeScope.is_inside(parent_scope):
         if keyboard_state.search:
             parent_scope.select_sub_scope(scope)

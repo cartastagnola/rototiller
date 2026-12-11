@@ -596,10 +596,11 @@ class ScreenState:
         self.footer_keys = []  # the keys of the screen in the last footer, for the keys banner
         self.help_notes = []  # what the screen says about itself in the keys banner: rebuilt every frame, like footer_text
         self.help_notes_shown = []  # the notes of the last frame before the banner opened
-        # the sections of the keys banner that come with an element on the screen (a filter: prompt
-        # adds "filter"): rebuilt every frame, like help_notes
-        self.help_sections = set()
-        self.help_sections_shown = set()
+        # the sections of the keys banner that come with an element on the screen, with the lines
+        # the screen adds to them: a filter: prompt adds "filter", a search: prompt "search" (the
+        # bundle lists add what else their search finds): rebuilt every frame, like help_notes
+        self.help_sections = {}
+        self.help_sections_shown = {}
         self.help_scroll = 0  # the first row of the keys banner shown, when it does not fit
         self.help_drawn_scroll = 0  # help_scroll in the last frame: when it changes, the rows are sent again
         self.daemon_socket_dispatcher = None
