@@ -2935,6 +2935,10 @@ def create_block_band(stdscr,
         scope.data["idx_last_item"] = current_peak + separator + min(mempool_blocks_count, 2)  # show max 2 mempool block by default
         scope.data["last_peak"] = current_peak
         scope.data["on_peak"] = True
+        # the loader holds the blocks around the peak of roto's start: the band can be drawn the
+        # first time much later, load around today's peak now and not at the next block
+        blocks_loader.update_offset(current_peak)
+        blocks_loader.start_updater_thread()
 
     scope: Scope = screenState.scopes[name]
     screenState.block_band_name = name
