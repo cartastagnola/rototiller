@@ -2260,7 +2260,7 @@ class _SbSearchStopped(Exception):
 
 
 def sb_search_target(text: str):
-    """What the filter: text of a bundle list is when it is not words to find in the rows:
+    """What the search: text of a bundle list is when it is not words to find in the rows:
     ('address', its puzzle hash) for a whole address, ('hex', 32 bytes) for 64 hex characters, 0x or
     not (a bundle hash, a coin id or a puzzle hash); None for any other text"""
     text = text.strip()
@@ -2287,7 +2287,7 @@ def _sb_node_conn():
 def _sb_page_load(loaded: dict, watched: bool, filters: list, search: str, groups: list, progress) -> tuple:
     """(rows of WDB.bundle_page, how many) of a bundle list: watched only or all, matching the
     column filters (done by the database: the values of one field are alternatives, the fields
-    must all match) and the filter: prompt, the newest first. A whole address or 64 hex characters
+    must all match) and the search: prompt, the newest first. A whole address or 64 hex characters
     in the prompt are found by the indexes (WDB.bundles_of_search), any other text in the rows.
     progress(phase, done, total, found): 'coins' (the node DB lists them), 'bundles' (the coins
     looked up), 'rows' (the rows read by the text)"""
@@ -2526,8 +2526,9 @@ def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, mai
 def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, mode: str):
     """Shared view for the spend bundles submenu (no tabs):
     - 'patterns': table of patterns; enter on a pattern opens the spend_bundles view filtered to it;
-    - 'watch_later': watched bundles, with their name, and a filter: prompt;
-    - 'all': all saved bundles with column filters and a filter: prompt."""
+    - 'patterns' has a filter: prompt (it filters the patterns);
+    - 'watch_later': watched bundles, with their name, and a search: prompt;
+    - 'all': all saved bundles with column filters and a search: prompt."""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
@@ -2600,10 +2601,11 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     else:
         pos += UIgraph.Point(0, 1)
 
-    # the filter, over the table (rule 4)
+    # over the table (rule 4): filter: in patterns, it only filters them; search: in the bundle lists,
+    # which also find what the rows do not show (a coin, an address)
     prompt_length = min(60, max(20, main_win_size.x - 30))
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'sb_search', pos,
-                                          "filter: ", prompt_length, P_text, True, False,
+                                          "filter: " if mode == 'patterns' else "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table('sb_view'),
                                           search=True)
     search = search_scope.data.get('prompt', '')
@@ -2637,7 +2639,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         else:
             shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
         screenState.help_notes.append(
-            "filter: a whole address, or 64 hex characters (a bundle hash, a coin id, a puzzle hash): the "
+            "search: a whole address, or 64 hex characters (a bundle hash, a coin id, a puzzle hash): the "
             "bundles that have it, or spend or create its coins, the coins hinted to the address too (CATs, NFTs)")
         legend = list(SB_WATCH_LATER_LEGEND if watched else SB_BUNDLES_LEGEND)
         widths = [16, 9, None, None, None, None, 28, max(24, main_win_size.x - 155), None]
@@ -2645,7 +2647,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
             widths = [24] + widths
     data['sb_view_rows'] = len(rows)
     # the labels on top of the table, as in the live log (rule 2): at the left what it shows when it
-    # is not every bundle (the filter, the column filters), at the right how many it found
+    # is not every bundle (the search, the column filters), at the right how many it found
     # (the column filters themselves are named next to the filters button: here only how many)
     search_text = search.strip()
     filters_count = f"{len(filters)} column filter{'s' if len(filters) != 1 else ''}" if filters else ''
@@ -2672,7 +2674,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
             screenState.footer_text += ("| its bundles=enter " if mode == 'patterns' else "| open bundle=enter ")
     if rows:
         on_enter = scopeAction_open_pattern_bundles if mode == 'patterns' else ScopeActions.open_transaction
-        # the words the filter found, highlighted in the cells (rule 19)
+        # the words the search found, highlighted in the cells (rule 19)
         table_scope = ELEMENTS.create_table(win, screenState, main_scope, tab_name,
                                             ELEMENTS.TableSource(rows, keys, None),
                                             ELEMENTS.TableLook(legend, widths, highlight=ELEMENTS.filter_words(groups)),

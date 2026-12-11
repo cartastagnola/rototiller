@@ -288,7 +288,9 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
     else:
         scope.visible = True
     scope.base_point = pos
-    if pre_text.strip().rstrip(':') == 'filter':  # the keys banner explains how to write a filter (ui rule 3)
+    # filter: and search: read the same text (parse_filter): the keys banner explains how (ui rule 3)
+    filter_syntax = pre_text.strip().rstrip(':') == 'filter' or (search and pre_text.strip().rstrip(':') == 'search')
+    if filter_syntax:
         screen_state.help_sections.add('filter')
     if search and scope is not screen_state.activeScope and screen_state.activeScope.is_inside(parent_scope):
         if keyboard_state.search:
@@ -312,7 +314,7 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
         scope.mode = ScopeMode.INSERT
         screen_state.scope_exec_args = scope_exec_args
         scope_state = True
-        if search and pre_text.strip().rstrip(':') == 'filter':
+        if search and filter_syntax:
             screen_state.footer_text += FILTER_HELP  # how to write a filter (rule 4)
         P_select = P_selected
         # an error stays until the text changes (a banner that saves from its field keeps the cursor there)

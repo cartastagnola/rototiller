@@ -206,14 +206,14 @@ recorder saved:
   bundle view opens a banner that asks the name, already in its text field: type it, `Enter`
   saves (an empty name is allowed), `Esc` cancels. `w` on a watched bundle takes it out.
 
-A `filter:` prompt (`/`) filters the table on each screen (in **watch later** it finds the
-names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
-`solution action`, `height`, `hash/tx_id`). In **all spend bundles** and **watch later** the `filter:`
+A prompt (`/`) over the table on each screen: `filter:` in **patterns**, `search:` in **all spend
+bundles** and **watch later** (there it finds the names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
+`solution action`, `height`, `hash/tx_id`). The `search:`
 also takes a whole `xch1…` address, or 64 hex characters (`0x` or not): a bundle hash, a coin id or a
 puzzle hash. It finds the bundles that have the hash, or that spend or create the coin or a coin of
 the address, also the coins hinted to the address (CATs, NFTs); a part of one is searched as text.
 While a search is slow (a busy address, a text over every bundle) the label at the top right has a
-bar, as in the live log. The words the `filter:` found are highlighted in the
+bar, as in the live log. The words the prompt found are highlighted in the
 table. Labels on top of the table, as in the live log, say how many bundles it found (top right) and,
 when the table is filtered, `search results: <text>` or `filtered: N column filters` (top left).
 

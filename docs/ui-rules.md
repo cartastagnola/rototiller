@@ -52,7 +52,7 @@ buttons and other tables come under it.
   reorg). The spend bundles views (patterns, all spend bundles, watch later) carry them too: at the
   right `N found` (`, the newest N shown`, `reading the bundles...`, `reading the coins...`, and the bar
   of a slow search with what it found so far, as in the live log), at the left
-  `search results: <text>` while the `filter:` has text and `filtered: N column filters` with only
+  `search results: <text>` while the `filter:` or `search:` has text and `filtered: N column filters` with only
   column filters. A warning about what the table holds is a left label too, red on white, not bold
   (`error_label`): the mempool's totals while the node syncs, `the node is syncing, the mempool
   stays empty until it is synced`; the mempool's transactions, while the `filter:` has text:
@@ -121,7 +121,7 @@ screenState.help_notes.append("a mempool block: its transactions, the highest fe
 - like the footer, `help_notes` is emptied every frame: append it every frame.
 
 **3. What the banner adds by itself.** What an element explains comes with the element, so a
-screen never writes it: a `filter:` prompt (`create_prompt`) adds the "filter" section
+screen never writes it: a `filter:` prompt, or a `search:` prompt of a screen (`search=True`), (`create_prompt`) adds the "filter" section
 (`UI.HELP_FILTER`, how to write a filter: and, or, not, exact text, the groups, any case and part
 of a word; the same for every filter) through `screenState.help_sections`, rebuilt every frame
 like the notes (the footer's filter help or `filter` key bring it too); a table that highlights
@@ -164,12 +164,13 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   prompt's label: `| filter=/` for a `filter:` prompt)
   (`create_prompt(..., search=True)`). One search prompt per screen.
 - A search prompt over a table filters it while the text is typed, and its label is `filter:`
-  (`search:` when it searches more than the table shows: the live log, the whole log);
+  (`search:` when it searches more than the table shows: the live log, the whole log; all spend
+  bundles and watch later, a coin or an address the rows do not show);
   enter in the prompt goes to
   the table, on its selected row, so ↑↓ move through the results
   (`custom_scope_function=scopeAction_search_to_table(tab_name)`, the screen keeps the row count
   in `main_scope.data[f"{tab_name}_rows"]`); without rows it goes back to the screen.
-- Every `filter:` prompt reads the same text (`UTILS.parse_filter`, `filter_match`, imported by
+- Every `filter:` prompt, and every `search:` prompt of a screen, reads the same text (`UTILS.parse_filter`, `filter_match`, imported by
   ELEMENTS; in UTILS so the processes of the log search use them without curses), case
   insensitive: words separated by spaces must all be there (and); `|` splits the text in groups
   and one group is enough (or); `-word` must not be there (not), in its group; `"some words"` is
