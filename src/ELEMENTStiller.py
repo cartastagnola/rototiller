@@ -10,6 +10,7 @@ import multiprocessing
 import math
 import calendar
 import unicodedata
+import re
 from math import floor
 
 import src.UIgraph as UIgraph
@@ -893,14 +894,14 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
                       selected: int, max_width: int, P_selected=None, P_other=None) -> int:
     """The titles of a tab selector (docs/ui-rules.md rule 2), drawn after the table they sit on:
     the ▀ under the selected title is the table's top border. When they do not fit max_width,
-    the titles scroll so the selected one is always visible, and after the last one ◀ and ▶ show on
-    which side there are more (the first title always starts with the table). The first visible title is kept in
+    the titles scroll so the selected one is always visible, and a fade (TAB_FADE) touches them on
+    the side where there are more: on the right of the last one, on the left of the first one (the
+    titles then start after it, else with the table). The first visible title is kept in
     scope.data, so the titles move only when the selection leaves the view.
     Returns the x after the last thing drawn (for a status next to the tabs)."""
     P_selected = P_selected if P_selected is not None else screenState.colorPairs["xch"]
     P_other = P_other if P_other is not None else screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
-    P_arrow = screenState.colorPairs["body"]
     C_background = screenState.colors["background"]
 
     n = len(titles)
@@ -912,7 +913,7 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
         first, last, arrows = 0, n - 1, False
     else:
         arrows = True
-        avail = max_width - 4  # an arrow and a space on each side
+        avail = max_width - 2 * len(TAB_FADE)  # a fade on each side
         first = min(scope.data.get(key, 0), n - 1)
         if selected < first:
             first = selected
@@ -926,7 +927,29 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
             first -= 1
     scope.data[key] = first
 
-    x = pos.x  # the first title starts with the table (the arrows go after the last one)
+    # screenState.colors are curses color numbers: their RGB, to fade one into the other
+    def rgb(color_name):
+        return UIgraph.customColors_findByValue(screenState.cursesColors, screenState.colors[color_name])
+
+    def draw_fade(side: str, x_fade: int):
+        """the fade from x_fade, as tall as the tabs: ▄ on the lower half of their first row, █ on
+        their text row, ▀ on the table's top border (its lower half stays the border's color)"""
+        white, background, border = rgb("white"), rgb("background"), rgb("tab_soft")
+        levels = TAB_FADE[::-1] if side == 'L' else TAB_FADE  # the gray next to the titles
+        for i, level in enumerate(levels):
+            fg = tuple(round(b + (w - b) * level) for w, b in zip(white, background))
+            UIgraph.addCustomColor(fg, screenState.cursesColors)
+            for row, (ch, bg) in enumerate((('▄', background), ('█', background), ('▀', border))):
+                P = UIgraph.addCustomColorTuple((fg, bg), screenState.cursesColors)
+                try:
+                    scr.addstr(pos.y + row, x_fade + i, ch, curses.color_pair(P))
+                except curses.error:  # the last cell of the window
+                    pass
+
+    x = pos.x  # the first title starts with the table, after the left fade when there is one
+    if arrows and first > 0:
+        draw_fade('L', x)
+        x += len(TAB_FADE)
     for i in range(first, last + 1):
         text = titles[i]
         P_used = P_selected if i == selected else P_other
@@ -937,11 +960,17 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
         else:
             create_text(scr, p + UIgraph.Point(0, 2), ' ' * widths[i], P_used, True)
         x += widths[i]
-    if arrows:
-        create_text(scr, UIgraph.Point(x + 1, pos.y + 1), '◀' if first > 0 else ' ', P_arrow, True)
-        create_text(scr, UIgraph.Point(x + 3, pos.y + 1), '▶' if last < n - 1 else ' ', P_arrow, True)
-        x += 4
+    if arrows and last < n - 1:
+        draw_fade('R', x)
+        x += len(TAB_FADE)
     return x
+
+
+# The fade that touches the tab titles on the side where there are more out of view: the white of
+# each column of the right one, faded into the background (1 white, 0 the background), from the
+# titles out; the left one mirrored. In half blocks (▄ █ ▀), drawn by the terminal aligned with
+# the half blocks of the tabs (a glyph of the font, ◣, has another size in every terminal)
+TAB_FADE = (0.25, 0.55, 1)
 
 
 # --- tables ---------------------------------------------------------------------------------------
@@ -952,6 +981,8 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
 
 TABLE_COLUMN_SEPARATOR = 3  # columns after a column; the first column has two of them
 TABLE_LEGEND_ROWS = 3  # the legend: its top border, the titles, its bottom border
+ID_COLUMN_WIDTH = 15  # a column of ids (hashes, coin ids, addresses) without a width: its width, cut with <...>
+ID_TEXT = re.compile(r'(0x)?[0-9a-fA-F]{32,}|[a-z][a-z:]{0,15}1[02-9ac-hj-np-z]{38,}')  # hex, or bech32m (xch1, nft1)
 
 
 # TableSection (a row that is the title of a section) is in TYPEStiller: the data modules make it too
@@ -1022,6 +1053,8 @@ class TableColumns:
     starts: list
     widths: list
     cursor_x: int
+    hidden_left: bool = False  # columns after the first one scrolled out on the left (❮ in the legend)
+    hidden_right: bool = False  # columns that do not fit on the right (❯ in the legend)
 
 
 def table_rows(source: TableSource):
@@ -1078,16 +1111,40 @@ def table_texts(rows, formatters, first: int = 0, marks: dict = None, titles: bo
     return texts
 
 
+def id_columns(texts, n: int) -> list:
+    """The columns of ids: at least one cell is a hash, a coin id or an address (ID_TEXT), and
+    every cell wider than ID_COLUMN_WIDTH is one (a short text, None or '-', can be among them)"""
+    ids = []
+    for i in range(n):
+        found = False
+        for row in texts:
+            cell = row[i].lstrip(' │└') if i < len(row) else ''
+            if len(cell) <= ID_COLUMN_WIDTH:
+                continue
+            if not ID_TEXT.fullmatch(cell):
+                break
+            found = True
+        else:
+            if found:
+                ids.append(i)
+    return ids
+
+
 def table_columns(texts, legend, widths, table_width: int, cursor_x: int) -> TableColumns:
     """Which columns fit table_width and how wide they are. A column is as wide as its longest
     text (at most 2/3 of the table), its fixed width or its legend; the first one always shows,
     then the columns from cursor_x on (the horizontal scroll), the last ones dropped until they
     fit. Two columns that do not fit: the second one shrinks (its text cut) before it goes.
-    The space left grows the fixed width columns, up to their longest text"""
+    The space left grows the fixed width columns, up to their longest text. A column of ids
+    (id_columns) without a width is ID_COLUMN_WIDTH wide, as a fixed width: it shows whole only
+    when all the columns fit (ui rule 16)"""
     texts = [row for row in texts if row]
     n = len(texts[0]) if texts else len(legend or [])
     longest = [max([len(row[i]) for row in texts] + [0]) for i in range(n)]
-    widths = widths or [None] * n
+    widths = list(widths) if widths else [None] * n
+    for i in id_columns(texts, n):
+        if widths[i] is None:
+            widths[i] = ID_COLUMN_WIDTH
     max_text = int(table_width * (2 / 3))
     dims = [widths[i] if widths[i] else min(longest[i], max_text) for i in range(n)]
     if legend is not None:
@@ -1126,7 +1183,8 @@ def table_columns(texts, legend, widths, table_width: int, cursor_x: int) -> Tab
         starts.append(1 + dims[shown[0]])
         for i in shown[1:-1]:
             starts.append(starts[-1] + dims[i] + spread)
-    return TableColumns(shown, starts, [dims[i] for i in shown], cursor_x)
+    return TableColumns(shown, starts, [dims[i] for i in shown], cursor_x,
+                        hidden_left=cursor_x > 0 and n > 1, hidden_right=bool(shown) and shown[-1] < n - 1)
 
 
 def table_window(cursor: int, first: int, visible: int, total: int, is_section=None):
@@ -1279,6 +1337,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
         for i in range(height):
             scr.addstr(position.y + i, position.x + width, '▌', curses.color_pair(P_frame))
 
+    if active and (columns.hidden_left or columns.hidden_right):  # ui rule 16
+        screenState.footer_text += "| columns=←→ "
     if legend is not None:
         draw_table_legend(table, screenState, [legend[i] for i in columns.shown], columns, width)
     selected_row, drawn = draw_table_rows(table, screenState, shown_rows, colors, look, columns, marks,
@@ -1310,6 +1370,13 @@ def draw_table_legend(table, screenState: ScreenState, titles: list, columns: Ta
     table.addstr(1, 0, ' ' * width)
     for title, x in zip(titles, columns.starts):
         table.addstr(1, x, str(title))
+    # the columns out of view, in white: ❮ where they are scrolled out, after the first column; ❯ at the end
+    P_arrow = UIgraph.addCustomColorTuple((screenState.colors["white"], screenState.colors["tab_soft"]),
+                                          screenState.cursesColors)
+    if columns.hidden_left and len(columns.starts) > 1:
+        table.addstr(1, columns.starts[1] - 2, '❮', curses.color_pair(P_arrow) | curses.A_BOLD)
+    if columns.hidden_right:
+        table.addstr(1, width - 2, '❯', curses.color_pair(P_arrow) | curses.A_BOLD)
     table.attroff(curses.A_BOLD)
 
 

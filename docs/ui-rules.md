@@ -39,8 +39,12 @@ buttons and other tables come under it.
 - the selected tab uses `xch`, the others `title`;
 - ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`;
 - draw the titles with `ELEMENTS.create_tab_titles`: when they do not fit the width they
-  scroll, the selected one always visible; the first title always starts with the table, and
-  after the last one `◀` and `▶` show on which side there are more.
+  scroll, the selected one always visible, and a fade touches them on the side where there are
+  more out of view: on the right of the last one, on the left of the first one (the titles then
+  start after it; else the first title starts with the table) (`ELEMENTS.TAB_FADE`). It is 3
+  columns from gray next to the titles to white, in half blocks (`▄ █ ▀`), as tall as the tabs:
+  from the half of their first row to the half of the table's top border. The terminal draws
+  half blocks aligned with the tabs; a glyph of the font (`◣`) has another size in every terminal.
 - a table without tabs can carry labels of one row, on the row right above its top border (the
   border stays as it is under them): on the right its state,
   in `title`, ending at the table's last column (not on the half column of its frame) (the live
@@ -438,7 +442,23 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
 - A row that does not fit whole in the table's height is not drawn (it would go past the
   window and crash): give a table at least its legend (3 rows), one row and its end line.
 - The table is as wide as its window from `pos.x`: to put two side by side, give each a window
-  (`win.derwin`). The columns that do not fit come with ←→ (the first one always shows).
+  (`win.derwin`). The columns that do not fit come with ←→ in the table (the first one always
+  shows): hiding columns is fine, as long as the table says so. The legend shows `❮` after the
+  first column when columns are scrolled out there, `❯` at its right end when more columns are
+  on the right, both white bold, and the footer says `| columns=←→` while the table is active and has columns out
+  of view (`TableColumns.hidden_left`, `hidden_right`).
+- The table decides when to cut a value, never the screen: a row holds every value whole (no
+  `[:16]`, no `short_hex`), the table cuts it to its column (`<...>`) and `y` copies it whole. A
+  screen only gives a column a width (`widths`), and only for text; an id needs none. A name
+  with a short id in it (`<puzzle> 1a2b3c4d`, a watchlist name or `xch1abcd…12345`) is a label,
+  not an id: it stays as the screen writes it.
+- A column of ids (a hash, a coin id, a puzzle hash, an address: `ELEMENTS.ID_TEXT`) without a
+  width is `ID_COLUMN_WIDTH` (15) wide, cut with `<...>` (`ELEMENTS.id_columns`); like a fixed
+  width it grows up to the whole id when all the columns fit, so a wide terminal shows it whole
+  and a narrow one shows more columns. The copy (`y`) takes it whole. A column of text has no such
+  rule: each screen chooses its width (`widths`). Example: `screen_address_viewer` (inbound,
+  outbound, the asset id of CAT, the launcher of NFT, the lineage), `screen_mempool` (the bundle
+  hash).
 - A section: a row whose first cell is a `TableSection` is its title, white bold; ↑↓ skip it
   and `y` copies nothing. The titles right above the visible rows come into view while the
   selected row stays visible (`table_window`), so a title that is the first row of the table

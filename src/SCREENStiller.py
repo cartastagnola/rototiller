@@ -4244,14 +4244,13 @@ def hinted_table(win, screenState: ScreenState, keyboardState: KeyboardState, ma
                     'checked' if r['verified'] else 'not checked',
                     ('checked' if c['checked'] else 'not checked') + (', shared ticker' if c['shared_ticker'] else '')
                     if c else 'no source', last(r)])
-            # the asset id whole when the screen is wide enough (from 156 columns)
-            id_width = round(13 + (64 - 13) * min(max((win.getmaxyx()[1] - 80) / 76, 0), 1))
-            column_widths = [10, 20, None, id_width, None, None, None, None, None]
+            # the asset id: the table cuts it, whole when all the columns fit (ui rule 16)
+            column_widths = [10, 20, None, None, None, None, None, None, None]
         case 'NFT':
             legend = ['launcher', 'held', 'coins', 'last height']
-            table = [[short_hex(r['metadata']) if r['metadata'] else '?', 'yes' if r['unspent'] else 'no',
+            table = [['0x' + bytes(r['metadata']).hex() if r['metadata'] else '?', 'yes' if r['unspent'] else 'no',
                       f"{r['coins']:,}", last(r)] for r in rows]
-            column_widths = [15, None, None, None]
+            column_widths = None  # the launcher id whole: the table cuts it (ui rule 16)
         case _:
             legend = ['label', 'coins', 'unspent', 'mojos', 'last height']
             table = [[r['label'] if r['classified'] else '?', f"{r['coins']:,}", f"{r['unspent']:,}",
@@ -4504,7 +4503,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
             #loader_legend = ["confirmed_index", "spent_index", "from_add", "coin_parent", "amount", "timestamp", "parent add"]
             # TODO: coin_id is in reality the coin_parent_id -> change when createing the cache db
             loader_legend = ["confirmed_index", "spent_index", "from", "amount", "coin_id", "coin_parent_id", "timestamp"]
-            column_widths = [None, None, 15, None, 15, 15, None]
+            column_widths = None  # the ids whole: the table cuts them (ui rule 16)
             formatters = [None, None, None, UTILS.human_amount, None, None, None]
             inbound_scope = ELEMENTS.create_tab(add_viewer,
                                                 screenState,
@@ -4536,7 +4535,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
             data_loader: WDB.DataChunkLoader = main_scope.data['address_loaders'].address_loader_outbound
                            #["confirmed_index", "spent_index",  "puzzle_hash", "coin_parent", "amount", "timestamp"]
             loader_legend = ["confirmed_index", "spent_index", "to", "amount", "coin_id", "coin_parent_id", "timestamp"]
-            column_widths = [None, None, 15, None, 15, 15, None]
+            column_widths = None  # the ids whole: the table cuts them (ui rule 16)
             formatters = [None, None, None, UTILS.human_amount, None, None, None]
             outbound_scope = ELEMENTS.create_tab(add_viewer,
                                                   screenState,
@@ -5484,7 +5483,7 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
             preview_data.append(coin_data)
 
         loader_legend = ["confirmed_index", "spent_index", "amount", "coin_id", "coin_parent_id", "timestamp"]
-        column_widths = [None, None, None, 15, 15, None]
+        column_widths = None  # the ids whole: the table cuts them (ui rule 16)
         formatters = [None, None, UTILS.human_amount, None, None, None]
 
         ELEMENTS.create_tab(node_data,
@@ -7862,7 +7861,7 @@ MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'pattern', 'cost', 'fee', 'fee/cost', 
 def mempool_tx_row(tx, now: float) -> list:
     """Row of a mempool transaction (SCAN.MempoolTx), with the columns of MEMPOOL_TX_LEGEND"""
     return [
-        f"0x{tx.tx_id[:16]}...",
+        f"0x{tx.tx_id}",  # whole: the table cuts it (ui rule 16), y copies it
         SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints, counts=True),
         f"{tx.cost:,}",
         UTILS.human_amount(tx.fee),  # ui rule 18

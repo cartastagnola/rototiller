@@ -132,6 +132,11 @@ text prompts switch to *insert* mode when selected.
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
 | `?` | The list of all the keys (any key closes it) | Types `?` |
 
+In a table, `← →` show the columns that do not fit the width: `❮` and `❯` in the row of the
+column titles say on which side there are more, and the footer says `columns=←→`. Hashes, coin
+ids and addresses show whole when the screen is wide enough for every column; otherwise they are
+cut with `<...>` (`y` copies them whole).
+
 Quitting asks first: a banner with `quit` and `cancel` (selected). `y` quits, `n` or `Esc`
 cancels. If a screen still has a job running (a load, a refresh), the banner names it. When a
 roto started the running service (being explored), this one or an earlier one, the banner has a third button, `turn everything off`:
