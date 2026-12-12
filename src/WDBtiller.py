@@ -3605,56 +3605,45 @@ class FetchMaker:
         return sorted(groups.values(), key=lambda g: -g['last_height'])
 
     @staticmethod
-    def get_singleton_lineage(path: str, puzzle_hash: bytes, max_steps: int = 100_000):
-        """The lineage of the singleton (an NFT...) that has a coin at puzzle_hash: back from its
-           newest coin to the launcher, then forward from the launcher to the current coin.
-           Returns (launcher_id, coins), the launcher first: one dict per coin with coin_name,
-           puzzle_hash, confirmed_index, spent_index, amount and hint (its first hint, the
-           holder of an NFT). None when puzzle_hash has no coin or no launcher behind it.
-           Not a fetcher: one lookup by coin name (back) or by parent (forward) per spend"""
-        launcher_hash = bytes(SINGLETON_LAUNCHER_PUZZLE_HASH)
-        columns = "coin_name, confirmed_index, spent_index, puzzle_hash, coin_parent, amount"
+    def get_singleton_lineage(path: str, launcher_id: bytes, known: list = None, hints: bool = True,
+                              max_steps: int = 1_000_000):
+        """The lineage of a singleton (an NFT, a DID...): its coins from the launcher coin to its
+           current coin, the child with an odd amount at each spend (one lookup by parent, indexed,
+           per spend). A list of dicts, the launcher first, each with coin_name, puzzle_hash,
+           coin_parent, confirmed_index, spent_index, amount, timestamp and, with hints, hint (its
+           first hint: who holds an NFT or a DID). None when launcher_id is not a coin of the
+           launcher puzzle. known: the list of a previous call, only what came after it is read
+           (its last coin again: it can have been spent since). Not a fetcher"""
+        columns = "coin_name, confirmed_index, spent_index, puzzle_hash, coin_parent, amount, timestamp"
         conn = sqlite3.connect(path, uri=True, timeout=SQL_TIMEOUT)
         try:
-            row = conn.execute(f"SELECT {columns} FROM coin_record WHERE puzzle_hash = ? "
-                               "ORDER BY confirmed_index DESC LIMIT 1", (bytes(puzzle_hash),)).fetchone()
-            if row is None:
+            start = bytes(known[-1]['coin_name']) if known else bytes(launcher_id)
+            row = conn.execute(f"SELECT {columns} FROM coin_record WHERE coin_name = ?", (start,)).fetchone()
+            if row is None or not known and bytes(row[3]) != bytes(SINGLETON_LAUNCHER_PUZZLE_HASH):
                 return None
-            # back to the launcher: the parent of each coin, by its name
-            launcher = None
+            rows = [row]
             for _ in range(max_steps):
-                parent = conn.execute(f"SELECT {columns} FROM coin_record WHERE coin_name = ?",
-                                      (bytes(row[4]),)).fetchone()
-                if parent is None:
-                    return None  # a reward coin, or the parent is not a coin: not a singleton
-                if bytes(parent[3]) == launcher_hash:
-                    launcher = parent
+                if rows[-1][2] <= 0:  # unspent: no child yet
                     break
-                row = parent
-            if launcher is None:
-                return None
-
-            # forward from the launcher: the singleton is the child with an odd amount
-            coins = [launcher]
-            for _ in range(max_steps):
                 children = conn.execute(f"SELECT {columns} FROM coin_record WHERE coin_parent = ?",
-                                        (bytes(coins[-1][0]),)).fetchall()
+                                        (bytes(rows[-1][0]),)).fetchall()
                 child = next((c for c in children if int_from_bytes(c[5]) % 2 == 1), None)
-                if child is None:
+                if child is None:  # melted
                     break
-                coins.append(child)
+                rows.append(child)
 
-            hints = {}
-            for c in coins:
-                h = conn.execute("SELECT hint FROM hints WHERE coin_id = ? LIMIT 1", (bytes(c[0]),)).fetchone()
-                hints[bytes(c[0])] = bytes(h[0]) if h else None
+            coins = list(known[:-1]) if known else []
+            for c in rows:
+                coin = {'coin_name': bytes(c[0]), 'confirmed_index': c[1], 'spent_index': c[2],
+                        'puzzle_hash': bytes(c[3]), 'coin_parent': bytes(c[4]),
+                        'amount': int_from_bytes(c[5]), 'timestamp': c[6]}
+                if hints:
+                    h = conn.execute("SELECT hint FROM hints WHERE coin_id = ? LIMIT 1", (bytes(c[0]),)).fetchone()
+                    coin['hint'] = bytes(h[0]) if h else None
+                coins.append(coin)
         finally:
             conn.close()
-
-        return bytes(launcher[0]), [
-            {'coin_name': bytes(c[0]), 'confirmed_index': c[1], 'spent_index': c[2],
-             'puzzle_hash': bytes(c[3]), 'amount': int_from_bytes(c[5]), 'hint': hints[bytes(c[0])]}
-            for c in coins]
+        return coins
 
     @staticmethod
     def get_hinted_amount_and_type_count_from_puzzle_hash(path: str, puzzle_hash: bytes):

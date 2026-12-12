@@ -2797,6 +2797,120 @@ class AddressLoaders():
         self.hinted_classes = {}  # puzzle_hash -> (catalog generation, HintedPuzzle, WDB.classify_hinted_reveal)
         self.hinted_progress = None  # (classified, to classify) while the types are classified
         self.hinted_show_spent = False  # also the puzzle hashes with no unspent coin
+        # a singleton or a CAT: the DETAILS and LINEAGE tabs (load_address_facts)
+        self.facts = None  # dict, None while loading
+        self.lineage = None  # the coins of the singleton (WDB.FetchMaker.get_singleton_lineage)
+
+
+EMPTY_LIST_HASH = bytes(PyProgram.to([]).get_tree_hash())  # a DID without a recovery list curries it
+
+
+def read_spend(coin_name: bytes, spent_index: int) -> tuple:
+    """(puzzle, solution) of a spent coin, from the node"""
+    out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=bytes(coin_name).hex(), height=spent_index)
+    return PyProgram.fromhex(out['puzzle_reveal']), PyProgram.fromhex(out['solution'])
+
+
+def read_outer_facts(conn, puzzle_hash: bytes) -> dict:
+    """Whether the coins of a puzzle hash are a singleton or a CAT (PUZ.outer_facts): from the
+    puzzle of a spent coin; none spent, from its newest coin's parent (a singleton's parent is the
+    same singleton, or its launcher; a CAT's a CAT of the same asset). {'family': None} otherwise"""
+    spent = conn.execute("SELECT coin_name, spent_index FROM coin_record WHERE puzzle_hash = ? AND spent_index > 0 "
+                         "LIMIT 1", (puzzle_hash,)).fetchone()
+    if spent is not None:
+        puzzle, _ = read_spend(bytes(spent[0]), spent[1])
+        return {'family': None, **PUZ.outer_facts(puzzle)}
+    newest = conn.execute("SELECT coin_parent, amount FROM coin_record WHERE puzzle_hash = ? "
+                          "ORDER BY confirmed_index DESC LIMIT 1", (puzzle_hash,)).fetchone()
+    parent = None if newest is None else conn.execute(
+        "SELECT coin_name, puzzle_hash, spent_index FROM coin_record WHERE coin_name = ?", (bytes(newest[0]),)).fetchone()
+    if parent is None:  # no coin, or a reward coin
+        return {'family': None}
+    odd = int.from_bytes(bytes(newest[1]), 'big') % 2 == 1
+    if bytes(parent[1]) == bytes(WDB.SINGLETON_LAUNCHER_PUZZLE_HASH):
+        return {'family': 'SINGLETON', 'launcher_id': bytes(parent[0])} if odd else {'family': None}
+    puzzle, _ = read_spend(bytes(parent[0]), parent[2])
+    facts = {'family': None, **PUZ.outer_facts(puzzle)}
+    if facts['family'] == 'SINGLETON' and not odd:  # a coin the singleton made, not the singleton
+        return {'family': None}
+    facts.pop('inner_puzzle_hash', None)  # the parent's owner, not this coin's
+    return facts
+
+
+def load_address_facts(address_loaders: AddressLoaders, launcher_id: bytes = None):
+    """What the DETAILS and LINEAGE tabs of the address viewer show (address_loaders.facts and
+    lineage): a singleton, its lineage and its state after its last spend (PUZ.singleton_state),
+    who made its launcher; a CAT, its asset id, name and who holds it. launcher_id: the singleton
+    is known (its NFT or DID id was searched). Run it in a thread, again on every new block: the
+    lineage is read on from where it stopped, the state again only after a new spend"""
+    with address_loaders.lock:
+        puzzle_hash = bytes(address_loaders.puzzle_hash)
+        facts = dict(address_loaders.facts or {})
+        lineage = address_loaders.lineage
+    if facts and facts['family'] is None:
+        return  # not a singleton nor a CAT: nothing changes on a new block
+    conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
+    try:
+        if not facts:
+            facts = ({'family': 'SINGLETON', 'launcher_id': bytes(launcher_id)} if launcher_id is not None
+                     else read_outer_facts(conn, puzzle_hash))
+        facts['names'] = watchlist_names()
+
+        if facts['family'] == 'CAT':
+            cat = CATNAME.cat_name(facts['asset_id']) or {}
+            facts['cat_name'] = ' · '.join(t for t in (cat.get('ticker'), cat.get('name')) if t)
+            if 'inner_puzzle_hash' not in facts:  # the hint of its newest coin: who holds it
+                hint = conn.execute("SELECT h.hint FROM coin_record cr JOIN hints h ON h.coin_id = cr.coin_name "
+                                    "WHERE cr.puzzle_hash = ? ORDER BY cr.confirmed_index DESC LIMIT 1",
+                                    (puzzle_hash,)).fetchone()
+                facts['held_by'] = bytes(hint[0]) if hint else None
+            else:
+                facts['held_by'] = facts['inner_puzzle_hash']
+
+        elif facts['family'] == 'SINGLETON':
+            lineage = WDB.FetchMaker.get_singleton_lineage(CONF.DB_BLOCKCHAIN_RO, facts['launcher_id'], known=lineage)
+            if lineage is None:
+                facts['error'] = "no launcher coin with this id in the node DB"
+            else:
+                if 'creator' not in facts:  # who paid for the launcher: the puzzle hash of its parent
+                    row = conn.execute("SELECT puzzle_hash FROM coin_record WHERE coin_name = ?",
+                                       (lineage[0]['coin_parent'],)).fetchone()
+                    facts['creator'] = bytes(row[0]) if row else None
+                spent = [c for c in lineage[1:] if c['spent_index'] > 0]
+                if spent and facts.get('state_of') != spent[-1]['coin_name']:
+                    puzzle, solution = read_spend(spent[-1]['coin_name'], spent[-1]['spent_index'])
+                    facts['state'] = PUZ.singleton_state(puzzle, solution)
+                    facts['state_of'] = spent[-1]['coin_name']
+                    facts['state_height'] = spent[-1]['spent_index']
+    except Exception as e:
+        facts.setdefault('family', None)
+        facts['error'] = f"reading the details failed: {e}"
+        UTILS.logging_traceback("ADDRESS FACTS")
+    finally:
+        conn.close()
+    with address_loaders.lock:
+        address_loaders.facts = facts
+        address_loaders.lineage = lineage
+
+
+def start_facts_load(screenState: ScreenState, address_loaders: AddressLoaders, launcher_id: bytes = None):
+    thread = threading.Thread(target=load_address_facts, args=(address_loaders, launcher_id), daemon=True)
+    thread.start()
+    thread.setName("address details")
+    with screenState.lock:
+        screenState.running_threads.append(thread)
+
+
+def open_singleton(scope: Scope, screenState: ScreenState, launcher_id: bytes):
+    """The address viewer of the current coin of a singleton (its NFT or DID id searched, a link),
+    on its DETAILS tab. None when the node DB has no singleton with this launcher id"""
+    lineage = WDB.FetchMaker.get_singleton_lineage(CONF.DB_BLOCKCHAIN_RO, launcher_id, hints=False)
+    if not lineage or len(lineage) < 2:  # no launcher, or not spent: no singleton yet
+        return None
+    new_scope = scopeAction_address_loader(scope, screenState, f"0x{lineage[-1]['puzzle_hash'].hex()}", follow=False)
+    new_scope.data['launcher_id'] = bytes(launcher_id)
+    new_scope.data['open_tab'] = 'DETAILS'
+    return new_scope
 
 
 ### WHERE should i go?
@@ -3398,117 +3512,154 @@ def watchlist_names() -> dict:
     return {entry[0]: entry[1] for entry in WDB.load_csv_no_comments(path) if len(entry) > 1}
 
 
-def open_nft_lineage(screenState: ScreenState, parent_scope: Scope, puzzle_hash: bytes):
-    """L in the address viewer of an NFT: the lineage of the NFT, read in a thread"""
-    new_scope = Scope(f"{parent_scope.name}_lineage", screen_nft_lineage, screenState)
-    new_scope.parent_scope = parent_scope
-    new_scope.exec = None
-    data = new_scope.data
-    data['puzzle_hash'] = bytes(puzzle_hash)
-    data['lineage'] = None  # (launcher_id, coins) when read
-    data['lineage_error'] = None
-
-    def read_lineage():
-        try:
-            lineage = WDB.FetchMaker.get_singleton_lineage(CONF.DB_BLOCKCHAIN_RO, puzzle_hash)
-            names = watchlist_names()
-            with screenState.lock:
-                data['names'] = names
-                if lineage is None:
-                    data['lineage_error'] = "no launcher found behind this puzzle hash"
-                else:
-                    data['lineage'] = lineage
-        except Exception as e:
-            with screenState.lock:
-                data['lineage_error'] = f"reading the lineage failed: {e}"
-            UTILS.logging_traceback("NFT LINEAGE")
-
-    thread = threading.Thread(target=read_lineage, daemon=True)
-    thread.start()
-    thread.setName("reading the NFT lineage")
-    with screenState.lock:
-        screenState.running_threads.append(thread)
-    screenState.activeScope = new_scope
-    return new_scope
+def short_address(puzzle_hash: bytes, names: dict) -> str:
+    """The watchlist name of a puzzle hash, else its address shortened"""
+    address = encode_puzzle_hash(bytes32(puzzle_hash), CONF.ADD_PREFIX)
+    return names.get(address) or f"{address[:10]}…{address[-5:]}"
 
 
-NFT_LINEAGE_LEGEND = ['#', 'confirmed', 'spent', 'holder', 'puzzle hash', 'coin id']
-NFT_LINEAGE_WIDTHS = [None, None, None, 24, 13, 13]
+def singleton_holder(coin: dict, n: int, names: dict) -> str:
+    """Who holds a coin of a lineage: the hint of the coin (an NFT, a DID), the launcher, the eve
+    coin (often not hinted)"""
+    if n == 0:
+        return 'launcher'
+    if coin.get('hint') is None:
+        return 'eve' if n == 1 else '?'
+    return short_address(coin['hint'], names)
 
 
-def screen_nft_lineage(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The coins of an NFT from its launcher to the coin of now, the holder of each (its hint).
-    Enter opens the coin record"""
-
-    height = screenState.screen_size.y
-    width = screenState.screen_size.x
-
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    main_scope.update()
-
-    win = createFullSubWin(stdscr, screenState, height, width)
-    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
-    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
-
-    C_background = screenState.colors["background"]
-    P_text = screenState.colorPairs["body"]
-    P_title = screenState.colorPairs["xch"]
-
-    pos = UIgraph.Point(1, 1)
-    ELEMENTS.create_text_double_space(win, screenState, pos, 'NFT lineage', P_title, C_background, 3, True)
-    pos += UIgraph.Point(0, 3)
-
-    with screenState.lock:
-        lineage = main_scope.data['lineage']
-        error = main_scope.data['lineage_error']
-        names = main_scope.data.get('names', {})
-    this_ph = main_scope.data['puzzle_hash']
-
-    if lineage is None:
-        put_text(win, pos, error or "reading the lineage...", P_text)
-        return
-
-    launcher_id, coins = lineage
-
-    def holder(c, n):
-        if n == 0:
-            return 'launcher'
-        if c['hint'] is None:
-            return 'eve' if n == 1 else '?'
-        address = encode_puzzle_hash(bytes32(c['hint']), CONF.ADD_PREFIX)
-        return names.get(address) or f"{address[:10]}…{address[-5:]}"
-
-    current = coins[-1]
-    held = holder(current, len(coins) - 1) if current['spent_index'] <= 0 else 'nobody (burned or melted)'
-    spends = sum(1 for c in coins if c['spent_index'] > 0)
-    put_text(win, pos, f"launcher 0x{launcher_id.hex()}", P_text)
-    pos += UIgraph.Point(0, 1)
-    put_text(win, pos, f"{spends} spends | held by {held}", P_text, True)
-    pos += UIgraph.Point(0, 2)
-
+def details_rows(address_loaders: AddressLoaders) -> tuple:
+    """(labels, values, links) of the DETAILS tab of the address viewer: a singleton (its id, its
+    lineage in short, what its puzzle keeps: an NFT's metadata and royalty, a DID's recovery) or
+    a CAT (its asset id, name, who holds it). Links: rule 17"""
+    with address_loaders.lock:
+        facts = address_loaders.facts or {}
+        lineage = address_loaders.lineage
+        this_ph = bytes(address_loaders.puzzle_hash)
+    names = facts.get('names', {})
     rows = []
-    keys = []
-    for n, c in enumerate(coins):
-        spent = f"{c['spent_index']:,}" if c['spent_index'] > 0 else 'unspent'
-        rows.append([str(n), f"{c['confirmed_index']:,}", spent, holder(c, n),
-                     short_hex(c['puzzle_hash']), short_hex(c['coin_name'])])
-        keys.append('0x' + c['coin_name'].hex())
-    # the coins at the puzzle hash the screen was opened from, in yellow
-    colors = fresh_table_colors(rows)
-    for i, c in enumerate(coins):
-        if c['puzzle_hash'] == this_ph:
-            colors[i] = [screenState.colors["yellow_bee"]] * len(NFT_LINEAGE_LEGEND)
 
-    tab_name = 'nft_lineage'
-    # esc goes back to the address viewer
-    tab_scope = list_tab_scope(screenState, main_scope, tab_name, ScopeActions.open_coin_record)
-    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
-                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                        keyboardState, ScopeActions.open_coin_record, True, False,
-                        list(NFT_LINEAGE_LEGEND), column_widths=list(NFT_LINEAGE_WIDTHS),
-                        prepped_scope=tab_scope)
+    def address(puzzle_hash):
+        a = encode_puzzle_hash(bytes32(puzzle_hash), CONF.ADD_PREFIX)
+        return (names.get(a) + f" ({a[:10]}…{a[-5:]})" if names.get(a) else a), ('address', a)
+
+    if facts.get('family') == 'CAT':
+        rows.append(('asset id', facts['asset_id'], None))
+        rows.append(('name', facts.get('cat_name') or 'not in the known CATs', None))
+        if facts.get('held_by'):
+            rows.append(('held by', *address(facts['held_by'])))
+
+    elif facts.get('family') == 'SINGLETON':
+        state = facts.get('state') or {}
+        puzzle_type = state.get('puzzle_type')
+        launcher_id = facts['launcher_id']
+        label = f"{puzzle_type} id" if puzzle_type else 'launcher id'
+        rows.append((label, UTILS.launcher_to_singleton_id(launcher_id, puzzle_type), None))
+        if lineage is None:
+            rows.append(('lineage', facts.get('error') or 'reading...', None))
+        else:
+            launcher, current = lineage[0], lineage[-1]
+            launcher_hex = f"0x{launcher['coin_name'].hex()}"
+            rows.append(('launcher', launcher_hex, ('coin', launcher_hex)))
+            rows.append(('created', f"{launcher['confirmed_index']:,} · {UTILS.timestamp_to_date(launcher['timestamp'])}",
+                         ('block', launcher['confirmed_index'], 'block_coins_added', launcher_hex)))
+            if facts.get('creator'):
+                rows.append(('created by', *address(facts['creator'])))
+            current_hex = f"0x{current['coin_name'].hex()}"
+            if len(lineage) == 1:
+                rows.append(('current coin', 'none: the launcher is not spent', None))
+            elif current['spent_index'] > 0:
+                rows.append(('current coin', f"none: melted at {current['spent_index']:,}",
+                             ('block', current['spent_index'], 'block_coins_removed', current_hex)))
+            else:
+                rows.append(('current coin', current_hex, ('coin', current_hex)))
+                if current.get('hint'):
+                    rows.append(('held by', *address(current['hint'])))
+            spends = sum(1 for c in lineage[1:] if c['spent_index'] > 0)
+            rows.append(('spends', f"{spends:,}", None))
+            here = [c for c in lineage if c['puzzle_hash'] == this_ph]
+            if current['puzzle_hash'] == this_ph and current['spent_index'] <= 0:
+                rows.append(('this puzzle hash', 'holds the current coin', None))
+            elif here:
+                left = here[-1]['spent_index']
+                rows.append(('this puzzle hash', f"held it from {here[0]['confirmed_index']:,}"
+                             + (f" to {left:,}" if left > 0 else ''), None))
+
+        if puzzle_type == 'NFT':
+            did = state.get('owner_did')
+            if did:
+                rows.append(('owner DID', UTILS.launcher_to_singleton_id(did, 'DID'), ('singleton', did, 'DID')))
+            else:
+                rows.append(('owner DID', 'none', None))
+            if state.get('royalty_address') is not None:
+                text, link = address(state['royalty_address'])
+                rows.append(('royalty', f"{(state.get('royalty_bps') or 0) / 100:g}% to {text}", link))
+            metadata = state.get('metadata', {})
+            if 'edition_number' in metadata:
+                rows.append(('edition', f"{metadata['edition_number']} of {metadata.get('edition_total', '?')}", None))
+            for key, name in (('data_uris', 'data uris'), ('data_hash', 'data hash'),
+                              ('meta_uris', 'metadata uris'), ('meta_hash', 'metadata hash'),
+                              ('license_uris', 'license uris'), ('license_hash', 'license hash')):
+                value = metadata.get(key)
+                if value:
+                    rows.append((name, ' '.join(value) if isinstance(value, list) else value, None))
+        elif puzzle_type == 'DID':
+            rows.append(('owner puzzle', *address(state['owner'])))
+            recovery = state.get('recovery')
+            if isinstance(recovery, list):
+                text = ', '.join(UTILS.launcher_to_singleton_id(r, 'DID') for r in recovery) or 'none'
+            elif recovery and recovery != EMPTY_LIST_HASH:
+                text = f"list hash 0x{recovery.hex()}"
+            else:
+                text = 'none'
+            rows.append(('recovery list', text, None))
+            rows.append(('verifications needed', str(state.get('verifications', '?')), None))
+            metadata = state.get('metadata')
+            if isinstance(metadata, dict):
+                metadata = ', '.join(f"{k}: {v}" for k, v in metadata.items())
+            rows.append(('metadata', metadata or 'none', None))
+        if state:
+            coin_hex = f"0x{facts['state_of'].hex()}"
+            rows.append(('read from', f"the spend at {facts['state_height']:,}",
+                         ('block', facts['state_height'], 'block_coins_removed', coin_hex)))
+        elif lineage is not None and len(lineage) > 1:
+            rows.append(('puzzle', 'not known: no coin of it is spent yet', None))
+        if state.get('state_error'):
+            rows.append(('error', state['state_error'], None))
+
+    if facts.get('error') and not (facts.get('family') == 'SINGLETON' and lineage is None):
+        rows.append(('error', facts['error'], None))
+    if not rows:
+        rows.append(('details', 'loading...', None))
+    return [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows]
+
+
+LINEAGE_LEGEND = ['#', 'confirmed', 'spent', 'held by', 'puzzle hash', 'coin id']
+LINEAGE_WIDTHS = [None, None, None, 24, None, None]  # the ids whole: the table cuts them (ui rule 16)
+
+
+def lineage_rows(main_scope: Scope, address_loaders: AddressLoaders) -> tuple:
+    """(rows, keys, marked) of the LINEAGE tab: the coins of the singleton from its launcher to its
+    current coin, who held each; marked: the rows of this puzzle hash. Kept while the lineage is
+    the same (a DID can have thousands of coins)"""
+    with address_loaders.lock:
+        lineage = address_loaders.lineage
+        names = (address_loaders.facts or {}).get('names', {})
+        this_ph = bytes(address_loaders.puzzle_hash)
+    if lineage is None:
+        return [], [], set()
+    cached = main_scope.data.get('lineage_rows')
+    if cached is not None and cached[0] is lineage:
+        return cached[1]
+    rows, keys = [], []
+    for n, c in enumerate(lineage):
+        spent = f"{c['spent_index']:,}" if c['spent_index'] > 0 else 'unspent'
+        rows.append([str(n), f"{c['confirmed_index']:,}", spent, singleton_holder(c, n, names),
+                     '0x' + bytes(c['puzzle_hash']).hex(), '0x' + bytes(c['coin_name']).hex()])
+        keys.append('0x' + c['coin_name'].hex())
+    marked = {i for i, c in enumerate(lineage) if c['puzzle_hash'] == this_ph}
+    main_scope.data['lineage_rows'] = (lineage, (rows, keys, marked))
+    return rows, keys, marked
 
 
 def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -4278,6 +4429,18 @@ def hinted_table(win, screenState: ScreenState, keyboardState: KeyboardState, ma
                         no_cache=True)
 
 
+COIN_TABS = ('INBOUND', 'OUTBOUND', 'PUZZLE')  # s and t hide coins
+HINTED_TABS = ('CAT', 'NFT', 'OTHER')
+
+
+def address_viewer_tabs(address_loaders: AddressLoaders) -> list:
+    """The tabs of the address viewer: DETAILS for a singleton or a CAT, LINEAGE for a singleton"""
+    with address_loaders.lock:
+        family = (address_loaders.facts or {}).get('family')
+    extra = {'SINGLETON': ['DETAILS', 'LINEAGE'], 'CAT': ['DETAILS']}.get(family, [])
+    return list(COIN_TABS) + extra + list(HINTED_TABS)
+
+
 def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
 
     height = screenState.screen_size.y
@@ -4288,10 +4451,6 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     screenState.scope_exec_args = [screenState]
     #main_scope.update_2d()
     main_scope.update()
-
-
-    # tab: inbound, outbound, puzzle, then the coins hinted to the address: CAT, NFT, other
-    tab_selected = main_scope.cursor_x % 6
 
     # sub win
     add_viewer = createFullSubWin(stdscr, screenState, height, width)
@@ -4326,13 +4485,33 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     screenState.cache_updater.after_sync[f'update_hinted_{address_loaders.puzzle_hash}'] = \
         lambda: start_hinted_groups_load(screenState, address_loaders)
 
+    # a singleton or a CAT: read when the screen opens, then on every new block (a singleton goes on)
+    if 'facts_loaded' not in main_scope.data:
+        main_scope.data['facts_loaded'] = True
+        start_facts_load(screenState, address_loaders, main_scope.data.get('launcher_id'))
+    screenState.cache_updater.after_sync[f'update_facts_{address_loaders.puzzle_hash}'] = \
+        lambda: start_facts_load(screenState, address_loaders)
+
+    # the tabs: the coins, the puzzle, DETAILS for a singleton or a CAT, LINEAGE for a singleton,
+    # then the coins hinted to the address. A tab that comes when the details are read keeps the
+    # selected one where it is
+    tab_ids = address_viewer_tabs(address_loaders)
+    previous = main_scope.data.get('tab_ids')
+    if previous is not None and previous != tab_ids:
+        selected = previous[main_scope.cursor_x % len(previous)]
+        main_scope.cursor_x = tab_ids.index(selected) if selected in tab_ids else 0
+    main_scope.data['tab_ids'] = tab_ids
+    if main_scope.data.get('open_tab') in tab_ids:  # an NFT or DID id searched: on its DETAILS
+        main_scope.cursor_x = tab_ids.index(main_scope.data.pop('open_tab'))
+    tab = tab_ids[main_scope.cursor_x % len(tab_ids)]
+
     # footer
     screenState.footer_text += "| save_to_watchlist=w "
-    if tab_selected >= 3:
+    if tab in HINTED_TABS:
         screenState.footer_text += f"| show spent=s ({str(address_loaders.hinted_show_spent).upper()}) "
-    else:
+    elif tab in COIN_TABS:
         screenState.footer_text += f"| remove_spent_coins=s ({str(address_loaders.remove_spent_coins).upper()}), remove_self_txs=t ({str(address_loaders.remove_self_transactions).upper()})"
-    if tab_selected == 1:
+    if tab == 'OUTBOUND':
         screenState.footer_text += f" | show_sibling_coins ({str(address_loaders.show_phantom_coin_outputs).upper()})"
 
     ### keyboard
@@ -4341,20 +4520,20 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     toggle_coin_keys = 'toggle_keys'
     #if toggle_coin_keys not in main_scope.custom_keyboard_exec:
 
-    def toggle_coin_visibility(address_loaders: AddressLoaders, tab_sel: bool):
+    def toggle_coin_visibility(address_loaders: AddressLoaders, tab_sel: str):
         def custom_keyboard_execution(screenState: TYPES.ScreenState, keyboardState: TYPES.KeyboardState,
                                       active_scope: TYPES.Scope):
 
-            if tab_sel >= 3:
+            if tab_sel in HINTED_TABS:
                 # the hinted tabs: s shows also the puzzle hashes with no unspent coin
                 if 's' in keyboardState.keys:
                     with address_loaders.lock:
                         address_loaders.hinted_show_spent = not address_loaders.hinted_show_spent
                 return
+            if tab_sel not in COIN_TABS:
+                return
 
-            inbound_first = True
-            if tab_sel== 1:
-                inbound_first = False
+            inbound_first = tab_sel != 'OUTBOUND'
 
             # TODO: add update order according to inbound outbound
             if 's' in keyboardState.keys:
@@ -4379,7 +4558,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 with screenState.lock:
                     screenState.running_threads.append(loaders_thread)
 
-            if 'i' in keyboardState.keys and tab_sel == 1:
+            if 'i' in keyboardState.keys and tab_sel == 'OUTBOUND':
                 with address_loaders.lock:
                     address_loaders.show_phantom_coin_outputs = not address_loaders.show_phantom_coin_outputs
                 loaders_thread = threading.Thread(target=load_the_loaders,
@@ -4394,7 +4573,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
         return custom_keyboard_execution
 
     # TODO: find a way to pass tab_selected without redefining every time the toggle?
-    toggle_coin_keyboard = toggle_coin_visibility(address_loaders, tab_selected)
+    toggle_coin_keyboard = toggle_coin_visibility(address_loaders, tab)
     main_scope.custom_keyboard_exec[toggle_coin_keys] = toggle_coin_keyboard
 
     toggle_coin_keyboard = main_scope.custom_keyboard_exec[toggle_coin_keys]
@@ -4429,6 +4608,9 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
         puzzle_type = address_loaders.layered_puzzle_type
         total_coins = address_loaders.total_coin_count
         unspent_coins = address_loaders.unspent_coin_count
+        singleton_type = ((address_loaders.facts or {}).get('state') or {}).get('puzzle_type')
+    if puzzle_type == 'No data' and singleton_type:  # a singleton not spent here: from its last spend
+        puzzle_type = PUZ.value_label('puzzle_type', singleton_type)
     if puzzle_type == 'No data':  # '...' while the counts or the puzzle of a spent coin load
         puzzle_type = 'no spent coin' if 0 <= total_coins == unspent_coins else '...'
     type_tag = f"type {puzzle_type}"
@@ -4494,9 +4676,9 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
         keys = [row[4] for row in dataTable]
         return dataTable, keys
 
-    match tab_selected:
+    match tab:
         ### INBOUND coins ###
-        case 0:
+        case 'INBOUND':
             tab_size = UIgraph.Point(80, max_y)
 
             data_loader: WDB.DataChunkLoader = main_scope.data['address_loaders'].address_loader
@@ -4529,7 +4711,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 inbound_scope.custom_keyboard_exec[toggle_coin_keys] = toggle_coin_keyboard
 
         ### OUTBOUND coins ###
-        case 1:
+        case 'OUTBOUND':
             tab_size = UIgraph.Point(80, max_y)
 
             data_loader: WDB.DataChunkLoader = main_scope.data['address_loaders'].address_loader_outbound
@@ -4561,7 +4743,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 outbound_scope.custom_keyboard_exec[toggle_coin_keys] = toggle_coin_keyboard
 
     ### puzzle ###
-        case 2:
+        case 'PUZZLE':
             #text = "puzzle composition: "
             #pos += UIgraph.Point(0,2)
             #ELEMENTS.create_text(add_viewer, pos, text, P_text, True)
@@ -4662,10 +4844,42 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                                       ELEMENTS.TableLook(['property', 'value'], cell_attrs=link_cell_attrs(links)),
                                       pos, tab_size, keyboardState, open_link)
 
+        ### a singleton or a CAT: what its puzzle and its lineage say ###
+        case 'DETAILS':
+            labels, values, links = details_rows(address_loaders)
+            link_footer(screenState, f"{main_scope.id}_details", links)
+            ELEMENTS.create_table(add_viewer, screenState, main_scope, "details",
+                                  ELEMENTS.TableSource([labels, values], links, transpose=True),
+                                  ELEMENTS.TableLook(['property', 'value'],
+                                                     widths=[TAB_PROPERTY_WIDTH,
+                                                             last_column_width(main_win_size, [TAB_PROPERTY_WIDTH])],
+                                                     cell_attrs=link_cell_attrs(links)),
+                                  pos, UIgraph.Point(main_win_size.x - 2, max_y), keyboardState, open_link)
+            if address_loaders.facts and address_loaders.facts.get('state'):
+                screenState.help_notes.append("the puzzle of the current coin shows only when it is spent: the "
+                                              "details are read from the last spend, with what it changed")
+
+        ### a singleton: its coins from the launcher to the current one ###
+        case 'LINEAGE':
+            rows, keys, marked = lineage_rows(main_scope, address_loaders)
+            if rows:
+                screenState.help_notes.append("the coins of this puzzle hash are dark on white; held by: the hint "
+                                              "of the coin")
+            ELEMENTS.create_table(add_viewer, screenState, main_scope, "lineage",
+                                  ELEMENTS.TableSource(rows, keys, None),
+                                  ELEMENTS.TableLook(list(LINEAGE_LEGEND), widths=list(LINEAGE_WIDTHS),
+                                                     marked_rows=marked),
+                                  pos, UIgraph.Point(main_win_size.x - 2, max_y), keyboardState,
+                                  ScopeActions.open_coin_record)
+            if not rows:  # why, in the first row of the empty table (ui rule 20)
+                error = (address_loaders.facts or {}).get('error')
+                put_text(add_viewer, pos + UIgraph.Point(1, 3),
+                         fit_text(error or "reading the lineage...", main_win_size.x - 6), P_text, bold=True)
+
         ### the coins hinted to the address: one row per puzzle hash they use ###
-        case 3 | 4 | 5:
+        case 'CAT' | 'NFT' | 'OTHER':
             hinted_table(add_viewer, screenState, keyboardState, main_scope, address_loaders, address, name,
-                         ('CAT', 'NFT', 'OTHER')[tab_selected - 3], pos, UIgraph.Point(main_win_size.x - 2, max_y))
+                         tab, pos, UIgraph.Point(main_win_size.x - 2, max_y))
 
     # run copy/paste action or other pending stuffs
     if len(screenState.pending_action) > 0:
@@ -4683,11 +4897,14 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     def hinted_count(tab):
         return '...' if hinted_loading else f"{len(hinted_rows[tab]):,}"
 
-    title_list = [" INBOUND coins ", " OUTBOUND coins ", " PUZZLE ",
-                  f" CAT ({hinted_count('CAT')}) ", f" NFT ({hinted_count('NFT')}) ",
-                  f" OTHER ({hinted_count('OTHER')}) "]
-    x_end = ELEMENTS.create_tab_titles(add_viewer, screenState, main_scope, pos, title_list, tab_selected,
-                                       max_x - pos.x)
+    with address_loaders.lock:
+        lineage = address_loaders.lineage
+    titles = {'INBOUND': " INBOUND coins ", 'OUTBOUND': " OUTBOUND coins ", 'PUZZLE': " PUZZLE ",
+              'DETAILS': " DETAILS ", 'LINEAGE': f" LINEAGE ({'...' if lineage is None else f'{len(lineage):,}'}) ",
+              'CAT': f" CAT ({hinted_count('CAT')}) ", 'NFT': f" NFT ({hinted_count('NFT')}) ",
+              'OTHER': f" OTHER ({hinted_count('OTHER')}) "}
+    x_end = ELEMENTS.create_tab_titles(add_viewer, screenState, main_scope, pos, [titles[t] for t in tab_ids],
+                                       tab_ids.index(tab), max_x - pos.x)
 
     # what is still loading, next to the tabs
     texts = []
@@ -4711,14 +4928,6 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     if 'w' in keyboardState.keys and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
         screenState.activeScope = save_scope  # None the first time: the banner makes its scope
 
-    # an NFT: L opens its lineage (not while a text field takes the keys)
-    with address_loaders.lock:
-        is_nft = address_loaders.layered_puzzle_type == PUZ.value_label('puzzle_type', 'NFT')
-    if is_nft and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
-        screenState.footer_text += "| lineage=L "
-        if 'L' in keyboardState.keys:
-            open_nft_lineage(screenState, screenState.activeScope, address_loaders.puzzle_hash)
-
     if screenState.activeScope == save_scope or save_scope is not None and screenState.activeScope.name in save_scope.sub_scopes:
         ELEMENTS.create_save_address_banner(add_viewer, screenState, main_scope, address)
 
@@ -4726,9 +4935,10 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
 
 # links (docs/ui-rules.md rule 17): a row of a table that opens something. Its key is the link:
 # ('block', height, tab, coin id), ('coin', coin id), ('address', address or puzzle hash),
-# ('puzzle', layered puzzle fingerprint), ('puzzle_coins', name, height, coins) or None
+# ('puzzle', layered puzzle fingerprint), ('puzzle_coins', name, height, coins),
+# ('singleton', launcher id, puzzle type) or None
 LINK_ACTIONS = {'block': 'open block', 'coin': 'open coin', 'address': 'open address', 'puzzle': 'open puzzle',
-                'puzzle_coins': 'choose puzzle'}
+                'puzzle_coins': 'choose puzzle', 'singleton': 'open'}
 
 
 def link_cell_attrs(links: list, column: int = 1) -> dict:
@@ -4742,7 +4952,8 @@ def link_footer(screenState: ScreenState, table_name: str, links: list):
     if table_scope is not None and table_scope is screenState.activeScope and 0 <= table_scope.cursor < len(links):
         link = links[table_scope.cursor]
         if link:
-            screenState.footer_text += f"| {LINK_ACTIONS[link[0]]}=enter "
+            action = f"open {link[2]}" if link[0] == 'singleton' else LINK_ACTIONS[link[0]]
+            screenState.footer_text += f"| {action}=enter "
 
 
 def open_link(scope: Scope, screenState: ScreenState, link):
@@ -4760,6 +4971,8 @@ def open_link(scope: Scope, screenState: ScreenState, link):
         return scopeAction_open_puzzle(scope, screenState, link[1])
     if kind == 'puzzle_coins':
         return open_block_puzzle_coins(scope, screenState, *link[1:])
+    if kind == 'singleton':
+        return open_singleton(scope, screenState, link[1]) or scope
     return scope
 
 
@@ -5325,24 +5538,37 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
         # if it is not an hex value it could be an address?
         # if it is 
 
-        search_value: bytes32 = UTILS.string_to_bytes32(prompt)
-        if search_value is not None:
+        # an NFT or DID id: the address viewer of the singleton's current coin, on its DETAILS
+        singleton = UTILS.singleton_id_to_launcher(prompt)
+        search_value: bytes32 = None if singleton else UTILS.string_to_bytes32(prompt)
+        if singleton is not None:
+            if open_singleton(main_scope, screenState, singleton[1]) is not None:
+                invalid_data_err.pop('add', None)
+                return
+            invalid_data_err['add'] = f"no {singleton[0]} with this id in the node DB | "
+            scope_search.data['valid_data'] = False
+        elif search_value is not None:
             # Check if it's a coin_id
             is_coin_id = False
+            is_launcher = False
             db_conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
             try:
                 cursor = db_conn.cursor()
-                cursor.execute("SELECT coin_name FROM coin_record WHERE coin_name = ?", (search_value,))
+                cursor.execute("SELECT puzzle_hash FROM coin_record WHERE coin_name = ?", (search_value,))
                 coin_record = cursor.fetchone()
-                logging(debug_logger, "DEBUG", f"COIN RECORDDDDD: {coin_record}")
                 if coin_record:
                     is_coin_id = True
+                    is_launcher = bytes(coin_record[0]) == bytes(WDB.SINGLETON_LAUNCHER_PUZZLE_HASH)
                     main_scope.data['is_address'] = False
             except Exception as e:
                 logging(debug_logger, "ERROR", f"Coin ID check failed: {e}")
             finally:
                 db_conn.close()
- 
+
+            # a launcher id: its singleton, like its NFT or DID id (not spent yet: the coin record)
+            if is_launcher and open_singleton(main_scope, screenState, bytes(search_value)) is not None:
+                invalid_data_err.pop('add', None)
+                return
             if is_coin_id:
                 coin_name = f"0x{bytes(search_value).hex()}"
                 new_scope = Scope(f"coin_{coin_name}", screen_coin_record, screenState)
@@ -5359,7 +5585,7 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
                 main_scope.select_sub_scope_2d(scope_search_button)
  
         else:
-            invalid_data_err['add'] = "the address or the hex string is not valid | "
+            invalid_data_err['add'] = "not an address, a hex value, an NFT id or a DID id | "
             scope_search.data['valid_data'] = False
 
 

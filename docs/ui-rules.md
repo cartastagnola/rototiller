@@ -62,8 +62,8 @@ buttons and other tables come under it.
   stays empty until it is synced`; the mempool's transactions, while the `filter:` has text:
   `search results: <text>` and `N of M found` (`SCREENS.table_labels`).
 
-Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, scrolls at
-80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
+Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, details and
+lineage for a singleton, scrolls at 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
 `screen_services` (every tab starts with a table; the states as tables of properties).
 
 ## 3. No help text in the body
@@ -480,27 +480,29 @@ record, the block DETAILS), the value of a row that opens something is underline
 rows react to enter.
 
 - The footer says what enter opens while such a row is selected: `| open block=enter`,
-  `| open coin=enter`, `| open address=enter`, `| open puzzle=enter`; on another row it says
-  nothing.
+  `| open coin=enter`, `| open address=enter`, `| open puzzle=enter`, `| open DID=enter`; on
+  another row it says nothing.
 - What opens: a height, the block (in the blocks screen the band moves there; from another screen
   a blocks screen opens on it, on the tab of the coin with its row selected); a coin id, its coin
   record; an address or a puzzle hash, the address viewer; a puzzle (its layered puzzle
   fingerprint), the puzzle view, only when it is in the catalog; several puzzles under one name
   (a row of the block PUZZLE TYPES), the list of their coins to choose one
-  (`screen_block_puzzle_coins`, footer `| choose puzzle=enter`).
+  (`screen_block_puzzle_coins`, footer `| choose puzzle=enter`); a singleton (an NFT's owner DID),
+  the address viewer of its current coin, on its DETAILS tab (`open_singleton`).
 - Nothing to open, no link: the spent height of an unspent coin, the parent of a reward coin.
 - Enter on a row without a link does nothing. Esc comes back to the row it left.
 - A list where every row opens the same thing (a watchlist, the coins of a block) has no
   underline: its footer says `open=enter`.
 - The link is the key of the row (`TableSource.keys`): `('block', height, tab, coin id)`,
   `('coin', coin id)`, `('address', address or puzzle hash)`, `('puzzle', layered puzzle
-  fingerprint)`, `('puzzle_coins', name, height, coins)` or None. `SCREENS.open_link` is the
+  fingerprint)`, `('puzzle_coins', name, height, coins)`, `('singleton', launcher id, puzzle
+  type)` (the footer says `open <puzzle type>`) or None. `SCREENS.open_link` is the
   activation, `link_cell_attrs` the underline, `link_footer` the footer.
 
 Example: `screen_coin_record` (COIN tab: the heights, the parent, the puzzle hashes and addresses,
 the hint, the owner), `screen_blocks` (DETAILS: the farmer and pool puzzle hashes, the previous
 transaction block; PUZZLE TYPES: a type that is one puzzle of the catalog, or several puzzles), `screen_address_viewer`
-(PUZZLE: the puzzle type and name).
+(PUZZLE: the puzzle type and name; DETAILS: the coins, blocks, addresses and the owner DID).
 
 ## 18. XCH amounts: XCH when it reads, else mojos with ω
 

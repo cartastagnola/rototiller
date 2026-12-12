@@ -291,6 +291,32 @@ def string_to_bytes32(value):
     return None
 
 
+# the bech32m prefixes of the ids of the singletons: each encodes the launcher id
+SINGLETON_ID_PREFIXES = {'nft': 'NFT', 'did:chia:': 'DID'}
+
+
+def singleton_id_to_launcher(value: str):
+    """(puzzle type, launcher id) of an NFT id (nft1…) or a DID id (did:chia:1…), else None"""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    for prefix, puzzle_type in SINGLETON_ID_PREFIXES.items():
+        if value.startswith(prefix + '1'):
+            try:
+                return puzzle_type, decode_puzzle_hash(value)
+            except Exception:
+                return None
+    return None
+
+
+def launcher_to_singleton_id(launcher_id: bytes, puzzle_type: str) -> str:
+    """The NFT id (nft1…) or DID id (did:chia:1…) of a launcher id, else the launcher id in hex"""
+    prefix = next((p for p, t in SINGLETON_ID_PREFIXES.items() if t == puzzle_type), None)
+    if prefix is None:
+        return f"0x{bytes(launcher_id).hex()}"
+    return encode_puzzle_hash(bytes32(launcher_id), prefix)
+
+
 def truncate(n, decimals=0):
     """You can use negative to truncate on the left side"""
     multiplier = 10**decimals

@@ -32,6 +32,7 @@ from chia.wallet.cat_wallet.cat_utils import CAT_MOD_HASH
 from chia.wallet.nft_wallet.nft_puzzles import NFT_OWNERSHIP_LAYER_HASH, NFT_STATE_LAYER_MOD_HASH
 from chia.wallet.puzzles.p2_delegated_puzzle_or_hidden_puzzle import MOD as STANDARD_MOD
 from chia.wallet.puzzles.singleton_top_layer_v1_1 import SINGLETON_MOD_HASH
+from chia.wallet.did_wallet.did_wallet_puzzles import DID_INNERPUZ_MOD_HASH
 
 from clvm_tools_rs import binutils as binutils_rs
 
@@ -2407,6 +2408,122 @@ def puzzle_data(puzzle: PyProgram) -> list:
         return [('owner', puzzle_hash_to_address(puzzle.get_tree_hash()))]
 
     return []
+
+
+# --- What a singleton or a CAT is, read from its puzzle (the DETAILS tab of the address viewer) ---
+
+def outer_facts(puzzle: PyProgram) -> dict:
+    """By the mod hash of the outer layer: a singleton {'family': 'SINGLETON', 'launcher_id'},
+    a CAT {'family': 'CAT', 'asset_id' (hex), 'inner_puzzle_hash'}, else {}"""
+    mod, curried_args = puzzle.uncurry()
+    mod_hash = mod.get_tree_hash()
+    args = list(curried_args.as_iter())
+    if mod_hash == SINGLETON_MOD_HASH and len(args) == 2:
+        # ((mod hash . (launcher id . launcher puzzle hash)), inner puzzle)
+        return {'family': 'SINGLETON', 'launcher_id': bytes(args[0].rest().first().as_atom())}
+    if mod_hash == CAT_MOD_HASH and len(args) == 3:
+        # (mod hash, tail hash = asset id, inner puzzle)
+        return {'family': 'CAT', 'asset_id': args[1].as_atom().hex(),
+                'inner_puzzle_hash': bytes(args[2].get_tree_hash())}
+    return {}
+
+
+# the keys of an NFT's metadata (CHIP-7)
+NFT_METADATA_KEYS = {b'u': 'data_uris', b'h': 'data_hash', b'mu': 'meta_uris', b'mh': 'meta_hash',
+                     b'lu': 'license_uris', b'lh': 'license_hash', b'sn': 'edition_number',
+                     b'st': 'edition_total'}
+
+
+def nft_metadata(metadata: PyProgram) -> dict:
+    """The metadata of an NFT ((key . value) pairs) by name: the uris lists of texts, the hashes in
+    hex, the edition numbers ints. A key it does not know is left out"""
+    out = {}
+    for pair in metadata.as_iter():
+        name = NFT_METADATA_KEYS.get(pair.first().as_atom())
+        if name is None:
+            continue
+        value = pair.rest()
+        if name.endswith('uris'):
+            out[name] = [u.as_atom().decode('utf-8', 'replace') for u in value.as_iter()]
+        elif name.endswith('hash'):
+            out[name] = value.as_atom().hex()
+        else:
+            out[name] = value.as_int()
+    return out
+
+
+def singleton_state(puzzle: PyProgram, solution: PyProgram) -> dict:
+    """What a singleton is after one of its spends (the puzzle and solution of that spend): its
+    puzzle type and what that type keeps in its puzzle. NFT: metadata (nft_metadata, with the
+    updates of the spend), owner_did (bytes or None, after the spend), royalty_address,
+    royalty_bps. DID: owner (its p2 puzzle hash), recovery (a list of launcher ids, or a hash,
+    or None), verifications, metadata (dict of texts, or the clvm). Another singleton:
+    {'puzzle_type': None}. state_error: the spend could not be run, the state is the one before it.
+    The layers are told by their mod hashes, not by chia's helpers (UncurriedNFT,
+    uncurry_innerpuz): those compare with programs chia loaded in the main thread, and a program of
+    chia_rs (LazyNode) can not be used in another thread"""
+    mod, curried_args = puzzle.uncurry()
+    args = list(curried_args.as_iter())
+    if mod.get_tree_hash() != SINGLETON_MOD_HASH or len(args) != 2:
+        return {'puzzle_type': None}
+    inner_mod, inner_args = args[1].uncurry()
+    inner_hash = inner_mod.get_tree_hash()
+    inner_args = list(inner_args.as_iter())
+
+    if inner_hash == NFT_STATE_LAYER_MOD_HASH and len(inner_args) == 4:
+        # NFT state layer: (mod hash, metadata, metadata updater hash, inner puzzle)
+        metadata = nft_metadata(inner_args[1])
+        state = {'puzzle_type': 'NFT', 'royalty_address': None, 'royalty_bps': None}
+        owner_did = None
+        p2_puzzle = inner_args[3]
+        ownership_mod, ownership_args = p2_puzzle.uncurry()
+        ownership_args = list(ownership_args.as_iter())
+        has_ownership = ownership_mod.get_tree_hash() == NFT_OWNERSHIP_LAYER_HASH and len(ownership_args) == 4
+        if has_ownership:
+            # ownership layer: (mod hash, owner DID, transfer program, inner puzzle); the transfer
+            # program: (singleton struct, royalty puzzle hash, royalty in basis points)
+            owner_did = ownership_args[1].as_atom() or None
+            transfer = list(ownership_args[2].uncurry()[1].as_iter())
+            if len(transfer) == 3:
+                state['royalty_address'] = bytes(transfer[1].as_atom())
+                state['royalty_bps'] = transfer[2].as_int()
+            p2_puzzle = ownership_args[3]
+        try:
+            # the metadata updates (-24) and the new owner DID (-10) are conditions of the p2 puzzle
+            inner_solution = solution.at('rrff')
+            conditions = p2_puzzle.run(inner_solution.first() if has_ownership else inner_solution)
+            for condition in conditions.as_iter():
+                if condition.list_len() < 2:
+                    continue
+                code = condition.first().as_int()
+                if code == -24:  # (-24 updater (key . uri)): the uri goes first in its list
+                    update = condition.at('rrf')
+                    name = NFT_METADATA_KEYS.get(update.first().as_atom())
+                    uri = update.rest().as_atom()
+                    if name and name.endswith('uris') and uri:  # an empty uri changes nothing
+                        metadata[name] = [uri.decode('utf-8', 'replace')] + metadata.get(name, [])
+                elif code == -10:
+                    owner_did = condition.at('rf').as_atom() or None
+        except Exception as e:
+            state['state_error'] = f"the spend could not be run ({e})"
+        state['metadata'] = metadata
+        state['owner_did'] = bytes(owner_did) if owner_did else None
+        return state
+
+    if inner_hash == DID_INNERPUZ_MOD_HASH and len(inner_args) == 5:
+        # DID: (p2 puzzle, recovery list or its hash, verifications needed, singleton struct, metadata)
+        p2_puzzle, recovery, verifications, _, metadata = inner_args
+        if recovery.atom is None:
+            recovery = [bytes(r.as_atom()) for r in recovery.as_iter()]
+        else:
+            recovery = bytes(recovery.as_atom()) or None
+        try:
+            metadata = {str(k, 'utf-8'): str(v, 'utf-8') for k, v in metadata.as_python()}
+        except Exception:
+            metadata = py_disassemble(metadata)
+        return {'puzzle_type': 'DID', 'owner': bytes(p2_puzzle.get_tree_hash()), 'recovery': recovery,
+                'verifications': verifications.as_int(), 'metadata': metadata}
+    return {'puzzle_type': None}
 
 
 # EXPLORING: TAILs (internal/tails.md)

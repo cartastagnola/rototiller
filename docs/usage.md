@@ -13,8 +13,8 @@ intro
     │   ├── blocks                          block explorer: node status, block band, block detail
     │   ├── mempool                         the transactions waiting in the mempool, the next block, totals table
     │   ├── spend bundles                   every saved bundle: by pattern, all of them, watch later (being explored)
-    │   ├── search puzzles and addresses    search by address, puzzle hash or coin id
-    │   │   ├── address viewer              coins of one address/puzzle hash
+    │   ├── search puzzles and addresses    search by address, puzzle hash, coin id, NFT id or DID id
+    │   │   ├── address viewer              coins of one address/puzzle hash; an NFT or DID: its current coin's
     │   │   │   └── coin record             one coin, its puzzle and its type
     │   │   └── coin record                 when the search value is a coin id
     │   ├── watchlist                       saved addresses
@@ -269,15 +269,17 @@ REMOVED ⇄ EPHEMERAL ⇄ ADDED opens.
 
 | Field | Accepts |
 | --- | --- |
-| Search | An `xch1…` address or a 32-byte hex value (puzzle hash or coin id) |
+| Search | An `xch1…` address, a 32-byte hex value (puzzle hash, coin id or launcher id), an NFT id (`nft1…`) or a DID id (`did:chia:1…`) |
 | Start height / End height | Integers. Empty means 0 and 2³²−1. |
 | `remove_spent_coins` | Toggle: hide spent coins |
 | `remove_self_transactions` | Toggle: hide coins sent from the address to itself |
 | `search_button` | Run the search |
 
-A hex value that matches a coin id in the node DB opens the **coin record** screen.
-Anything else is treated as a puzzle hash and loads its coins below the form. Invalid
-input shows an error next to the search button.
+An NFT id or a DID id opens the **address viewer** of the puzzle hash of its current coin, on
+its DETAILS tab; so does the launcher id of a singleton. A hex value that matches another coin id
+in the node DB opens the **coin record** screen. Anything else is treated as a puzzle hash and
+loads its coins below the form. Invalid input, or an NFT or DID id that is not in the node DB,
+shows an error next to the search button.
 
 Searching the node DB can take a while for busy addresses. Running background loads show
 in the top-right corner as `<task name> - loading...`.
@@ -290,7 +292,25 @@ the address (or from the hinted row it was opened from); with no coin spent yet 
 `no spent coin`, `...` while it loads.
 
 Six tabs, switched with `←`/`→`: **inbound** and **outbound** coins, **puzzle** (its layers),
-and the coins hinted to the address: **CAT**, **NFT** and **other**. A hinted tab has a row per
+and the coins hinted to the address: **CAT**, **NFT** and **other**. A singleton (an NFT, a DID,
+a plot NFT...) has two more after **puzzle**, a CAT the first one:
+
+- **details**: what its puzzle and its lineage say, as a table of properties. A singleton: its NFT
+  id or DID id (else its launcher id), the launcher and when it was created, who paid for it
+  (`created by`), the current coin and who holds it (its hint), the number of spends, and when
+  this puzzle hash held it. An NFT adds its owner DID (`Enter` opens the DID), royalty, edition,
+  data, metadata and license uris and hashes; a DID its owner puzzle, recovery list,
+  verifications needed and metadata. The puzzle of the current coin shows only once it is
+  spent, so these are read from the last spend, with what that spend changed (the metadata
+  uris added, the new owner DID); `read from` gives its height. A CAT: its asset id, its name
+  (the known CATs) and who holds it.
+- **lineage** (singletons): the coins of the singleton from its launcher to its current coin,
+  who held each (the hint of the coin), the coins of this puzzle hash dark on white. `Enter` on a
+  coin opens its coin record.
+
+Whether it is a singleton or a CAT comes from the outer layer of the puzzle of a spent coin
+of the address, or of its newest coin's parent when none is spent. The details and the lineage
+are read again on every new block. A hinted tab has a row per
 puzzle hash the hinted coins use. Its puzzle is read once from the node and kept in the cache
 DB; its type and label (the **other** tab) are computed when shown, so they follow the catalog.
 A puzzle hash with no spent coin yet is read from a coin's parent: only its type is shown

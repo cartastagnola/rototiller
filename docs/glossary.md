@@ -14,7 +14,8 @@ name, the entry says so.
     `CONF.KNOWN_PUZZLES`), with a name and its source code. The code still calls them "known
     puzzles": the catalog has not been renamed yet.
   - **lineage**: one puzzle file of a source followed through the history of its repo, renames
-    included. Its builds share one catalog name, from its newest path.
+    included. Its builds share one catalog name, from its newest path. Not the **singleton
+    lineage** (below), the coins of one singleton.
   - **short name**: the end of a catalog name, what the screens show: the file stem
     (`genesis-by-coin-id-with-0`), field `short_name`. The catalog name is
     `--<project tag>-<folders>-<short name>`; the **folders** (field `folders`) are the
@@ -47,6 +48,11 @@ name, the entry says so.
 - **puzzle type**: what the coin is: NFT, DID, plot NFT, vault, liquidity pool, launcher; with
   none, its asset (a singleton with no purpose: singleton). Not "kind": the screens say puzzle
   type (the block view tab is PUZZLE TYPES).
+  - **singleton lineage**: the coins of one singleton, from its launcher coin to its current
+    coin (each the child with an odd amount of the one before). The LINEAGE tab of the address
+    viewer; "lineage" alone there, where no puzzle file is meant.
+  - **launcher id**: the coin id of the launcher coin of a singleton, its id for life. An
+    **NFT id** (`nft1…`) and a **DID id** (`did:chia:1…`) are the launcher id in bech32m.
   - **vault rule**: a singleton whose inner puzzle starts with the MIPS layers
     (`index_wrapper`, `delegated_puzzle_feeder`) is a vault, whatever its members.
 - **custody**: what a spend needs: KEY (a signature), KEYS (several), SINGLETON (a singleton's
