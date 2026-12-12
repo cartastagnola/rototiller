@@ -1,6 +1,6 @@
 """The solution actions of the spend bundles (SCAN.spend_solution_actions, bundle_solution_actions): rules on the layers
 and on the programs a solution reveals; the solutions a trimmed bundle keeps (WDB.sb_keeps_solution);
-the hand file of the rules"""
+the override file of the rules"""
 import json
 import sqlite3
 import time
@@ -131,10 +131,10 @@ def test_the_operations_of_a_bundle_are_those_of_its_spends(tmp_path, monkeypatc
     assert WDB.solution_action_stats(conn) == {}  # the kept counts too
 
 
-def test_the_hand_file_of_the_solution_actions():
+def test_the_override_file_of_the_solution_actions():
     """every hash is a catalog puzzle, every solution puzzle at least SOLUTION_PUZZLE_MIN bytes, the
     readable copies as long as the hashes, an AI's entry not checked"""
-    with open(CONF.SPEND_BUNDLE_HAND_FIELDS_PATH) as f:
+    with open(CONF.SPEND_BUNDLE_OVERRIDES_PATH) as f:
         solution_actions = json.load(f)['solution_actions']
     assert solution_actions
     for action_id, e in solution_actions.items():

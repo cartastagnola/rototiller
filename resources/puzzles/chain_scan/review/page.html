@@ -407,7 +407,7 @@ const LEGEND = [
   ['family', 'How the coin lives, from its outer layer: every child of a CAT is the same CAT, a singleton is one coin that goes on with its lineage checked. Usually a wrapper layer gives it (CAT, singleton top layer); a contract that checks its own lineage gives it too. A known outer layer with neither = a plain XCH coin.', VOCAB.desc.family],
   ['puzzle_type', 'What the coin is: the outermost purpose layer inside the family layer (an NFT state layer, a pool, a pair…); with none, the asset held (XCH or CAT).', VOCAB.desc.puzzle_type],
   ['custody', 'Who can spend it: found by walking the innermost puzzle of an example spend.', VOCAB.desc.custody],
-  ['project', 'Who leads the puzzle: of the projects of its layers (their source folders in the catalog), the one with the strongest role: an app before a framework, a framework before the base (chia). The others, without the base, show under the field as "depends on". Change a label in puzzle_types.json to rename a value (of any field).', null],
+  ['project', 'Who leads the puzzle: of the projects of its layers (their source folders in the catalog), the one with the strongest role: an app before a framework, a framework before the base (chia). The others, without the base, show under the field as "depends on". Change a label in taxonomy_overrides.json to rename a value (of any field).', null],
 ];
 const ORIGINS = {
   'layer N': 'the value of the Nth layer in the catalog', 'layer 1, own lineage': 'the outer layer is a contract that checks its own lineage (not a wrapper)', 'walk': 'found in an example spend', 'held': 'no purpose layer: the asset held',
@@ -429,7 +429,7 @@ hdl.append(el('dt', null, 'template'), el('dd', null, 'what the spends output, o
 hdl.append(el('dt', null, 'like'), el('dd', null, 'the known puzzles whose spends output the most alike: their custody is often the same, their puzzle type not (an XCH offer and a CAT offer output alike)'));
 hdl.append(el('dt', null, 'disagrees'), el('dd', null, 'the class does not fit the custody the catalog gives (checked for key, keys, singleton, offer, anyone)'));
 legendBody.append(hdl);
-legendBody.append(el('h3', null, 'project roles'), el('p', null, 'Set per project in puzzle_types.json (none = app):'));
+legendBody.append(el('h3', null, 'project roles'), el('p', null, 'Set per project in taxonomy_overrides.json (none = app):'));
 const rdl = el('dl'); for (const [k, v] of Object.entries(VOCAB.project_roles || {})) rdl.append(el('dt', null, k), el('dd', null, v)); legendBody.append(rdl);
 legendBody.append(el('h3', null, 'from: …'), el('p', null, 'Under each field, where its value comes from:'));
 const odl = el('dl'); for (const [k, v] of Object.entries(ORIGINS)) odl.append(el('dt', null, k), el('dd', null, v)); legendBody.append(odl);

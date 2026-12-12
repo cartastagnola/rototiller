@@ -10,12 +10,12 @@ Background jobs feed a catalog of the puzzles seen:
 
 A puzzle is identified by its layers: the mod hashes found uncurrying the puzzle reveal,
 joined with '|'. It is the layered puzzle fingerprint, the same one used in
-layered_puzzle_hand_fields.json. A puzzle that is not curried has no layers, it is grouped by its shape
+layered_puzzle_overrides.json. A puzzle that is not curried has no layers, it is grouped by its shape
 instead of its hash (see classify_puzzle), or every coin with different data in the code
 would be a new puzzle.
 
 Two lists:
-- known puzzles: layered_puzzle_hand_fields.json and puzzle_types.json in resources/puzzles/catalog.
+- known puzzles: layered_puzzle_overrides.json and taxonomy_overrides.json in resources/puzzles/catalog.
   The names given by the user are saved there, the files are in the repo so the
   names can be shared on github and used by other apps. They can be edited by hand
   while roto runs: the changes are reloaded and roto never overwrites them.
@@ -438,7 +438,7 @@ TREE_INDEX_JOB = 'tree_index'  # its row of scan_state: info {catalog, started_a
 
 def catalog_stamp() -> str:
     """What the code index depends on in the catalog: the files of catalog/puzzles/ (their names,
-    sizes and times of change). A change of the hand fields does not change the index"""
+    sizes and times of change). A change of the puzzle overrides does not change the index"""
     files = sorted(Path(CONF.KNOWN_PUZZLES_DIR).glob('*.json'))
     return hashlib.sha256(json.dumps([(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files]).encode()).hexdigest()[:16]
 
@@ -482,7 +482,7 @@ REFINGERPRINT_JOB = 'refingerprint'  # its OwnerLock and its row of scan_state: 
 def fingerprint_stamp(known: dict = None) -> str:
     """What the fingerprints depend on: the puzzle hashes of the catalog, the inner_arg of each
     (the walk goes in there) and PUZ.UNROLL_VERSION. known: the catalog loaded in memory; None:
-    the catalog on disk now (0.2 s). A change of a name or of another hand field changes nothing"""
+    the catalog on disk now (0.2 s). A change of a name or of another puzzle override changes nothing"""
     known = CONF.load_known_puzzles() if known is None else known
     content = [PUZ.UNROLL_VERSION, sorted((h, e.get('inner_arg')) for h, e in known.items())]
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
@@ -1013,13 +1013,13 @@ OVERRIDE_FIELDS = ('family', 'puzzle_type', 'custody', 'project')
 
 def save_known_puzzle(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, sub_puzzle_names: list,
                       name: str, family: str = None, example_coin_id: str = None, tags: list = None,
-                      overrides: dict = None, puzzle: PyProgram = None, by: str = CONF.HAND_BY_PERSON):
-    """Save a name in catalog/layered_puzzle_hand_fields.json, and the overrides: family, puzzle_type,
+                      overrides: dict = None, puzzle: PyProgram = None, by: str = CONF.OVERRIDE_BY_PERSON):
+    """Save a name in catalog/overrides/layered_puzzle_overrides.json, and the overrides: family, puzzle_type,
     custody, project, each kept only when it is not the value the layers give (None removes
     it). Without overrides, family is the only one. An entry left with no name and no override
     is removed. Saving moves the entry out of puzzle_harvesting/layered_puzzles.json.
     tags: labels added by hand. puzzle: a puzzle reveal of the fingerprint, for the derived custody.
-    by: who wrote it (CONF.HAND_BY_PERSON, the default: roto's screens; or an AI's model id): a
+    by: who wrote it (CONF.OVERRIDE_BY_PERSON, the default: roto's screens; or an AI's model id): a
     person's save is also "checked" today, an AI's removes "checked" (nobody confirmed the change).
     The file is read from disk and only this entry changes, the edits made by hand stay.
     Raise ValueError if the file is not valid json."""
@@ -1044,7 +1044,7 @@ def save_known_puzzle(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, 
         if not overrides:
             return layered.pop(layered_puzzle_fingerprint, None) is not None
         entry['by'] = by
-        if by == CONF.HAND_BY_PERSON:
+        if by == CONF.OVERRIDE_BY_PERSON:
             entry['checked'] = time.strftime('%Y-%m-%d')
         else:
             entry.pop('checked', None)
@@ -1055,7 +1055,7 @@ def save_known_puzzle(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, 
         layered[layered_puzzle_fingerprint] = entry
 
     with CONF.LAYERED_PUZZLES_LOCK:
-        PUZ.update_catalog_file(CONF.KNOWN_LAYERED_PUZZLES_PATH, CONF.KNOWN_LAYERED_PUZZLES, edit)
+        PUZ.update_catalog_file(CONF.LAYERED_PUZZLE_OVERRIDES_PATH, CONF.KNOWN_LAYERED_PUZZLES, edit)
     with CONF.UNKNOWN_LAYERED_PUZZLES_LOCK:
         if CONF.UNKNOWN_LAYERED_PUZZLES.pop(layered_puzzle_fingerprint, None) is not None:
             with open(CONF.UNKNOWN_LAYERED_PUZZLES_PATH, 'w') as f:
@@ -1279,12 +1279,12 @@ class PuzzleCatalog:
                 self.reset_count += 1
 
     def set_name(self, layered_puzzle_fingerprint: str, name: str, family: str):
-        """Save the name and family in layered_puzzle_hand_fields.json, an empty name removes the puzzle"""
+        """Save the name and family in layered_puzzle_overrides.json, an empty name removes the puzzle"""
         self.set_classification(layered_puzzle_fingerprint, name, {'family': family})
 
     def set_classification(self, layered_puzzle_fingerprint: str, name: str, overrides: dict):
         """Save the name and the overrides (family, puzzle_type, custody, project; None: the
-        value the layers give) in layered_puzzle_hand_fields.json"""
+        value the layers give) in layered_puzzle_overrides.json"""
         with self.lock:
             entry = self.entries[layered_puzzle_fingerprint]
             sub_puzzle_hashes = list(entry.sub_puzzle_hashes)
@@ -1383,9 +1383,9 @@ class PuzzleCatalog:
         return catalog_label(layered_puzzle_fingerprint)
 
     def families(self):
-        """The families of puzzle_types.json"""
+        """The families of taxonomy_overrides.json"""
         with CONF.LAYERED_PUZZLES_LOCK:
-            return list(CONF.PUZZLE_TYPES.get('families', {}))
+            return list(CONF.TAXONOMY.get('families', {}))
 
 
 def scan_coin_spend(catalog: PuzzleCatalog, coin_spend: dict, puzzle_hash_cache: dict):
@@ -2365,10 +2365,10 @@ PATTERN_LABELS_VERSION = '1'  # a change of how a pattern is named: the stored n
 
 def pattern_labels_stamp() -> str:
     """What the names of the patterns depend on: the catalog files (the puzzles, their names and
-    hand fields, the families) and PATTERN_LABELS_VERSION. A stored name with another stamp is
+    puzzle overrides, the families) and PATTERN_LABELS_VERSION. A stored name with another stamp is
     made again. A few stat calls"""
     files = sorted(Path(CONF.KNOWN_PUZZLES_DIR).glob('*.json')) + [
-        Path(CONF.PUZZLE_HAND_FIELDS_PATH), Path(CONF.KNOWN_LAYERED_PUZZLES_PATH), Path(CONF.PUZZLE_TYPES_PATH)]
+        Path(CONF.PUZZLE_OVERRIDES_PATH), Path(CONF.LAYERED_PUZZLE_OVERRIDES_PATH), Path(CONF.TAXONOMY_OVERRIDES_PATH)]
     content = [PATTERN_LABELS_VERSION] + [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files if f.exists()]
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
 
@@ -2485,24 +2485,24 @@ def warm_saved_groups(delay: float = SAVED_GROUPS_WARM_DELAY):
 
 # EXPLORING: spend bundles, the solution actions (internal/recognized-bundles.md): what a spend does, from
 # the hashes of its layers and of the programs its solution reveals, by the rules of
-# catalog/spend_bundle_hand_fields.json (its format: resources/puzzles/README.md). The solution actions of a
+# catalog/overrides/spend_bundle_overrides.json (its format: resources/puzzles/README.md). The solution actions of a
 # bundle are those of its spends, so a bundle that mixes two apps gets both.
 # bytes: a smaller program (nil, identity, p2_conditions) is common code, a node of almost every
-# solution, and would match by chance. Checked on the hand file by tests/test_solution_actions.py,
-# not here: the rules are what the hand file says
+# solution, and would match by chance. Checked on the override file by tests/test_solution_actions.py,
+# not here: the rules are what the override file says
 SOLUTION_PUZZLE_MIN = 32
 _solution_action_rules = (None, [])  # (catalog generation, rules)
 
 
 def solution_action_rules() -> list:
-    """The rules of CONF.SPEND_BUNDLE_HAND_FIELDS: (solution action id, layer groups, solution groups),
+    """The rules of CONF.SPEND_BUNDLE_OVERRIDES: (solution action id, layer groups, solution groups),
     a group a set of hashes (layers hex, solution puzzles bytes). Built again when the catalog files
     are reloaded (PUZ.catalog_generation)"""
     global _solution_action_rules
     generation = PUZ.catalog_generation()
     if _solution_action_rules[0] != generation:
         rules = []
-        for action_id, entry in sorted(CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}).items()):
+        for action_id, entry in sorted(CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}).items()):
             rules.append((action_id, [set(g) for g in entry.get('layers', [])],
                           [{bytes.fromhex(h) for h in g} for g in entry.get('solution_puzzles', [])]))
         _solution_action_rules = (generation, rules)
@@ -2512,13 +2512,13 @@ def solution_action_rules() -> list:
 def solution_action_names() -> dict:
     """solution action id -> its name (the label of the screens)"""
     return {action_id: entry.get('name') or action_id
-            for action_id, entry in CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}).items()}
+            for action_id, entry in CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}).items()}
 
 
 def solution_action_rules_stamp() -> str:
-    """Changes when the rules (the hand file) change: the bundles are then classified again
+    """Changes when the rules (the override file) change: the bundles are then classified again
     (classify_saved_bundles)"""
-    rules = json.dumps(CONF.SPEND_BUNDLE_HAND_FIELDS.get('solution_actions', {}), sort_keys=True)
+    rules = json.dumps(CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}), sort_keys=True)
     return hashlib.sha256(rules.encode()).hexdigest()
 
 
@@ -2856,7 +2856,7 @@ def behaviour_custody_hint(layered_puzzle_fingerprint: str, custody: str) -> lis
 
 
 class CatalogFileWatcher:
-    """Reload layered_puzzle_hand_fields.json, puzzle_types.json and spend_bundle_hand_fields.json
+    """Reload layered_puzzle_overrides.json, taxonomy_overrides.json and spend_bundle_overrides.json
     when they are edited by hand"""
 
     def __init__(self, catalog: PuzzleCatalog, delay: float):
@@ -3117,7 +3117,7 @@ def tail_mod(tail_fingerprint: str) -> tuple:
 
 
 def tail_issuance(tail_fingerprint: str) -> str:
-    """The issuance id of a TAIL (the hand field of its mod, puzzle_hand_fields.json), UNKNOWN
+    """The issuance id of a TAIL (the puzzle override of its mod, puzzle_overrides.json), UNKNOWN
     when its mod is not in the catalog or has none"""
     return (CONF.KNOWN_PUZZLES.get(tail_mod(tail_fingerprint)[0]) or {}).get('issuance') or 'UNKNOWN'
 

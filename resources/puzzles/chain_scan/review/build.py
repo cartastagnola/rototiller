@@ -11,7 +11,7 @@ ps = json.load(open(CHAIN_SCAN / 'all_puzzles.json'))
 lay = [p for p in ps if p['kind'] == '2+ layers']
 # counted on the 2+ layer puzzles only, so their variant groups (and row ids) stay the same
 nkeys = collections.Counter(l for p in lay for l in set(p['layers']))
-# puzzles with 1 layer get a row too: a name in layered_puzzle_hand_fields.json puts the ones of a project
+# puzzles with 1 layer get a row too: a name in layered_puzzle_overrides.json puts the ones of a project
 # under its tag
 lay += [p for p in ps if p['kind'] == '1 layer']
 # proposals for the 1-layer puzzles of the catalog: layer name -> (tag, what it does, guessed, family
@@ -52,7 +52,7 @@ ONE_LAYER = {
 # confirm: the layers give the puzzle type and the custody, check them and the name
 # fill: some fields are known, fill in the others
 # unknown: nothing of a project is known, research or skip
-puzzle_types = json.load(open('resources/puzzles/catalog/puzzle_types.json'))
+taxonomy = json.load(open('resources/puzzles/catalog/overrides/taxonomy_overrides.json'))
 # proposals by row id (names.json): only "what it does", the tag is left empty for now. Optional:
 # the first ones were deleted with the old review (2026-11-23)
 names_path = pathlib.Path(R) / 'names.json'
@@ -124,16 +124,16 @@ for pat, g in ordered:
                       behaviour=behaviour(g, fields['custody']),
                       layered_puzzle_fingerprints=[dict(layered_puzzle_fingerprint=p['layered_puzzle_fingerprint'], layers=p['layers'], coin=p['example_coin'], seen=p['seen']) for p in g]))
     variant_groups[pid] = dict(layers=list(pat), layered_puzzle_fingerprints=[dict(layered_puzzle_fingerprint=p['layered_puzzle_fingerprint'], layer_hashes=p['layer_hashes'], layers=p['layers'], example_coin=p['example_coin']) for p in g])
-projects = sorted({it['fields']['project'] for it in items} - {None, 'unknown'} | set(puzzle_types['projects']))
+projects = sorted({it['fields']['project'] for it in items} - {None, 'unknown'} | set(taxonomy['projects']))
 LISTS = dict(family='families', puzzle_type='types', custody='custodies')
-vocab = dict(family=list(puzzle_types['families']), puzzle_type=list(puzzle_types['types']),
-             custody=list(puzzle_types['custodies']), project=projects,
+vocab = dict(family=list(taxonomy['families']), puzzle_type=list(taxonomy['types']),
+             custody=list(taxonomy['custodies']), project=projects,
              # id -> label of each list: the page shows the labels, the verdicts keep the ids
-             labels={**{f: {v: e.get('label', v) for v, e in puzzle_types[l].items()} for f, l in LISTS.items()},
-                     'project': {p: puzzle_types['projects'].get(p, {}).get('label', p) for p in projects}},
+             labels={**{f: {v: e.get('label', v) for v, e in taxonomy[l].items()} for f, l in LISTS.items()},
+                     'project': {p: taxonomy['projects'].get(p, {}).get('label', p) for p in projects}},
              # for the fields overlay: the values of each field with their meaning
-             desc={f: {v: e.get('description', '') for v, e in puzzle_types[l].items()} for f, l in LISTS.items()},
-             projects=puzzle_types['projects'], project_roles=puzzle_types.get('project_roles', {}),
+             desc={f: {v: e.get('description', '') for v, e in taxonomy[l].items()} for f, l in LISTS.items()},
+             projects=taxonomy['projects'], project_roles=taxonomy.get('project_roles', {}),
 )
 # for the code overlay: the source of each catalog layer of the rows (layer name -> where, code)
 # (the catalog is one <project>.json per project: CONFtiller.load_known_puzzles)

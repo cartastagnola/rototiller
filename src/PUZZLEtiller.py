@@ -242,9 +242,9 @@ def code_fingerprint_name(fingerprint: str):
 # --- Classification of a layer combination ------------------------------------------
 # EXPLORING: classification (internal/classification.md)
 # Family, puzzle type, custody and project come from fields set by hand on the base puzzles
-# (catalog/puzzle_hand_fields.json, merged into the catalog: family on the family layers, puzzle_type on the purpose layers,
+# (catalog/overrides/puzzle_overrides.json, merged into the catalog: family on the family layers, puzzle_type on the purpose layers,
 # custody on the p2 puzzles, inner_arg on the layers that wrap an inner puzzle, project where
-# the sources give no single one), set by lineage or by puzzle hash and read by hash; an entry of layered_puzzle_hand_fields.json can
+# the sources give no single one), set by lineage or by puzzle hash and read by hash; an entry of layered_puzzle_overrides.json can
 # override them. The names, types and families are for people: no code decides from them.
 # The asset, the vault rule and held_by come from the code: the mod hashes below, fixed facts
 # of puzzles deployed on chain (docs/classification.md).
@@ -423,12 +423,12 @@ def walk_custody(puzzle: PyProgram):
 
 def source_projects(puzzle_hash: str) -> set:
     """The project ids of a base puzzle: its project field (set by hand), else the projects of
-    its sources (the projects of puzzle_types.json group sources; a source not listed is its own
+    its sources (the projects of taxonomy_overrides.json group sources; a source not listed is its own
     project)"""
     entry = CONF.KNOWN_PUZZLES.get(puzzle_hash, {})
     if entry.get('project'):
         return {entry['project']}
-    project_of = {source: project for project, p in CONF.PUZZLE_TYPES.get('projects', {}).items()
+    project_of = {source: project for project, p in CONF.TAXONOMY.get('projects', {}).items()
                   for source in p.get('sources', [])}
     return {project_of.get(source.get('source'), source.get('source')) for source in entry.get('sources', [])}
 
@@ -445,32 +445,32 @@ def owner_projects(puzzle_hash: str) -> set:
     owner = next((s.get('source') for s in entry.get('sources', []) if s.get('name') == entry.get('name')), None)
     if owner is None:
         return source_projects(puzzle_hash)
-    project_of = {source: project for project, p in CONF.PUZZLE_TYPES.get('projects', {}).items()
+    project_of = {source: project for project, p in CONF.TAXONOMY.get('projects', {}).items()
                   for source in p.get('sources', [])}
     return {project_of.get(owner, owner)}
 
 
 def known_projects() -> list:
-    """Every project id of the catalog: the projects of puzzle_types.json and the projects of
-    the sources and of the project fields set by hand (catalog/puzzle_hand_fields.json)"""
-    projects = set(CONF.PUZZLE_TYPES.get('projects', {}))
+    """Every project id of the catalog: the projects of taxonomy_overrides.json and the projects of
+    the sources and of the project fields set by hand (catalog/overrides/puzzle_overrides.json)"""
+    projects = set(CONF.TAXONOMY.get('projects', {}))
     for puzzle_hash in CONF.KNOWN_PUZZLES:
         projects |= source_projects(puzzle_hash)
     projects.discard(None)
     return sorted(projects)
 
 
-# every list of puzzle_types.json (families, types, custodies, issuances, projects) maps an id to
+# every list of taxonomy_overrides.json (families, types, custodies, issuances, projects) maps an id to
 # a label: the code and the json files keep the id, the screens show the label, so a value is
 # renamed by changing its label only. Only a power user reading the json sees the ids.
 # issuance: set by hand on the TAIL mods (who can mint and melt the CATs of a TAIL); asset and
 # held_by: set by the code only (their ids are the code's, the lists give their labels)
-FIELD_LISTS = {'family': 'families', 'puzzle_type': 'types', 'custody': 'custodies', 'issuance': 'issuances',
+TAXONOMY_LISTS = {'family': 'families', 'puzzle_type': 'types', 'custody': 'custodies', 'issuance': 'issuances',
                'project': 'projects', 'asset': 'assets', 'held_by': 'holders'}
 
 
 def field_entries(field: str) -> dict:
-    return CONF.PUZZLE_TYPES.get(FIELD_LISTS[field], {})
+    return CONF.TAXONOMY.get(TAXONOMY_LISTS[field], {})
 
 
 def field_values(field: str) -> list:
@@ -503,7 +503,7 @@ def project_id(label: str) -> str:
     return value_id('project', label)
 
 
-# --- editing the lists of puzzle_types.json (the lists view) --------------------------------
+# --- editing the lists of taxonomy_overrides.json (the lists view) --------------------------------
 
 # the ids the code decides from: they can be renamed (label) but not deleted
 CODE_VALUES = {'family': {'XCH', 'CAT', 'SINGLETON', 'UNKNOWN'},
@@ -528,9 +528,9 @@ def new_value_id(field: str, label: str) -> str:
 
 
 def value_uses(field: str, value: str) -> int:
-    """How many entries of the catalog files name the value: the hand fields
-    (catalog/puzzle_hand_fields.json; for a project, also the sources it groups), the overrides
-    of catalog/layered_puzzle_hand_fields.json"""
+    """How many entries of the catalog files name the value: the puzzle overrides
+    (catalog/overrides/puzzle_overrides.json; for a project, also the sources it groups), the overrides
+    of catalog/overrides/layered_puzzle_overrides.json"""
     n = sum(1 for e in CONF.KNOWN_LAYERED_PUZZLES.values() if e.get(field) == value)
     for e in CONF.KNOWN_PUZZLES.values():
         if e.get(field) == value:
@@ -540,8 +540,8 @@ def value_uses(field: str, value: str) -> int:
     return n
 
 
-def dump_puzzle_types(data: dict) -> str:
-    """puzzle_types.json with one value per line, as it is written by hand"""
+def dump_taxonomy(data: dict) -> str:
+    """taxonomy_overrides.json with one value per line, as it is written by hand"""
     parts = []
     for name, values in data.items():
         if isinstance(values, dict):
@@ -552,11 +552,11 @@ def dump_puzzle_types(data: dict) -> str:
     return '{\n' + ',\n'.join(parts) + '\n}\n'
 
 
-def edit_puzzle_types(change):
-    """Read catalog/puzzle_types.json from disk, apply change(data) and write it back (one value
+def edit_taxonomy(change):
+    """Read catalog/overrides/taxonomy_overrides.json from disk, apply change(data) and write it back (one value
     per line), then update the lists in memory. Raise ValueError if the file is not valid json
     (it is never overwritten)."""
-    path = CONF.PUZZLE_TYPES_PATH
+    path = CONF.TAXONOMY_OVERRIDES_PATH
     with CONF.LAYERED_PUZZLES_LOCK:
         with open(path, 'r') as f:
             data = json.loads(f.read())
@@ -564,10 +564,10 @@ def edit_puzzle_types(change):
             return
         tmp_path = f"{path}.tmp"
         with open(tmp_path, 'w') as f:
-            f.write(dump_puzzle_types(data))
+            f.write(dump_taxonomy(data))
         os.replace(tmp_path, path)
         _catalog_file_stamps[path] = _file_stamp(path)
-        _replace_in_place(CONF.PUZZLE_TYPES, data)
+        _replace_in_place(CONF.TAXONOMY, data)
     bump_catalog_generation()
 
 
@@ -582,7 +582,7 @@ def save_list_value(field: str, value: str, label: str, description: str, role: 
     value = value or new_value_id(field, label)
 
     def change(data):
-        entries = data.setdefault(FIELD_LISTS[field], {})
+        entries = data.setdefault(TAXONOMY_LISTS[field], {})
         entry = dict(entries.get(value, {}))
         entry['label'] = label
         if field == 'project':
@@ -600,7 +600,7 @@ def save_list_value(field: str, value: str, label: str, description: str, role: 
         else:
             entry['description'] = description.strip()
         entries[value] = entry
-    edit_puzzle_types(change)
+    edit_taxonomy(change)
     return value
 
 
@@ -611,16 +611,16 @@ def delete_list_value(field: str, value: str):
     uses = value_uses(field, value)
     if uses:
         raise ValueError(f'{uses} catalog entries use this value')
-    edit_puzzle_types(lambda data: data.get(FIELD_LISTS[field], {}).pop(value, None) is not None or False)
+    edit_taxonomy(lambda data: data.get(TAXONOMY_LISTS[field], {}).pop(value, None) is not None or False)
 
 
-# the role of a project (project_roles in puzzle_types.json) decides which project of the
+# the role of a project (project_roles in taxonomy_overrides.json) decides which project of the
 # layers leads a puzzle: an app before a framework, a framework before the base (chia)
 PROJECT_ROLE_RANK = {'base': 0, 'framework': 1, 'app': 2}
 
 
 def project_role(project: str) -> str:
-    return CONF.PUZZLE_TYPES.get('projects', {}).get(project, {}).get('role', 'app')
+    return CONF.TAXONOMY.get('projects', {}).get(project, {}).get('role', 'app')
 
 
 def layer_hashes(layered_puzzle_fingerprint: str) -> list:
@@ -658,7 +658,7 @@ def layers_asset(layers: list, family: str) -> tuple:
 
 def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = None, overrides: bool = True) -> dict:
     """name, family, puzzle_type, custody, asset, held_by, project of a layer combination, each value with
-    its origin: 'set' (layered_puzzle_hand_fields.json), 'layer N', 'walk', 'guessed', 'held', ...
+    its origin: 'set' (layered_puzzle_overrides.json), 'layer N', 'walk', 'guessed', 'held', ...
     puzzle: a puzzle reveal with this fingerprint, for the custody (cached per fingerprint).
     overrides=False: what the layers give, without the entry's overrides."""
     entry = (CONF.KNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint) or {}) if overrides else {}
@@ -767,7 +767,7 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
 
 LABEL_SEPARATOR = ' '  # between the parts of a label made from the classification: XCH singleton
 PROJECT_SEPARATOR = '/'  # after the project in front of a label: project ids hold '_', never '/'
-SUBTYPE_SEPARATOR = ' · '  # before the subtype of a layer (its hand field "subtype"): plot NFT contract · pool member
+SUBTYPE_SEPARATOR = ' · '  # before the subtype of a layer (its puzzle override "subtype"): plot NFT contract · pool member
 UNKNOWN_SEPARATOR = ' + '  # before the unknown layers: NFT offer + ?30b4e407 ?0964de17
 TAG_AUTO = '(auto)'  # every layer known, nothing set by a person
 TAG_GUESS = '(guess)'  # a value guessed: a custody inferred from the code of an unknown puzzle, an unknown layer named by its code
@@ -836,7 +836,7 @@ def classification_label(c: dict, layered_puzzle_fingerprint: str) -> str:
     - a name set by a person: the name as it is;
     - else what it is: type and custody (XCH singleton), or with no type the first known layer
       inside the family layer (atom_announcer), or with nothing known the family (CAT); the
-      subtype of its layers (hand field) after a dot, the date of an old build;
+      subtype of its layers (puzzle override) after a dot, the date of an old build;
     - the project in front (cni/CAT offer), not when a layer is unknown (it may be an app's);
     - the unknown layers after a +: NFT offer + ?30b4e407 ?0964de17, the one the code match
       names by the catalog puzzle it is guessed to be: NFT offer + ~slot;
@@ -902,7 +902,7 @@ def compare_to_known_puzzles(puzzle_hash):
 
 
 # --- catalog files edited by hand ---------------------------------------------
-# layered_puzzle_hand_fields.json, puzzle_types.json and spend_bundle_hand_fields.json are in the
+# layered_puzzle_overrides.json, taxonomy_overrides.json and spend_bundle_overrides.json are in the
 # repo and can be edited by hand while roto runs: a change on disk is reloaded
 # (reload_catalog_files), and a save reads the file from disk and changes only its own entry
 # (update_catalog_file), so nothing written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
@@ -1028,9 +1028,9 @@ _catalog_file_stamps = {}
 
 def _catalog_files():
     """(path, dict in memory) of the catalog files that are watched"""
-    return ((CONF.KNOWN_LAYERED_PUZZLES_PATH, CONF.KNOWN_LAYERED_PUZZLES),
-            (CONF.PUZZLE_TYPES_PATH, CONF.PUZZLE_TYPES),
-            (CONF.SPEND_BUNDLE_HAND_FIELDS_PATH, CONF.SPEND_BUNDLE_HAND_FIELDS))
+    return ((CONF.LAYERED_PUZZLE_OVERRIDES_PATH, CONF.KNOWN_LAYERED_PUZZLES),
+            (CONF.TAXONOMY_OVERRIDES_PATH, CONF.TAXONOMY),
+            (CONF.SPEND_BUNDLE_OVERRIDES_PATH, CONF.SPEND_BUNDLE_OVERRIDES))
 
 
 def _file_stamp(path):
@@ -1148,7 +1148,7 @@ def save_layered_puzzle(layered_puzzle_fingerprint: str, sub_hashes: list, sub_n
     """Save a layer combination with an unknown layer in puzzle_harvesting/layered_puzzles.json,
     named unknown_layered_NN, and return its name. A combination whose layers are all known is
     not saved: its classification comes from its layers (classify_fingerprint).
-    The catalog (catalog/layered_puzzle_hand_fields.json) is written only when the user saves a name."""
+    The catalog (catalog/overrides/layered_puzzle_overrides.json) is written only when the user saves a name."""
     with CONF.UNKNOWN_LAYERED_PUZZLES_LOCK:
         target = CONF.UNKNOWN_LAYERED_PUZZLES
         if layered_puzzle_fingerprint in target:
@@ -1193,7 +1193,7 @@ def compare_unrolled_puzzle_to_known_layered_puzzles(sub_puzzle_hashes: list, pu
 
 def auto_label(layered_puzzle_fingerprint: str, puzzle: PyProgram = None) -> str:
     """The label a combination gets from its layers only: without the name and the overrides a
-    person saved in layered_puzzle_hand_fields.json (classify_fingerprint overrides=False). The
+    person saved in layered_puzzle_overrides.json (classify_fingerprint overrides=False). The
     coin view shows it under the puzzle name, to see what the code makes of a puzzle"""
     c = classify_fingerprint(layered_puzzle_fingerprint, puzzle, overrides=False)
     return classification_label(c, layered_puzzle_fingerprint)
@@ -2362,7 +2362,7 @@ def get_type_unspent_coin(coin_record: TYPES.CoinRecordRoto):
 
 
 def layered_puzzle_status(layered_puzzle_fingerprint: str) -> TYPES.PuzzleStatus:
-    """VERIFIED if a person saved the combination in catalog/layered_puzzle_hand_fields.json, RECOGNIZED
+    """VERIFIED if a person saved the combination in catalog/overrides/layered_puzzle_overrides.json, RECOGNIZED
     if every layer is in catalog/puzzles/ (the classification comes from the layers),
     UNKNOWN otherwise"""
     if layered_puzzle_fingerprint in CONF.KNOWN_LAYERED_PUZZLES:

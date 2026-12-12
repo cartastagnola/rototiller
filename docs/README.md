@@ -33,7 +33,7 @@ in `src/CONFtiller.py`.
 rototiller                 entry point (python script, run from the repo root)
 src/                       application modules, all named <AREA>tiller.py
 resources/figlet_fonts/    ASCII-art fonts for titles (doom, future, small, ...)
-resources/puzzles/         puzzle catalog (catalog/), the hand files, the generator and its tools
+resources/puzzles/         puzzle catalog (catalog/puzzles/), the overrides (catalog/overrides/), the generator and its tools
 ```
 
 Created at runtime: `db/` (with the local puzzle data in `db/puzzles/`), `logs/debug.log`. All of

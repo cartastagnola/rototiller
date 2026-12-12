@@ -46,7 +46,7 @@ import src.SCANtiller as SCAN
 
 GUESSES_DIR = PUZZLES_DIR / "guesses"
 TODO_DIR = GUESSES_DIR / "todo"
-HAND_FIELDS_PATH = PUZZLES_DIR / "catalog" / "puzzle_hand_fields.json"
+PUZZLE_OVERRIDES_PATH = PUZZLES_DIR / "catalog" / "overrides" / "puzzle_overrides.json"
 BEHAVIOUR_PATH = REPO_ROOT / CONF.BEHAVIOUR_HINTS_PATH
 CUSTODIES = ("KEY", "KEYS", "SINGLETON", "OFFER", "ANYONE", "CONTRACT", "UNKNOWN")
 FIELDS = ("custody", "branches", "effective", "secret", "sure", "note")
@@ -398,7 +398,7 @@ def catalog_check(db):
     and outer layers from the most spent tree that has it), or bare when no puzzle seen has
     it ('bare': no curried values, a weaker test)"""
     hand = {h: dict(fields, name=CONF.KNOWN_PUZZLES[h]["name"])
-            for h, fields in CONF.hand_fields_by_hash(CONF.KNOWN_PUZZLES, HAND_FIELDS_PATH).items()}
+            for h, fields in CONF.puzzle_overrides_by_hash(CONF.KNOWN_PUZZLES, PUZZLE_OVERRIDES_PATH).items()}
     beh = json.loads(BEHAVIOUR_PATH.read_text())["fingerprints"] if BEHAVIOUR_PATH.exists() else {}
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     ok = tested = 0

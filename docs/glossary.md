@@ -43,8 +43,8 @@ name, the entry says so.
   SINGLETON, UNKNOWN (the outer layer is not in the catalog). Never the project. A contract that
   keeps its own lineage is SINGLETON too.
 - **asset**: the token a coin carries, from the mod hash of its outer layer: XCH, CAT1, CAT2,
-  rCAT (a revocable CAT); none for a singleton. Set by the code only (list `assets` of
-  `puzzle_types.json`, its labels).
+  rCAT (a revocable CAT); none for a singleton. Set by the code only (list `assets` of the
+  **taxonomy**, its labels).
 - **puzzle type**: what the coin is: NFT, DID, plot NFT, vault, liquidity pool, launcher; with
   none, its asset (a singleton with no purpose: singleton). Not "kind": the screens say puzzle
   type (the block view tab is PUZZLE TYPES).
@@ -60,7 +60,7 @@ name, the entry says so.
   coin is spent, not who owns it (see **held by**).
 - **held by**: who owns a coin, when its layers show it: VAULT (the vault's MIPS custody around
   `singleton_member`: XCH, a CAT, an NFT of a vault); none otherwise. Set by the code only (list
-  `holders` of `puzzle_types.json`). Not "owner": an NFT has its own owner field. "Held by a
+  `holders` of the **taxonomy**). Not "owner": an NFT has its own owner field. "Held by a
   key" and "held by a contract" below say it in words for custody KEY and CONTRACT, where how
   it is spent and who owns it are the same: the value is set only where they differ.
   - **held by a key**: custody KEY. An ordinary wallet coin: spending it needs a signature from
@@ -72,30 +72,40 @@ name, the entry says so.
 - **project**: who wrote it: chia, tibet, warp, circuit, slot machine, solslot.
   - **source**: one entry of `resources/puzzles/puzzle_sources.json`, a folder of a repo the
     builder reads (`cni`, `chia_blockchain`, `slot_machine_rue`), or the source of a hardcoded
-    puzzle (`clvm`, `sdk`). A source is its own project unless a project of
-    `catalog/puzzle_types.json` groups it with others (`cni` and `chia_blockchain` are `chia`).
-  - **hand fields**: the fields a person sets on a catalog puzzle (`family`, `puzzle_type`,
-    `custody`, `issuance`, `project`, `inner_arg`), in `catalog/puzzle_hand_fields.json`, by
-    lineage (the catalog name: every build) and by puzzle hash (one build); and the names and
-    overrides of layered puzzles, in `catalog/layered_puzzle_hand_fields.json`. The builder
-    never writes them. Each entry says who wrote it (`by`: a person, an AI's model id, or
-    `unknown`) and, once a person confirmed it, when (`checked`).
+    puzzle (`clvm`, `sdk`). A source is its own project unless a project of the
+    **taxonomy** groups it with others (`cni` and `chia_blockchain` are `chia`).
   - **project tag**: the source at the start of a catalog puzzle's name:
     `--slot_machine-singleton-slot` has the project tag `slot_machine`. The screens write a
     catalog puzzle as `<project tag>: <name>`, e.g. `slot_machine: slot`, because many short
     names are used by more than one project.
-  - **puzzle tag**: a value of the `tags` list of an entry of `catalog/layered_puzzle_hand_fields.json`.
+  - **puzzle tag**: a value of the `tags` list of a **layered override** entry.
     Not the project tag. Never write a bare "tag".
 - **status** of a layered puzzle (`TYPES.PuzzleStatus`):
   - **unknown**: a layer is not in the catalog;
   - **recognized**: every layer is in the catalog, and the classification comes from the
     layers (nobody checked it);
-  - **verified**: a person saved the combination in `catalog/layered_puzzle_hand_fields.json` (named it
+  - **verified**: a person saved the combination in the **layered overrides** (named it
     in roto, or approved it on the review page) and is sure of its values.
 - **inferred** (origin of a custody): read from the code of a puzzle that is not in the
   catalog (`RECOGNIZEtiller.infer_custody`): its spend paths, and what each one needs. Not
   "recognized", which is a status (every layer in the catalog).
-- **override**: a value set by hand in `catalog/layered_puzzle_hand_fields.json`.
+- **overrides** (`resources/puzzles/catalog/overrides/`): every value a person decides, none
+  computed by the code (an AI can write one too, until a person checks it). Next to
+  `catalog/puzzles/`, which the builder makes and nobody edits; the builder never writes the
+  overrides. Each entry says who wrote it (`by`: a person, an AI's model id, or `unknown`) and,
+  once a person confirmed it, when (`checked`). One file each, named `<subject>_overrides.json`:
+  - **puzzle overrides** (`puzzle_overrides.json`): the fields set on a catalog puzzle
+    (`family`, `puzzle_type`, `custody`, `issuance`, `project`, `inner_arg`, `subtype`), by
+    lineage (the catalog name: every build) and by puzzle hash (one build).
+  - **layered overrides** (`layered_puzzle_overrides.json`): the name of a layered puzzle and
+    the values that win over what its layers give (family, puzzle type, custody, ...). An
+    "override" alone in the code (`overrides=`) is a layered override.
+  - **taxonomy** (`taxonomy_overrides.json`): the values each classification field can take, id
+    → label and description: `families`, `types`, `custodies`, `assets`, `holders`,
+    `issuances`, `projects` (with the sources each one groups) and `project_roles`. The code
+    decides from the ids only (some of them it sets itself, like `CAT2`); a label can be
+    renamed freely. Not "puzzle types": the puzzle types are one list of it.
+  - the solution actions (`spend_bundle_overrides.json`): see **solution action**.
 - **label** (of a layered puzzle): what the screens show for it: its name set by a person, or
   made from its classification, `cni/CAT2 offer (auto)` (see `docs/classification.md`, "The
   label"). Several puzzles can share a label.
@@ -104,7 +114,7 @@ name, the entry says so.
   its code match); none for a verified puzzle.
 - **code guess** (`~name` in a label, `PUZ.CODE_GUESSES`): an unknown puzzle mod named after the
   catalog puzzle of its code match, when the match kind is match and the share 0.5 or more.
-- **subtype** (hand field of a catalog puzzle): a word shown after a label to tell apart puzzles
+- **subtype** (puzzle override of a catalog puzzle): a word shown after a label to tell apart puzzles
   of the same type and custody, `plot NFT contract · pool member`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
   once (written `*`).
@@ -124,8 +134,8 @@ Being explored (the TAIL scan): these words can still change.
   - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `tibet/liquidity_tail`),
     a row of the TAILS tab. Not "TAIL family": family is the coin type.
   - **issuance**: who can mint and melt the CATs of a TAIL kind: single mint, key, singleton,
-    genesis or singleton, contract, unknown. A hand field of the TAIL mod (`issuance`, list
-    `issuances` of `puzzle_types.json`).
+    genesis or singleton, contract, unknown. A puzzle override of the TAIL mod (`issuance`,
+    list `issuances` of the taxonomy).
 - **revocable CAT**: a CAT whose inner puzzle is wrapped in the revocation layer, curried with
   a hidden puzzle hash: the issuer can spend it with the hidden puzzle (revoke it). The TAIL
   knows nothing of it: the same asset id can have plain and revocable coins.
@@ -145,7 +155,7 @@ Being explored (the TAIL scan): these words can still change.
   it is not the name of what they do. Being explored.
 - **solution action**: what one spend does (a Forge swap, a Circuit vault borrow, a Warp lock),
   recognized from the hashes of its layers and of the solution puzzles its solution reveals
-  (`catalog/spend_bundle_hand_fields.json`). The solution puzzles can be empty: an app that has
+  (`catalog/overrides/spend_bundle_overrides.json`). The solution puzzles can be empty: an app that has
   one puzzle per action (Warp: `locker`, `unlocker`, ...) is recognized from the layers alone. The
   solution actions of a bundle are those of its spends (`SCAN.classify_saved_bundles` stores them,
   the SOLUTION ACTIONS tab of the spend bundles view shows them). Not "operation" (in CLVM an

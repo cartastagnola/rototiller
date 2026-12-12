@@ -10259,7 +10259,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
         pos += UIgraph.Point(len(text) + 2, 0)
 
 
-# the lists of puzzle_types.json: menu name -> field
+# the lists of taxonomy_overrides.json: menu name -> field
 PUZZLE_LISTS = {'families': 'family', 'puzzle types': 'puzzle_type', 'custodies': 'custody',
                 'issuances': 'issuance', 'projects': 'project'}
 NEW_LIST_VALUE = '(new)'
@@ -10298,7 +10298,7 @@ def list_value_lock(field: str, value: str, seen: int):
 
 
 def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """A list of puzzle_types.json: the new value and delete buttons, the values in a table, a
+    """A list of taxonomy_overrides.json: the new value and delete buttons, the values in a table, a
     strip under it (what happens, save / cancel of an edit). Enter on a row opens it in the
     table (an empty line above and below it): ←→ choose a cell (a frame on it), enter edits it,
     ↓ goes to save / cancel, esc cancels. delete goes into the table with a red selection: enter
@@ -10455,7 +10455,7 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
                     value = PUZ.save_list_value(field, None if edit['value'] == NEW_LIST_VALUE else edit['value'],
                                                 d['label'], d['description'],
                                                 d['role'] if field == 'project' else None, sources)
-                    message(f"saved in puzzle_types.json: {PUZ.value_label(field, value)}")
+                    message(f"saved in taxonomy_overrides.json: {PUZ.value_label(field, value)}")
                     data['edit'] = edit = None
                     entries_by_id, values = PUZ.field_entries(field), PUZ.field_values(field)
                     if value in values:
@@ -10614,7 +10614,7 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
     value = data.get('delete_value')
     if value is not None:
         lines = [f"Delete \"{PUZ.value_label(field, value)}\" from the {title}?",
-                 "It is removed from catalog/puzzle_types.json: no code, catalog entry or puzzle seen uses it."]
+                 "It is removed from catalog/overrides/taxonomy_overrides.json: no code, catalog entry or puzzle seen uses it."]
         if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'delete_value_banner', lines, 'delete it'):
             try:
                 label = PUZ.value_label(field, value)
@@ -11005,7 +11005,7 @@ def puzzle_detail_example(win, screenState: ScreenState, keyboardState, main_sco
 
 def puzzle_detail_edit(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry, c: dict,
                        pos: UIgraph.Point, main_win_size: UIgraph.Point) -> list:
-    """The edit page: the name, and the values of the lists of catalog/puzzle_types.json (edited
+    """The edit page: the name, and the values of the lists of catalog/overrides/taxonomy_overrides.json (edited
     there, reloaded by rototiller) as drop-down buttons, in one column. Return the draws of the
     drop-downs: they go last, so an open list is on top of the rest"""
     P_text = screenState.colorPairs["body"]
@@ -11048,7 +11048,7 @@ def puzzle_detail_edit(win, screenState: ScreenState, keyboardState, main_scope:
         menu_scopes[field] = (draw(True), options)
         menu_draws.append(draw)
     if any(scope.selected() or scope is screenState.activeScope for scope, _ in menu_scopes.values()):
-        screenState.footer_text += "| lists: catalog/puzzle_types.json "
+        screenState.footer_text += "| lists: catalog/overrides/taxonomy_overrides.json "
 
     if not main_scope.data.get('prompts_filled'):
         main_scope.data['prompts_filled'] = True
@@ -11078,7 +11078,7 @@ def puzzle_detail_edit(win, screenState: ScreenState, keyboardState, main_scope:
             SCAN.CATALOG.set_classification(layered_puzzle_fingerprint, new_name, overrides)
             # a value is saved only when it is not the one the layers give
             set_fields = [f for f, v in overrides.items() if v and v != derived[f][0]]
-            screenState.footer_message = (f"saved in layered_puzzle_hand_fields.json: {new_name or '(no name)'}"
+            screenState.footer_message = (f"saved in layered_puzzle_overrides.json: {new_name or '(no name)'}"
                                           + (f" | set: {', '.join(set_fields)}" if set_fields else ''))
         except ValueError as e:
             # a catalog file edited by hand is not valid json, it is not overwritten

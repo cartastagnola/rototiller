@@ -1241,7 +1241,7 @@ def create_spend_bundle_db(conn):
         conn.execute(
             "CREATE TABLE IF NOT EXISTS bundle_solution_actions("
             "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
-            "solution_action TEXT NOT NULL, "  # a solution action id of catalog/spend_bundle_hand_fields.json
+            "solution_action TEXT NOT NULL, "  # a solution action id of catalog/overrides/spend_bundle_overrides.json
             "UNIQUE (solution_action, spend_bundle_id));")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_bsa_bundle ON bundle_solution_actions(spend_bundle_id);")
         conn.execute("CREATE TABLE IF NOT EXISTS sb_meta(key TEXT PRIMARY KEY, value TEXT);")

@@ -58,7 +58,7 @@ From the source code of the projects to the label on a screen. Each box says who
 when; the sections below explain the values (steps 1 to 4).
 
 ```
- catalog/puzzles/*.json  (+ the hand files)
+ catalog/puzzles/*.json  (+ catalog/overrides/)
  ┌──────────────────────────────────────────────────────────────────────────┐
  │ 1. BUILD THE CATALOG            by hand, when a source has new code       │
  │    PUZZLECATALOGiller.py: every build of every source, by puzzle hash     │
@@ -91,13 +91,13 @@ when; the sections below explain the values (steps 1 to 4).
         ▼
  ┌──────────────────────────────────────────────────────────────────────────┐
  │ 5. CLASSIFY AND NAME            when a screen shows a puzzle (not saved)  │
- │    the layers' catalog fields + the hand files → family, puzzle type,     │
+ │    the layers' catalog fields + the overrides → family, puzzle type,      │
  │    custody, project → the label, with (auto) or (guess)                   │
  └──────────────────────────────────────────────────────────────────────────┘
         │
         ▼
  ┌──────────────────────────────────────────────────────────────────────────┐
- │ 6. A PERSON OR LLM CHECKS              by hand: the hand files, `checked`        │
+ │ 6. A PERSON OR LLM CHECKS       by hand: the overrides, `checked`         │
  │    → status verified, no tag                                              │
  └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -123,7 +123,7 @@ layer means:
 - the layers that wrap an inner puzzle say which argument it is (`inner_arg`), so the walk
   can go in.
 
-The **asset**, the **vault rule** and **held by** are not hand fields: the code reads them from
+The **asset**, the **vault rule** and **held by** are not puzzle overrides: the code reads them from
 the mod hashes of a few layers, fixed facts of puzzles deployed on chain (`PUZZLEtiller`:
 `CAT_V1_MOD_HASH`, `CAT_V2_MOD_HASH`, `REVOCATION_LAYER_MOD_HASH`, the `MIPS_*` hashes of the
 vault's custody).
@@ -175,10 +175,10 @@ export.py      db/DBiller_puzzles.db  ─▶  db/puzzles/chain_scan/all_puzzles.
 behaviour.py   the node's blocks      ─▶  db/puzzles/chain_scan/behaviour.json     (the hints, step 4)
 review/build.py both                  ─▶  db/puzzles/chain_scan/review/layered-names-review.html
   … open the page, set values, OK / Research / Skip, Export ─▶  review/verdicts/*.json
-apply_review.py verdicts              ─▶  catalog/layered_puzzle_hand_fields.json
+apply_review.py verdicts              ─▶  catalog/overrides/layered_puzzle_overrides.json
 ```
 
-A value set by hand is an **override** in `catalog/layered_puzzle_hand_fields.json`. Only a value that
+A value set by hand is a **layered override** in `catalog/overrides/layered_puzzle_overrides.json`. Only a value that
 differs from what the layers give is saved. The combination is then **verified**.
 
 ## The label

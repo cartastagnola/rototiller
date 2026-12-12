@@ -76,7 +76,7 @@ SOURCES = _SOURCES_JSON["sources"]
 # Fields:
 #   "name", "source": the catalog name is --<source>-<name> (a source of its own, like the
 #                  ones under "sources": "clvm", "sdk"; "chain" for a puzzle found on chain whose
-#                  author is not known, its project set to unknown in the hand fields)
+#                  author is not known, its project set to unknown in the puzzle overrides)
 #   "note":        what the puzzle is and where it was found, for people only
 #   "puzzle_hash": checked against the bytecode when the catalog is built
 #   "bytecode":    the compiled puzzle, as hex
@@ -340,7 +340,7 @@ def compile_rue(program, file_name: str, code: bytes, project: dict = None):
 # The catalog: one <project>.json per project (the project tag of the names: a source of
 # SOURCES, or the "source" of a hardcoded puzzle), keyed by puzzle hash. A puzzle hash built by
 # more projects is one entry, in the file of the project of its name, with all their sources.
-# It is computed again on every run from the builds (assemble_catalog); the hand fields of the
+# It is computed again on every run from the builds (assemble_catalog); the puzzle overrides of the
 # last run are kept by puzzle hash. Read by roto with CONFtiller.load_known_puzzles
 CATALOG_DIR = SCRIPT_DIR / "catalog" / "puzzles"
 
@@ -353,20 +353,20 @@ BUILD_DIR = DATA_DIR / "build"
 CODE_FIELDS = ("bytecode", "bytecode_disassembled", "clvm")
 
 
-# the fields set by hand on a puzzle, in catalog/puzzle_hand_fields.json (by lineage, keyed by
+# the fields set by hand on a puzzle, in catalog/overrides/puzzle_overrides.json (by lineage, keyed by
 # the catalog name, and by puzzle hash: see resources/puzzles/README.md): roto merges them into
 # the catalog when it loads it. The builder never writes them: it lists what to check
-# (hand_fields_report)
-HAND_FIELDS_FILE = SCRIPT_DIR / "catalog" / "puzzle_hand_fields.json"
-HAND_FIELDS = ("family", "puzzle_type", "custody", "issuance", "project", "inner_arg", "inner_arg_from")
-# the keys of an entry about the entry itself, not fields (as CONFtiller.HAND_ENTRY_NOTES): the
+# (puzzle_overrides_report)
+PUZZLE_OVERRIDES_FILE = SCRIPT_DIR / "catalog" / "overrides" / "puzzle_overrides.json"
+OVERRIDE_FIELDS = ("family", "puzzle_type", "custody", "issuance", "project", "inner_arg", "inner_arg_from")
+# the keys of an entry about the entry itself, not fields (as CONFtiller.OVERRIDE_ENTRY_NOTES): the
 # name, who wrote it ("person", an AI's model id, "unknown"), the date a person checked it, and
 # for a lineage entry how many builds the lineage had when its fields were last looked at
-HAND_ENTRY_NOTES = ("name", "by", "checked", "builds_seen")
+OVERRIDE_ENTRY_NOTES = ("name", "by", "checked", "builds_seen")
 
 
-# The parameters of a mod: hand_fields_report checks with it that the curried argument at a
-# lineage's inner_arg has the same name in every build (and copy_hand_fields, not called).
+# The parameters of a mod: puzzle_overrides_report checks with it that the curried argument at a
+# lineage's inner_arg has the same name in every build (and copy_puzzle_overrides, not called).
 def mod_parameters(source):
     """The parameters of the (mod ...) of a chialisp source, in order: the curried arguments
     are the first ones. A destructured parameter, (A B), is its text; a dotted rest ends the
@@ -405,20 +405,20 @@ def mod_parameters(source):
     return None  # unbalanced
 
 
-# Not called since 2026-11-22: the builder copies no hand field any more, it only lists the new
-# builds of a lineage with hand fields (hand_fields_report). Kept as the copy rule, in case a copy
+# Not called since 2026-11-22: the builder copies no puzzle override any more, it only lists the new
+# builds of a lineage with puzzle overrides (puzzle_overrides_report). Kept as the copy rule, in case a copy
 # comes back: it wrote fields_from and copied the fields of build 1 to later builds, which gave 10
 # wrong custody ANYONE out of 15 copies.
-def copy_hand_fields(old: dict, old_hash: str, new: dict) -> list:
-    """Copy the hand fields of old (the previous version of a puzzle) to new (the version
+def copy_puzzle_overrides(old: dict, old_hash: str, new: dict) -> list:
+    """Copy the puzzle overrides of old (the previous version of a puzzle) to new (the version
     built from a changed source), and return the lines of the checklist printed at the end.
-    - HAND_FIELDS are copied;
+    - OVERRIDE_FIELDS are copied;
     - inner_arg is a position among the curried arguments, a code change can move it: it is
       copied (with inner_arg_from) only when the parameter at that position has the same
       name in the old and the new source, else it is dropped (the custody walk stops at
       this layer: CONTRACT, until it is set by hand);
     - new gets "fields_from": old_hash, the code never reads it: remove it once checked."""
-    copied = [field for field in HAND_FIELDS if field in old]
+    copied = [field for field in OVERRIDE_FIELDS if field in old]
     for field in copied:
         new[field] = old[field]
     lines = []
@@ -1345,8 +1345,8 @@ def source_history(src: dict, pool=None) -> dict:
 
 # the fields of an entry set by hand (or copied from a previous build): kept by puzzle hash
 # fields an entry of the last run may have that the catalog does not write any more: the hand
-# fields (now in HAND_FIELDS_FILE) and the mark of a copied one
-OLD_FIELDS = HAND_FIELDS + ("fields_from",)
+# fields (now in PUZZLE_OVERRIDES_FILE) and the mark of a copied one
+OLD_FIELDS = OVERRIDE_FIELDS + ("fields_from",)
 
 
 def source_item(src: dict, lineage: dict, build: dict) -> dict:
@@ -1354,7 +1354,7 @@ def source_item(src: dict, lineage: dict, build: dict) -> dict:
     found. Every entry has "sources": one item for each place that builds the puzzle hash:
       "name" (the catalog name of its lineage there: the entry's own name, or the one it would
       have without the other places), "source" (the name of the source: its project, unless
-      the projects of catalog/puzzle_types.json group it with others), "repo", "commit", "path",
+      the projects of catalog/overrides/taxonomy_overrides.json group it with others), "repo", "commit", "path",
       "language"
       ("markdown" for a code block of a CHIP)
       optional: "export" (a chialisp-23 export), "section" (the heading of a markdown puzzle),
@@ -1374,7 +1374,7 @@ def source_item(src: dict, lineage: dict, build: dict) -> dict:
 
 def assemble_catalog(results: list, hardcoded: dict, old: dict, sources: list = None):
     """The catalog from the builds of every source (results, in SOURCES order), the hardcoded
-    puzzles and the catalog of the last run (old, for the hand fields). The name of a puzzle hash
+    puzzles and the catalog of the last run (old, for the puzzle overrides). The name of a puzzle hash
     built in more places: inside one project, the lineage seen last (its newest name); across
     projects, the highest "name_priority", then the project where the hash appeared first
     (author date), then the first in SOURCES. Each entry has "build": {"date", "commit", "n",
@@ -1460,14 +1460,14 @@ def print_report(results, catalog, report, sources=None):
         print(f"\n=== kept: no source builds them ({len(report['kept'])}) ===")
         for name in sorted(report["kept"]):
             print(f"  {name}")
-    for title, lines in hand_fields_report(catalog, read_hand_fields(), report["renamed"]):
+    for title, lines in puzzle_overrides_report(catalog, read_puzzle_overrides(), report["renamed"]):
         print(f"\n=== {title} ({len(lines)}) ===")
         for line in lines:
             print(f"  {line}")
 
 
-def read_hand_fields(path=HAND_FIELDS_FILE) -> dict:
-    """catalog/puzzle_hand_fields.json: {"lineages": {catalog name: entry}, "puzzles": {puzzle
+def read_puzzle_overrides(path=PUZZLE_OVERRIDES_FILE) -> dict:
+    """catalog/overrides/puzzle_overrides.json: {"lineages": {catalog name: entry}, "puzzles": {puzzle
     hash: entry}} (both empty without it)"""
     hand = {}
     if pathlib.Path(path).exists():
@@ -1476,10 +1476,10 @@ def read_hand_fields(path=HAND_FIELDS_FILE) -> dict:
     return {"lineages": hand.get("lineages", {}), "puzzles": hand.get("puzzles", {})}
 
 
-def hand_fields_by_hash(catalog: dict, hand: dict) -> dict:
-    """The hand fields of each catalog puzzle, as roto merges them (CONFtiller.hand_fields_by_hash):
+def puzzle_overrides_by_hash(catalog: dict, hand: dict) -> dict:
+    """The puzzle overrides of each catalog puzzle, as roto merges them (CONFtiller.puzzle_overrides_by_hash):
     the lineage entry of its catalog name, then its puzzle hash entry on top"""
-    fields_of = lambda entry: {k: v for k, v in entry.items() if k not in HAND_ENTRY_NOTES}
+    fields_of = lambda entry: {k: v for k, v in entry.items() if k not in OVERRIDE_ENTRY_NOTES}
     out = {}
     for puzzle_hash, entry in catalog.items():
         fields = fields_of(hand["lineages"].get(entry.get("name"), {}))
@@ -1489,15 +1489,15 @@ def hand_fields_by_hash(catalog: dict, hand: dict) -> dict:
     return out
 
 
-def hand_fields_report(catalog: dict, hand: dict, renamed: dict) -> list:
-    """What a person checks in catalog/puzzle_hand_fields.json after a run, as (title, lines):
+def puzzle_overrides_report(catalog: dict, hand: dict, renamed: dict) -> list:
+    """What a person checks in catalog/overrides/puzzle_overrides.json after a run, as (title, lines):
     - the lineages with more builds than their entry's builds_seen: the new builds got the
       lineage's fields without anyone reading them (read the new code; the fields fit: set
       builds_seen; one build differs: add a "puzzles" entry for it);
     - the inner_arg of a lineage whose curried argument at that position has another name in
       some build (mod_parameters: chialisp with a (mod ...) only);
     - the puzzle hashes whose catalog name changed (renamed: hash -> (old, new)) from or to a
-      lineage with an entry: their hand fields come from another lineage now, or none;
+      lineage with an entry: their puzzle overrides come from another lineage now, or none;
     - the lineage entries no catalog puzzle has the name of, the puzzle hash entries the
       catalog does not have, and those whose "name" is not the catalog name any more;
     - how many entries have no "checked" date, by who wrote them"""
@@ -1516,7 +1516,7 @@ def hand_fields_report(catalog: dict, hand: dict, renamed: dict) -> list:
                                   f"{catalog[h].get('build', {}).get('date', '?')} {h}")
         elif len(hashes) < seen:
             new_builds.append(f"{name}: {len(hashes)} builds, fewer than builds_seen {seen}")
-    merged = hand_fields_by_hash(catalog, hand)
+    merged = puzzle_overrides_by_hash(catalog, hand)
     for name, hashes in sorted(by_name.items()):
         at = {}
         for h in hashes:
@@ -1532,7 +1532,7 @@ def hand_fields_report(catalog: dict, hand: dict, renamed: dict) -> list:
     for h, (old_name, new_name) in sorted(renamed.items()):
         if old_name in lineages or new_name in lineages:
             moved.append(f"{h}: {old_name} -> {new_name}: fields "
-                         f"{hand_fields_by_hash({h: {'name': old_name}}, hand).get(h, {})} -> {merged.get(h, {})}")
+                         f"{puzzle_overrides_by_hash({h: {'name': old_name}}, hand).get(h, {})} -> {merged.get(h, {})}")
     no_lineage = [name for name in sorted(lineages) if name not in by_name]
     missing = [f"{fields.get('name')} {h}" for h, fields in puzzles.items() if h not in catalog]
     renamed_entries = [f"{fields.get('name')} -> {catalog[h]['name']} {h}" for h, fields in puzzles.items()
@@ -1544,13 +1544,13 @@ def hand_fields_report(catalog: dict, hand: dict, renamed: dict) -> list:
             unchecked[by] = unchecked.get(by, 0) + 1
     not_checked = [f"{n} by {by}" for by, n in sorted(unchecked.items(), key=lambda kv: -kv[1])]
     return [(title, lines) for title, lines in (
-        ("to check: builds of a lineage with hand fields newer than its builds_seen (puzzle_hand_fields.json)", new_builds),
+        ("to check: builds of a lineage with puzzle overrides newer than its builds_seen (puzzle_overrides.json)", new_builds),
         ("to check: inner_arg names another curried argument in some builds", inner_args),
-        ("puzzle hashes whose hand fields changed lineage (their catalog name changed)", moved),
-        ("lineage hand fields of a name the catalog does not have", no_lineage),
-        ("hand fields of a puzzle hash the catalog does not have", missing),
-        ("hand fields whose name changed: update it in puzzle_hand_fields.json", renamed_entries),
-        (f"hand entries no person has checked yet (of {len(lineages) + len(puzzles)})", not_checked)) if lines]
+        ("puzzle hashes whose puzzle overrides changed lineage (their catalog name changed)", moved),
+        ("lineage puzzle overrides of a name the catalog does not have", no_lineage),
+        ("puzzle overrides of a puzzle hash the catalog does not have", missing),
+        ("puzzle overrides whose name changed: update it in puzzle_overrides.json", renamed_entries),
+        (f"override entries no person has checked yet (of {len(lineages) + len(puzzles)})", not_checked)) if lines]
 
 
 # --- the steps of a run ------------------------------------------------------------------------

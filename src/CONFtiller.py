@@ -128,7 +128,7 @@ SQL_TIMEOUT = 10
 # (the puzzles rototiller found that are not in the catalog yet, same file names and shape as
 # the catalog), the catalog builder's repo_sources/ and build/, the chain_scan/ outputs.
 # The scripts of resources/puzzles write there too when they run inside a roto checkout
-# (PUZZLECATALOGiller.data_dir); the hand files stay in the catalog, in git
+# (PUZZLECATALOGiller.data_dir); the override files stay in the catalog, in git
 UNKNOWN_PUZZLE = 'unknown_puzzle'
 PUZZLE_CATALOG_DIR = './resources/puzzles/catalog'
 PUZZLE_DATA_DIR = DB_FOLDER / 'puzzles'
@@ -138,13 +138,18 @@ UNKNOWN_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/puzzles.json'
 # the known puzzle mods: one <project>.json per source of resources/puzzles/PUZZLECATALOGiller.py
 # (the project tag of their names), keyed by puzzle hash
 KNOWN_PUZZLES_DIR = f'{PUZZLE_CATALOG_DIR}/puzzles'
-# the fields set by hand on some catalog puzzles (family, puzzle_type, custody, project, inner_arg),
-# keyed by puzzle hash: merged into KNOWN_PUZZLES when it is loaded
-PUZZLE_HAND_FIELDS_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_hand_fields.json'
-KNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_CATALOG_DIR}/layered_puzzle_hand_fields.json'
-PUZZLE_TYPES_PATH = f'{PUZZLE_CATALOG_DIR}/puzzle_types.json'
+# the overrides: every value decided by a person (or an AI, until a person checks it), none
+# computed by the code (docs/glossary.md)
+PUZZLE_OVERRIDES_DIR = f'{PUZZLE_CATALOG_DIR}/overrides'
+# the puzzle overrides of some catalog puzzles (family, puzzle_type, custody, project, inner_arg),
+# by lineage and by puzzle hash: merged into KNOWN_PUZZLES when it is loaded
+PUZZLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/puzzle_overrides.json'
+# the names and layered overrides of layer combinations
+LAYERED_PUZZLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/layered_puzzle_overrides.json'
+# the taxonomy: the values of family, puzzle_type, custody, ... (id -> label, description)
+TAXONOMY_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/taxonomy_overrides.json'
 # the solution actions a spend performs (resources/puzzles/README.md; EXPLORING: spend bundles)
-SPEND_BUNDLE_HAND_FIELDS_PATH = f'{PUZZLE_CATALOG_DIR}/spend_bundle_hand_fields.json'
+SPEND_BUNDLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/spend_bundle_overrides.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
 # the behaviour hints, made by resources/puzzles/chain_scan/behaviour.py (docs/classification.md)
 BEHAVIOUR_HINTS_PATH = f'{CHAIN_SCAN_DIR}/behaviour.json'
@@ -180,29 +185,29 @@ for _old_path, _new_path in (('./resources/puzzles/unknown_puzzles.json', UNKNOW
 
 
 
-# the keys of a hand entry (catalog/puzzle_hand_fields.json, layered_puzzle_hand_fields.json)
+# the keys of an override entry (puzzle_overrides.json, layered_puzzle_overrides.json)
 # that describe the entry, not the puzzle: "name" a copy for people, "by" who wrote it
-# (HAND_BY_PERSON, the model id of an AI, or HAND_BY_UNKNOWN), "checked" the date a person
+# (OVERRIDE_BY_PERSON, the model id of an AI, or OVERRIDE_BY_UNKNOWN), "checked" the date a person
 # confirmed it (missing: nobody did), "builds_seen" (a lineage entry) how many builds the
 # lineage had when its fields were last looked at
-HAND_ENTRY_NOTES = ('name', 'by', 'checked', 'builds_seen')
-HAND_BY_PERSON = 'person'
-HAND_BY_UNKNOWN = 'unknown'
+OVERRIDE_ENTRY_NOTES = ('name', 'by', 'checked', 'builds_seen')
+OVERRIDE_BY_PERSON = 'person'
+OVERRIDE_BY_UNKNOWN = 'unknown'
 
 
-def hand_fields_by_hash(catalog: dict, hand_fields_path=PUZZLE_HAND_FIELDS_PATH) -> dict:
-    """The hand fields of each catalog puzzle, puzzle hash -> fields (HAND_ENTRY_NOTES left out),
-    from catalog/puzzle_hand_fields.json: the entry of "lineages" keyed by the puzzle's catalog
+def puzzle_overrides_by_hash(catalog: dict, overrides_path=PUZZLE_OVERRIDES_PATH) -> dict:
+    """The puzzle overrides of each catalog puzzle, puzzle hash -> fields (OVERRIDE_ENTRY_NOTES left
+    out), from catalog/overrides/puzzle_overrides.json: the entry of "lineages" keyed by the puzzle's catalog
     name (every build of the file, the new ones too), then the entry of "puzzles" keyed by its
     puzzle hash on top (one build that differs). Only the catalog name counts, not the names of
     the other sources that build the same puzzle hash (sources[].name): one lineage entry at
     most, no conflict. A puzzle hash the catalog does not have is skipped"""
-    if not hand_fields_path or not Path(hand_fields_path).exists():
+    if not overrides_path or not Path(overrides_path).exists():
         return {}
-    with open(hand_fields_path, 'r') as f:
+    with open(overrides_path, 'r') as f:
         hand = json.load(f)
     lineages, puzzles = hand.get('lineages', {}), hand.get('puzzles', {})
-    fields_of = lambda entry: {k: v for k, v in entry.items() if k not in HAND_ENTRY_NOTES}
+    fields_of = lambda entry: {k: v for k, v in entry.items() if k not in OVERRIDE_ENTRY_NOTES}
     out = {}
     for puzzle_hash, entry in catalog.items():
         fields = fields_of(lineages.get(entry.get('name'), {}))
@@ -212,9 +217,9 @@ def hand_fields_by_hash(catalog: dict, hand_fields_path=PUZZLE_HAND_FIELDS_PATH)
     return out
 
 
-def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, hand_fields_path=PUZZLE_HAND_FIELDS_PATH) -> dict:
+def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, overrides_path=PUZZLE_OVERRIDES_PATH) -> dict:
     """The catalog: every <project>.json of folder in one dict, puzzle hash -> entry, the files
-    in name order, with the hand fields of hand_fields_path merged in (hand_fields_by_hash: by
+    in name order, with the puzzle overrides of overrides_path merged in (puzzle_overrides_by_hash: by
     lineage, then by puzzle hash). A puzzle hash is in one file only (its entry lists every
     source that builds it): in two, the catalog is broken, and the error names both files"""
     known, file_of = {}, {}
@@ -227,22 +232,22 @@ def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, hand_fields_path=PUZZLE_HAND_FI
                                  f"{file_of[puzzle_hash].name} and {path.name}")
             known[puzzle_hash] = entry
             file_of[puzzle_hash] = path
-    for puzzle_hash, fields in hand_fields_by_hash(known, hand_fields_path).items():
+    for puzzle_hash, fields in puzzle_overrides_by_hash(known, overrides_path).items():
         known[puzzle_hash].update(fields)
     return known
 
 
 KNOWN_PUZZLES = load_known_puzzles()
 KNOWN_LAYERED_PUZZLES = None
-PUZZLE_TYPES = None
-with open(KNOWN_LAYERED_PUZZLES_PATH, 'r') as f:
+TAXONOMY = None
+with open(LAYERED_PUZZLE_OVERRIDES_PATH, 'r') as f:
     KNOWN_LAYERED_PUZZLES = json.load(f)
-with open(PUZZLE_TYPES_PATH, 'r') as f:
-    PUZZLE_TYPES = json.load(f)
-SPEND_BUNDLE_HAND_FIELDS = {'solution_actions': {}}
-if Path(SPEND_BUNDLE_HAND_FIELDS_PATH).exists():
-    with open(SPEND_BUNDLE_HAND_FIELDS_PATH, 'r') as f:
-        SPEND_BUNDLE_HAND_FIELDS.update(json.load(f))
+with open(TAXONOMY_OVERRIDES_PATH, 'r') as f:
+    TAXONOMY = json.load(f)
+SPEND_BUNDLE_OVERRIDES = {'solution_actions': {}}
+if Path(SPEND_BUNDLE_OVERRIDES_PATH).exists():
+    with open(SPEND_BUNDLE_OVERRIDES_PATH, 'r') as f:
+        SPEND_BUNDLE_OVERRIDES.update(json.load(f))
 
 UNKNOWN_PUZZLES = {}
 if Path(UNKNOWN_PUZZLES_PATH).exists():
@@ -265,7 +270,7 @@ PUZZLE_SCAN_CHAIN_DELAY = 20  # s, wait between chain scans for new blocks (a bl
 PUZZLE_SCAN_WORKERS = max(1, (os.cpu_count() or 2) // 2)  # processes of the full scan of the chain
 PUZZLE_SCAN_MEMPOOL_DELAY = 10  # s, wait between mempool scans
 PUZZLE_SCAN_MEMPOOL_FAST_DELAY = 1  # s, wait between mempool scans while the block or mempool view is open
-PUZZLE_CATALOG_WATCH_DELAY = 2  # s, check if layered_puzzle_hand_fields.json or puzzle_types.json were edited by hand
+PUZZLE_CATALOG_WATCH_DELAY = 2  # s, check if layered_puzzle_overrides.json or taxonomy_overrides.json were edited by hand
 MEMPOOL_VALIDATED_TX_DELAY = 15  # s, validated transactions stay in the mempool view before disappearing
 MEMPOOL_VALIDATED_TX_FLASH = 5  # s, validated transactions blink during the last seconds before disappearing
 NEXT_BLOCK_AVERAGE_WINDOW = 3600  # s, the next transaction block: the average gap of the transaction blocks of this time before the last one

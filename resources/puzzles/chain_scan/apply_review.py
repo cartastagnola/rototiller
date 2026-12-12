@@ -1,5 +1,5 @@
 """Write the verdicts of the layered names review (review/layered-names-review.html, Export) in
-catalog/layered_puzzle_hand_fields.json. A row is a variant group: every layered puzzle fingerprint of the group seen on
+catalog/overrides/layered_puzzle_overrides.json. A row is a variant group: every layered puzzle fingerprint of the group seen on
 chain gets the name and the overrides of its OK row. The name is "what it does" (no project tag
 for now); an override is a family, puzzle type, custody or project set by hand on the page,
 written only when it is not the value the layers give. A field not set on the page removes the
@@ -20,7 +20,7 @@ FIELDS = SCAN.OVERRIDE_FIELDS  # family, puzzle_type, custody, project
 
 def main():
     argv = sys.argv[1:]
-    by = CONF.HAND_BY_PERSON
+    by = CONF.OVERRIDE_BY_PERSON
     if '--by' in argv:
         i = argv.index('--by')
         if i + 1 >= len(argv):
@@ -75,7 +75,7 @@ def main():
     for (k, name, overrides, _), _c in todo:
         SCAN.save_known_puzzle(k['layered_puzzle_fingerprint'], k['layer_hashes'], k['layers'], name, example_coin_id=k['example_coin'],
                                overrides=overrides, by=by)
-    print('written: resources/puzzles/catalog/layered_puzzle_hand_fields.json')
+    print('written: resources/puzzles/catalog/overrides/layered_puzzle_overrides.json')
 
 
 if __name__ == '__main__':

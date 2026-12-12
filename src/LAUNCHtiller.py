@@ -315,7 +315,7 @@ def services(a):
     PUZ.reload_catalog_files()  # remember the state of the files loaded by CONFtiller
     for scanner in scanners.values():
         scanner.start()
-    SCAN.CATALOG_WATCHER.start()  # the harvest skips a puzzle named in the hand fields after the service started
+    SCAN.CATALOG_WATCHER.start()  # the harvest skips a puzzle named in the puzzle overrides after the service started
     CHIALOG.start_archive_thread()
 
     dispatcher = SERVICES.SocketDispatcher()

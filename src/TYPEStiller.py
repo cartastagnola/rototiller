@@ -107,7 +107,7 @@ class PuzzleStatus(StrEnum):
     """How much of a puzzle's layer combination the catalog (resources/puzzles/catalog) knows:
     UNKNOWN: a layer is not in catalog/puzzles/;
     RECOGNIZED: every layer is, the classification comes from the layers (nobody checked it);
-    VERIFIED: a person saved the combination in catalog/layered_puzzle_hand_fields.json (named it in roto,
+    VERIFIED: a person saved the combination in catalog/overrides/layered_puzzle_overrides.json (named it in roto,
     or approved it on the review page) and is sure of its values.
     The names, puzzle types and families of the catalog are for people: they are edited by
     hand and can be renamed at any time, so the code never decides anything from them. To
