@@ -13,18 +13,27 @@ intro
     │   ├── blocks                          block explorer: node status, block band, block detail
     │   ├── mempool                         the transactions waiting in the mempool, the next block, totals table
     │   ├── spend bundles                   every saved bundle: by pattern, all of them, watch later (being explored)
-    │   ├── search puzzles and addresses    search by address, puzzle hash, coin id, NFT id or DID id
+    │   ├── search                          search by address, puzzle hash, coin id, NFT id or DID id
     │   │   ├── address viewer              coins of one address/puzzle hash; an NFT or DID: its current coin's
     │   │   │   └── coin record             one coin, its puzzle and its type
     │   │   └── coin record                 when the search value is a coin id
-    │   ├── watchlist                       saved addresses
-    │   │   └── address viewer
-    │   ├── coin watchlist                  saved coins
-    │   │   └── coin record
-    │   ├── reorgs                          the forks seen by the node
-    │   │   └── live log                    enter on a fork: the whole chia log and its archive, on its reorg (lines on white)
+    │   ├── watchlist                       the saved addresses and coins
+    │   │   ├── addresses                   saved addresses
+    │   │   │   └── address viewer
+    │   │   └── coins                       saved coins
+    │   │       └── coin record
     │   ├── blocks and vdf chains           the blocks with their VDF chains
-    │   ├── log heat map                    the chia log as a time heat map
+    │   ├── heat maps                       time heat maps: the forks of the node, the errors and the warnings of the chia log
+    │   │   ├── reorgs                      the forks seen by the node
+    │   │   │   ├── reorg selector          enter on a cell of a heat map (the heatmap selector): its forks
+    │   │   │   │   └── live log            enter on a fork: as below
+    │   │   │   └── live log                enter on a fork: the whole chia log and its archive, on its reorg (lines on white)
+    │   │   ├── errors                      the errors of the whole chia log (its files and roto's archive)
+    │   │   │   └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors; a row: an event, with the lines without a time after it (a traceback)
+    │   │   │       └── live log            enter on an event: the whole log on it, the events of the cell on white
+    │   │   └── warnings                    the warnings of the whole chia log, the same way
+    │   │       └── event selector
+    │   │           └── live log
     │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     ├── storage                             the space roto uses, and its maintenance (being explored)
     │   ├── cache DB                        addresses saved in the cache DB, their size
@@ -74,7 +83,8 @@ everything; then the file is compacted. A watched bundle (in watch later) is nev
 in the bundle view takes it out of watch later. The switch above the buttons (off by default)
 lets the service delete every day the never-confirmed bundles older than 30 days.
 
-The main menu also has three test screens: menu test and candle test, to be removed, and
+The main menu also has three test screens: menu test (25 items, to try a long menu and the
+numbers of its items) and candle test, to be removed, and
 **colors**, every color in use with its role, the elements drawn with them and the data colors
 (see [UI rules](ui-rules.md), rule 15).
 
@@ -87,7 +97,7 @@ With `DEBUGGING = True` in `src/CONFtiller.py` the main menu also lists **wallet
 The trading screen has a search prompt and, under it, the table of the pairs found in the price
 database, the most traded first: the pair (tickers, or the short id of a CAT without a name),
 the names, the trades, the last trade and the short ids (the copy, `y`, also has the whole asset
-ids). Press `/` to focus the `filter:` prompt, then type a ticker, CAT name or asset id: the
+ids). Press `/` to focus the `search:` prompt, then type a ticker, CAT name or asset id: the
 table follows the text (see [Filters](#filters)). `Enter` in the prompt goes to the first row of the table; `↑` and `↓` move through
 the results, and `Enter` opens the selected pair's candle graph. `Esc` returns to the pair list.
 
@@ -95,13 +105,13 @@ the results, and `Enter` opens the selected pair's candle graph. `Esc` returns t
 
 The CATs with a name from Dexie and Spacescan, with their last price. The names are
 downloaded at startup when there are none, and asked again when they are over an hour old: at
-startup and each time known CATs or trading opens (the title row says `asking dexie...`). The `filter:` prompt
+startup and each time known CATs or trading opens (the title row says `asking dexie...`). The `search:` prompt
 works as in trading ([Filters](#filters)): the table follows the text, `Enter` in the prompt goes to the table, `Enter` on a row
 opens the CAT's price graph.
 
 ## Filters
 
-Every `filter:` prompt (trading, known CATs) and the `search:` of the live log read the text the same way,
+Every `search:` prompt (trading, known CATs, the mempool, the spend bundles views, the live log) reads the text the same way,
 case-insensitive; the footer reminds it while you type:
 
 | You type | It keeps |
@@ -129,6 +139,7 @@ text prompts switch to *insert* mode when selected.
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
 | `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like known CATs, trading or the live log) | `/` types `/` |
+| `0`–`9` | In a menu: go to the item with that number (`2` for trading); a menu of more than 10 items waits 0.2 s for a second digit (`12`) | Types the digit |
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
 | `?` | The list of all the keys (any key closes it) | Types `?` |
 
@@ -191,7 +202,7 @@ Below it:
   **fee per block** (the fee of the transactions in the estimated blocks over them), **cost**, and
   **validated** (just validated, shown for a while). `Enter` goes into it, `←`/`→` move between
   the totals, `y` copies them. In the transactions table the ones under the node's
-  minimum fee are dimmed (mid gray): this node puts them in none of its blocks. Under it a `filter:` prompt (`/`) filters the transactions table in
+  minimum fee are dimmed (mid gray): this node puts them in none of its blocks. Under it a `search:` prompt (`/`) filters the transactions table in
   every column at once (and in the whole tx id), with the and/or/not of every filter, and says
   how many it found; what it found is dark on white in the table, as `/` in vim, or the `<...>`
   of a cell when it is in the part that does not fit; `Enter` in it goes to the table. The transactions table is under it, one row
@@ -211,8 +222,8 @@ recorder saved:
   bundle view opens a banner that asks the name, already in its text field: type it, `Enter`
   saves (an empty name is allowed), `Esc` cancels. `w` on a watched bundle takes it out.
 
-A prompt (`/`) over the table on each screen: `filter:` in **patterns**, `search:` in **all spend
-bundles** and **watch later** (there it finds the names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
+A `search:` prompt (`/`) over the table on each screen: in **patterns** it filters the patterns, in **all spend
+bundles** and **watch later** it searches the bundles (there it finds the names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
 `solution action`, `height`, `hash/tx_id`). The `search:`
 also takes a whole `xch1…` address, or 64 hex characters (`0x` or not): a bundle hash, a coin id or a
 puzzle hash. It finds the bundles that have the hash, or that spend or create the coin or a coin of
@@ -265,7 +276,10 @@ REMOVED ⇄ EPHEMERAL ⇄ ADDED opens.
 
 `Enter` on a coin opens its coin record.
 
-## Search puzzles and addresses
+## Search
+
+The **search** item of the full node menu.
+
 
 | Field | Accepts |
 | --- | --- |
@@ -273,7 +287,7 @@ REMOVED ⇄ EPHEMERAL ⇄ ADDED opens.
 | Start height / End height | Integers. Empty means 0 and 2³²−1. |
 | `remove_spent_coins` | Toggle: hide spent coins |
 | `remove_self_transactions` | Toggle: hide coins sent from the address to itself |
-| `search_button` | Run the search |
+| `search_button` | Run the search: it reads the Search field as `Enter` in it does, and opens the address viewer only on a valid address |
 
 An NFT id or a DID id opens the **address viewer** of the puzzle hash of its current coin, on
 its DETAILS tab; so does the launcher id of a singleton. A hex value that matches another coin id
@@ -329,7 +343,10 @@ The viewer reloads automatically when the node reports a new block.
 
 ## Watchlist
 
-The watchlist is the CSV file `db/address_watchlist.csv`. Each line holds an address, a
+The **watchlist** menu of full node holds two lists: **addresses** (this section) and
+**coins** (the [coin watchlist](#coin-watchlist)).
+
+The address watchlist is the CSV file `db/address_watchlist.csv`. Each line holds an address, a
 name and notes; lines starting with `#` are ignored. Notes with commas need single quotes.
 
 ```csv
@@ -416,7 +433,7 @@ coin watchlist (a banner for its name).
 
 ## Coin watchlist
 
-The CSV file `db/coin_watchlist.csv`, like the address watchlist: a coin id, a name and notes
+The **coins** item of the watchlist menu: the CSV file `db/coin_watchlist.csv`, like the address watchlist: a coin id, a name and notes
 on each line, lines starting with `#` ignored. `w` in a coin record adds one, or edit the file;
 `Enter` on a row opens its coin record. A line that is not a coin id is shown in red.
 

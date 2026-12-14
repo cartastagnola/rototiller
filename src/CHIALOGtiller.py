@@ -22,11 +22,13 @@ import re
 import threading
 import time
 import zlib
+from array import array
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 import src.CONFtiller as CONF
+import src.HEATMAPtiller as HEAT
 import src.UTILStiller as UTILS
 from src.CONFtiller import debug_logger, logging
 
@@ -449,6 +451,21 @@ class LogLoader:
     def source_name(self, piece: LogPiece) -> str:
         return os.path.basename(self.sources[piece.source])
 
+    # -- a piece known by another loader
+
+    def piece_key(self, piece: LogPiece) -> tuple:
+        """What names a piece for every loader: its archive and member, or the inode of chia's file
+        and the offset (the file keeps its inode when chia renames it)"""
+        if piece.kind == 'member':
+            return ('member', self.sources[piece.source], piece.offset)
+        return ('plain', self.inodes.get(piece.source), piece.offset)
+
+    def find_piece(self, key: tuple):
+        """The piece of this loader that piece_key named in another one, None when it is gone"""
+        with self.lock:
+            pieces = list(self.pieces)
+        return next((p for p in pieces if self.piece_key(p) == key), None)
+
     # -- a reorg
 
     def find_reorg(self, blocks: list, timestamp: float = None, around: float = REORG_SEARCH):
@@ -766,6 +783,176 @@ class LogSearch:
             future.cancel()
         if not self.finished:
             _search_ended()
+
+
+# ---------------------------------------------------------------- events of the whole log (the heat maps)
+
+EVENTS_LOCAL = 4  # pieces to scan or fewer: in the thread, not in the processes of the search
+EVENT_CONTINUATION_MAX = 200  # lines without a time kept after a line of an event (a traceback)
+
+
+def scan_piece(task: tuple, pattern: bytes) -> tuple:
+    """The lines of one piece that have a time and match pattern (a regex), in a process of the
+    search or in a thread. task: read_piece. Returns (array of their line numbers in the piece,
+    array of their times)"""
+    text = read_piece(*task)
+    lines, times = array('L'), array('d')
+    line, before, last_start = 0, 0, -1
+    for m in re.finditer(pattern, text):
+        start = text.rfind(b'\n', 0, m.start()) + 1
+        if start == last_start:  # the line again
+            continue
+        last_start = start
+        t = line_time(text[start:start + 23])
+        if t is None:
+            continue
+        line += text.count(b'\n', before, start)
+        before = start
+        lines.append(line)
+        times.append(t)
+    return lines, times
+
+
+class LogEvents:
+    """The events of the whole log (the pieces of a LogLoader: the archive and chia's files) for a
+    heat map: the lines with a time that match a regex. load() and refresh() run in a thread:
+    refresh() takes a new LogLoader and scans only the pieces it does not know yet (piece_key and
+    the size: the last piece of chia's file grows; the archive never changes), in the processes of
+    the search when they are many. series: a HEAT.EventSeries, file_idx the rank of the piece,
+    lines the line in the piece; replaced, not changed. groups_between() gives the lines of a time"""
+
+    def __init__(self, name: str, match: str, paths=CHIA_LOG_PATHS, folder=ARCHIVE_DIR,
+                 piece_bytes: int = PIECE_BYTES):
+        self.name = name
+        self.pattern = match.encode()
+        self.where = (paths, folder, piece_bytes)  # of the LogLoader
+        self.series = HEAT.EventSeries()
+        self.loader = None
+        self.pieces = []  # the pieces of the loader, by rank: series.file_idx
+        self.cache = {}  # (piece_key, size) -> (lines, times)
+        self._base = None  # (keys, EventSeries) of every piece but the last, sorted: a refresh adds the last
+        self.status = 'not loaded'
+        self.error = None
+        self.loaded = False
+        self.lock = threading.Lock()
+        self.last_refresh = 0
+
+    @property
+    def files(self) -> list:
+        return list(self.loader.sources) if self.loader else []
+
+    def load(self):
+        self.refresh()
+
+    def refresh(self):
+        with self.lock:
+            try:
+                if not self.loaded:
+                    self.status = 'loading'
+                loader = LogLoader(*self.where)
+                with loader.lock:
+                    pieces = list(loader.pieces)
+                if not pieces:
+                    raise FileNotFoundError(f"no chia log: {', '.join(CHIA_LOG_PATHS)}")
+                keys = [(loader.piece_key(p), p.size) for p in pieces]
+                todo = [k for k, key in enumerate(keys) if key not in self.cache]
+                task = lambda p: (loader.sources[p.source], p.kind, p.offset, p.size, loader.inodes.get(p.source))
+                if len(todo) <= EVENTS_LOCAL:
+                    for k in todo:
+                        self.cache[keys[k]] = scan_piece(task(pieces[k]), self.pattern)
+                else:
+                    pool = search_pool()
+                    try:
+                        futures = {pool.submit(scan_piece, task(pieces[k]), self.pattern): k for k in todo}
+                        from concurrent.futures import as_completed
+                        for done, future in enumerate(as_completed(futures), 1):
+                            self.cache[keys[futures[future]]] = future.result()
+                            if not self.loaded:
+                                self.status = f"reading the log and its archive {100 * done // len(todo)}%"
+                    finally:
+                        _search_ended()
+                if self._base is None or self._base[0] != keys[:-1]:
+                    base = HEAT.EventSeries()
+                    for rank, key in enumerate(keys[:-1]):
+                        self._add_events(base, rank, *self.cache[key])
+                    base.sort()
+                    self._base = (keys[:-1], base)
+                base = self._base[1]
+                series = HEAT.EventSeries()  # the base copied (in C), then the last piece
+                series.times, series.file_idx = array('d', base.times), array('H', base.file_idx)
+                series.offsets, series.lines = array('Q', base.offsets), array('L', base.lines)
+                lines, times = self.cache[keys[-1]]
+                if times and len(base) and min(times) < base.times[-1]:
+                    self._add_events(series, len(keys) - 1, lines, times)
+                    series.sort()  # rare: lines of the last piece older than the base
+                else:
+                    order = sorted(range(len(times)), key=times.__getitem__)
+                    self._add_events(series, len(keys) - 1, array('L', (lines[i] for i in order)),
+                                     array('d', (times[i] for i in order)))
+                series.start = next((p.time for p in pieces if p.time), None)
+                series.version = self.series.version + 1
+                known = set(keys)  # the pieces gone (a part of chia's file that grew): forgotten
+                self.cache = {key: v for key, v in self.cache.items() if key in known}
+                self.loader, self.pieces, self.series = loader, pieces, series
+                self.error = None
+                self.loaded = True
+                self.status = 'loaded'
+            except Exception as e:
+                self.error = f"{self.name}: {e}"
+                self.status = 'error'
+            self.last_refresh = time.time()
+
+    @staticmethod
+    def _add_events(series, rank: int, lines, times):
+        """The events of one piece at the end of series, in C (no loop over the events)"""
+        n = len(times)
+        series.times.extend(times)
+        series.lines.extend(lines)
+        series.file_idx.extend(array('H', [rank]) * n)
+        series.offsets.extend(array('Q', [0]) * n)
+
+    def groups_between(self, t0: float, t1: float, max_groups: int = 5000):
+        """The events in [t0, t1): each one its line and the lines without a time after it (a
+        traceback), at most EVENT_CONTINUATION_MAX. Returns (groups, total): the first max_groups
+        in the order of time, {'time', 'service', 'level', 'message' (of its line), 'at':
+        (piece_key, line) of its line, 'lines': its lines as chia wrote them}"""
+        with self.lock:
+            series, loader, pieces = self.series, self.loader, list(self.pieces)
+        if loader is None:
+            return [], 0
+        i0, i1 = series.index_range(t0, t1)
+        texts = {}
+
+        def lines_of(rank):
+            if rank not in texts:
+                raw = loader._text(pieces[rank]).split(b'\n')
+                if raw and not raw[-1]:
+                    raw.pop()
+                texts[rank] = [r.decode('utf-8', 'replace').rstrip('\r') for r in raw]
+            return texts[rank]
+
+        groups = []
+        for i in range(i0, min(i1, i0 + max_groups)):
+            rank, line = series.file_idx[i], series.lines[i]
+            rows = lines_of(rank)
+            if line >= len(rows):
+                continue
+            time_text, service, level, message = parse_log_line(rows[line])
+            group = [rows[line]]
+            r, k = rank, line + 1
+            while len(group) <= EVENT_CONTINUATION_MAX:
+                if k >= len(lines_of(r)):
+                    if r + 1 >= len(pieces) or pieces[r + 1].source != pieces[r].source:
+                        break
+                    r, k = r + 1, 0
+                    continue
+                if LINE_TIME.match(lines_of(r)[k].encode()):
+                    break
+                group.append(lines_of(r)[k])
+                k += 1
+            groups.append({'time': time_text, 'service': service, 'level': level, 'message': message,
+                           'at': (loader.piece_key(pieces[rank]), line), 'lines': group})
+        return groups, i1 - i0
 
 
 LOG_TAIL_KEEP = 2000  # lines kept by the live log

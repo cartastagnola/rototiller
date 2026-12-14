@@ -76,7 +76,8 @@ FOOTER_GENERAL = ['move=←↑↓→', 'open=enter', 'back=esc', 'quit=q ctrl-q'
 HELP_GENERAL = [('←↑↓→ hjkl', 'move'), ('ctrl-← ctrl-→', 'jump'), ('enter', 'open, confirm'),
                 ('esc', 'back'), ('q ctrl-q', 'quit (asks)'), ('y', 'copy'), ('p ctrl-v', 'paste'),
                 ('/ ctrl-f', 'filter or search prompt'), ('0 home', 'start, the peak'), ('pgup pgdn', 'page'),
-                ('F', 'big menu font'), ('?', 'this list')]
+                ('0-9', 'menu: go to the item'), ('F', 'big menu font'),
+                ('?', 'this list')]
 # how to write a filter, in the section of the keys banner of every filter: prompt and search:
 # prompt (ELEMENTS.parse_filter), named after it
 HELP_FILTER = [('a b', 'and: rows with a and with b'),

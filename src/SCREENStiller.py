@@ -561,7 +561,7 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     prompt_length = min(60, main_win_size.x - 4)
     search_scope = ELEMENTS.create_prompt(
         win, screenState, keyboardState, main_scope, "splash_offer_search", pos,
-        "filter: ", prompt_length, P_text, True, False,
+        "search: ", prompt_length, P_text, True, False,
         custom_scope_function=scopeAction_search_to_table(tab_name), search=True,
     )
     search = search_scope.data.get("prompt", "")
@@ -2009,6 +2009,39 @@ def screen_harvester():
     pass
 
 
+MENU_NUMBER_WAIT = 0.2  # s: on a menu of more than 10 items, the wait for the second digit of a number
+
+
+def menu_number_jump(scope: Scope, keyboardState: KeyboardState, now: float = None):
+    """Digits typed on a menu move its cursor to the item with that number. With 10 items or
+    fewer a digit moves at once; with more, a digit that can start a number of two digits waits
+    MENU_NUMBER_WAIT for the second one (12), then moves to its own item (1). Called every frame,
+    so the wait ends also without keys"""
+    n_items = len(scope.sub_scopes)
+    if not n_items:
+        return
+    now = time.time() if now is None else now
+    pending = scope.data.get('menu_number')  # (first digit, when it was typed)
+    for key in keyboardState.keys:
+        if not ('0' <= key <= '9'):
+            continue
+        digit = int(key)
+        if pending is not None:
+            number = pending[0] * 10 + digit
+            pending = None
+            if number < n_items:
+                scope.cursor = number
+                continue
+        if n_items > 10 and 0 < digit and digit * 10 < n_items:
+            pending = (digit, now)  # it can be the first digit of a number of two
+        elif digit < n_items:
+            scope.cursor = digit
+    if pending is not None and now - pending[1] >= MENU_NUMBER_WAIT:
+        scope.cursor = pending[0]
+        pending = None
+    scope.data['menu_number'] = pending
+
+
 def factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """TODO: move scope creation here? -> menu_items: is a list of tuple (name: str, called_function: callable,
     scope_action callable(scope), keyboard_exec callable)"""
@@ -2026,6 +2059,10 @@ def factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState: 
 
     activeScope: Scope = screenState.activeScope
     screenState.scope_exec_args = [screenState]
+
+    # a number typed on the menu moves the cursor to its item, as numbered on the menu
+    menu_number_jump(activeScope, keyboardState)
+    screenState.footer_text += "| go to item=0-9 "
 
     # TODO it always active?
     if activeScope is screenState.activeScope:
@@ -2229,8 +2266,9 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
 # EXPLORING: spend bundles (internal/spend-bundles.md): every saved bundle, grouped by pattern
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
-SB_BUNDLES_LEGEND = ['first seen', 'status', 'height', 'fee', 'cost', 'spends', 'solution actions', 'pattern',
-                     'bundle hash/tx_id']
+# what the bundle is first (its id, what it does), then when and where, then its numbers
+SB_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'solution actions', 'first seen', 'status', 'height', 'fee',
+                     'spends', 'cost']
 SB_WATCH_LATER_LEGEND = ['name'] + SB_BUNDLES_LEGEND  # the name given when it was saved
 
 
@@ -2405,10 +2443,10 @@ def sb_bundle_rows(bundles: list, pattern_of: dict, names: dict, with_name: bool
     the bundle in watch later first (SB_WATCH_LATER_LEGEND)"""
     rows, keys = [], []
     for b in bundles:
-        rows.append(([b.get('name') or '-'] if with_name else []) + [_sb_time(b['first_seen']), b['status'],
+        rows.append(([b.get('name') or '-'] if with_name else []) + [f"0x{b['hash']}", pattern_of.get(b['pattern_id'], '-'),
+                     _sb_solution_actions_text(b, names), _sb_time(b['first_seen']), b['status'],
                      f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
-                     f"{b['cost']:,}" if b['cost'] else '-', '-' if b['spends'] is None else b['spends'],
-                     _sb_solution_actions_text(b, names), pattern_of.get(b['pattern_id'], '-'), f"0x{b['hash']}"])
+                     '-' if b['spends'] is None else b['spends'], f"{b['cost']:,}" if b['cost'] else '-'])
         keys.append(f"0x{b['hash']}")
     return rows, keys
 
@@ -2534,7 +2572,7 @@ def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, mai
 def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, mode: str):
     """Shared view for the spend bundles submenu (no tabs):
     - 'patterns': table of patterns; enter on a pattern opens the spend_bundles view filtered to it;
-    - 'patterns' has a filter: prompt (it filters the patterns);
+    - 'patterns' has a search: prompt (it filters the patterns);
     - 'watch_later': watched bundles, with their name, and a search: prompt;
     - 'all': all saved bundles with column filters and a search: prompt."""
     active_scope: Scope = screenState.activeScope
@@ -2609,11 +2647,11 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
     else:
         pos += UIgraph.Point(0, 1)
 
-    # over the table (rule 4): filter: in patterns, it only filters them; search: in the bundle lists,
-    # which also find what the rows do not show (a coin, an address)
+    # over the table (rule 4), search: in every view: in patterns it only filters them, in the bundle
+    # lists it also finds what the rows do not show (a coin, an address)
     prompt_length = min(60, max(20, main_win_size.x - 30))
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'sb_search', pos,
-                                          "filter: " if mode == 'patterns' else "search: ", prompt_length, P_text, True, False,
+                                          "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table('sb_view'),
                                           search=True)
     search = search_scope.data.get('prompt', '')
@@ -2650,7 +2688,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         else:
             shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
         legend = list(SB_WATCH_LATER_LEGEND if watched else SB_BUNDLES_LEGEND)
-        widths = [16, 9, None, None, None, None, 28, max(24, main_win_size.x - 155), None]
+        widths = [None, 30, 28, 16, 9, None, None, None, None]
         if watched:
             widths = [24] + widths
     data['sb_view_rows'] = len(rows)
@@ -2734,6 +2772,42 @@ def screen_spend_bundles_menu(stdscr, keyboardState, screenState, fullNodeState:
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
+def screen_watchlist_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The watchlist submenu: the saved addresses, the saved coins"""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    menu_items = [
+        ('addresses', screen_address_watchlist, ScopeActions.activate_scope, None),
+        ('coins', screen_coin_watchlist, ScopeActions.activate_scope, None),
+    ]
+    if len(active_scope.sub_scopes) == 0:
+        for name, handler, exec_fun, exec_key in menu_items:
+            child = Scope(name, handler, screenState)
+            child.exec = exec_fun
+            child.parent_scope = active_scope
+            active_scope.sub_scopes[name] = child
+    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+def screen_heatmaps_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The heat maps submenu: the forks of the node (reorgs), the errors and the warnings of the
+    chia log"""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    menu_items = [
+        ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
+        ('errors', screen_errors_heatmap, ScopeActions.activate_scope, None),
+        ('warnings', screen_warnings_heatmap, ScopeActions.activate_scope, None),
+    ]
+    if len(active_scope.sub_scopes) == 0:
+        for name, handler, exec_fun, exec_key in menu_items:
+            child = Scope(name, handler, screenState)
+            child.exec = exec_fun
+            child.parent_scope = active_scope
+            active_scope.sub_scopes[name] = child
+    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
 def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
 
     if DEBUGGING:
@@ -2747,12 +2821,10 @@ def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNode
             ('blocks', screen_blocks, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
             ('mempool', screen_mempool, ScopeActions.activate_scope, None),
             ('spend bundles', screen_spend_bundles_menu, ScopeActions.activate_scope, None),  # EXPLORING: spend bundles
-            ('search puzzles and addresses', screen_full_node_search, ScopeActions.activate_scope, None),
-            ('watchlist', screen_address_watchlist, ScopeActions.activate_scope, None),
-            ('coin watchlist', screen_coin_watchlist, ScopeActions.activate_scope, None),
-            ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
+            ('search', screen_full_node_search, ScopeActions.activate_scope, None),
+            ('watchlist', screen_watchlist_menu, ScopeActions.activate_scope, None),
             ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
-            ('log heat map', screen_log_heatmap, ScopeActions.activate_scope, None),
+            ('heat maps', screen_heatmaps_menu, ScopeActions.activate_scope, None),
             ('live log', screen_live_log, ScopeActions.activate_scope, None),
         ]
 
@@ -3724,7 +3796,7 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
     pos_orig = pos
     max_y = main_win_size.y - pos.y - 3
 
-    text = 'watchlist'
+    text = 'address watchlist'
     ELEMENTS.create_text_double_space(win, screenState, pos, text, P_title_selected, C_background,
                                       3, True, inv_color=False)
 
@@ -5528,10 +5600,21 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
             if is_address:
                 run_loader = True
 
+    # the search button reads the Search prompt as enter in it does, when its text is not the one
+    # already searched: the address viewer opens only on a valid address (a coin id or an NFT/DID
+    # id opens what it is at once)
+    open_viewer = bool(scope_search_button.data.get('pressed_enter'))
+    if open_viewer:
+        scope_search_button.data['pressed_enter'] = False
+        if scope_search.data.get('prompt', '') != main_scope.data.get('searched_prompt') \
+                or address_loaders.puzzle_hash is None:
+            scope_search.data['pressed_enter'] = True
+
     if 'pressed_enter' in scope_search.data and scope_search.data['pressed_enter']:
 
         scope_search.data['pressed_enter'] = False
         prompt = scope_search.data['prompt']
+        main_scope.data.pop('searched_prompt', None)
 
         # check if it an hex value, an check the length
         # what could be? coin_id or address
@@ -5580,6 +5663,7 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
             else:
                 invalid_data_err.pop('add', None)
                 address_loaders.puzzle_hash = search_value
+                main_scope.data['searched_prompt'] = prompt
                 run_loader = True
                 main_scope.data['is_address'] = True
                 main_scope.select_sub_scope_2d(scope_search_button)
@@ -5787,7 +5871,7 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
     lapper.clocking('end end')
     lapper.end()
 
-    if 'pressed_enter' in scope_search_button.data and scope_search_button.data['pressed_enter']:
+    if open_viewer and address_loaders.puzzle_hash is not None and 'searched_prompt' in main_scope.data:
         # open a new win
 
         scope_add_viewer: Scope = Scope("add_viewer", screen_address_viewer, screenState)
@@ -5795,8 +5879,6 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
         scope_add_viewer.data['address_loaders'] = main_scope.data['address_loaders']
         scope_add_viewer.exec = None
         screenState.activeScope = scope_add_viewer
-
-        scope_search_button.data['pressed_enter'] = False
 
 
 # tabs of a selected block: title, name of the table
@@ -7997,16 +8079,16 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
             return None  # blink off: back to the normal color
         return C_validated
 
-    # the filter (rule 4), over the transactions table: it looks in every column at once (and in
+    # the search (rule 4), over the transactions table: it looks in every column at once (and in
     # the whole tx id); the words it found are highlighted in the table, as / in vim
     tab_name = "mempool_txs"
     prompt_length = min(60, main_win_size.x - 4)
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'mempool_search', pos,
-                                          "filter: ", prompt_length, P_text, True, False,
+                                          "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table(tab_name),
                                           search=True)
     groups = ELEMENTS.parse_filter(search_scope.data.get('prompt', ''))
-    screenState.help_notes.append("filter: it looks in every column of the transactions and in the whole tx id")
+    screenState.help_notes.append("search: it looks in every column of the transactions and in the whole tx id")
     rules = SCAN.node_block_rules()
     screenState.help_notes.append(f"dimmed: under the minimum fee of this node ({SCAN.block_minimum_fee_per_cost(rules)} mojos "
                                   f"per cost, minimum_block_fee_per_cost): in none of its blocks")
@@ -8393,7 +8475,7 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
     # a text field with its selection frame (rule 9): ▀ under it, ▌ on its right
     y += 2
     if y + 2 <= bottom:
-        label = "filter: "
+        label = "search: "
         field_w = min(24, width - 38 - len(label) - 2)
         P_frame = screenState.colorPairs["win_selected"]
         put_text(win, UIgraph.Point(right.x, y), label, P_text)
@@ -8645,9 +8727,11 @@ def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: 
 
 
 def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): a menu with 20 items, to see a long menu scroll"""
+    """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): a menu with 25 items, to see a long
+    menu scroll and to try the numbers (menu_number_jump): 1 waits for a second digit (12), 3
+    moves at once (no item 30)"""
     puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
-                   [(f"sub menu {i}", screen_puzzles) for i in range(20)])
+                   [(f"sub menu {i}", screen_puzzles) for i in range(25)])
 
 
 def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -8848,7 +8932,7 @@ def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeStat
     # the search: the table follows the text while it is typed (like known CATs)
     prompt_length = min(60, main_win_size.x - 4)
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'trading_search', pos,
-                                          "filter: ", prompt_length, P_text, True, False,
+                                          "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table('trading_pairs'),
                                           search=True)
     search = search_scope.data.get('prompt', '')
@@ -8985,7 +9069,7 @@ def screen_known_cats(stdscr, keyboardState, screenState, fullNodeState: FullNod
     # the search: the table follows the text while it is typed
     prompt_length = min(60, main_win_size.x - 4)
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'cat_search', pos,
-                                          "filter: ", prompt_length, P_text, True, False,
+                                          "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_table('known_cats'),
                                           search=True)
     search = search_scope.data.get('prompt', '')
@@ -11326,15 +11410,145 @@ def reorg_time_series(main_scope: Scope):
     return data['reorg_series']
 
 
-def scopeAction_open_reorg_cell(scope: Scope, screenState: ScreenState, *args):
-    """enter on a cell of a reorg heat map: the forks of the cell"""
+class HeatmapSelector:
+    """The heatmap selector: what enter on a cell of a heat map opens (screen_heatmap_selector),
+    the same screen for every heat map; the reorg selector (REORG_SELECTOR) is the reference. The
+    screen is its title, a state row (what the cell holds, rule 20) and a table of the things of
+    the cell; enter on a row opens it.
+    title: the screen title
+    rows(main_scope, t0, t1, payload): (state items [property, value] after `time`, table rows,
+        keys); the state items can say what is missing
+    legend, widths: the table columns
+    open_row(scope, screenState, key): enter on a row (it reads main_scope.data, e.g. 'payload')
+    open_text: the footer of enter on a row ('open log entry')
+    empty_text: the first row of an empty table ('no fork in this cell')
+    load(t0, t1): None, or what the rows are made from, read once in a thread (e.g. the log); while
+        it runs the state says loading_text
+    loading_text: the value of the second state column while load runs
+    name: a short name for the scope ids"""
+
+    def __init__(self, name, title, rows, legend, widths, open_row, open_text, empty_text,
+                 load=None, loading_text='loading...'):
+        self.name = name
+        self.title = title
+        self.rows = rows
+        self.legend = legend
+        self.widths = widths
+        self.open_row = open_row
+        self.open_text = open_text
+        self.empty_text = empty_text
+        self.load = load
+        self.loading_text = loading_text
+
+
+def scopeAction_open_heatmap_selector(scope: Scope, screenState: ScreenState, cell: HeatmapSelector):
+    """enter on a cell (or a selection of cells) of a heat map: its HeatmapSelector screen. scope is
+    the heat map scope (data['cell']: the time of the selection)"""
     t0, t1 = scope.data['cell']
-    new_scope = Scope(f"reorg_cell_{int(t0)}_{int(t1)}", screen_reorg_cell, screenState)
+    new_scope = Scope(f"{cell.name}_selector_{int(t0)}_{int(t1)}", screen_heatmap_selector, screenState)
     new_scope.parent_scope = scope
     new_scope.data['cell'] = (t0, t1)
+    new_scope.data['view'] = cell
     new_scope.exec = None
     screenState.activeScope = new_scope
     return new_scope
+
+
+def screen_heatmap_selector(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The heatmap selector: what a heat map cell holds (main_scope.data['view']: a HeatmapSelector):
+    the title, a state row with the time of the cell, and a table; enter on a row opens it"""
+
+    height = screenState.screen_size.y
+    width = screenState.screen_size.x
+
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    data = main_scope.data
+    cell: HeatmapSelector = data['view']
+    t0, t1 = data['cell']
+
+    win = createFullSubWin(stdscr, screenState, height, width)
+    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
+
+    C_background = screenState.colors["background"]
+    P_text = screenState.colorPairs["body"]
+    P_title = screenState.colorPairs["xch"]
+
+    pos = UIgraph.Point(1, 1)
+    ELEMENTS.create_text_double_space(win, screenState, pos, cell.title, P_title, C_background,
+                                      3, True, inv_color=False)
+    pos += UIgraph.Point(0, 3)
+
+    # what the rows are made from, read once in a thread
+    if cell.load is not None and 'loading' not in data:
+        data['loading'] = True
+
+        def load():
+            try:
+                data['payload'] = cell.load(t0, t1)
+            except Exception as e:
+                UTILS.logging_traceback(f"HEATMAP SELECTOR {cell.name}")
+                data['error'] = str(e)
+            finally:
+                data['loading'] = False
+
+        thread = threading.Thread(target=load, daemon=True)
+        thread.start()
+        thread.setName(f"reading the {cell.name} of a cell")
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    # what the cell holds: a table of one row (rule 20)
+    items = [['time', f"{ELEMENTS.heatmap_time_text(t0, t1 - t0)} → {ELEMENTS.heatmap_time_text(t1, t1 - t0)}"]]
+    rows, keys = [], []
+    if data.get('error'):
+        items.append(['error', data['error']])
+    elif data.get('loading'):
+        items.append(['job', cell.loading_text])
+    else:
+        state, rows, keys = cell.rows(main_scope, t0, t1, data.get('payload'))
+        items += state
+    pos = state_row(win, screenState, keyboardState, main_scope, f'{cell.name}_selector_state', items, pos,
+                    main_win_size)
+
+    tab_name = f'{cell.name}_selector_rows'
+    tab_scope = list_tab_scope(screenState, main_scope, tab_name, cell.open_row)
+    tab_scope.exec_own = cell.open_row
+    tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
+    widths = [w(main_win_size) if callable(w) else w for w in cell.widths]
+    tab_scope = ELEMENTS.create_tab(win,
+                                    screenState,
+                                    main_scope,
+                                    tab_name,
+                                    rows,
+                                    keys,
+                                    fresh_table_colors(rows),
+                                    False,
+                                    pos,
+                                    tab_size,
+                                    keyboardState,
+                                    cell.open_row,
+                                    True,
+                                    False,
+                                    list(cell.legend),
+                                    column_widths=widths,
+                                    prepped_scope=tab_scope)
+    if not rows:  # no text alone (ui rule 20): in the first row of the empty table, like the live log
+        text = cell.loading_text if data.get('loading') else cell.empty_text
+        put_text(win, pos + UIgraph.Point(1, 3), fit_text(text, tab_size.x - 4), P_text, bold=True)
+    elif screenState.activeScope is tab_scope:
+        screenState.footer_text += f"| {cell.open_text}=enter "
+    if not data.get('opened'):
+        data['opened'] = True  # it opens on the rows, under the state of the cell
+        main_scope.cursor = 1
+
+
+def scopeAction_open_reorg_selector(scope: Scope, screenState: ScreenState, *args):
+    """enter on a cell of a reorg heat map: the forks of the cell (REORG_SELECTOR)"""
+    return scopeAction_open_heatmap_selector(scope, screenState, REORG_SELECTOR)
 
 
 def scopeAction_open_reorg_log(scope: Scope, screenState: ScreenState, tip_hash: str = None):
@@ -11428,7 +11642,7 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
         ELEMENTS.create_time_heatmap(
             win, screenState, keyboardState, main_scope, tab_name, pos,
             UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2),
-            reorg_time_series(main_scope), views[view], style, scopeAction_open_reorg_cell,
+            reorg_time_series(main_scope), views[view], style, scopeAction_open_reorg_selector,
             value_method=value_method, top_left=pos.x + reorg_tabs_width(forks) + HEAT_TOP_GAP)
     else:
         forks.sort(key=lambda f: (f.depth, f.tip_height), reverse=True)
@@ -11475,81 +11689,28 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
         pos += UIgraph.Point(len(text) + 2, 0)
 
 
-def screen_reorg_cell(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+def reorg_selector_rows(main_scope: Scope, t0: float, t1: float, payload=None):
     """The forks of a heat map cell, from the blocks of the node DB that are not in the main chain"""
-
-    height = screenState.screen_size.y
-    width = screenState.screen_size.x
-
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    main_scope.update()
-
-    win = createFullSubWin(stdscr, screenState, height, width)
-    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
-    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
-
-    C_background = screenState.colors["background"]
-    P_text = screenState.colorPairs["body"]
-    P_title = screenState.colorPairs["xch"]
-
-    pos = UIgraph.Point(1, 1)
-    ELEMENTS.create_text_double_space(win, screenState, pos, 'reorgs in a cell', P_title, C_background,
-                                      3, True, inv_color=False)
-    pos += UIgraph.Point(0, 3)
-
-    t0, t1 = main_scope.data['cell']
     scanner = WDB.REORG_SCANNER
     forks = [f for f in scanner.forks if f.timestamp is not None and t0 <= f.timestamp < t1]
     forks.sort(key=lambda f: f.timestamp)
     deepest = max((f.depth for f in forks), default=0)
-    # what the cell holds: a table of one row (rule 20)
-    rows = [['time', f"{ELEMENTS.heatmap_time_text(t0, t1 - t0)} → {ELEMENTS.heatmap_time_text(t1, t1 - t0)}"],
-            ['forks', f"{len(forks):,}"],
-            ['deepest fork', f"{deepest} block{'s' if deepest != 1 else ''}"]]
+    state = [['forks', f"{len(forks):,}"],
+             ['deepest fork', f"{deepest} block{'s' if deepest != 1 else ''}"]]
     missing = sum(1 for f in scanner.forks if f.timestamp is None)
     if missing:
-        rows.append(['no block time', f"{missing:,} forks, only in the by depth table"])
-    pos = state_row(win, screenState, keyboardState, main_scope, 'reorg_cell_state', rows, pos, main_win_size)
-
-    now = datetime.now().timestamp()
-    rows, keys = reorg_table_rows(forks, now)
-    tab_name = 'reorg_cell_forks'
-    tab_scope = list_tab_scope(screenState, main_scope, tab_name, scopeAction_open_reorg_log)
-    tab_scope.exec_own = scopeAction_open_reorg_log
-    tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
-    tab_scope = ELEMENTS.create_tab(win,
-                                    screenState,
-                                    main_scope,
-                                    tab_name,
-                                    rows,
-                                    keys,
-                                    fresh_table_colors(rows),
-                                    False,
-                                    pos,
-                                    tab_size,
-                                    keyboardState,
-                                    scopeAction_open_reorg_log,
-                                    True,
-                                    False,
-                                    list(REORG_TABLE_LEGEND),
-                                    column_widths=list(REORG_TABLE_WIDTHS),
-                                    prepped_scope=tab_scope)
-    if not rows:  # no text alone (ui rule 20): in the first row of the empty table, like the live log
-        put_text(win, pos + UIgraph.Point(1, 3), fit_text("no fork in this cell", tab_size.x - 4), P_text, bold=True)
-    elif screenState.activeScope is tab_scope:
-        screenState.footer_text += "| open log entry=enter "
-    if not main_scope.data.get('opened'):
-        main_scope.data['opened'] = True  # it opens on the forks, under the state of the cell
-        main_scope.cursor = 1
+        state.append(['no block time', f"{missing:,} forks, only in the by depth table"])
+    rows, keys = reorg_table_rows(forks, datetime.now().timestamp())
+    return state, rows, keys
 
 
-# the chia log: debug.log and its rotated files (debug.log.1 is the newest of them)
-CHIA_LOG = CHIALOG.CHIA_LOG
-CHIA_LOG_PATHS = CHIALOG.CHIA_LOG_PATHS
+# the reorg selector: the reference of the screen of a heat map cell
+REORG_SELECTOR = HeatmapSelector('reorg', 'reorg selector', reorg_selector_rows, REORG_TABLE_LEGEND, REORG_TABLE_WIDTHS,
+                         scopeAction_open_reorg_log, 'open log entry', 'no fork in this cell')
+
+
 HEATMAP_REFRESH = 5  # seconds between two reads of the new log lines
-LOG_LINES_MAX = 5000  # most log lines shown for each filter of a selection
+LOG_LINES_MAX = 5000  # most events shown by the event selector (each with its lines)
 
 # the harvester checks its plots once for each signage point, every 9.375 s; the colors are the
 # ones of chiaharvestgraph: red none, orange too few, yellow as expected, white more
@@ -11559,21 +11720,38 @@ HARVEST_STYLE = HEAT.HeatmapStyle(
 COUNT_RAMP = HEAT.ramp_from_seed(COLORS.HEAT_COUNT_SEED, 7, COLORS.RGB['background'])
 
 
-def count_style(count_name: str):
-    """A heat map style that counts lines, named count_name (e.g. 'no warnings' on the legend)"""
-    return HEAT.HeatmapStyle(COUNT_RAMP, zero=COLORS.HEAT_ZERO, count_name=count_name)
+HEATMAP_TOP_QUANTILE = 0.95  # the last color of a count heat map: this quantile of the cells with events
 
-# (tab name, regex of the lines that are events, style, column scale when the tab opens)
+
+def count_style(count_name: str):
+    """A heat map style that counts lines, named count_name (e.g. 'no warnings' on the legend). The
+    colors follow the logarithm of the count, up to the busiest cells but the 5% busiest (they
+    take the last color): one cell with a flood of lines does not make the others all alike"""
+    return HEAT.HeatmapStyle(COUNT_RAMP, zero=COLORS.HEAT_ZERO, count_name=count_name,
+                             top_quantile=HEATMAP_TOP_QUANTILE, log_scale=True)
+
+# the log heat maps of the heat maps menu, each a screen with one tab (screen_log_heatmap):
+# (tab name, regex of the lines that are events, style, column scale when the heat map opens)
 LOG_HEATMAP_FILTERS = [
-    ('harvester', r'eligible for farming', HARVEST_STYLE, HEAT.SCALE_INDEX['15m']),
     ('errors', r': ERROR ', count_style('errors'), HEAT.SCALE_INDEX['24h']),
     ('warnings', r': WARNING ', count_style('warnings'), HEAT.SCALE_INDEX['24h']),
-    ('all lines', None, count_style('lines'), HEAT.SCALE_INDEX['6h']),
 ]
-LOG_HEATMAP_SOURCES = {}  # tab name -> HEAT.LogFileSource, kept while the app runs
+# not shown: the harvester tab, kept for a harvester screen to come (rototiller_internal/PLAN.md,
+# time heat map); it needs log_level INFO in the chia config. To show it, put it back in the list
+# and add its screen to the heat maps menu (as screen_errors_heatmap)
+LOG_HEATMAP_HARVESTER = ('harvester', r'eligible for farming', HARVEST_STYLE, HEAT.SCALE_INDEX['15m'])
+LOG_HEATMAP_SOURCES = {}  # tab name -> CHIALOG.LogEvents (the whole log and its archive), kept while the app runs
 
 
-def heatmap_source_job(screenState: ScreenState, source: HEAT.LogFileSource):
+def log_heatmap_source(tab_name: str) -> 'CHIALOG.LogEvents':
+    """The events of a tab of the log heat map (LOG_HEATMAP_FILTERS), made the first time"""
+    if tab_name not in LOG_HEATMAP_SOURCES:
+        regex = next(regex for name, regex, *_ in LOG_HEATMAP_FILTERS if name == tab_name)
+        LOG_HEATMAP_SOURCES[tab_name] = CHIALOG.LogEvents(tab_name, regex)
+    return LOG_HEATMAP_SOURCES[tab_name]
+
+
+def heatmap_source_job(screenState: ScreenState, source: 'CHIALOG.LogEvents'):
     """Load the source, or read its new lines, in a thread; one job at a time"""
     if source.lock.locked():
         return
@@ -11589,29 +11767,27 @@ def heatmap_source_job(screenState: ScreenState, source: HEAT.LogFileSource):
             screenState.running_threads.append(thread)
 
 
-def all_lines_source():
-    """The source of every log line (the filter without a regex), for the lines of a selection"""
-    name = next(name for name, regex, *_ in LOG_HEATMAP_FILTERS if regex is None)
-    if name not in LOG_HEATMAP_SOURCES:
-        LOG_HEATMAP_SOURCES[name] = HEAT.LogFileSource(name, CHIA_LOG_PATHS, None)
-    return LOG_HEATMAP_SOURCES[name]
+def scopeAction_open_event_selector(scope: Scope, screenState: ScreenState, *args):
+    """enter on the log heat map: the event selector of the tab (errors or warnings), a
+    HeatmapSelector like a cell of the reorgs; enter on an event opens it in the live log"""
+    tab_name = scope.main_scope.data['tab']
+    return scopeAction_open_heatmap_selector(scope, screenState, event_selector(tab_name))
 
 
-def scopeAction_open_heatmap_cell(scope: Scope, screenState: ScreenState, *args):
-    """enter on the log heat map: the log lines of the selected time, on the tab of all the lines"""
-    t0, t1 = scope.data['cell']
-    new_scope = Scope(f"log_lines_{t0}_{t1}", screen_log_lines, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['cell'] = (t0, t1)
-    new_scope.cursor_x = next(i for i, (_, regex, *_) in enumerate(LOG_HEATMAP_FILTERS) if regex is None)
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+def screen_errors_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """heat maps menu, errors: the ERROR lines of the chia log"""
+    screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState, 'errors')
 
 
-def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The lines of the chia log as a time heat map (ELEMENTS.create_time_heatmap), one tab for
-    each kind of line (LOG_HEATMAP_FILTERS). Enter on a cell shows its lines"""
+def screen_warnings_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """heat maps menu, warnings: the WARNING lines of the chia log"""
+    screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState, 'warnings')
+
+
+def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, tab_name: str):
+    """The lines of the chia log of one kind (tab_name, a tab of LOG_HEATMAP_FILTERS: errors or
+    warnings) as a time heat map (ELEMENTS.create_time_heatmap), the whole log and its archive.
+    Enter on a cell opens its event selector"""
 
     height = screenState.screen_size.y
     width = screenState.screen_size.x
@@ -11636,52 +11812,22 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                       3, True, inv_color=False)
     pos += UIgraph.Point(0, 3)
 
-    # ←→ on the screen switch the tab, each tab keeps its source and its view
-    tab_index = main_scope.cursor_x % len(LOG_HEATMAP_FILTERS)
-    tab_name, regex, style, scale_idx = LOG_HEATMAP_FILTERS[tab_index]
-    if tab_name not in LOG_HEATMAP_SOURCES:
-        LOG_HEATMAP_SOURCES[tab_name] = HEAT.LogFileSource(tab_name, CHIA_LOG_PATHS, regex)
-    source = LOG_HEATMAP_SOURCES[tab_name]
-    views = data.setdefault('views', {})
-    if tab_name not in views:
-        views[tab_name] = HEAT.HeatmapView(scale_idx)
-    view = views[tab_name]
+    # one tab, the kind of line: its title anchors the legend, as the tabs of the reorgs
+    data['tab'] = tab_name
+    _, regex, style, scale_idx = next(f for f in LOG_HEATMAP_FILTERS if f[0] == tab_name)
+    source = log_heatmap_source(tab_name)
+    if 'view' not in data:
+        data['view'] = HEAT.HeatmapView(scale_idx)
+    view = data['view']
     heatmap_source_job(screenState, source)
 
     series = source.series
-    files = len(source.files)
-    text = f"{CHIA_LOG}"
-    if files > 1:
-        text += f" and {files - 1} rotated files"
-    if source.loaded:
-        text += f" | {len(series):,} lines"
-        if series.start:
-            text += f" since {UTILS.timestamp_to_date(series.start)}"
-    if source.status != 'loaded':
-        text += f" | {source.status}..."
-    put_text(win, pos, text, P_text)
-    pos += UIgraph.Point(0, 1)
     if source.error:
-        put_text(win, pos, source.error, P_error, bold=True)
-    elif regex:
-        put_text(win, pos, f"lines with: {regex}", P_text)
+        put_text(win, pos, fit_text(source.error, main_win_size.x - 3), P_error, bold=True)
     pos += UIgraph.Point(0, 1)
-    archive = CHIALOG.ArchiveState
-    if archive.error:
-        put_text(win, pos, f"archive: {archive.error}", P_error, bold=True)
-    else:
-        text = f"archive: {archive.files} files, {UTILS.human_bytes(archive.size)} in {CHIALOG.ARCHIVE_DIR}"
-        if archive.oldest:
-            text += f", since {archive.oldest[6:16]}"
-        if archive.owner:
-            text += f" | archived by {archive.owner}"
-        put_text(win, pos, fit_text(text, main_win_size.x - 3), P_text)
-    pos += UIgraph.Point(0, 2)
 
     pos_tab_title = pos
     pos += UIgraph.Point(0, 2)
-    if screenState.activeScope is main_scope:
-        screenState.footer_text += "| switch log lines=←→ "
 
     # the half line under the tabs goes on to the right end of the graph, which starts right under it
     put_text(win, pos, '▀' * (main_win_size.x - 2), screenState.colorPairs["tab_dark_bg"])
@@ -11690,172 +11836,78 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
         graph_scope, used = ELEMENTS.create_time_heatmap(
             win, screenState, keyboardState, main_scope, f"log_heatmap_{tab_name}", pos,
             UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2),
-            series, view, style, scopeAction_open_heatmap_cell,
-            top_left=pos.x + sum(len(f" {name.upper()} ") + 2 for name, *_ in LOG_HEATMAP_FILTERS) + HEAT_TOP_GAP)
+            series, view, style, scopeAction_open_event_selector,
+            top_left=pos.x + len(f" {tab_name.upper()} ") + 2 + HEAT_TOP_GAP)
     elif not source.error:
-        put_text(win, pos + UIgraph.Point(0, 1), "reading the log...", P_text, bold=True)
+        text = source.status if source.status.startswith('reading') else "reading the log"
+        put_text(win, pos + UIgraph.Point(0, 1), text + "...", P_text, bold=True)
 
-    P_tab_title = screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
-    pos = pos_tab_title
-    for name, *_ in LOG_HEATMAP_FILTERS:
-        text = f" {name.upper()} "
-        selected = name == tab_name
-        P_used = P_title if selected else P_tab_title
-        ELEMENTS.create_text_double_space(win, screenState, pos, text, P_used, C_background, 3, True)
-        underline_pos = pos + UIgraph.Point(0, 2)
-        if selected:
-            ELEMENTS.create_text(win, underline_pos, u'▀' * (len(text) + 2), P_tab_soft, True)
-        else:
-            ELEMENTS.create_text(win, underline_pos, ' ' * (len(text) + 2), P_used, True)
-        pos += UIgraph.Point(len(text) + 2, 0)
+    text = f" {tab_name.upper()} "
+    ELEMENTS.create_text_double_space(win, screenState, pos_tab_title, text, P_title, C_background, 3, True)
+    ELEMENTS.create_text(win, pos_tab_title + UIgraph.Point(0, 2), u'▀' * (len(text) + 2), P_tab_soft, True)
 
 
-def screen_log_lines(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The chia log lines of a time selected on the log heat map: a tab for each filter of
-    LOG_HEATMAP_FILTERS (all lines, errors, warnings, ...), and a button that copies the lines
-    of the tab"""
+# a row of the event selector: the line of an event, with the lines without a time after it
+LOG_GROUPS_LEGEND = ['time', 'lines', 'service', 'message']
+LOG_GROUPS_WIDTHS = [None, None, None, lambda size: max(size.x - 60, 20)]
 
-    height = screenState.screen_size.y
-    width = screenState.screen_size.x
 
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    main_scope.update()
-    data = main_scope.data
-    t0, t1 = data['cell']
-
-    win = createFullSubWin(stdscr, screenState, height, width)
-    win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
-    main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
-
-    C_background = screenState.colors["background"]
-    P_text = screenState.colorPairs["body"]
-    P_error = screenState.colorPairs["error"]
-    P_title = screenState.colorPairs["xch"]
-
-    pos = UIgraph.Point(1, 1)
-    ELEMENTS.create_text_double_space(win, screenState, pos, 'log lines', P_title, C_background,
-                                      3, True, inv_color=False)
-    pos += UIgraph.Point(0, 3)
+def scopeAction_open_log_line(scope: Scope, screenState: ScreenState, key=None):
+    """Enter on an event of the event selector: the live log on it (as a fork of the reorgs opens
+    on its reorg), with the events of the selector on white (screen_live_log finds them, in a
+    thread)"""
+    if key is None:
+        return scope
+    selector_scope = scope.main_scope
+    t0, t1 = selector_scope.data['cell']
+    tab_name = selector_scope.data['view'].name
+    groups = selector_scope.data['payload'][0]
     step = t1 - t0
-    put_text(win, pos, f"{ELEMENTS.heatmap_time_text(t0, step)} → {ELEMENTS.heatmap_time_text(t1, step)}", P_text)
-    pos += UIgraph.Point(0, 1)
+    new_scope = Scope(f"log_line_live_log_{key[0]}_{key[1]}", screen_live_log, screenState)
+    new_scope.parent_scope = scope
+    new_scope.data['log_line'] = {
+        'at': tuple(key),  # (LogLoader.piece_key, line in the piece)
+        'marks': [g['at'] for g in groups],
+        'label': f"{tab_name} {ELEMENTS.heatmap_time_text(t0, step)} → {ELEMENTS.heatmap_time_text(t1, step)}",
+        'tab': tab_name}
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return new_scope
 
-    # read the lines once, in a thread: the files of all the lines, filtered in one pass
-    if 'loading' not in data:
-        data['loading'] = True
 
-        def load():
-            try:
-                source = all_lines_source()
-                if not source.loaded:
-                    source.load()
-                if source.error:
-                    raise RuntimeError(source.error)
-                filters = [(name, regex) for name, regex, *_ in LOG_HEATMAP_FILTERS]
-                data['lines'] = source.lines_between(t0, t1, filters, LOG_LINES_MAX)
-            except Exception as e:
-                UTILS.logging_traceback("LOG LINES")
-                data['error'] = f"reading the log: {e}"
-            finally:
-                data['loading'] = False
+EVENT_SELECTORS = {}  # tab name -> HeatmapSelector, the event selector of a tab of the log heat map
 
-        thread = threading.Thread(target=load, daemon=True)
-        thread.start()
-        thread.setName("reading log lines")
-        with screenState.lock:
-            screenState.running_threads.append(thread)
 
-    if data.get('error'):
-        put_text(win, pos, data['error'], P_error, bold=True)
-        return
-    if data['loading']:
-        put_text(win, pos, "reading the log lines...", P_text, bold=True)
-        return
+def event_selector(tab_name: str) -> HeatmapSelector:
+    """The event selector of a tab of the log heat map (errors or warnings): the events of the
+    cell, the whole log and its archive, a row for each event with the lines without a time after
+    it (a traceback)"""
+    if tab_name in EVENT_SELECTORS:
+        return EVENT_SELECTORS[tab_name]
 
-    names = [name for name, *_ in LOG_HEATMAP_FILTERS]
-    tab_name = names[main_scope.cursor_x % len(names)]
-    rows, total = data['lines'][tab_name]
-    text = f"{total:,} lines" if tab_name == 'all lines' else f"{total:,} lines in {tab_name}"
-    if total > len(rows):
-        text += f", the first {len(rows):,} are shown"
-    put_text(win, pos, text, P_text)
-    pos += UIgraph.Point(0, 2)
+    def load(t0, t1):
+        source = log_heatmap_source(tab_name)
+        if not source.loaded:
+            source.load()
+        if source.error:
+            raise RuntimeError(f"reading the log: {source.error}")
+        return source.groups_between(t0, t1, LOG_LINES_MAX)
 
-    # copy the lines of the tab, in a thread (the clipboard tool can be slow)
-    if data.get('copy_job'):
-        put_text(win, pos + UIgraph.Point(0, 1), "copying...", P_text, bold=True)
-    else:
-        copy_button = ELEMENTS.create_button(win, screenState, main_scope, 'copy', pos,
-                                             custom_scope_function=ScopeActions.press_enter,
-                                             button_type='execution')
-        if copy_button.data.get('pressed_enter'):
-            copy_button.data['pressed_enter'] = False
-            data['copy_job'] = True
-            lines = [line for _, _, line in rows]
+    def rows(main_scope, t0, t1, payload):
+        groups, total = payload
+        state = [[tab_name, f"{total:,}"]]
+        if total > len(groups):
+            state.append(['shown', f"the first {len(groups):,}"])
+        state.append(['lines', f"{sum(len(g['lines']) for g in groups):,}"])
+        table = [[g['time'].replace('T', ' ') or '-', len(g['lines']), g['service'], g['message']]
+                 for g in groups]
+        return state, table, [g['at'] for g in groups]
 
-            def copy():
-                try:
-                    if PLAT.write_clipboard('\n'.join(lines)):
-                        data['copy_message'] = f"{len(lines):,} lines copied ({tab_name})"
-                    else:
-                        data['copy_message'] = "copy failed: no clipboard tool (wl-copy, xclip or xsel)"
-                except Exception as e:
-                    data['copy_message'] = f"copy failed: {e}"
-                finally:
-                    data['copy_job'] = False
-
-            thread = threading.Thread(target=copy, daemon=True)
-            thread.start()
-            thread.setName("copying log lines")
-            with screenState.lock:
-                screenState.running_threads.append(thread)
-    if data.get('copy_message'):
-        put_text(win, pos + UIgraph.Point(14, 1), data['copy_message'], P_text)
-    pos += UIgraph.Point(0, 3)
-
-    pos_tab_title = pos
-    pos += UIgraph.Point(0, 2)
-    if screenState.activeScope is main_scope:
-        screenState.footer_text += "| switch filter=←→ "
-
-    tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
-    if rows:
-        ELEMENTS.create_tab(win,
-                            screenState,
-                            main_scope,
-                            f"log_lines_{tab_name.replace(' ', '_')}",
-                            [list(row) for row in rows],
-                            None,
-                            None,
-                            False,
-                            pos,
-                            tab_size,
-                            keyboardState,
-                            scopeAction_nothing,
-                            True,
-                            False,
-                            ['file', 'line', 'text'],
-                            [None, None, max(main_win_size.x - 30, 20)])
-    else:
-        put_text(win, pos + UIgraph.Point(0, 1), "no line", P_text)
-
-    P_tab_title = screenState.colorPairs["title"]
-    P_tab_soft = screenState.colorPairs["tab_soft"]
-    pos = pos_tab_title
-    for name in names:
-        text = f" {name.upper()} ({data['lines'][name][1]:,}) "
-        selected = name == tab_name
-        P_used = P_title if selected else P_tab_title
-        ELEMENTS.create_text_double_space(win, screenState, pos, text, P_used, C_background, 3, True)
-        underline_pos = pos + UIgraph.Point(0, 2)
-        if selected:
-            ELEMENTS.create_text(win, underline_pos, u'▀' * (len(text) + 2), P_tab_soft, True)
-        else:
-            ELEMENTS.create_text(win, underline_pos, ' ' * (len(text) + 2), P_used, True)
-        pos += UIgraph.Point(len(text) + 2, 0)
+    EVENT_SELECTORS[tab_name] = HeatmapSelector(
+        tab_name, 'event selector', rows, LOG_GROUPS_LEGEND, LOG_GROUPS_WIDTHS, scopeAction_open_log_line,
+        'open log entry', f"no {tab_name} in this cell", load=load, loading_text=f"reading the {tab_name}...")
+    return EVENT_SELECTORS[tab_name]
 
 
 LIVE_LOG_LEGEND = ['time', 'service', 'level', 'message']
@@ -11957,7 +12009,9 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     runs; enter on one opens it in the log, on white.
     Opened from a fork (main_scope.data['reorg_fork'], scopeAction_open_reorg_log): the whole log,
     on the lines of its reorg (LogLoader.find_reorg), on white: the ones naming a block of the
-    fork, and the switch to the other chain"""
+    fork, and the switch to the other chain. Opened from a line of the log heat map
+    (main_scope.data['log_line'], scopeAction_open_log_line): the whole log on that line, the lines
+    of its tab in the selected time on white"""
 
     height = screenState.screen_size.y
     width = screenState.screen_size.x
@@ -11984,11 +12038,50 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
 
     tail = CHIALOG.LIVE_LOG
     fork = data.get('reorg_fork')
+    log_line = data.get('log_line')  # opened from a line of the log heat map
+    fixed = fork is not None or log_line is not None  # the whole log on given lines: it never follows
     found = None
-    loader = None  # the whole log: stopped, or opened from a fork
-    if fork is None:
+    loader = None  # the whole log: stopped, or opened from a fork or a line
+    if not fixed:
         tail.want()
         lines, count = tail.snapshot()
+    elif log_line is not None:
+        if 'line_search' not in data:  # its piece and the ones of the marks: the files counted once
+            data['line_search'] = 'running'
+
+            def search():
+                try:
+                    loader = CHIALOG.LogLoader()  # the pieces by the key the heat map gave them
+                    with loader.lock:
+                        by_key = {loader.piece_key(p): p for p in loader.pieces}
+                    where = {}
+                    for key, line in log_line['marks'] + [log_line['at']]:
+                        if key in by_key:
+                            where[(key, line)] = (by_key[key], line)
+                    at = where.get(log_line['at'])
+                    if at is not None:
+                        loader.load(at[0])
+                        with loader.lock:
+                            loader.marked = set(where.values())
+                            loader.anchor = at
+                        data['reorg_marks'] = set(where.values())
+                        data['loader'] = loader
+                    data['line_found'] = at
+                    data['line_search'] = 'done'
+                except Exception as e:
+                    UTILS.logging_traceback("LOG LINE")
+                    data['line_search'] = f"reading the chia log: {e}"
+
+            thread = threading.Thread(target=search, daemon=True)
+            thread.start()
+            thread.setName("finding a line in the chia log")
+            with screenState.lock:
+                screenState.running_threads.append(thread)
+        done = data.get('line_search') == 'done'
+        found = data.get('line_found') if done else None
+        loader = data.get('loader') if found else None
+        lines = loader.get_items_hot_chunks()[0] if loader else []  # for the filter
+        count = len(lines)
     else:
         if 'reorg_search' not in data:  # the pieces around the block time of the fork: under a second
             data['reorg_search'] = 'running'
@@ -12069,9 +12162,9 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     # whole log, from the last line when it was entered. It stays so in the filter and its column,
     # and out of the table when the cursor is not on the last line (at_last: the table sets it)
     table_selected = screenState.activeScope is main_scope and main_scope.sub_scope_selected is tab_scope
-    if fork is None and table_selected and keyboardState.home and not query.strip():
+    if not fixed and table_selected and keyboardState.home and not query.strip():
         data['at_last'] = True  # 0 or home on the selected table: the last line, following again
-    paused = fork is None and (screenState.activeScope is tab_scope or bool(query.strip())
+    paused = not fixed and (screenState.activeScope is tab_scope or bool(query.strip())
                                or ('paused' in data and (screenState.activeScope in (filter_scope, column_scope)
                                                          or not data.get('at_last', True))))
     if paused:
@@ -12088,7 +12181,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         paused_count = data['paused'][1]
         loader = data.get('loader')
         lines = loader.get_items_hot_chunks()[0] if loader else data['paused'][0]  # for the filter
-    elif fork is None and 'loader' in data:  # following again
+    elif not fixed and 'loader' in data:  # following again
         data.pop('opened_query', None)
         del data['loader']
         data['table_mode'] = None
@@ -12116,13 +12209,29 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                                           "to the other chain")
         fork_label = f"fork at height {fork.fork_height:,}, depth {fork.depth} | {state}"  # as in the table of forks
         state = "stopped"
+    elif log_line is not None:
+        search_state = data.get('line_search')
+        if search_state == 'running':
+            state = "searching the log..."
+            message = "searching the chia log..."
+        elif search_state != 'done':
+            state, message, P_message = "not read", search_state, P_error
+        elif found is None:
+            state = "not in the log"
+            message = "this line is no longer where the heat map read it (chia rotated its files): open the heat map again"
+        else:
+            state = f"in {loader.source_name(found[0])}"
+            screenState.help_notes.append(f"the white rows: the {log_line['tab']} of the time selected on the "
+                                          f"heat map")
+        fork_label = f"{log_line['label']} | {state}"
+        state = "stopped"
     elif paused:
         new = count - paused_count
         state = f"stopped | {new:,} new line{'s' if new != 1 else ''}" if new else "stopped"
     else:
         state = "following"
     P_state = screenState.colorPairs["title"]
-    if fork is None and tail.error:
+    if not fixed and tail.error:
         state, P_state = tail.error, screenState.colorPairs["error_white"]
     pos_labels = pos  # the labels, the row right above the table
     pos += UIgraph.Point(0, 1)
@@ -12134,7 +12243,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     if paused and screenState.activeScope is tab_scope and not query.strip():  # the search results: enter
         screenState.footer_text += "| follow=esc " if data.get('at_last', True) else "| follow=0 then esc "
     elif table_selected:
-        screenState.footer_text += "| scroll=enter " if fork is not None or paused else "| stop and scroll=enter "
+        screenState.footer_text += "| scroll=enter " if fixed or paused else "| stop and scroll=enter "
         if paused and not query.strip():
             screenState.footer_text += "| follow=0 "
 
@@ -12179,7 +12288,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
         shown = live_log_filter(lines, query, column)
         data['rows'] = [list(lines[i]) for i in shown]
         data['colors'] = [[live_log_color(screenState, lines[i][2])] * len(lines[i]) for i in shown]
-    if fork is None and not paused:
+    if not fixed and not paused:
         data.pop('paused', None)
         tab_scope.cursor = max(len(data['rows']) - 1, 0)  # the last line, so the table shows the end
     if search is not None:
@@ -12240,7 +12349,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                 top = target - tab_size.y // 3
             elif not marked:  # stopped: the last line at the bottom
                 top = target - (tab_size.y - 5)
-            else:  # from a fork: from the first white row, when the cursor fits under it
+            else:  # from a fork or a line: from the first white row, when the cursor fits under it
                 first = min(marked)
                 top = first - 2 if target - first < tab_size.y - 8 else target - tab_size.y // 3
             tab_scope.data['idx_first_element'] = max(top, 0)
@@ -12255,7 +12364,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                             list(LIVE_LOG_LEGEND), widths, chunk_loader=loader, prepped_scope=tab_scope,
                             marked_rows=loader.marked_rows(), home_last=True, cycle=False)
         data['loader_drawn'] = tab_scope.cursor
-        if fork is None:
+        if not fixed:
             data['at_last'] = tab_scope.cursor >= loader.total_row_count - 1
     else:
         data['table_mode'] = 'rows'

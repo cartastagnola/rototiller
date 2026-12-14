@@ -172,7 +172,7 @@ and log are kept in `db/splash/`. The uninstall option appears only for that pri
 removes its binary and version marker while keeping the identity, logs, and offer DB. Splash has
 no offer-history query endpoint: Rototiller starts a
 loopback-only HTTP hook, receives the offers Splash forwards, and stores them for live viewing
-and a local filter: the words of a `filter:` prompt (and, or, not, exact text) in the offer or its
+and a local filter: the words of a `search:` prompt (and, or, not, exact text) in the offer or its
 digest, plus `after:YYYY-MM-DD` / `before:YYYY-MM-DD` on the UTC last-seen date.
 Splash runs in the service (being explored, below), so the offers are saved while roto is
 closed. The offer hook listens on a fixed local port (`CONF.SPLASH_HOOK_PORT`, 58445), also when
@@ -251,7 +251,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `RECOGNIZEtiller.py` | The inferred custody of a puzzle not in the catalog, read from its code (being explored) |
 | `CONFtiller.py` | Config, paths, constants, catalogs, fonts, logger |
 | `COLORStiller.py`, `UIgraph.py` | Every color, by use: the palette (`COLORS.RGB`, each with its role), graphs, block band, heat maps; the color pairs. `Point`, line and chart drawing |
-| `HEATMAPtiller.py` | Time heat map logic: column scales and buckets, color ramps from seed colors, cursor and zoom (`HeatmapView`), events from log files (`LogFileSource`) |
+| `HEATMAPtiller.py` | Time heat map logic: column scales and buckets, color ramps from seed colors, cursor and zoom (`HeatmapView`), the times of events and where they are (`EventSeries`) |
 | `TEXTtiller.py` | Figlet font loader and renderer |
 | `UTILStiller.py` | Conversions, amount formatting, binary search, `Timer`, the filter text (`parse_filter`, `filter_match`) |
 | `LOGtiller.py` | Async rotating file logger |
@@ -261,7 +261,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |
-| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied in gzip members, with an index), the whole log in pieces for a table (`LogLoader`, and the lines of a reorg: `find_reorg`), a filter over the whole log in a pool of `spawn` processes (`LogSearch`, `search_piece`; the pool stops 30 s after the last search), the live log (`LogTail`) |
+| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied in gzip members, with an index), the whole log in pieces for a table (`LogLoader`, and the lines of a reorg: `find_reorg`), a filter over the whole log in a pool of `spawn` processes (`LogSearch`, `search_piece`; the pool stops 30 s after the last search), the live log (`LogTail`), the events of a log heat map over the whole log (`LogEvents`, `scan_piece`: each piece read once, in the same pool; a refresh reads only the growing piece) |
 | `DEXtiller.py` | Dexie/Spacescan price and order book helpers (debug screens only) |
 | `HARVtiller.py` | Standalone plot-moving harvester tool, not wired into the UI |
 | `DBtiller.py`, `DEBUGtiller.py` | Debug helpers |

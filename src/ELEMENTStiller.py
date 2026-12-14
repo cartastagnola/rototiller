@@ -289,7 +289,7 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
     else:
         scope.visible = True
     scope.base_point = pos
-    # filter: and search: read the same text (parse_filter): the keys banner explains how (ui rule 3)
+    # every search: prompt reads the same text (parse_filter): the keys banner explains how (ui rule 3)
     label = pre_text.strip().rstrip(':')
     filter_syntax = label == 'filter' or (search and label == 'search')
     if filter_syntax:  # its section, named after it: the screen can add its lines to it
@@ -299,7 +299,7 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
             parent_scope.select_sub_scope(scope)
             screen_state.activeScope = scope
         else:
-            # named after the prompt's label: filter=/, search=/
+            # named after the prompt's label: search=/
             screen_state.footer_text += f"| {pre_text.strip().rstrip(':') or 'search'}=/ "
     scope_exec_args = [screen_state]
     prompt = scope.data["prompt"]
@@ -426,7 +426,7 @@ FILTER_HELP = '| and=space or=| not=-word exact="words" '
 
 # the note of a table that highlights what a filter found (TableLook.highlight, ui rule 19): it
 # comes with the table, in the keys banner of every screen that has one
-HIGHLIGHT_NOTE = ("filter: what it found is dark on white in the table, the <...> of a cell when it is in "
+HIGHLIGHT_NOTE = ("search: what it found is dark on white in the table, the <...> of a cell when it is in "
                   "the part that does not fit")
 
 
@@ -4083,6 +4083,9 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
             counts[col] = (column, view.square_seconds(col), HEAT.column_band(col, view.scale_idx))
         cells[col] = counts[col]
         view_max = max(view_max, max((v for v in counts[col][0] if v is not None), default=0))
+    # the value of the last color: the busiest cell, or a quantile of the cells (style.top_quantile)
+    view_top = style.view_top([v for column, *_ in cells.values() for v in column]) \
+        if style.top_quantile else view_max
     if len(counts) > 4 * view.cols:  # forget the columns far from the view
         for col in [c for c in counts if c not in cells]:
             counts.pop(col)
@@ -4099,7 +4102,7 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
         if value is not None and value < 0:
             color = background[band]
         else:
-            color = style.future if value is None else style.color(value, seconds, view_max)
+            color = style.future if value is None else style.color(value, seconds, view_top)
             color = style.shaded(color) if band else color
         if square_mode and (first_col, first_row) <= (col, row) <= (last_col, last_row):
             return style.selected(color)
@@ -4194,7 +4197,7 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
     if start is None or t1_sel <= start:
         value += ", no data"
     column_text = f" | column {view.scale_name}, square {HEAT.human_duration(square)}"
-    legend = style.legend(view_max)
+    legend = style.legend(view_top, view_max)
     legend_w = 1 + sum(len(label) + 2 for _, label in legend) + HEATMAP_LEGEND_SPACE * (len(legend) - 1) + 1
     x_min = pos.x if top_left is None else top_left
     x_legend = x_names - HEATMAP_INFO_GAP - legend_w

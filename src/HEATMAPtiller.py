@@ -7,8 +7,9 @@ left to right, the newest on the right. A square is colored by the number of eve
 The idea comes from chiaharvestgraph by Bram Stolk (https://github.com/stolk/chiaharvestgraph).
 
 This module has no curses code: the scales and the time buckets, the color ramps, the cursor and
-the zoom of a view (HeatmapView), a source of events read from log files (LogFileSource) and a
-series of times with a value each (TimeSeries, e.g. the depth of a fork).
+the zoom of a view (HeatmapView), the times of events with where each one is (EventSeries: the
+log heat map fills it, CHIALOG.LogEvents) and a series of times with a value each (TimeSeries,
+e.g. the depth of a fork).
 The drawing is ELEMENTS.create_time_heatmap.
 
 The buckets follow the local wall clock: a day starts at local midnight, a week on Monday (see
@@ -19,12 +20,8 @@ import bisect
 import calendar
 import itertools
 import math
-import os
-import re
-import threading
 import time
 from array import array
-from datetime import datetime
 
 import src.COLORStiller as COLORS
 
@@ -216,11 +213,16 @@ class HeatmapStyle:
     zero: the color of a cell without events (None: the first ramp color)
     over: the color above over_ratio times the expected count (None: the last ramp color)
     no_data: before the source starts (default: the tab background, COLORS tab_soft); future: after now
-    count_name: what a cell holds, in the selection line and the footer ("events", "forks")"""
+    count_name: what a cell holds, in the selection line and the footer ("events", "forks")
+    top_quantile: compared with this quantile of the cells with events in view (e.g. 0.95) instead
+        of the busiest cell, so one very busy cell does not make the others all the first color;
+        above it the last ramp color (view_top tells the value)
+    log_scale: the colors follow the logarithm of the count, from 1 (the first ramp color) to the
+        top: counts that differ 10 times differ as much at any size"""
 
     def __init__(self, ramp, expected_rate=None, presence=False, zero=None, over=None, over_ratio=1.2,
                  no_data=COLORS.HEAT_NO_DATA, future=COLORS.HEAT_FUTURE, cursor=COLORS.HEAT_CURSOR, names=None,
-                 count_name='events', fixed_max=None):
+                 count_name='events', fixed_max=None, top_quantile=None, log_scale=False):
         self.ramp = [tuple(c) for c in ramp]
         self.expected_rate = expected_rate
         self.presence = presence
@@ -232,6 +234,8 @@ class HeatmapStyle:
         self.cursor = tuple(cursor)
         self.count_name = count_name
         self.fixed_max = fixed_max
+        self.top_quantile = top_quantile
+        self.log_scale = log_scale
         # legend: (color, label)
         self.names = names
         self._shaded = {}
@@ -250,12 +254,30 @@ class HeatmapStyle:
             self._shaded[color] = oklab_to_rgb((L + BAND_LIGHTNESS, a, b))
         return self._shaded[color]
 
+    def view_top(self, values) -> int:
+        """The value of the last ramp color for the cell values in view (the busiest one, or the
+        top_quantile of the ones with events)"""
+        if not self.top_quantile:
+            return max(values, default=0)
+        values = sorted(v for v in values if v and v > 0)
+        if not values:
+            return 0
+        return values[min(len(values) - 1, int(self.top_quantile * len(values)))]
+
     def ratio(self, count: int, seconds: float, view_max: int):
         if self.expected_rate:
             return count / (self.expected_rate * seconds)
-        if self.fixed_max:
-            return count / self.fixed_max
-        return count / view_max if view_max else 0
+        top = self.fixed_max or view_max
+        if not top:
+            return 0
+        if self.log_scale:
+            return math.log(count) / math.log(top) if top > 1 else 1
+        return count / top
+
+    def scale_value(self, ratio: float, view_max: int) -> int:
+        """The count of a ratio (the labels of the legend)"""
+        top = self.fixed_max or view_max
+        return round(top ** ratio) if self.log_scale else round(top * ratio)
 
     def color(self, count: int, seconds: float, view_max: int):
         if count == 0:
@@ -268,9 +290,10 @@ class HeatmapStyle:
         level = min(len(self.ramp) - 1, int(ratio * (len(self.ramp) - 1) + 0.5))
         return self.ramp[level]
 
-    def legend(self, view_max: int = 0):
-        """(color, label) of each legend item. view_max: the busiest cell in view, written after
-        'busiest' (in names: the '{max}' of a label)"""
+    def legend(self, view_max: int = 0, busiest: int = None):
+        """(color, label) of each legend item. view_max: the value of the last color (view_top),
+        written after 'busiest' (in names: the '{max}' of a label); busiest: the busiest cell in
+        view, when it is above view_max the last label is 'view_max+'"""
         if self.names:
             return [(color, label.format(max=f"{view_max:,}")) for color, label in self.names]
         if self.presence:
@@ -279,6 +302,9 @@ class HeatmapStyle:
             half, top = '½ expected', 'expected'
         elif self.fixed_max:  # above it the color does not change
             half, top = f'{self.fixed_max / 2:,g}', f'{self.fixed_max:,}+'
+        elif self.log_scale:
+            half, top = f'{self.scale_value(0.5, view_max):,}', f'{view_max:,}'
+            top = f'{top}+' if busiest and busiest > view_max else f'busiest {top}'
         else:
             half, top = '½ busiest', f'busiest {view_max:,}'
         items = [(self.zero, f'no {self.count_name}'), (self.ramp[len(self.ramp) // 2], half), (self.ramp[-1], top)]
@@ -374,150 +400,6 @@ class CountSeries:
 
     def count(self, t0: float, t1: float) -> int:
         return self.sums[bisect.bisect_left(self.times, t1)] - self.sums[bisect.bisect_left(self.times, t0)]
-
-
-LINE_HEAD = re.compile(rb'\d{4}-\d\d-\d\d[T ]\d\d:')  # a log line that starts with its time
-
-
-def parse_line_time(line: bytes):
-    """Time of a log line that starts with 'YYYY-MM-DDTHH:MM:SS[.mmm]' (or a space instead of T).
-    None for the lines without it (e.g. the lines of a traceback)"""
-    if len(line) < 19 or line[4] != 45 or line[7] != 45 or line[10] not in (84, 32) or line[13] != 58:
-        return None
-    end = 23 if len(line) >= 23 and line[19] == 46 else 19
-    try:
-        return datetime.fromisoformat(line[:end].decode()).timestamp()
-    except ValueError:
-        return None
-
-
-class LogFileSource:
-    """Events from log files: the lines that match a regex.
-    paths: the log files, the newest first (debug.log, debug.log.1, ...); missing files are skipped
-    match: a regex (str) searched in each line with a time; None takes every line with a time.
-    load() reads all the files, refresh() reads the new lines of the newest file and loads all
-    again when it was rotated. Both are made to run in a thread; series is replaced, not changed,
-    by load()"""
-
-    def __init__(self, name: str, paths, match: str = None):
-        self.name = name
-        self.paths = list(paths)
-        self.match = re.compile(match.encode()) if match else None
-        self.series = EventSeries()
-        self.files = []  # oldest first, the indexes of series.file_idx
-        self.status = 'not loaded'
-        self.error = None
-        self.loaded = False
-        self.lock = threading.Lock()
-        self.last_refresh = 0
-        self._tail = None  # (inode, offset, line number) of the newest file
-
-    def _read(self, series: EventSeries, file_idx: int, offset: int, line_no: int, set_start: bool):
-        path = self.files[file_idx]
-        match = self.match
-        with open(path, 'rb') as f:
-            f.seek(offset)
-            for line in f:
-                if not line.endswith(b'\n'):  # a line still being written
-                    break
-                t = None
-                if set_start and series.start is None:
-                    t = parse_line_time(line)
-                    if t is not None:
-                        series.start = t
-                if match is None or match.search(line):
-                    if t is None:
-                        t = parse_line_time(line)
-                    if t is not None:
-                        series.append(t, file_idx, offset, line_no)
-                offset += len(line)
-                line_no += 1
-        return offset, line_no
-
-    def load(self):
-        with self.lock:
-            try:
-                self.status = 'loading'
-                self.files = [p for p in reversed(self.paths) if os.path.exists(p)]
-                if not self.files:
-                    raise FileNotFoundError(f"no log file: {', '.join(self.paths)}")
-                series = EventSeries()
-                for i, path in enumerate(self.files):
-                    self.status = f"loading {os.path.basename(path)} ({i + 1}/{len(self.files)})"
-                    offset, line_no = self._read(series, i, 0, 1, True)
-                series.sort()
-                series.version = self.series.version + 1
-                self._tail = (os.stat(self.files[-1]).st_ino, offset, line_no)
-                self.series = series
-                self.error = None
-                self.loaded = True
-                self.status = 'loaded'
-            except Exception as e:
-                self.error = f"{self.name}: {e}"
-                self.status = 'error'
-            self.last_refresh = time.time()
-
-    def refresh(self):
-        """Read the lines added to the newest file"""
-        if not self.loaded or self._tail is None:
-            return self.load()
-        try:
-            st = os.stat(self.files[-1])
-        except OSError:
-            return self.load()
-        inode, offset, line_no = self._tail
-        if st.st_ino != inode or st.st_size < offset:  # rotated
-            return self.load()
-        with self.lock:
-            series = self.series
-            n = len(series)
-            offset, line_no = self._read(series, len(self.files) - 1, offset, line_no, False)
-            self._tail = (inode, offset, line_no)
-            if len(series) != n:
-                series.sort()
-                series.version += 1
-            self.last_refresh = time.time()
-
-    def lines_between(self, t0: float, t1: float, filters, max_lines: int = 5000):
-        """The log lines from the first line at t0 to the last one before t1, with the lines
-        without a time that follow them (e.g. a traceback). Needs a source of every line
-        (match None). filters: [(name, regex str or None for every line)]; a line without a time
-        goes with the line before it. Return {name: (rows, total)}, rows: at most max_lines
-        (file name, line number, text)"""
-        with self.lock:
-            series, files = self.series, list(self.files)
-        found = {name: ([], 0) for name, _ in filters}
-        i0, i1 = series.index_range(t0, t1)
-        if i0 >= i1:
-            return found
-        compiled = [(name, re.compile(regex.encode()) if regex else None) for name, regex in filters]
-        rows = {name: [] for name, _ in filters}
-        totals = {name: 0 for name, _ in filters}
-        matched = {name: False for name, _ in filters}
-        end = (series.file_idx[i1], series.offsets[i1]) if i1 < len(series) else None
-        fi, off, ln = series.file_idx[i0], series.offsets[i0], series.lines[i0]
-        while fi < len(files):
-            with open(files[fi], 'rb') as f:
-                f.seek(off)
-                for line in f:
-                    if (fi, off) == end or not line.endswith(b'\n'):
-                        return {name: (rows[name], totals[name]) for name in rows}
-                    has_time = LINE_HEAD.match(line) is not None
-                    row = None
-                    for name, regex in compiled:
-                        if has_time:
-                            matched[name] = regex is None or regex.search(line) is not None
-                        if matched[name]:
-                            totals[name] += 1
-                            if len(rows[name]) < max_lines:
-                                if row is None:
-                                    row = (os.path.basename(files[fi]), ln,
-                                           line.decode(errors='replace').rstrip('\n'))
-                                rows[name].append(row)
-                    off += len(line)
-                    ln += 1
-            fi, off, ln = fi + 1, 0, 1
-        return {name: (rows[name], totals[name]) for name in rows}
 
 
 # ---------------------------------------------------------------- view

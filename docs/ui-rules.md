@@ -48,10 +48,10 @@ buttons and other tables come under it.
   reorg). The spend bundles views (patterns, all spend bundles, watch later) carry them too: at the
   right `N found` (`, the newest N shown`, `reading the bundles...`, `reading the coins...`, and the bar
   of a slow search with what it found so far, as in the live log), at the left
-  `search results: <text>` while the `filter:` or `search:` has text and `filtered: N column filters` with only
+  `search results: <text>` while the `search:` has text and `filtered: N column filters` with only
   column filters. A warning about what the table holds is a left label too, red on white, not bold
   (`error_label`): the mempool's totals while the node syncs, `the node is syncing, the mempool
-  stays empty until it is synced`; the mempool's transactions, while the `filter:` has text:
+  stays empty until it is synced`; the mempool's transactions, while the `search:` has text:
   `search results: <text>` and `N of M found` (`SCREENS.table_labels`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, details and
@@ -117,8 +117,8 @@ screenState.help_notes.append("a mempool block: its transactions, the highest fe
 - like the footer, `help_notes` is emptied every frame: append it every frame.
 
 **3. What the banner adds by itself.** What an element explains comes with the element, so a
-screen never writes it: a `filter:` prompt, or a `search:` prompt of a screen (`search=True`), (`create_prompt`) adds its
-section, named after its label, "filter" or "search" (`UI.HELP_FILTER`, how to write a filter: and,
+screen never writes it: a `search:` prompt of a screen (`search=True`, `create_prompt`) adds its
+section, named after its label, "search" (`UI.HELP_FILTER`, how to write a filter: and,
 or, not, exact text, the groups, any case and part of a word; the same for every filter) through
 `screenState.help_sections`, rebuilt every frame like the notes (the footer's filter help or
 `filter` key bring a "filter" section too). What else a search finds goes first in its section, as
@@ -161,16 +161,17 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   Home comes from `KEYBOARD.escape_sequence` when curses does not know its sequence (in tmux).
 - A screen with a search prompt: `/` or ctrl-f moves the focus to it from anywhere in the
   screen, and the footer says `| search=/` while the focus is elsewhere (named after the
-  prompt's label: `| filter=/` for a `filter:` prompt)
+  prompt's label)
   (`create_prompt(..., search=True)`). One search prompt per screen.
-- A search prompt over a table filters it while the text is typed, and its label is `filter:`
-  (`search:` when it searches more than the table shows: the live log, the whole log; all spend
-  bundles and watch later, a coin or an address the rows do not show);
+- A search prompt over a table filters it while the text is typed, and its label is always
+  `search:`, whether it only filters the rows (the mempool, trading, known CATs) or searches more
+  than the table shows (the live log, the whole log; all spend bundles and watch later, a coin or
+  an address the rows do not show);
   enter in the prompt goes to
   the table, on its selected row, so ↑↓ move through the results
   (`custom_scope_function=scopeAction_search_to_table(tab_name)`, the screen keeps the row count
   in `main_scope.data[f"{tab_name}_rows"]`); without rows it goes back to the screen.
-- Every `filter:` prompt, and every `search:` prompt of a screen, reads the same text (`UTILS.parse_filter`, `filter_match`, imported by
+- Every `search:` prompt of a screen reads the same text (`UTILS.parse_filter`, `filter_match`, imported by
   ELEMENTS; in UTILS so the processes of the log search use them without curses), case
   insensitive: words separated by spaces must all be there (and); `|` splits the text in groups
   and one group is enough (or); `-word` must not be there (not), in its group; `"some words"` is
@@ -305,7 +306,8 @@ not by more labels:
   graph is selected (without the frame, the tab background takes its place);
 - on their left, on the same row and each after a gap of 2 columns: the color legend (a `■` in
   the color and its label in white, the zero color named after what is counted, `no warnings`,
-  the last color with its value, `busiest 1,234`, or `3+` on a fixed scale),
+  the last color with its value, `busiest 1,234`, or `3+` on a fixed scale or when the last
+  color is a quantile of the cells and the busiest ones are above it),
   then the value of the selection (`warnings: 12 | column 6m, square 2.1s`). Both are white on
   the tab background; they only describe the graph, so under them the half line of the tabs
   (`▀`, `tab_dark_bg`) stays, a gap between them and the graph, like the labels above the live
@@ -313,7 +315,14 @@ not by more labels:
   stop 2 columns after the tabs) the value loses its column and square part, then it is not
   drawn, then the legend. There is nothing under the graph: no selection line, no legend.
 
-Example: `create_time_heatmap`.
+Enter on a cell (or a selection of cells) opens the heatmap selector, the same screen for every
+heat map (`screen_heatmap_selector`): the title, a state row (rule 20) with the `time` of the
+cell and what it holds, then a table of the things of the cell; enter on a row opens it. A heat
+map gives it a `HeatmapSelector` (its title, state, table columns, row action and, when the
+rows are read from disk, a load done once in a thread), not a screen of its own. The reference is
+the reorg selector (`REORG_SELECTOR`); the event selector of the errors and warnings heat maps is another.
+
+Example: `create_time_heatmap`, `screen_heatmap_selector`.
 
 ## 11. Changing the rows of a table: edit in the table, delete mode
 
@@ -515,7 +524,7 @@ OUTBOUND, `amount`), `screen_spend_bundles`
 
 ## 19. A filter shows what it found
 
-A table under a `filter:` prompt highlights, in every cell, the words the filter found, as `/`
+A table under a `search:` prompt highlights, in every cell, the words the filter found, as `/`
 does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
 
 - the found text is dark on white (`filter_match`, rule 15), bold; case-insensitive, like the
@@ -528,12 +537,12 @@ does in vim: `TableLook(highlight=ELEMENTS.filter_words(groups))`.
 - a table with `highlight` (an empty list too) adds how to read it to the keys banner by itself
   (`ELEMENTS.HIGHLIGHT_NOTE`, rule 3): the banner shows it at the end of the section of the prompt
   (`UI.HELP_HIGHLIGHT`, `dark on white` and `<...>`), as a note of "current screen" only when the
-  screen has no filter: or search: prompt; the screen adds only what is its own (which columns the
+  screen has no search: prompt; the screen adds only what is its own (which columns the
   filter looks in).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_mempool`, the spend bundles views
 (`_screen_spend_bundles_view`: patterns, all spend bundles, watch later), `screen_live_log` (the
-results of its `search:`). Still to do: the other screens with a `filter:` prompt.
+results of its `search:`). Still to do: the other screens with a `search:` prompt.
 
 ## 20. No text outside a table
 
@@ -556,7 +565,7 @@ elements.
   DB`, `no fork in this cell`; the live log while it reads or searches).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
-`screen_reorgs` and `screen_reorg_cell` (the state of the scan, what the cell holds). Still to
+`screen_reorgs` and `screen_heatmap_selector` (the state of the scan, what the cell holds). Still to
 do: the screens with status lines under their title or between their elements.
 
 ## 21. A banner that asks a name has no button

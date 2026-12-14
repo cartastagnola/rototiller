@@ -251,3 +251,37 @@ def test_a_piece_without_a_time_takes_the_one_before(tmp_path):
     pieces = [p for p in loader.pieces if loader.sources[p.source] == str(archive)]
     assert len(pieces) > 1
     assert all(p.time == pieces[0].time is not None for p in pieces)
+
+
+
+def test_log_events_whole_log_and_tracebacks(tmp_path):
+    from src.CHIALOGtiller import LogEvents
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    old = (line("09:00:00.000", "archived boom", "ERROR")
+           + "".join(line(f"09:00:{i:02d}.500", f"filler {i}") for i in range(1, 20)))
+    write_archive(io.BytesIO(old.encode()), archive / "debug_2026-12-03T09-00-00.000.log.gz", piece_bytes=400)
+    log = tmp_path / "debug.log"
+    log.write_text("".join(line(f"10:00:{i:02d}.000", f"filler {i}") for i in range(10))
+                   + line("10:00:10.000", "boom", "ERROR") + "Traceback (most recent call last):\n"
+                   + '  File "x.py", line 1\n' + line("10:00:10.000", "boom again", "ERROR")
+                   + "".join(line(f"10:00:{i:02d}.000", f"filler {i}") for i in range(11, 30)))
+    events = LogEvents("errors", r": ERROR ", paths=[str(log)], folder=archive, piece_bytes=400)
+    events.load()
+    assert events.error is None and len(events.series) == 3  # the archive too
+    groups, total = events.groups_between(epoch("10:00:00.000"), epoch("10:01:00.000"))
+    assert total == 2  # the same time, two lines: two rows
+    assert [g['message'] for g in groups] == ["boom", "boom again"]
+    assert groups[0]['lines'][1:] == ["Traceback (most recent call last):", '  File "x.py", line 1']
+    assert len(groups[1]['lines']) == 1
+    archived, _ = events.groups_between(epoch("09:00:00.000"), epoch("09:00:01.000"))
+    assert archived[0]['message'] == "archived boom" and archived[0]['at'][0][0] == 'member'
+    # the live log finds the row by its key, in a loader of its own
+    loader = LogLoader(paths=[str(log)], folder=archive, piece_bytes=400)
+    key, at = groups[1]['at']
+    assert loader.load(loader.find_piece(key))[at][3] == "boom again"
+    n = len(events.cache)
+    with open(log, "a") as f:
+        f.write(line("10:00:40.000", "new", "ERROR"))
+    events.refresh()  # only the last piece is read again
+    assert len(events.series) == 4 and len(events.cache) == n

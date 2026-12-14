@@ -597,7 +597,7 @@ class ScreenState:
         self.help_notes = []  # what the screen says about itself in the keys banner: rebuilt every frame, like footer_text
         self.help_notes_shown = []  # the notes of the last frame before the banner opened
         # the sections of the keys banner that come with an element on the screen, with the lines
-        # the screen adds to them: a filter: prompt adds "filter", a search: prompt "search" (the
+        # the screen adds to them: a search: prompt adds "search" (older screens: "filter") (the
         # bundle lists add what else their search finds): rebuilt every frame, like help_notes
         self.help_sections = {}
         self.help_sections_shown = {}
