@@ -61,6 +61,6 @@ def test_held_by_a_vault():
     assert classify(PUZ.CAT_V2_MOD_HASH, *MIPS, ONE_OF_N, custody=('KEYS', 'walk'))[0]['held_by'][0] is None
 
 
-def test_a_pool_reward_is_not_held_by_a_vault():
+def test_a_pool_reward_is_held_by_a_pool_contract_not_a_vault():
     c, label = classify(POOL_REWARD, custody=('SINGLETON', 'layer 1'))
-    assert c['held_by'][0] is None and label == 'cni/XCH singleton · pool reward (auto)'
+    assert c['held_by'] == ('POOL', 'pool contract rule') and label == 'cni/XCH singleton · pool reward (auto)'

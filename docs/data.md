@@ -79,7 +79,8 @@ OUTBOUND), 2 a **phantom** (`PHANTOM_SPENT`): a coin of the address spent withou
 any coin itself (its value left through another coin of the same bundle, or as a fee), so
 OUTBOUND shows it too (`i`, "sibling coins"). Its id is made up, its timestamp is the time of
 the main chain block where it was spent. A `NORMAL` row with `child_count` empty is still
-waiting for its details.
+waiting for its details. A `CHILD` row has no details (no hint, memo or child count): the coin
+view reads its hint from the node (`hints`).
 
 Indexes cover `puzzle_hash`, `parent_puzzle_hash`, `confirmed_index`, `spent_index`,
 `coin_type`, `coin_type_metadata` and `coin_parent`.

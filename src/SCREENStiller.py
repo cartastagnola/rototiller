@@ -2973,6 +2973,58 @@ def start_facts_load(screenState: ScreenState, address_loaders: AddressLoaders, 
         screenState.running_threads.append(thread)
 
 
+HINTS_SQL = ("SELECT DISTINCT h.hint FROM coin_record cr JOIN hints h ON h.coin_id = cr.coin_name "
+             "WHERE cr.puzzle_hash = ? AND h.hint != cr.puzzle_hash")
+# the coins of the new blocks: by height, then their hints (left to itself sqlite scans the whole
+# hints table, or every coin of an address with many coins)
+HINTS_SINCE_SQL = ("SELECT DISTINCT h.hint FROM coin_record cr INDEXED BY coin_confirmed_index "
+                   "CROSS JOIN hints h ON h.coin_id = cr.coin_name "
+                   "WHERE cr.confirmed_index > ? AND cr.puzzle_hash = ? AND h.hint != cr.puzzle_hash")
+
+
+def load_hint_addresses(screenState: ScreenState, main_scope: Scope, puzzle_hash: bytes):
+    """The addresses the coins of a puzzle hash are hinted to (a CAT, an NFT): one, or more when a
+    wallet hinted something wrong. First one coin hinted (the flag of the title), then all of
+    them; after that, at a new block, only the coins of the new blocks (an address with many coins
+    takes seconds). Into main_scope.data['hints']: {'addresses': [...], 'done': bool, 'height'}"""
+    def addresses(rows):
+        return [encode_puzzle_hash(bytes32(bytes(r[0])), CONF.ADD_PREFIX) for r in rows if UTILS.is_bytes32(r[0])]
+
+    def put(found, done, height=None):
+        with screenState.lock:
+            main_scope.data['hints'] = {'addresses': found, 'done': done, 'height': height}
+
+    with screenState.lock:
+        known = main_scope.data.get('hints') or {}
+    ph = bytes(puzzle_hash)
+    try:
+        conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
+        try:
+            height = conn.execute("SELECT MAX(confirmed_index) FROM coin_record").fetchone()[0] or 0
+            if known.get('done') and known.get('height') is not None:  # a new block
+                new = addresses(conn.execute(HINTS_SINCE_SQL, (known['height'], ph)).fetchall())
+                put(known['addresses'] + [a for a in new if a not in known['addresses']], True, height)
+                return
+            first = addresses(conn.execute(HINTS_SQL + " LIMIT 1", (ph,)).fetchall())
+            if not first:
+                put([], True, height)
+                return
+            put(first, False)
+            put(addresses(conn.execute(HINTS_SQL, (ph,)).fetchall()), True, height)
+        finally:
+            conn.close()
+    except Exception as e:
+        logging(debug_logger, "DEBUG", f"hint addresses: {e}")
+
+
+def start_hint_addresses_load(screenState: ScreenState, main_scope: Scope, puzzle_hash: bytes):
+    thread = threading.Thread(target=load_hint_addresses, args=(screenState, main_scope, puzzle_hash), daemon=True)
+    thread.start()
+    thread.setName("hint addresses")
+    with screenState.lock:
+        screenState.running_threads.append(thread)
+
+
 def open_singleton(scope: Scope, screenState: ScreenState, launcher_id: bytes):
     """The address viewer of the current coin of a singleton (its NFT or DID id searched, a link),
     on its DETAILS tab. None when the node DB has no singleton with this launcher id"""
@@ -4522,7 +4574,10 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     #main_scope.update_2d()
+    cursor = main_scope.cursor
     main_scope.update()
+    if len(main_scope.sub_scopes) < 2:  # a tab with no table yet (PUZZLE not read): only the state
+        main_scope.cursor = cursor      # table, the selection goes back to the tab's table after it
 
     # sub win
     add_viewer = createFullSubWin(stdscr, screenState, height, width)
@@ -4563,6 +4618,13 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
         start_facts_load(screenState, address_loaders, main_scope.data.get('launcher_id'))
     screenState.cache_updater.after_sync[f'update_facts_{address_loaders.puzzle_hash}'] = \
         lambda: start_facts_load(screenState, address_loaders)
+
+    # the addresses its coins are hinted to: read when the screen opens, then on every new block
+    if 'hints' not in main_scope.data:
+        main_scope.data['hints'] = None
+        start_hint_addresses_load(screenState, main_scope, address_loaders.puzzle_hash)
+    screenState.cache_updater.after_sync[f'update_hint_addresses_{address_loaders.puzzle_hash}'] = \
+        lambda: start_hint_addresses_load(screenState, main_scope, address_loaders.puzzle_hash)
 
     # the tabs: the coins, the puzzle, DETAILS for a singleton or a CAT, LINEAGE for a singleton,
     # then the coins hinted to the address. A tab that comes when the details are read keeps the
@@ -4672,35 +4734,74 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 name = entry[1]
                 break
 
-    ##### title (rule 1): the watchlist name or "address", the address on its row when it fits,
-    # then the puzzle type in a box like the title's: from a spent coin of the address (or the
-    # hinted group it was opened from); none spent yet, it cannot be known
+    ##### title (rule 1): the watchlist name or "address", then the address and the puzzle type in
+    # boxes like the title's, on its row when they fit: the type from a spent coin of the address
+    # (or the hinted group it was opened from); none spent yet, it cannot be known
     title = name or "address"
     with address_loaders.lock:
         puzzle_type = address_loaders.layered_puzzle_type
         total_coins = address_loaders.total_coin_count
         unspent_coins = address_loaders.unspent_coin_count
         singleton_type = ((address_loaders.facts or {}).get('state') or {}).get('puzzle_type')
+        fingerprint = address_loaders.layered_puzzle_fingerprint
+        puzzle_rpc = address_loaders.puzzle_and_sol_rpc
     if puzzle_type == 'No data' and singleton_type:  # a singleton not spent here: from its last spend
         puzzle_type = PUZ.value_label('puzzle_type', singleton_type)
     if puzzle_type == 'No data':  # '...' while the counts or the puzzle of a spent coin load
         puzzle_type = 'no spent coin' if 0 <= total_coins == unspent_coins else '...'
     type_tag = f"type {puzzle_type}"
-    ELEMENTS.create_text_double_space(add_viewer, screenState, pos_orig, title, P_title_selected, C_background,
-                                      3, True)
-    pos = pos_orig + UIgraph.Point(0, 3)
-    address_x = pos_orig.x + len(title) + 4 + 2
-    if address_x + len(address) + 2 + len(type_tag) + 4 <= max_x:
-        put_text(add_viewer, UIgraph.Point(address_x, pos_orig.y + 1), address, P_text, True)
-        type_x = address_x + len(address) + 2
-    else:  # the address on its own row, the type after the title
-        put_text(add_viewer, pos, address, P_text, True)
-        pos += UIgraph.Point(0, 1)
-        type_x = address_x
-    ELEMENTS.create_text_double_space(add_viewer, screenState, UIgraph.Point(type_x, pos_orig.y), type_tag,
-                                      P_title_selected, C_background, 3, True)
+    # held by (glossary): a box after the type, 'in vault' or 'pool contract'; custody: what a spend needs.
+    # Both from the puzzle of the spent coin (custody walks it), read once per fingerprint
+    if fingerprint is not None and main_scope.data.get('held_by_of') != fingerprint:
+        main_scope.data['held_by_of'] = fingerprint
+        try:
+            program = PyProgram.fromhex(puzzle_rpc['puzzle_reveal']) if puzzle_rpc else None
+            c = PUZ.classify_fingerprint(fingerprint, program)
+            main_scope.data['held_by'] = c['held_by'][0]
+            main_scope.data['custody'] = PUZ.value_label('custody', c['custody'][0]) or 'not known'
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"address viewer: custody of {fingerprint}: {e}")
+            main_scope.data['held_by'] = None
+            main_scope.data['custody'] = 'not known'
+    if fingerprint is not None:
+        custody = main_scope.data.get('custody')
+    else:  # no spent coin: no puzzle to read it from
+        custody = 'no spent coin' if puzzle_type == 'no spent coin' else '...'
+    held_by = main_scope.data.get('held_by') if fingerprint is not None else None
+    held_tag = {'VAULT': 'in vault', 'POOL': 'pool contract'}.get(held_by)
 
-    ##### status lines: the counts, the puzzle hash, to which address it is hinted
+    def title_box(x, y, text, pair=P_title_selected):
+        """A box like the title's (a space each side); returns where the next one goes"""
+        ELEMENTS.create_text_double_space(add_viewer, screenState, UIgraph.Point(x, y), text,
+                                          pair, C_background, 3, True)
+        return x + len(text) + 2 + 2
+
+    # hinted: a coin of it is hinted to another address (or it was opened from a hinted group)
+    with screenState.lock:
+        hints = main_scope.data.get('hints') or {'addresses': [], 'done': False}
+    hint_addresses = hints['addresses'] or ([main_scope.data['hinted_from']['address']]
+                                            if main_scope.data.get('hinted_from') is not None else [])
+
+    def tag_boxes(x, y):
+        """the type, who holds it (in vault, pool contract), then the hinted flag in yellow"""
+        x = title_box(x, y, type_tag)
+        if held_tag:
+            x = title_box(x, y, held_tag)
+        if hint_addresses:
+            title_box(x, y, 'hinted', screenState.colorPairs["header"])
+
+    tags_len = len(type_tag) + 2 + (len(held_tag) + 4 if held_tag else 0) + (len('hinted') + 4 if hint_addresses else 0)
+    pos = pos_orig + UIgraph.Point(0, 4)
+    address_x = title_box(pos_orig.x, pos_orig.y, title)
+    if address_x + len(address) + 4 + tags_len <= max_x:
+        tag_boxes(title_box(address_x, pos_orig.y, address), pos_orig.y)
+    else:  # the address in its box on its own row, the type and the flag after the title
+        tag_boxes(address_x, pos_orig.y)
+        title_box(pos_orig.x, pos.y, address)
+        pos += UIgraph.Point(0, 4)
+
+    ##### state (rule 20): the balance, the coins and the hinted coins (unspent, total), the custody, the puzzle
+    # hash and the address, the addresses it is hinted to; the columns spread on the width
     def count(value):
         return '...' if value is None or value < 0 else f"{value:,}"
     hinted_from = main_scope.data.get('hinted_from')
@@ -4709,27 +4810,31 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     elif hinted_from is not None and hinted_tab_of(hinted_from['puzzle_type']) == 'CAT':
         balance = f"{address_loaders.balance / 1000:,.3f} CAT"  # 1 CAT = 1000 mojos
     else:
-        balance = f"{UTILS.xch_cut(address_loaders.balance, 4, ',')} XCH"
+        balance = UTILS.human_amount(address_loaders.balance).strip()  # rule 18
     # the hinted counts from the hinted groups, so they match the tabs (the cached ones are
     # from the cache build, and count also the coins the address hints to itself)
     with address_loaders.lock:
         groups = address_loaders.hinted_groups
     hinted_unspent = None if groups is None else sum(g['unspent'] for g in groups)
     hinted_total = None if groups is None else sum(g['coins'] for g in groups)
-    status = (f"balance {balance} | coins {count(address_loaders.unspent_coin_count)} unspent / "
-              f"{count(address_loaders.total_coin_count)} | hinted {count(hinted_unspent)} "
-              f"unspent / {count(hinted_total)}")
-    put_text(add_viewer, pos, status, P_text, True)
-    pos += UIgraph.Point(0, 1)
-    put_text(add_viewer, pos, f"puzzle hash 0x{bytes(address_loaders.puzzle_hash).hex()}", P_text)
-    pos += UIgraph.Point(0, 1)
 
-    if hinted_from is not None:
-        to = hinted_from['address']
-        to = f"{hinted_from['name']} ({to[:10]}…{to[-5:]})" if hinted_from['name'] else to
-        text = f" hinted to {to} · {hinted_from['label']} "
-        put_text(add_viewer, pos, text, screenState.colorPairs["header"], True)
-        pos += UIgraph.Point(0, 1)
+    state = [['balance', balance],
+             ['unspent coins', count(address_loaders.unspent_coin_count)],
+             ['total coins', count(address_loaders.total_coin_count)],
+             ['unspent hinted', count(hinted_unspent)],
+             ['total hinted', count(hinted_total)],
+             ['custody', custody],
+             ['puzzle hash', f"0x{bytes(address_loaders.puzzle_hash).hex()}"],
+             ['address', address]]
+    if hint_addresses:  # all of them, '...' while the others are read
+        text = ', '.join(hint_addresses) + ('' if hints['done'] else ' ...')
+        state.append([f"hinted to ({len(hint_addresses)})" if len(hint_addresses) > 1 else 'hinted to', text])
+    # the values that do not fit are cut (the ids in the middle): the cell copies them whole
+    pos = state_row(add_viewer, screenState, keyboardState, main_scope, 'address_state', state, pos, main_win_size,
+                    spread=True)
+    if not main_scope.data.get('opened') and len(main_scope.sub_scopes) > 1:
+        main_scope.data['opened'] = True  # it opens on the tab, under the state
+        main_scope.cursor = 1
 
     # copy the address while no element is entered (the tables copy their cell with y)
     if screenState.activeScope is main_scope:
@@ -4738,7 +4843,6 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
             PLAT.write_clipboard(address)
             screenState.roto_clipboard.appendleft(address)
 
-    pos += UIgraph.Point(0, 1)
     pos_tab_title = pos
     pos += UIgraph.Point(0, 2)
     max_y = main_win_size.y - pos.y - 2
@@ -5196,6 +5300,15 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                 with screenState.lock:
                     main_scope.data['coin_cache'] = row
 
+            # a CHILD row (cached with its parent, for another address) has no hint: from the node
+            if row is not None and row[14] is None:
+                hint_row = db_conn.execute("SELECT hint FROM hints WHERE coin_id = ? LIMIT 1",
+                                           (bytes(coin_name_bytes),)).fetchone()
+                if hint_row is not None:
+                    row = tuple(row[:14]) + (bytes(hint_row[0]),) + tuple(row[15:])
+                    with screenState.lock:
+                        main_scope.data['coin_cache'] = row
+
             # hint owner and puzzle data: they call the node, so they are read here
             if row is not None:
                 try:
@@ -5341,7 +5454,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         ["Raw Memo", memo_raw],
         ["Hint", hint],
         ["Raw Hint", f"0x{bytes(raw_hint).hex()}" if raw_hint is not None else "None"],
-        ["Hint Owner", "loading..." if puzzle_info is None else puzzle_info[0]],
+        ["Hint owner check", "loading..." if puzzle_info is None else puzzle_info[0]],
     ]
     if puzzle_info is not None and puzzle_info[1]:
         _, pairs, source = puzzle_info
@@ -5395,9 +5508,10 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                                   "short number can look like text, raw memo has the bytes in hex")
     screenState.help_notes.append("other memos are in hex: the bytes do not say what they are (a puzzle hash, a coin "
                                   "id, a launcher or asset id, a number), only the puzzle that reads them knows")
-    screenState.help_notes.append("hint owner: is the hint the puzzle hash of one of the coin's layers? nothing checks "
-                                  "a hint on chain, the sender writes what it wants: yes means the coin really belongs "
-                                  "to the hinted address, no that the hint points somewhere else")
+    screenState.help_notes.append("hint owner check: is the hint the puzzle hash of one of the coin's layers? nothing checks "
+                                  "a hint on chain, the sender writes what it wants: passed means the coin really belongs "
+                                  "to the hinted address (the layer it matched: 0 is the outer one), failed that the "
+                                  "hint points somewhere else")
     if not spent:
         screenState.help_notes.append("an unspent coin: its puzzle is not on chain yet, only a hint equal to its puzzle "
                                       "hash can be checked (not checked otherwise)")
@@ -12495,14 +12609,26 @@ def tab_properties(win, screenState: ScreenState, keyboardState, main_scope: Sco
 
 
 def state_row(win, screenState: ScreenState, keyboardState, main_scope: Scope, name: str, items: list,
-              pos: UIgraph.Point, main_win_size: UIgraph.Point) -> UIgraph.Point:
+              pos: UIgraph.Point, main_win_size: UIgraph.Point, spread: bool = False) -> UIgraph.Point:
     """A state of a few short values above the main element of a screen (rule 20): a table of one
     row, a column per property (items: [property, value]), each as wide as its title or value, the
-    last one to the end (a long value, an error, cut there). Returns the place under it, after an
-    empty line (rule 7)"""
+    last one to the end (a long value, an error, cut there). When they do not fit, the widest
+    columns get narrower, down to their title, and the table cuts their values (an id in the
+    middle, rule 16). spread: the room left goes to all the columns, the table on the whole width.
+    Returns the place under it, after an empty line (rule 7)"""
     height = min(5, main_win_size.y - pos.y - 2)
     if height >= 5:
-        widths = [max(len(p), len(v)) for p, v in items[:-1]]
+        widths = [max(len(p), len(str(v))) for p, v in items]
+        floors = [max(len(p), 12) for p, _ in items]
+        room = main_win_size.x - 2 - TABLE_COLUMN_PAD * (len(items) + 1)
+        while sum(widths) > room:
+            i = max(range(len(widths)), key=lambda k: widths[k] - floors[k])
+            if widths[i] <= floors[i]:
+                break
+            widths[i] -= 1
+        if spread and sum(widths) < room:
+            widths = [w + (room - sum(widths)) // len(widths) for w in widths]
+        widths = widths[:-1]
         ELEMENTS.create_table(win, screenState, main_scope, name,
                               ELEMENTS.TableSource([[v for _, v in items]], [name], None),
                               ELEMENTS.TableLook([p for p, _ in items],

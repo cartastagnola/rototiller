@@ -259,6 +259,9 @@ MIPS_INDEX_WRAPPER_MOD_HASH = '847d971ef523417d555ea9854b1612837155d34d453298def
 MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HASH = '9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd'
 MIPS_SINGLETON_MEMBER_MOD_HASH = '6f1cebc5a6d3661ad87d3558146259ca580729b244b7662757f8d1c34a6a9ad9'
 MIPS_PREFIX = [MIPS_INDEX_WRAPPER_MOD_HASH, MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HASH]
+# a plot NFT's pool contract: the pool rewards, claimed by the plot NFT singleton (or, after a
+# delay, by its owner)
+P2_SINGLETON_OR_DELAYED_MOD_HASH = 'adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b'
 CAT_ASSETS = {CAT_V1_MOD_HASH: 'CAT1', CAT_V2_MOD_HASH: 'CAT2'}  # the outer layer -> the asset
 TOKEN_ASSETS = ('CAT1', 'CAT2', 'REVOCABLE_CAT')  # the assets that are CATs
 HELD_SINGLETON = 'SINGLETON'  # the type of a held singleton with no purpose layer (it has no asset)
@@ -736,6 +739,8 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
     # (1_of_n, m_of_n). It assumes the singleton is a vault: its launcher id is not followed
     if layers[-3:] == MIPS_PREFIX + [MIPS_SINGLETON_MEMBER_MOD_HASH]:
         out['held_by'] = ('VAULT', 'vault rule')
+    elif layers == [P2_SINGLETON_OR_DELAYED_MOD_HASH]:
+        out['held_by'] = ('POOL', 'pool contract rule')
     else:
         out['held_by'] = (None, 'not known')
 
@@ -2560,19 +2565,19 @@ def tail_data(tail: PyProgram) -> list:
 
 
 def hint_owner(hint: bytes32, coin_puzzle_hash: bytes32, nodes: list = None) -> str:
-    """Is the hint the hash of one of the coin's layers? The hint is a memo the sender
+    """The hint owner check: is the hint the hash of one of the coin's layers (passed, failed)? The hint is a memo the sender
     writes, nothing checks it on chain. nodes: unroll_puzzle_to_nodes of the coin's own
     puzzle, None while the coin is not spent (its puzzle is not on chain yet)."""
     if hint is None:
         return 'no hint'
     if nodes is None:
         if hint == coin_puzzle_hash:
-            return "yes: the coin's puzzle hash"
+            return "passed: the coin's puzzle hash"
         return 'not checked (unspent)'
     for n, node in enumerate(nodes):
         if node['puzzle_hash'] == hint.hex():
-            return f"yes: layer ({n}) {node['puzz_name']}"
-    return 'no'
+            return f"passed: layer ({n}) {node['puzz_name']}"
+    return 'failed'
 
 
 def coin_puzzle_data(coin: TYPES.CoinRecordRoto, hint: bytes32 = None) -> tuple:

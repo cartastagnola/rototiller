@@ -254,7 +254,9 @@ that holds it.
   KEYS, OFFER, SINGLETON, ANYONE, HIDDEN), its asset (origin `held`), SINGLETON for a singleton;
   else none (an app contract);
 - **held_by**: the code: VAULT when the last three layers are `index_wrapper |
-  delegated_puzzle_feeder | singleton_member` (a coin of a vault: XCH, a CAT, an NFT); else none.
+  delegated_puzzle_feeder | singleton_member` (a coin of a vault: XCH, a CAT, an NFT); POOL when
+  the only layer is `p2_singleton_or_delayed_puzhash` (a plot NFT's pool contract, origin `pool
+  contract rule`); else none.
   Never a puzzle override or a layered override;
 - **project**: the lead, of the projects of the layers (`PUZ.owner_projects`) the ones with the strongest role (app >
   framework > base): one, that one; more, undecided (set it by hand); only the base and an

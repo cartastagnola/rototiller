@@ -556,6 +556,8 @@ elements.
 - a state of a few short values above the main element of a screen (a graph, a table) is a
   table of one row, a column per property, each as wide as its title or value
   (`SCREENS.state_row`): `blocks out of chain`, `forks`, `deepest fork` in `screen_reorgs`;
+  when they do not fit, the widest get narrower and the table cuts them; `spread=True` gives
+  the room left to all the columns (`screen_address_viewer`);
 - an explanation (what the screen is, what a table means, how a number is made) is a note of the
   keys banner (`screenState.help_notes`, rule 3), never in the body;
 - what is not text in this sense: the screen title (rule 1), the tab titles (rule 2), the
@@ -565,7 +567,8 @@ elements.
   DB`, `no fork in this cell`; the live log while it reads or searches).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
-`screen_reorgs` and `screen_heatmap_selector` (the state of the scan, what the cell holds). Still to
+`screen_reorgs`, `screen_heatmap_selector` (the state of the scan, what the cell holds) and
+`screen_address_viewer` (its balance, coins and hinted coins, puzzle hash and address). Still to
 do: the screens with status lines under their title or between their elements.
 
 ## 21. A banner that asks a name has no button
@@ -605,6 +608,7 @@ color in a new role, is a decision of the user: ask first.
 | Not available, not checked | `gray` text; `mid_gray` in a table whose rows also flash white (a mempool transaction under the node's minimum fee) |
 | Error | `red` text (`error`), white on red (`error_white`) |
 | Warning | `yellow_bee` text |
+| A flag beside the title, in a box like it | dark on `yellow_bee` (`header`): `hinted` in the address viewer |
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
 | Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |

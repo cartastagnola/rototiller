@@ -59,7 +59,10 @@ name, the entry says so.
   approval), OFFER, ANYONE, CONTRACT, HIDDEN (the inner puzzle is only a hash), UNKNOWN. How a
   coin is spent, not who owns it (see **held by**).
 - **held by**: who owns a coin, when its layers show it: VAULT (the vault's MIPS custody around
-  `singleton_member`: XCH, a CAT, an NFT of a vault); none otherwise. Set by the code only (list
+  `singleton_member`: XCH, a CAT, an NFT of a vault), POOL (a plot NFT's pool contract,
+  `p2_singleton_or_delayed_puzhash`: the pool rewards, claimed by the plot NFT singleton or by
+  its owner after a delay); none otherwise. The address viewer shows it in a box: `in vault`,
+  `pool contract`. Set by the code only (list
   `holders` of the **taxonomy**). Not "owner": an NFT has its own owner field. "Held by a
   key" and "held by a contract" below say it in words for custody KEY and CONTRACT, where how
   it is spent and who owns it are the same: the value is set only where they differ.

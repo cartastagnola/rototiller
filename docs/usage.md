@@ -300,10 +300,24 @@ in the top-right corner as `<task name> - loading...`.
 
 ## Address viewer
 
-The title row: the watchlist name (or `address`), the address, and its **type** in a box like
-the title's (`type XCH`, `type CAT2`, `type NFT`, `type vault`). It comes from any spent coin of
-the address (or from the hinted row it was opened from); with no coin spent yet it says
-`no spent coin`, `...` while it loads.
+The title row: the watchlist name (or `address`), then in boxes like the title's the address
+and its **type** (`type XCH`, `type CAT2`, `type NFT`, `type vault`); the address goes on its
+own row when they do not fit. The type comes from any spent coin of the address (or from the
+hinted row it was opened from); with no coin spent yet it says `no spent coin`, `...` while it
+loads. A box after it says who holds the coins (**held by** in the glossary, read from the
+layers of the spent coin's puzzle): **in vault** for a vault's receive address (the type is that
+of the coins: XCH, a CAT or an NFT), **pool contract** for a plot NFT's pool contract address
+(the pool rewards, claimed by the plot NFT). A yellow **hinted** box comes last when a coin of the address is hinted to another
+address (read from the node DB in the background, or opened from a row of a hinted tab).
+
+Under it, the state in a table of one row: the **balance** (XCH, or mojos with ω below 0.001),
+the **unspent** and **total coins**, the **unspent** and **total hinted** coins, the
+**custody** (what a spend of its coins needs: KEY, SINGLETON, CONTRACT..., see the glossary;
+read from the puzzle of a spent coin, `no spent coin` without one), the **puzzle hash**, the **address** and, when it is hinted, **hinted to**: all the addresses its coins are
+hinted to, `...` after them while they are read. Usually one; a wallet that hinted something
+wrong can give more, listed with commas, their number in the title (`hinted to (3)`). At a new
+block only the coins of the new blocks are read. The columns spread on the whole width; what
+does not fit is cut, an id in the middle; the copy (`y`) has it whole.
 
 Six tabs, switched with `←`/`→`: **inbound** and **outbound** coins, **puzzle** (its layers),
 and the coins hinted to the address: **CAT**, **NFT** and **other**. A singleton (an NFT, a DID,
@@ -422,12 +436,13 @@ An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
   is a list in brackets. Memos meant as a list that are a single value show `not a list, no
   hint`: chia reads no hint from them. **Raw Memo** has each one in hex.
 - **Hint** and **Raw Hint**: the hint as an address, and in hex.
-- **Hint Owner**: whether the hint is the puzzle hash of one of the coin's layers (`yes: layer
-  (1) ...`), so the coin really belongs to the hinted address. Nothing checks a hint on chain:
+- **Hint owner check**: whether the hint is the puzzle hash of one of the coin's layers:
+  `passed: layer (1) ...` (the layer it matched, 0 the outer one), so the coin really belongs to
+  the hinted address, or `failed`. Nothing checks a hint on chain:
   the sender writes what it wants. An unspent coin's puzzle is not on chain yet, so only a
   hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
 
-The help banner (`?`) explains the memo and the hint owner too: what is certain (a list or not,
+The help banner (`?`) explains the memo and the hint owner check too: what is certain (a list or not,
 the hint) and what is a guess (a text: a short number can look like one, Raw Memo has the bytes). `w` saves the coin to the
 coin watchlist (a banner for its name).
 

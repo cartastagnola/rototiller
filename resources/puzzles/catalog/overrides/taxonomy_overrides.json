@@ -40,7 +40,8 @@
         "REVOCABLE_CAT": {"label": "rCAT", "description": "a revocable CAT (cat_v2 around the revocation layer)"}
     },
     "holders": {
-        "VAULT": {"label": "vault", "description": "a vault: the vault's MIPS custody around singleton_member"}
+        "VAULT": {"label": "vault", "description": "a vault: the vault's MIPS custody around singleton_member"},
+        "POOL": {"label": "pool contract", "description": "a plot NFT's pool contract (p2_singleton_or_delayed_puzhash): the pool rewards, claimed by the plot NFT singleton, or by its owner after a delay", "by": "claude-opus-5-5"}
     },
     "issuances": {
         "SINGLE": {"label": "single mint", "description": "minted once, from one genesis coin or puzzle hash: the supply is fixed"},
