@@ -318,8 +318,10 @@ def services(a):
     SCAN.CATALOG_WATCHER.start()  # the harvest skips a puzzle named in the puzzle overrides after the service started
     CHIALOG.start_archive_thread()
 
+    splash_offers = SERVICES.SplashOfferJob()  # the state of the saved offers, at each block
+    splash_offers.start()
     dispatcher = SERVICES.SocketDispatcher()
-    wake_scanners = SCAN.wake_on_block(list(scanners.values()))
+    wake_scanners = SCAN.wake_on_block(list(scanners.values()) + [splash_offers])
     dispatcher.subscribe(TYPES.DaemonEvent.NEW_BLOCK, wake_scanners)
     dispatcher.subscribe(TYPES.DaemonEvent.GET_BLOCKCHAIN_STATE, wake_scanners)  # while the node syncs: no block event
     threading.Thread(target=SERVICES.DaemonWebSocketClient.create_and_run_client, args=(dispatcher, stop),
@@ -343,6 +345,7 @@ def services(a):
                                     f"{archive.files} files" + (f", checked at {time.strftime('%H:%M', time.localtime(archive.last_run))}"
                                                                 if archive.last_run else ''))
         jobs['splash'] = splash.status
+        jobs['splash_offers'] = splash_offers.status
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
         jobs['maintenance'] = maintenance_state['status']
         jobs['tree_index'] = tree_index_state['status']
@@ -530,6 +533,7 @@ def services(a):
 
     if events is not None:
         events.stop()
+    splash_offers.stop()
     SERVICES.SPLASH_MANAGER.stop()  # only the Splash this service started
     print("rototiller services stopped", flush=True)
     UTILS.exit_now(0)  # its scanner threads can be inside chia_rs: no finalization (it aborts)

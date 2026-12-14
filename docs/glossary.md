@@ -186,7 +186,7 @@ Being explored: these words can still change.
 
 Being explored: these words can still change.
 
-- **storage**: the menu of the space roto uses (the cache DB, the disk use, the spend bundles).
+- **storage**: the menu of the space roto uses (the disk use, the cache blockchain DB, the spend bundles DB, the Splash offers DB).
 - **waste** (of a DB): the space of the file that holds no data, free pages and empty space
   inside the pages; it goes only with a compacting.
 - **compact**: rewrite a DB without its waste (SQLite's VACUUM). Not "vacuum" or "shrink" in
@@ -213,6 +213,15 @@ Being explored: these words can still change.
 - **Splash**: the peer-to-peer network for sharing Chia offers, and its command-line node. It
   forwards incoming offers to Rototiller's local HTTP hook; Rototiller keeps the searchable
   history because Splash itself does not index offers.
+- **offer status**: the state of a saved offer, checked on chain by the service at each block:
+  **active** (it can be taken), **taking** (a bundle in the mempool takes it, not in a block yet),
+  **taken** (the taker paid it: its nonce is in a spend of the block
+  that spent its coins), **cancelled** (its coins were spent without it, also by another offer of
+  the same coins), **closed** (a coin spent, taken or cancelled not found), **expired** (its height
+  or time has passed), **unreadable** (chia can not read it: a partial offer), **unchecked** (not
+  read yet). **Ended**: taken, cancelled, closed or expired.
+- **keep policy**: what the daily maintenance keeps of the saved offers: everything, only the
+  active ones, or the ended ones for 30 days.
 
 ## The tree system
 
