@@ -77,10 +77,12 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
 - **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
   **live offers** and **saved offers**, or install and uninstall it. **saved offers** (a prototype
   of the offers view) lists the newest 200 with their status, what each gives and asks (the CAT
-  tickers, an NFT by its id), when it ends and the bundle that takes or ended it (enter opens it);
-  the `status` list shows one status only (active, taking, taken, cancelled, closed, expired,
-  unreadable, unchecked), the `search:` filters the offer text, a ticker or `xch` what it gives or
-  asks, and `after:`/`before:` the dates (UTC like the times shown).
+  tickers, an NFT by its id), its price (XCH per unit of the other asset, for XCH against one CAT),
+  when it ends, the fee and the bundle that takes or ended it (enter opens it); the `status` list
+  shows one status only (active, taking, taken, cancelled, closed, expired, unreadable,
+  unchecked). The `search:` filters the offer text, a ticker or `xch` what it gives or asks;
+  `gives:SBX` and `asks:XCH` one side, `pair:SBX/XCH` both ways round (a ticker, `xch` or an asset
+  id), and `after:`/`before:` the dates (UTC like the times shown).
 
 **storage → Splash offers DB** shows the saved offers by status (active, taking, taken, cancelled,
 closed, expired, unreadable, unchecked), the size of the file, and the keep policy: keep everything (the default),

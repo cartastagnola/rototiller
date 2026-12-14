@@ -205,13 +205,43 @@ def split_splash_dates(text: str):
     return SPLASH_DATE_FILTER.sub(" ", text).strip(), after, before
 
 
+SPLASH_SIDE_FILTER = re.compile(r"(?:^|\s)(gives|asks|pair):(\S+)")
+
+
+def split_splash_sides(text: str):
+    """Take the side words of a saved offers filter out of its text: ``gives:<asset>``,
+    ``asks:<asset>`` and ``pair:<asset>/<asset>`` (either way round); an asset is a ticker, xch or
+    an asset id. Returns (the text without them, [(word, [assets])])"""
+    sides = []
+    for word, value in SPLASH_SIDE_FILTER.findall(text):
+        assets = value.split('/') if word == 'pair' else [value]
+        if word == 'pair' and (len(assets) != 2 or not all(assets)):
+            raise ValueError("pair: must be two assets, like pair:SBX/XCH")
+        sides.append((word, assets))
+    return SPLASH_SIDE_FILTER.sub(" ", text).strip(), sides
+
+
+def splash_bundle_fees(sb_conn, bundle_hashes: list) -> dict:
+    """bundle hash (hex) -> its fee in mojos, as the spend bundle DB saved it (None: not known)"""
+    out = {}
+    for i in range(0, len(bundle_hashes), 500):
+        part = [bytes.fromhex(h) for h in bundle_hashes[i:i + 500]]
+        for bundle_hash, fee in sb_conn.execute(
+                f"SELECT spend_bundle_hash, fee FROM spend_bundles WHERE spend_bundle_hash IN ({','.join('?' * len(part))})",
+                part):
+            out[bytes(bundle_hash).hex()] = fee
+    return out
+
+
 def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_path=None,
-                       status: str = None, aliases: dict = None) -> list:
+                       status: str = None, aliases: dict = None, sides: list = None) -> list:
     """The newest saved offers that match a parsed filter (ELEMENTS.parse_filter: groups of
     (negated, text); one group is enough, every word of it must be in the digest, the offer or what
     it gives or asks) and the date bounds of split_splash_dates, newest first; with status, only
     those (SPLASH_STATUSES, or 'unchecked'). aliases: a word (casefolded) -> asset ids ('xch' or
-    the id hex): a ticker matches the offers that give or ask one of them, not the offer text"""
+    the id hex): a ticker matches the offers that give or ask one of them, not the offer text.
+    sides: the side words of split_splash_sides, every one must match (an asset not in aliases is
+    taken as an asset id)"""
     conn = splash_connection(db_path)
     try:
         conditions, params = [], []
@@ -232,8 +262,8 @@ def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_
             for negated, text in group:
                 assets = (aliases or {}).get(text.casefold())
                 if assets:  # a ticker: the asset ids in what it gives or asks
-                    sides = "(COALESCE(offered, '') || COALESCE(requested, ''))"
-                    ands.append(f"{'NOT ' if negated else ''}(" + " OR ".join(f"{sides} LIKE ?" for _ in assets) + ")")
+                    both = "(COALESCE(offered, '') || COALESCE(requested, ''))"
+                    ands.append(f"{'NOT ' if negated else ''}(" + " OR ".join(f"{both} LIKE ?" for _ in assets) + ")")
                     params += [f'%"{a}"%' for a in assets]
                     continue
                 # LIKE ignores the case of ASCII letters (offers and digests are ASCII)
@@ -245,6 +275,20 @@ def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_
                 ors.append("(" + " AND ".join(ands) + ")")
         if ors:
             conditions.append("(" + " OR ".join(ors) + ")")
+
+        def side(column: str, asset: str) -> str:
+            ids = (aliases or {}).get(asset.casefold()) or [asset.lower().removeprefix('0x')]
+            params.extend(f'%"{a}"%' for a in ids)
+            return "(" + " OR ".join(f"COALESCE({column}, '') LIKE ?" for _ in ids) + ")"
+        for word, assets in sides or ():
+            if word == 'gives':
+                conditions.append(side('offered', assets[0]))
+            elif word == 'asks':
+                conditions.append(side('requested', assets[0]))
+            else:
+                a, b = assets
+                conditions.append(f"(({side('offered', a)} AND {side('requested', b)}) OR "
+                                  f"({side('offered', b)} AND {side('requested', a)}))")
         where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
         rows = conn.execute(
             "SELECT offer_digest, offer, first_seen, last_seen, sightings, status, offered, requested, "

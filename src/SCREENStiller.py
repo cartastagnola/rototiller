@@ -572,6 +572,26 @@ def splash_side_text(sides, cats: dict) -> str:
     return ' + '.join(parts) or '-'
 
 
+def splash_price_text(offer: dict, cats: dict) -> str:
+    """The price of an offer of XCH against one other asset: XCH per unit of it (`0.000703 XCH/SBX`),
+    '-' for any other offer"""
+    sides = (offer.get('offered') or [], offer.get('requested') or [])
+    if not all(len(s) == 1 for s in sides):
+        return '-'
+    (give,), (ask,) = sides
+    xch, other = (give, ask) if give[0] == 'xch' else (ask, give) if ask[0] == 'xch' else (None, None)
+    if xch is None or other[1] == 'singleton' or not other[2]:
+        return '-'
+    ticker = ((CATNAME.cat_name(other[0], cats) or {}).get('ticker') if cats else None) or other[0][:8]
+    price = (xch[2] / 1e12) / (other[2] / 1000)
+    return f"{price:.6g} XCH/{ticker}"
+
+
+def splash_fee_text(offer: dict) -> str:
+    """The fee of the bundle that takes or ended an offer, in XCH; '-' without one (or not known)"""
+    return f"{UTILS.xch_amount(offer['fee'])} XCH" if offer.get('fee') is not None else '-'
+
+
 def splash_end_text(offer: dict) -> str:
     """When an offer ends: for an active one its expiry (time, or height), never without one; for
     an ended one when it ended"""
@@ -605,8 +625,11 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "saved Splash offers")
     data = main_scope.data
     screenState.help_notes.append(f"status, checked by the service at each block: {SPLASH_STATUS_NOTE}")
-    screenState.help_notes.append("search: a ticker (or xch) finds the offers that give or ask it; times in UTC, like "
-                                  "the date words after: and before:")
+    screenState.help_notes.append("search: a ticker (or xch) finds the offers that give or ask it; gives:SBX, asks:XCH "
+                                  "one side only, pair:SBX/XCH both ways round (a ticker, xch or an asset id); times "
+                                  "in UTC, like the date words after: and before:")
+    screenState.help_notes.append("price: XCH per unit of the other asset, for an offer of XCH against one CAT; fee: "
+                                  "the fee of the bundle that takes or ended it (the mempool recorder saw it)")
     if 'splash_cats' not in data:
         data['splash_cats'] = CATNAME.load_cat_names()
         # the search finds a ticker in what an offer gives or asks (every CAT with that ticker)
@@ -634,7 +657,8 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     )
     search = search_scope.data.get("prompt", "")
     if screenState.activeScope is search_scope:
-        screenState.footer_text += "| since=after:YYYY-MM-DD | until=before:YYYY-MM-DD "
+        screenState.footer_text += ("| gives:SBX | asks:XCH | pair:SBX/XCH | since=after:YYYY-MM-DD "
+                                    "| until=before:YYYY-MM-DD ")
         if data.get(f"{tab_name}_rows"):
             screenState.footer_text += "| results=enter "
 
@@ -648,9 +672,23 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
         def refresh_saved():
             try:
                 text, after, before = WDB.split_splash_dates(search)
-                data["splash_saved_offers"] = WDB.load_splash_offers(
+                text, sides = WDB.split_splash_sides(text)
+                offers = WDB.load_splash_offers(
                     ELEMENTS.parse_filter(text), after, before, limit=200,
-                    status=None if status == 'all' else status, aliases=data['splash_aliases'])
+                    status=None if status == 'all' else status, aliases=data['splash_aliases'], sides=sides)
+                # the fee of the bundle that takes or ended each, from the spend bundle DB
+                hashes = [o['bundle_hash'] for o in offers if o['bundle_hash']]
+                fees = {}
+                if hashes and Path(CONF.DB_SB).exists():
+                    sb = sqlite3.connect(f"file:{CONF.DB_SB}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
+                    try:
+                        fees = WDB.splash_bundle_fees(sb, hashes)
+                    finally:
+                        sb.close()
+                for o in offers:
+                    o['fee'] = fees.get(o['bundle_hash'])
+                    o['bundle_saved'] = o['bundle_hash'] in fees
+                data["splash_saved_offers"] = offers
                 data["splash_saved_error"] = None
             except Exception as e:
                 data["splash_saved_error"] = str(e)
@@ -666,12 +704,12 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     pos_labels = pos + UIgraph.Point(0, 2)  # right under the bottom row of the prompt (rule 7)
     pos += UIgraph.Point(0, 3)
 
-    legend = ["last seen", "status", "gives", "asks", "ends", "seen", "bundle", "offer", "digest"]
+    legend = ["last seen", "status", "gives", "asks", "price", "ends", "fee", "seen", "bundle", "offer", "digest"]
     if data.get("splash_saved_error"):
-        rows, keys = [[f"error: {data['splash_saved_error']}"] + [''] * 8], ['error']
+        rows, keys = [[f"error: {data['splash_saved_error']}"] + [''] * 10], ['error']
     elif not offers:
         message = "filtering..." if data.get("splash_saved_loading") else "no saved offer matches"
-        rows, keys = [[message] + [''] * 8], ['none']
+        rows, keys = [[message] + [''] * 10], ['none']
     else:
         cats = data['splash_cats']
         rows, keys = [], []
@@ -679,11 +717,13 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
             rows.append([datetime.fromtimestamp(offer["last_seen"], timezone.utc).strftime("%m-%d %H:%M"),
                          offer["status"] or 'unchecked',
                          splash_side_text(offer["offered"], cats), splash_side_text(offer["requested"], cats),
-                         splash_end_text(offer), offer["sightings"],
-                         f"0x{offer['bundle_hash']}" if offer["bundle_hash"] else '-',
+                         splash_price_text(offer, cats), splash_end_text(offer),
+                         splash_fee_text(offer), offer["sightings"],
+                         (f"0x{offer['bundle_hash']}" if offer.get("bundle_saved") else "not saved anymore")
+                         if offer["bundle_hash"] else '-',
                          offer["offer"], offer["offer_digest"]])
             # enter opens the bundle that takes or ended it, when the spend bundle DB has it
-            keys.append(f"0x{offer['bundle_hash']}" if offer["bundle_hash"] else None)
+            keys.append(f"0x{offer['bundle_hash']}" if offer.get("bundle_saved") else None)
     full_name = f"{main_scope.id}_{tab_name}"
     if full_name in screenState.scopes:
         tab_scope = screenState.scopes[full_name]
@@ -691,10 +731,13 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
             tab_scope.data["rows_query"] = query
             tab_scope.data["column_sizes"] = tab_scope.data["cached_data_table"] = None
             tab_scope.cursor = 0
-    text, _, _ = WDB.split_splash_dates(search) if not data.get("splash_saved_error") else (search, None, None)
+    try:  # the words to highlight: the search without its date and side words
+        text = WDB.split_splash_sides(WDB.split_splash_dates(search)[0])[0]
+    except ValueError:
+        text = search
     ELEMENTS.create_table(win, screenState, main_scope, tab_name,
                           ELEMENTS.TableSource(rows, keys, None),
-                          ELEMENTS.TableLook(legend, widths=[11, 10, 20, 20, 23, 4, None, 20, None],
+                          ELEMENTS.TableLook(legend, widths=[11, 10, 20, 20, 20, 18, 16, 4, None, 20, None],
                                              highlight=ELEMENTS.filter_words(ELEMENTS.parse_filter(text))),
                           pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                           keyboardState, open_offer_bundle)
@@ -703,8 +746,9 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
         screenState.footer_text += "| open bundle=enter "
     found = f"{len(offers):,} found" + (", the newest 200 shown" if len(offers) >= 200 else "")
     title = f"search results: {search}" if search else None
-    table_labels(win, screenState, pos_labels, main_win_size.x - 2, found if offers else None,
-                 screenState.colorPairs["title"], title)
+    # the labels start under the prompt: the status button takes the row on the left
+    table_labels(win, screenState, UIgraph.Point(prompt_x, pos_labels.y), main_win_size.x - 2 - (prompt_x - pos.x),
+                 found if offers else None, screenState.colorPairs["title"], title)
     draw_status(False)  # last: the open list goes over the rest
 
 

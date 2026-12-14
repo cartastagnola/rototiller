@@ -296,3 +296,40 @@ def test_taking_in_the_mempool_then_taken_with_its_bundle(tmp_path, monkeypatch)
     sb.commit()
     assert WDB.link_splash_bundles(conn, sb, [], 101) == 1  # tried again in the next blocks
     assert status()['offer_b'] == ('cancelled', ('C' * 32).encode().hex())
+
+
+def test_side_words_find_a_pair_either_way_round(tmp_path, monkeypatch):
+    sbx = 'ab' * 32
+    sides = {'sell_sbx': ([['xch', 'XCH', 2 * 10**12]], [[sbx, 'CAT', 1000_000]]),
+             'buy_sbx': ([[sbx, 'CAT', 500_000]], [['xch', 'XCH', 10**12]]),
+             'nft': ([['cd' * 32, 'singleton', 1]], [['xch', 'XCH', 5]])}
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: {
+        'coins': [offer.encode().ljust(32, b'.')], 'nonce': None, 'offered': sides[offer][0],
+        'requested': sides[offer][1], 'expires_height': None, 'expires_time': None})
+    db = tmp_path / 'offers.db'
+    for offer in sides:
+        WDB.save_splash_offer(offer, db)
+    WDB.read_new_splash_offers(WDB.splash_connection(db))
+    aliases = {'sbx': [sbx], 'xch': ['xch']}
+
+    def find(search):
+        text, found_sides = WDB.split_splash_sides(search)
+        return sorted(o['offer'] for o in WDB.load_splash_offers(
+            ELEMENTS.parse_filter(text), db_path=db, aliases=aliases, sides=found_sides))
+    assert find('gives:SBX') == ['buy_sbx']
+    assert find('asks:xch') == ['buy_sbx', 'nft']
+    assert find('pair:SBX/XCH') == ['buy_sbx', 'sell_sbx']
+    assert find('pair:XCH/sbx gives:xch') == ['sell_sbx']
+    assert find('gives:' + 'cd' * 32) == ['nft']  # an asset id
+    with pytest.raises(ValueError):
+        WDB.split_splash_sides('pair:SBX')
+
+
+def test_price_and_fee_texts():
+    import src.SCREENStiller as SCREENS
+    offer = {'offered': [['xch', 'XCH', 2 * 10**12]], 'requested': [['ab' * 32, 'CAT', 1000_000]], 'fee': 50_000_000}
+    cats = {'ab' * 32: {'ticker': 'SBX'}}
+    assert SCREENS.splash_price_text(offer, cats) == '0.002 XCH/SBX'
+    assert SCREENS.splash_price_text({'offered': [['cd' * 32, 'singleton', 1]], 'requested': [['xch', 'XCH', 5]]}, cats) == '-'
+    assert SCREENS.splash_fee_text(offer) == '0.00005 XCH'
+    assert SCREENS.splash_fee_text({'fee': None}) == '-'

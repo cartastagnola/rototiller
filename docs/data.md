@@ -248,7 +248,10 @@ default), keep only the active offers, or delete the ended offers after 30 days
 (`CONF.SPLASH_OFFERS_KEEP_DAYS`: taken, cancelled, closed and expired by `ended_at`, unreadable by
 `last_seen`). The search of the saved offers (`WDB.load_splash_offers`) finds a ticker in what an
 offer gives or asks: the screen turns it into the asset ids of the CATs with that ticker (the CAT
-names DB); the tickers are not saved with the offers, so a name corrected later is found at once. The
+names DB); the tickers are not saved with the offers, so a name corrected later is found at once.
+The side words `gives:`, `asks:` and `pair:` (`WDB.split_splash_sides`) match `offered` and
+`requested`; the fee of an offer is read from its bundle in the spend bundle DB
+(`WDB.splash_bundle_fees`), not saved with it. The
 daily maintenance applies it (`WDB.delete_splash_offers`, 2,000 per transaction, with their coins);
 the screen applies it at once with `delete now`, then compacts the file.
 
