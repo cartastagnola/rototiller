@@ -184,7 +184,10 @@ def test_offer_state_read_once_then_checked_on_chain(tmp_path, monkeypatch):
     assert WDB.delete_splash_offers(conn, 'everything') == 0
     conn.execute("UPDATE splash_offers SET last_seen = 10 WHERE offer = 'broken'")
     conn.commit()
-    assert WDB.delete_splash_offers(conn, 'days', now=10 + WDB.CONF.SPLASH_OFFERS_KEEP_DAYS * 86400 + 1) == 1
+    assert WDB.delete_splash_offers(conn, 'days', now=10 + 7 * 86400 + 1, days=365) == 0
+    assert WDB.delete_splash_offers(conn, 'days', now=10 + 7 * 86400 + 1, days=7) == 1
+    assert WDB.keep_label(WDB.SPLASH_KEEPS, 'days', 7) == "delete the ended offers after 1 week"
+    assert WDB.keep_label(WDB.SPLASH_KEEPS, 'active', 7) == "keep only the active offers"
     assert WDB.delete_splash_offers(conn, 'active') == 3
     assert sorted(o['offer'] for o in WDB.load_splash_offers(db_path=db)) == ['not_on_chain', 'open']
     assert conn.execute("SELECT COUNT(*) FROM splash_offer_coins").fetchone()[0] == 2  # with their coins

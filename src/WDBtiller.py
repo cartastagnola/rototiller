@@ -553,41 +553,63 @@ def mark_splash_takings(conn, sb_conn) -> dict:
     return {'taking': len(taking), 'active again': len(again)}
 
 
-# the keep policy of the saved offers (setting CONF.SPLASH_OFFERS_KEEP), applied by the daily maintenance
+# the times of a keep policy by age (storage screens, the 'after' list): days -> label
+KEEP_AFTERS = {7: "1 week", 30: "1 month", 365: "1 year"}
+
+
+def keep_after_days(setting: str, default: int) -> int:
+    """The days of a keep policy by age, from its setting (one of KEEP_AFTERS, else default)"""
+    days = CONF.load_setting(setting, default)
+    return days if days in KEEP_AFTERS else default
+
+
+def keep_label(keeps: dict, keep: str, days: int) -> str:
+    """A keep policy in words, with its time when it deletes by age"""
+    label = keeps.get(keep, keep)
+    return f"{label} after {KEEP_AFTERS.get(days, f'{days} days')}" if keep in KEEPS_BY_AGE else label
+
+
+# the keep policy of the saved offers (setting CONF.SPLASH_OFFERS_KEEP, its time
+# CONF.SPLASH_OFFERS_KEEP_AFTER), applied by the daily maintenance
 SPLASH_KEEPS = {
     'everything': "keep everything",
     'active': "keep only the active offers",
-    'days': f"delete the ended offers after {CONF.SPLASH_OFFERS_KEEP_DAYS} days",
+    'days': "delete the ended offers",
 }
 
 
-def _splash_keep_where(keep: str, now: float = None):
+def splash_keep_days() -> int:
+    return keep_after_days(CONF.SPLASH_OFFERS_KEEP_AFTER, CONF.SPLASH_OFFERS_KEEP_DAYS)
+
+
+def _splash_keep_where(keep: str, now: float = None, days: int = None):
     """The WHERE of the offers a keep policy deletes, with its parameters; None: it deletes nothing"""
     if keep == 'active':
         return f"status IN ({', '.join(repr(s) for s in SPLASH_ENDED + ('unreadable',))})", ()
     if keep == 'days':
-        limit = (time.time() if now is None else now) - CONF.SPLASH_OFFERS_KEEP_DAYS * 86400
+        days = CONF.SPLASH_OFFERS_KEEP_DAYS if days is None else days
+        limit = (time.time() if now is None else now) - days * 86400
         return (f"(status IN ({', '.join(repr(s) for s in SPLASH_ENDED)}) AND ended_at < ?) "
                 "OR (status = 'unreadable' AND last_seen < ?)",
                 (limit, limit))
     return None
 
 
-def splash_storage_stats(conn, keep: str = None) -> dict:
+def splash_storage_stats(conn, keep: str = None, days: int = None) -> dict:
     """The saved offers by status ('unchecked': not read or not checked yet), and how many the keep
     policy deletes now"""
     by_status = {(s or 'unchecked'): n for s, n in
                  conn.execute("SELECT status, COUNT(*) FROM splash_offers GROUP BY status")}
-    where = _splash_keep_where(keep) if keep else None
+    where = _splash_keep_where(keep, days=days) if keep else None
     to_delete = conn.execute(f"SELECT COUNT(*) FROM splash_offers WHERE {where[0]}", where[1]).fetchone()[0] \
         if where else 0
     return {'total': sum(by_status.values()), 'by_status': by_status, 'to_delete': to_delete}
 
 
-def delete_splash_offers(conn, keep: str, now: float = None) -> int:
+def delete_splash_offers(conn, keep: str, now: float = None, days: int = None) -> int:
     """Delete the offers that a keep policy (SPLASH_KEEPS) does not keep, with their coins, 2,000
     per transaction. Returns how many"""
-    where = _splash_keep_where(keep, now)
+    where = _splash_keep_where(keep, now, days)
     if where is None:
         return 0
     total = 0
@@ -6493,13 +6515,33 @@ if __name__ == "__main__":
 # The space of the DBs and folders (the storage menu), the spend bundle deletes, the compacting
 # (VACUUM) and the daily maintenance of the service. A watched bundle (keep = 1) is never deleted.
 
-# the deletes of the spend bundles screen: (label, what it deletes)
+# the deletes of the spend bundles: what each takes (never a watched bundle)
 SB_NEVER_CONFIRMED = ('conflict', 'replaced', 'expired')
 SB_DELETES = {
-    'never_confirmed_old': f"never reached the chain, older than {CONF.SB_KEEP_DAYS} days",
-    'old': f"all older than {CONF.SB_KEEP_DAYS} days",
-    'all': "everything",
+    'never_confirmed_old': "the never confirmed, by age",
+    'old': "all, by age",
+    'all': "everything (the watched kept)",
 }
+# the keep policy of the spend bundles (setting CONF.SB_KEEP, its time CONF.SB_KEEP_AFTER), applied by
+# the daily maintenance; a policy by age is one of the deletes
+SB_KEEPS = {
+    'everything': "keep everything",
+    'never_confirmed_old': "delete the never confirmed",
+    'old': "delete every bundle",
+}
+KEEPS_BY_AGE = ('days', 'never_confirmed_old', 'old')  # the policies with a time (SPLASH_KEEPS, SB_KEEPS)
+
+
+def sb_keep() -> str:
+    """The keep policy of the spend bundles; without the setting, the old switch (CONF.SB_DELETE_OLD)"""
+    keep = CONF.load_setting(CONF.SB_KEEP, None)
+    if keep in SB_KEEPS:
+        return keep
+    return 'never_confirmed_old' if CONF.load_setting(CONF.SB_DELETE_OLD, False) else 'everything'
+
+
+def sb_keep_days() -> int:
+    return keep_after_days(CONF.SB_KEEP_AFTER, CONF.SB_KEEP_DAYS)
 SB_DELETE_CHUNK = 2_000  # bundles per transaction: the mempool recorder writes between two
 
 
@@ -6628,8 +6670,8 @@ def maintained_dbs(folder=None) -> list:
 
 
 def daily_maintenance(folder=None, report=print) -> list:
-    """The daily maintenance of the service: the spend bundle delete by age when the user turned
-    it on (CONF.SB_DELETE_OLD, off by default), the Splash offers by their keep policy
+    """The daily maintenance of the service: the spend bundles by their keep policy (sb_keep, keep
+    everything by default), the Splash offers by their keep policy
     (CONF.SPLASH_OFFERS_KEEP, keep everything by default), then the compacting of each DB that wastes more
     than COMPACT_SHARE and COMPACT_MIN_BYTES, then the trim of the Splash log (CONF.SPLASH_LOG_MAX).
     Returns the lines it reported"""
@@ -6639,11 +6681,13 @@ def daily_maintenance(folder=None, report=print) -> list:
         lines.append(text)
         report(text)
 
-    if CONF.load_setting(CONF.SB_DELETE_OLD, False):
+    sb_policy = sb_keep()
+    if sb_policy != 'everything':
         conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
         try:
-            n = delete_spend_bundles(conn, 'never_confirmed_old')
-            say(f"spend bundles: {n:,} never confirmed, older than {CONF.SB_KEEP_DAYS} days, deleted")
+            days = sb_keep_days()
+            n = delete_spend_bundles(conn, sb_policy, keep_days=days)
+            say(f"spend bundles: {n:,} deleted ({keep_label(SB_KEEPS, sb_policy, days)})")
         except sqlite3.Error as e:
             say(f"spend bundles not deleted: {e}")
         finally:
@@ -6654,9 +6698,10 @@ def daily_maintenance(folder=None, report=print) -> list:
         if Path(splash_path).exists():
             conn = splash_connection(splash_path)
             try:
-                n = delete_splash_offers(conn, keep)
+                days = splash_keep_days()
+                n = delete_splash_offers(conn, keep, days=days)
                 if n:
-                    say(f"Splash offers: {n:,} deleted ({SPLASH_KEEPS.get(keep, keep)})")
+                    say(f"Splash offers: {n:,} deleted ({keep_label(SPLASH_KEEPS, keep, days)})")
             except sqlite3.Error as e:
                 say(f"Splash offers not deleted: {e}")
             finally:

@@ -200,11 +200,15 @@ solutions, until the `sb_solutions` job reads them back from the node
 (`SCAN.backfill_trimmed_solutions`). A coin spent with another solution makes it `conflict`, kept
 whole. Bundles in a group (`keep`) are never trimmed.
 
-Nothing is deleted by itself unless the user turns on the delete by age (`spend_bundles_delete_old`,
-storage → spend bundles DB): the service then deletes once a day the bundles that never reached the
-chain, older than 30 days (`CONF.SB_KEEP_DAYS`, by `first_seen`). The screen also deletes them by
-hand, or all the bundles older than 30 days, or everything (`WDB.delete_spend_bundles`, 2,000 per
-transaction, with their spends and created coins). A bundle in a group (`keep`) is never deleted;
+Nothing is deleted by itself unless the user picks a keep policy that deletes (setting
+`spend_bundles_keep`, storage → spend bundles DB, `WDB.SB_KEEPS`): keep everything (the default),
+delete the bundles that never reached the chain, or delete every bundle, after 1 week, 1 month (the
+default, `CONF.SB_KEEP_DAYS`) or 1 year (`spend_bundles_keep_days`, `WDB.KEEP_AFTERS`), by
+`first_seen`. Without the setting, the old switch `spend_bundles_delete_old` on means the never
+confirmed after 1 month (`WDB.sb_keep`). The daily maintenance of the service applies it; the
+screen applies it at once with `delete now`, and `clear the whole DB` deletes every bundle
+(`WDB.delete_spend_bundles`, 2,000 per transaction, with their spends and created coins), each
+then compacts the file. A bundle in a group (`keep`) is never deleted;
 taking it out of its last group (`WDB.remove_spend_bundle_from_group`) clears `keep`.
 
 ## Splash offers DB (`DBiller_splash_offers.db`)
@@ -244,9 +248,9 @@ gives it a state (`SERVICES.SplashOfferJob`, a thread, at each new block and at 
   offer is `active` again. A pending cancel leaves it active: the block tells.
 
 The keep policy (setting `splash_offers_keep`, storage → Splash offers DB): keep everything (the
-default), keep only the active offers, or delete the ended offers after 30 days
-(`CONF.SPLASH_OFFERS_KEEP_DAYS`: taken, cancelled, closed and expired by `ended_at`, unreadable by
-`last_seen`). The search of the saved offers (`WDB.load_splash_offers`) finds a ticker in what an
+default), keep only the active offers, or delete the ended offers after 1 week, 1 month (the
+default, `CONF.SPLASH_OFFERS_KEEP_DAYS`) or 1 year (setting `splash_offers_keep_days`,
+`WDB.KEEP_AFTERS`: taken, cancelled, closed and expired by `ended_at`, unreadable by `last_seen`). The search of the saved offers (`WDB.load_splash_offers`) finds a ticker in what an
 offer gives or asks: the screen turns it into the asset ids of the CATs with that ticker (the CAT
 names DB); the tickers are not saved with the offers, so a name corrected later is found at once.
 The side words `gives:`, `asks:` and `pair:` (`WDB.split_splash_sides`) match `offered` and
@@ -279,8 +283,11 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | --- | --- |
 | `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
 | `splash_autostart` | The service starts Splash (set when it is installed from the Splash menu) |
-| `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones 30 days) |
-| `spend_bundles_delete_old` | The service deletes every day the never-confirmed spend bundles older than 30 days, default off |
+| `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`) |
+| `splash_offers_keep_days` | The time of the `days` policy: 7, 30 (default) or 365 |
+| `spend_bundles_keep` | What the daily maintenance keeps of the spend bundles: `everything` (default), `never_confirmed_old`, `old` (every bundle), both for `spend_bundles_keep_days` |
+| `spend_bundles_keep_days` | The time of a spend bundle policy by age: 7, 30 (default) or 365 |
+| `spend_bundles_delete_old` | Old switch, read only when `spend_bundles_keep` is not set: on means `never_confirmed_old` |
 
 | Constant | Default | Meaning |
 | --- | --- | --- |
