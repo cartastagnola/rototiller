@@ -84,8 +84,9 @@ frame, and the same look holds for every screen.
 
        current screen                                    ← title: white bold on chia green (xch)
         ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-         the mempool blocks are an estimate: …          ← notes: white on tab_even_softer,
-           the next lines of a note, indented              half blocks above and under
+         mempool blocks: an estimate …                  ← notes: white on tab_even_softer,
+           the next lines of a note, indented              half blocks above and under; the
+                                                           keyword before ': ' on chia green
         ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
         ▐ctrl ←→      ▌  next tx block                   ← key: white bold on tab_even_softer,
         ▐home or 0    ▌  go to peak                        what it does: chia green
@@ -111,6 +112,13 @@ screenState.help_notes.append("a mempool block: its transactions, the highest fe
 ```
 
 - lowercase, no full stop, like the footer; one note per thing to say;
+- a hint, not an explanation: a few words, one line if it can (the docs explain);
+- start it with its keyword and `: ` (`memo: what the parent wrote…`): the banner draws the
+  keyword, up to 30 characters, white bold on chia green (`xch`), so the eye finds the notes by
+  their keyword;
+- a legend (each word and what it means) is a table: `TYPES.HelpTable(title, [(keyword,
+  meaning), ...])` in `help_notes`, its keywords on green in a column, the meanings beside them;
+- a screen with tabs gives the notes of the tab shown only (the coin view: `coin_record_help`);
 - only while it is true (the mempool block note only while a mempool block is selected);
 - a long note wraps at 72 columns (`UI.HELP_NOTE_WIDTH`), or the screen's width, the next
   lines indented;

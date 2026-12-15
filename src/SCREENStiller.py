@@ -5250,6 +5250,43 @@ def memo_texts(memos: list, is_list: bool = True) -> tuple:
     return ", ".join(texts), " ".join(raw(m) for m in memos)
 
 
+# the keys banner (?) of the coin view: the notes of the tab shown (ui rule 3)
+CLASSIFICATION_FIELDS = TYPES.HelpTable('the fields', [
+    ('family', 'the outer layer'),
+    ('puzzle type', 'what the coin is for'),
+    ('custody', 'what a spend needs'),
+    ('asset', 'the token it carries'),
+    ('held by', 'who owns it, when the custody does not say'),
+    ('project', 'who wrote the layers')])
+CLASSIFICATION_ORIGINS = TYPES.HelpTable('in brackets: from where', [
+    ('set', 'saved by a person'),
+    ('layer N', 'the catalog puzzle of layer N'),
+    ('layers', 'all the layers'),
+    ('walk', 'the innermost puzzle'),
+    ('inferred', 'guess, from unknown code'),
+    ('guessed', 'guess, through an unknown layer'),
+    ('held', 'no purpose: the asset'),
+    ('... rule', 'a known case written in the code'),
+    ('not known', 'nothing says it')])
+
+
+def coin_record_help(screenState: ScreenState, tab_name: str, spent: bool):
+    if tab_name == 'coin_data_tab':
+        notes = ["memo: written by the parent, bytes or a list",
+                 "hint: the first memo of 32 bytes",
+                 "\"text\": a guess, raw memo has the bytes",
+                 "hint owner check: is the hint a layer of the coin? (0 the outer one)"]
+        if not spent:
+            notes.append("unspent: no puzzle yet, the check is partial")
+    elif tab_name == 'coin_class_tab':
+        notes = [CLASSIFICATION_FIELDS, CLASSIFICATION_ORIGINS]
+    elif tab_name == 'coin_puzzle_tab':
+        notes = ["layers: (0) the outer one", "auto name: from the layers only"]
+    else:
+        notes = ["solution: the data given to the puzzle"]
+    screenState.help_notes += notes
+
+
 def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
 
     width = screenState.screen_size.x
@@ -5475,13 +5512,37 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             rows += [[f"arg {i}", arg] for i, arg in enumerate(node['args'])]
         return rows
 
+    # CLASSIFICATION: what the layers of its puzzle make of the coin (PUZ.classify_fingerprint),
+    # each value with where it comes from: a layer, the walk, set by a person (an override)...
+    def classification_rows(c: dict, fingerprint: str) -> list:
+        def shown(field):
+            value, origin = c.get(field) or (None, '')
+            if field == 'project_dependencies':
+                text = ', '.join(value) if value else '-'
+            else:
+                text = PUZ.value_label(field, value) or '-'
+            return f"{text}  ({origin})" if origin else text
+        return [["label", puzzle_record.layered_puzzle_name],
+                ["status", puzzle_record.layered_puzzle_status],
+                [TYPES.TableSection(), ''], [TYPES.TableSection('classification', tree=True), ''],
+                ["family", shown('family')],
+                ["puzzle type", shown('puzzle_type')],
+                ["custody", shown('custody')],
+                ["asset", shown('asset')],
+                ["held by", shown('held_by')],
+                ["project", shown('project')],
+                ["dependencies", shown('project_dependencies')],
+                [TYPES.TableSection(), ''],
+                ["fingerprint", fingerprint]]
+
     spent = coin_record[2] is not None and coin_record[2] > 0
     if not spent:
         not_yet = [["not on chain yet", "the coin is unspent: its puzzle and solution come when it is spent"]]
-        puzzle_rows = solution_rows = not_yet
+        puzzle_rows = solution_rows = class_rows = not_yet
     elif puzzle_record is None or puzzle_record.unrolled_puzzles is None:
-        puzzle_rows = solution_rows = [["loading...", ""]]
+        puzzle_rows = solution_rows = class_rows = [["loading...", ""]]
     else:
+        class_rows = classification_rows(puzzle_record.classification or {}, puzzle_record.layered_puzzle_fingerprint)
         reveal = puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'] if puzzle_record.puzzle_and_sol_rpc else None
         puzzle_rows = [["puzzle type", puzzle_record.layered_puzzle_type],
                        ["puzzle name", puzzle_record.layered_puzzle_name],
@@ -5499,26 +5560,10 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                              [TYPES.TableSection(), ''], [TYPES.TableSection('items', tree=True), '']]
             solution_rows += [[label, text] for label, text in items]
 
-    # the help banner (?): what the memo and hint rows mean (ui rule 3)
-    screenState.help_notes.append("memo: what the parent wrote when it created the coin; a memo is bytes or a list "
-                                  "(in brackets), and that is certain: clvm knows atoms from pairs")
-    screenState.help_notes.append("the hint: the first memo when it is 32 bytes, as chia reads it (the node indexes "
-                                  "it); memos that are one value, not a list, have no hint")
-    screenState.help_notes.append("a text in quotes is a guess: bytes that are printable utf-8 and not 32 long; a "
-                                  "short number can look like text, raw memo has the bytes in hex")
-    screenState.help_notes.append("other memos are in hex: the bytes do not say what they are (a puzzle hash, a coin "
-                                  "id, a launcher or asset id, a number), only the puzzle that reads them knows")
-    screenState.help_notes.append("hint owner check: is the hint the puzzle hash of one of the coin's layers? nothing checks "
-                                  "a hint on chain, the sender writes what it wants: passed means the coin really belongs "
-                                  "to the hinted address (the layer it matched: 0 is the outer one), failed that the "
-                                  "hint points somewhere else")
-    if not spent:
-        screenState.help_notes.append("an unspent coin: its puzzle is not on chain yet, only a hint equal to its puzzle "
-                                      "hash can be checked (not checked otherwise)")
-    screenState.help_notes.append("solution: the data given to the puzzle, its items as they are")
 
     # the tabs (ui rule 2): the table 2 lines under the titles, the titles drawn after it
     tabs = [(" COIN ", "coin_data_tab", coin_rows),
+            (" CLASSIFICATION ", "coin_class_tab", class_rows),
             (" PUZZLE ", "coin_puzzle_tab", puzzle_rows),
             (" SOLUTION ", "coin_solution_tab", solution_rows)]
     tab = main_scope.cursor_x % len(tabs)
@@ -5527,6 +5572,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     pos_tabs = pos
     pos += UIgraph.Point(0, 2)
     _, tab_name, rows = tabs[tab]
+    coin_record_help(screenState, tab_name, spent)
 
     # the rows that open something (rule 17): underlined, enter opens them
     links = coin_record_links(rows, coin_record) if tab == 0 else [None] * len(rows)

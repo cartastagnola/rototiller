@@ -2269,9 +2269,10 @@ def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):
             puz_names, puz_hashes = puzzle_layers(program)
             layered_puzzle_type, layered_puzzle_name = compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
 
+            fingerprint = '|'.join(puz_hashes)
             puz = TYPES.PuzzleRecord(out, puzzle_disassembled, unroll_puzzles, layered_puzzle_type, layered_puzzle_name,
-                                     layered_puzzle_status('|'.join(puz_hashes)),
-                                     auto_label('|'.join(puz_hashes), program))
+                                     layered_puzzle_status(fingerprint), auto_label(fingerprint, program),
+                                     fingerprint, classify_fingerprint(fingerprint, program))
 
         except Exception as e:
             logging(debug_logger, "DEBUG", f"LOAD program exc {e}")

@@ -413,13 +413,18 @@ is not in the log, and the table says so.
 ## Coin record
 
 The title is the coin id, then the name of its puzzle (a spent coin: its puzzle is on chain).
-Three tabs (`←`/`→`, `Enter` goes into the table):
+Four tabs (`←`/`→`, `Enter` goes into the table):
 
 - **COIN**: its parent, puzzle hash, amount, confirmed and spent heights, memo, hint, and the
   data of its puzzle (a section; for an unspent coin, its parent's).
   The underlined values open something with `Enter`: a height its block (on COINS ADDED or
   COINS REMOVED, the coin selected), the parent its coin record, a puzzle hash or an address
   (the hint, the owner) the address viewer.
+- **CLASSIFICATION**: what the layers of its puzzle make of the coin
+  (`PUZ.classify_fingerprint`): the label and status, then **family**, **puzzle type**,
+  **custody**, **asset**, **held by**, **project** and its **dependencies** (the words of the
+  glossary), each with where its value comes from in brackets (`layer 1`, `walk`, `set` by a
+  person, `vault rule`...), and the layered puzzle fingerprint. Unspent: not on chain yet.
 - **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
   section: its path, its puzzle and its curried arguments. Under the name, **auto name** (for
   debugging): the label the code makes from the layers alone, without the name and the
@@ -442,8 +447,9 @@ An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
   the sender writes what it wants. An unspent coin's puzzle is not on chain yet, so only a
   hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
 
-The help banner (`?`) explains the memo and the hint owner check too: what is certain (a list or not,
-the hint) and what is a guess (a text: a short number can look like one, Raw Memo has the bytes). `w` saves the coin to the
+The help banner (`?`) shows the notes of the tab shown: on COIN the memo, the hint and the
+hint owner check; on CLASSIFICATION two tables, the fields and the
+words in brackets (where a value comes from); on PUZZLE the layers; on SOLUTION the solution. `w` saves the coin to the
 coin watchlist (a banner for its name).
 
 ## Coin watchlist
