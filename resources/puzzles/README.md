@@ -44,7 +44,7 @@ In the table below, the paths of the local files are relative to `db/puzzles/`.
 | `catalog/overrides/taxonomy_overrides.json` | yes | — | The taxonomy: the values of each field, id → label (families, types, custodies, assets, holders, issuances, projects with the sources each one groups, project roles) |
 | `catalog/overrides/spend_bundle_overrides.json` | yes | a solution action id (`forge_swap`) | The solution actions a spend performs, recognized from the hashes of its layers and of the puzzles in its solution (see below). Read by the spend bundles view, reloaded when it changes (being explored) |
 | `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `unknown_mods` of the puzzles DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
-| `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack`: `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
+| `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack` (or roto's reader packs screen, which gives the prompt for each sheet and imports the answers): `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
 | `puzzle_harvesting/puzzles.json` | no, generated | puzzle hash | Puzzles seen on chain that are not in the catalog |
 | `puzzle_harvesting/layered_puzzles.json` | no, generated | the layered puzzle fingerprint | Combinations with an unknown layer (`unknown_layered_NN`) |
 | `PUZZLECATALOGiller.py` | yes | — | Script that rebuilds the catalog (`catalog/puzzles/`) |
@@ -461,11 +461,11 @@ menu → puzzles has all puzzles, the lists and known CATs (`unknown puzzle mods
 - **all puzzles** (`screen_puzzles_all`): every puzzle seen, with its spends in a time window
   (all, 1y, 1m, 1w, 1d, 1h) and only the ones spent in it; the counts are next to the title, the
   filters in use next to the `filters` button. `filters` opens a panel under it to add filters:
-  a field (family, puzzle type, custody, project, status, behaviour) with a value, or a text searched in
+  a field (family, puzzle type, custody, project, status, spend output) with a value, or a text searched in
   the name, the layers (the names of the single puzzles) or the fingerprint. Filters on the same
   field are alternatives, different fields must all match (puzzle type = NFT, then project = chia).
   `c` clears all the filters, from anywhere in the screen except while typing a filter text.
-  `behaviour`: the custody class of its spends and how many were run (`signed 9k`), from
+  `spend output` (the behaviour hint): the custody class of its spends and how many were run (`signed 9k`), from
   `db/puzzles/chain_scan/behaviour.json` (see [How puzzles are classified](../../docs/classification.md), step 4);
   `-` when the fingerprint was not run. The spends page of the puzzle detail screen shows the whole hint, under the
   classification: the class, a custody hint when the layers give none, the known puzzles it

@@ -60,6 +60,12 @@ same source share most of their **subtrees** (also with the data atoms blanked: 
   usually shared helpers: a share of 100% with a jaccard of 0.07 is common), `same shape` (a
   small mod with the same code and other constants), `too small` (fewer than 10 subtrees).
 
+The screens show the closest catalog puzzle by jaccard, with the jaccard as the percentage
+(`72% slot_machine: slot`, `3% inside jdid: julia_did`): the share alone says little, a small
+mod has 100% in any bigger puzzle that holds it. The matches saved are the 3 best by share and
+the 3 best by jaccard. The recognizer and the code guess still read the share (their rules were
+measured on it).
+
 The `tree_index` job builds the index in memory (20 s and 1.9 GB for the catalog, so in its own
 process) and saves the results in the puzzles DB; the service runs it when the puzzles have new
 unknown mods or the catalog changed. The whole compiled mod is indexed, not only its body: a
@@ -68,7 +74,8 @@ gives the same result (the sums are made in a fixed order).
 
 The index names an unknown layer in the labels: kind `match` with a share of 0.5 or more,
 `~name (guess)` (`singleton + ~julia_did (guess)`). Below that the label keeps the `?hash`;
-every match, with its share and jaccard, is on the TREE page and in the unknown puzzle mods view.
+every match, with its share and jaccard, is on the TREE page and on the CLOSEST page of a mod of
+the unknown puzzle mods view (its closest match is in the table of the selected mod).
 
 ## The nearest known tree
 

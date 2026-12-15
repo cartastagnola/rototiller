@@ -2181,8 +2181,8 @@ class CodeIndex:
         return math.log(len(self.all_lineages) / len(self.lineages_with[kind][subtree])) + 0.01
 
     def similar(self, mod_id: str, kind: int = 1, top: int = 3, among=None) -> list:
-        """[(other mod, jaccard, share of this mod found in the other)], weighted, the biggest
-        share first (measured on the catalog's own versions: the share tells a new build of a
+        """[(other mod, jaccard, share of this mod found in the other)], weighted: the top by
+        share, the biggest first, then the top by jaccard not among them (measured on the catalog's own versions: the share tells a new build of a
         puzzle from the rest, 70% against 25%; the jaccard is low when the sizes differ).
         kind: 0 exact subtrees, 1 shapes. among: only these mods (e.g. the known ones)"""
         mine = self.mods[mod_id][kind]
@@ -2201,7 +2201,10 @@ class CodeIndex:
         for other, w in shared.items():
             other_total = sum(self.weight(kind, h) for h in sorted(self.mods[other][kind]))
             out.append((other, w / (total + other_total - w), w / total))
-        return sorted(out, key=lambda x: (-x[2], x[0]))[:top]
+        by_share = sorted(out, key=lambda x: (-x[2], x[0]))[:top]
+        # and the best by jaccard (the screens show the closest by it), when not among them
+        by_jaccard = [m for m in sorted(out, key=lambda x: (-x[1], x[0]))[:top] if m not in by_share]
+        return by_share + by_jaccard
 
 
 # what a code match (CodeIndex.similar, shapes) says. share is one way: a small mod scores 100% in
@@ -2228,23 +2231,28 @@ def code_match_kind(share: float, jaccard: float, subtrees: int):
 CODE_MATCH_KIND_ORDER = ['match', 'same shape', 'inside', 'too small']  # the most telling first
 
 
-def code_matches_ordered(matches, subtrees: int) -> list:
+def code_matches_ordered(matches, subtrees: int, by: str = 'jaccard') -> list:
     """The matches [(other, share, jaccard, ...)] that are one (code_match_kind not None), the
-    most telling kind first (CODE_MATCH_KIND_ORDER), then the biggest share"""
+    most telling kind first (CODE_MATCH_KIND_ORDER), then the biggest jaccard (the closest; the
+    share is one way, a small mod has 100% in any bigger puzzle that holds it), or share with
+    by='share' (the recognizer's rules were measured on it)"""
+    value = 2 if by == 'jaccard' else 1
     kinds = [(code_match_kind(m[1], m[2], subtrees), m) for m in matches]
     return [m for kind, m in sorted(((k, m) for k, m in kinds if k),
-                                    key=lambda x: (CODE_MATCH_KIND_ORDER.index(x[0]), -x[1][1]))]
+                                    key=lambda x: (CODE_MATCH_KIND_ORDER.index(x[0]), -x[1][value]))]
 
 
-def code_match_text(other: str, share: float, jaccard: float, subtrees: int):
-    """A code match as the screens show it: '72% slot_machine: slot', '100% inside circuit: oracle',
-    the share kept: most mods with a low jaccard have only some code inside the other one,
-    'same shape as cni: secp256k1_member', 'too small', or None (no match)"""
+def code_match_text(other: str, share: float, jaccard: float, subtrees: int, by: str = 'jaccard'):
+    """A code match as the screens show it, with its jaccard: '72% slot_machine: slot',
+    '4% inside circuit: oracle' (its code is found inside a much bigger one), 'same shape as cni:
+    secp256k1_member', 'too small', or None (no match). by='share': the share in its place (the
+    recognizer's rules read it)"""
     kind = code_match_kind(share, jaccard, subtrees)
+    value = jaccard if by == 'jaccard' else share
     if kind == 'match':
-        return f"{share:.0%} {label_project_name(other)}"
+        return f"{value:.0%} {label_project_name(other)}"
     if kind == 'inside':
-        return f"{share:.0%} inside {label_project_name(other)}"
+        return f"{value:.0%} inside {label_project_name(other)}"
     if kind == 'same shape':
         return f"same shape as {label_project_name(other)}"
     return kind

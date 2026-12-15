@@ -158,6 +158,8 @@ TAXONOMY_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/taxonomy_overrides.json'
 # the solution actions a spend performs (resources/puzzles/README.md; EXPLORING: spend bundles)
 SPEND_BUNDLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/spend_bundle_overrides.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
+# the readers' guesses about the unknown puzzle mods, one <reader>.json each (resources/puzzles/guess.py)
+GUESSES_DIR = Path('./resources/puzzles/guesses')
 # the behaviour hints, made by resources/puzzles/chain_scan/behaviour.py (docs/classification.md)
 BEHAVIOUR_HINTS_PATH = f'{CHAIN_SCAN_DIR}/behaviour.json'
 

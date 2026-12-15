@@ -847,12 +847,12 @@ def top_distinct_lineage_matches(matches: list, subtrees: int, top: int = 3) -> 
     lineage so 3 builds of the same file do not fill all 3 slots."""
     seen_lineages = set()
     out = []
-    for other, share, jaccard in PUZ.code_matches_ordered(matches, subtrees):
+    for other, share, jaccard in PUZ.code_matches_ordered(matches, subtrees, by='share'):
         lineage = CONF.KNOWN_PUZZLES.get(other, {}).get("name", other)
         if lineage in seen_lineages:
             continue
         seen_lineages.add(lineage)
-        txt = PUZ.code_match_text(other, share, jaccard, subtrees)
+        txt = PUZ.code_match_text(other, share, jaccard, subtrees, by='share')
         if txt:
             out.append(txt)
         if len(out) >= top:

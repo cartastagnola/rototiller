@@ -43,10 +43,11 @@ intro
     ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
     ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
     ├── puzzles
-    │   ├── all puzzles                     every layered puzzle seen, with its classification
+    │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
-    │   ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
-    │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
+    │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
+    │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
+    │   ├── reader packs                    unknown mods for an LLM to read, the prompt to give it, import its answers
     │   ├── lists                           families, puzzle types, custodies, issuances, projects
     │   └── known CATs                      the CATs with a name, their prices
     └── services                            every job beside the screens, a tab each (being explored):
@@ -451,7 +452,7 @@ Four tabs (`←`/`→`, `Enter` goes into the table):
   section: its path, its puzzle and its curried arguments. Under the name, **auto name** (for
   debugging): the label the code makes from the layers alone, without the name and the
   overrides a person saved (`PUZ.auto_label`); it differs from the name only when a person
-  set them.
+  set them. The all puzzles view has it in its **auto name** column (`=` when it is the name).
 - **SOLUTION**: the data given to the puzzle as it is: its clvm, disassembled, and its items
   (`arg 0`, `arg 1`, ...).
 

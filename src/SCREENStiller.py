@@ -9394,7 +9394,8 @@ def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     the services screen)"""
     puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
                    [('all puzzles', screen_puzzles_all),
-                    ('unknown puzzle mods', screen_puzzles_unknown_mods), ('lists',screen_puzzle_lists), ('known CATs', screen_known_cats)])
+                    ('unknown puzzle mods', screen_puzzles_unknown_mods),
+                    ('reader packs', screen_reader_packs), ('lists', screen_puzzle_lists), ('known CATs', screen_known_cats)])
 
 
 KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'asset id', 'check', 'denom']
@@ -10451,7 +10452,7 @@ def start_puzzle_scan_job(screenState: ScreenState, data: dict, job: str, fn, *a
 # the filters of the all puzzles view: (field, label). A list field keeps an id; a text field
 # keeps the text searched (lowercase)
 PUZZLE_FILTER_FIELDS = [('family', 'family'), ('puzzle_type', 'puzzle type'), ('custody', 'custody'),
-                        ('project', 'project'), ('status', 'status'), ('behaviour', 'behaviour'),
+                        ('project', 'project'), ('status', 'status'), ('behaviour', 'spend output'),
                         ('name', 'name contains'),
                         ('layers', 'layers contain'), ('fingerprint', 'fingerprint contains')]
 PUZZLE_TEXT_FILTERS = ('name', 'layers', 'fingerprint')
@@ -10492,8 +10493,8 @@ def behaviour_rows(layered_puzzle_fingerprint: str, custody: str, outputs: bool 
     spends of the fingerprint output once run. A hint, never saved. [field, value] rows"""
     h = SCAN.BEHAVIOUR_HINTS.get(layered_puzzle_fingerprint)
     if h is None:
-        return [['behaviour', SCAN.BEHAVIOUR_NOT_RUN]]
-    rows = [['behaviour', f"{h['custody_hint']} ({h['runs']:,} {'spend' if h['runs'] == 1 else 'spends'} run)"]]
+        return [['spend output', SCAN.BEHAVIOUR_NOT_RUN]]
+    rows = [['spend output', f"{h['custody_hint']} ({h['runs']:,} {'spend' if h['runs'] == 1 else 'spends'} run)"]]
     suggest = SCAN.behaviour_custody_hint(layered_puzzle_fingerprint, custody)
     if suggest:
         rows.append(['custody hint', ' or '.join(PUZ.value_label('custody', v) or v for v in suggest)])
@@ -10619,6 +10620,8 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
             found.append((n, e, c, layers))
         found.sort(key=lambda r: -r[0])
         rows = [[c['label'] or '-',
+                 # the auto name: what the layers alone give, '=' when it is the name
+                 '=' if c['auto_label'] == c['label'] else c['auto_label'] or '-',
                  PUZ.value_label('family', c['family'][0]) or '-',
                  PUZ.value_label('puzzle_type', c['puzzle_type'][0]) or '-',
                  PUZ.value_label('custody', c['custody'][0]) or '-',
@@ -10642,9 +10645,9 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
         put_text(win, UIgraph.Point(max(status_pos.x + len(status) + 3, main_win_size.x - len(working) - 3),
                                     status_pos.y), working, P_text, bold=True)
 
-    legend = ['name', 'family', 'puzzle type', 'custody', 'behaviour', 'project', 'layers', 'depth', f'spends {window}',
-              'last seen', 'status']
-    column_widths = [28, 9, 14, 9, 19, 16, 29, None, None, None, None]
+    legend = ['name', 'auto name', 'family', 'puzzle type', 'custody', 'spend output', 'project', 'layers', 'depth',
+              f'spends {window}', 'last seen', 'status']
+    column_widths = [28, 28, 9, 14, 9, 19, 16, 29, None, None, None, None]
     if rows or (entries and not ready):
         tab_scope = screenState.scopes.get(f"{main_scope.id}_all_puzzles")
         if tab_scope is not None and tab_scope.data.get('rows_key') != data.get('rows_key'):
@@ -10671,18 +10674,17 @@ def scopeAction_open_puzzle_tree(scope: Scope, screenState: ScreenState, layered
     return new_scope
 
 
-# EXPLORING: tree system (internal/tree-system.md)
-# the unknown puzzle mods view: show -> the kind of its most telling code match
-# (PUZ.code_match_kind, 'no match' when it has none; None: every row)
-UNKNOWN_MODS_SHOW = {'all': None, 'a build of one': 'match', 'same shape': 'same shape', 'inside one': 'inside',
-                     'too small': 'too small', 'no match': 'no match'}
+# EXPLORING: tree system (internal/tree-system.md), classification (internal/classification.md,
+# "Guesses")
 UNKNOWN_MODS_ALL = 'all mods'  # the button that shows the mods with values curried in too
-UNKNOWN_MODS_LEGEND = ['puzzle mod', 'closest catalog puzzle', 'layered puzzles', 'spends', 'bytes', 'first height',
-                       'last height', 'also close', 'mod hash']
-# None for the short columns: create_tab shrinks a fixed width to its values when there is room,
-# under the legend
-UNKNOWN_MODS_WIDTHS = [None, 24, None, None, None, None, None, 24, 12]  # at 80 columns: puzzle mod to spends
-UNKNOWN_MODS_WIDTHS_WIDE = [None, 42, None, None, None, None, None, 42, 12]
+# the mods table: what was measured, then (past the right edge, for the search) what each way
+# of recognizing a mod says (SCAN.unknown_mod_views); the table over it shows it for the mod selected
+UNKNOWN_MODS_LEGEND = ['puzzle mod', 'layered puzzles', 'spends', 'bytes', 'first height', 'last height', 'mod hash',
+                       'code match', 'also close', 'code guess', 'recognizer', 'its rule', 'spend output', 'readers',
+                       'readers agree']
+# the whole hash: the columns after it start past the right edge on a wide screen
+UNKNOWN_MODS_WIDTHS = [None, None, None, None, None, None, 64, 40, 60, 30, None, 60, None, 40, None]
+UNKNOWN_MODS_FOCUS_ROWS = 9  # the rows of the table of the selected mod: its height does not change
 
 
 def mod_match_texts(matches, subtrees: int) -> list:
@@ -10704,12 +10706,82 @@ def scopeAction_open_unknown_mod(scope: Scope, screenState: ScreenState, mod_has
     return new_scope
 
 
+def custody_cell(custody) -> str:
+    return (PUZ.value_label('custody', custody) or custody).lower() if custody else '-'
+
+
+def agreement_mark(agrees) -> str:
+    """after a value compared with the readers: ✓ the same, ✗ not, nothing when it can not be told"""
+    return '' if agrees is None else ' ✓' if agrees else ' ✗'
+
+
+def readers_agreement(readers: dict) -> str:
+    """the readers' custodies of a mod: '-' none, 'one', 'agree', 'n of m' (most give one), 'differ'"""
+    custodies = [g.get('custody') for g in readers.values() if g.get('custody')]
+    if not custodies:
+        return '-'
+    if len(custodies) == 1:
+        return 'one'
+    top = max(custodies.count(c) for c in set(custodies))
+    return 'agree' if top == len(custodies) else 'differ' if top == 1 else f"{top} of {len(custodies)}"
+
+
+def unknown_mod_view_texts(view) -> list:
+    """What the strategies say about a mod, as texts for the search: the code guess, the
+    recognizer's custody, rule and reasons, the behaviour hint, the readers' custodies and notes"""
+    if not view:
+        return []
+    texts = [CONF.KNOWN_PUZZLES.get(view['code_guess'], {}).get('name', '')] if view['code_guess'] else []
+    rec = view['recognizer']
+    if rec:
+        texts += [custody_cell(rec['custody']), rec['summary'], *rec.get('reasons', [])]
+    if view['behaviour']:
+        texts.append(view['behaviour']['custody_hint'] or '')
+    for reader, g in view['readers'].items():
+        texts += [reader, custody_cell(g.get('custody')), g.get('note') or '']
+    return texts
+
+
+def unknown_mod_compare(m: dict, view: dict) -> dict:
+    """what the strategies say about one mod, against the readers (SCAN.readers_custody): ref,
+    recognizer, recognizer_agrees, hint, hint_fits (None: it can not be told)"""
+    readers = view['readers']
+    ref = SCAN.readers_custody(readers)
+    rec = (view['recognizer'] or {}).get('custody')
+    rec = rec if rec != 'UNKNOWN' else None
+    hint = (view['behaviour'] or {}).get('custody_hint')
+    return dict(ref=ref, recognizer=rec, recognizer_agrees=(rec == ref) if rec and ref else None,
+                hint=hint, hint_fits=SCAN.behaviour_fits(hint, ref) if hint else None)
+
+
+def unknown_mod_row(m: dict, view) -> list:
+    """A row of the unknown puzzle mods view (UNKNOWN_MODS_LEGEND): what was measured, then what
+    each strategy says (view: SCAN.unknown_mod_views, None while it is read)"""
+    close = mod_match_texts(m['matches'], m['subtrees'])
+    row = [PUZ.label_name(m['mod_hash']), f"{m['layered']:,}", f"{m['spends']:,}", f"{m['size']:,}",
+           f"{m['first_height']:,}" if m['first_height'] is not None else '-',
+           f"{m['last_height']:,}" if m['last_height'] is not None else '-', m['mod_hash'],
+           close[0] if close else 'no match', ', '.join(close[1:]) or '-']
+    if view is None:
+        return row + ['-'] * 6
+    cmp = unknown_mod_compare(m, view)
+    guess = view['code_guess']
+    rec = view['recognizer']
+    readers = ', '.join(f"{r} {custody_cell(g.get('custody'))}{'' if g.get('sure') else '?'}"
+                        for r, g in sorted(view['readers'].items())) or '-'
+    return row + [CONF.KNOWN_PUZZLES.get(guess, {}).get('name', '-') if guess else '-',
+                  custody_cell(cmp['recognizer']) + agreement_mark(cmp['recognizer_agrees']),
+                  rec['summary'] if rec else '-', (cmp['hint'] or '-') + agreement_mark(cmp['hint_fits']),
+                  readers, readers_agreement(view['readers'])]
+
+
 def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The puzzle mods in the trees of the puzzles DB that are not in the catalog, one row each, the most
-    spent first: the catalog puzzle with the most code in common (the code index in the puzzles DB,
-    SCAN.unknown_mods), the layered puzzles it is in and their spends. The mods with values
-    curried in are hidden unless the all mods button is on. Enter opens one; r reads the index
-    again"""
+    """The puzzle mods in the trees of the puzzles DB that are not in the catalog. At the top the
+    time window (the mods spent in it), all mods (the mods with values curried in too) and the
+    search. In the middle, what each strategy says about the mod selected below
+    (SCAN.unknown_mod_views: code guess, recognizer, behaviour, the readers' guesses). Below, the
+    mods, one row each, the most spent first: what was measured, then past the right edge what
+    the strategies say, for the search. Enter opens one; r reads the index again"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
@@ -10726,6 +10798,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
             and data.get('mods') is not None):
         data.pop('mods')
+        data.pop('views', None)
     if 'mods' not in data:
         data['mods'] = None
 
@@ -10740,16 +10813,16 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
         with screenState.lock:
             screenState.running_threads.append(thread)
 
+    # the filters on the first row: the time window (the mods spent in it), all mods
     menus = []
-    shows = list(UNKNOWN_MODS_SHOW)
-    draw_show = lambda only_init, pos=pos: ELEMENTS.create_button_menu(win, screenState, main_scope, 'show', shows,
-                                                                       pos, only_init,
-                                                                       value_width=max(len(s) for s in shows))
-    show = shows[draw_show(True).cursor % len(shows)]
-    menus.append(draw_show)
+    windows = list(SCAN.TIME_WINDOWS)
+    draw_window = lambda only_init, pos=pos: ELEMENTS.create_button_menu(win, screenState, main_scope, 'time window',
+                                                                         windows, pos, only_init, value_width=3)
+    window = windows[draw_window(True).cursor % len(windows)]
+    menus.append(draw_window)
     # the mods with values curried in (SCAN.unknown_mod_curried) are hidden unless this button
     # is on: the mod under their values is in the view on its own, most often with the same match
-    x = pos.x + len('show') + 2 + max(len(s) for s in shows) + 7 + 2
+    x = pos.x + len('time window') + 2 + 3 + 7 + 2
     all_button = ELEMENTS.create_button(win, screenState, main_scope, UNKNOWN_MODS_ALL, UIgraph.Point(x, pos.y),
                                         custom_scope_function=ScopeActions.press_enter, button_type='boolean')
     if all_button.data.pop('pressed_enter', False):
@@ -10757,41 +10830,72 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     show_all = bool(data.get('show_all'))
     all_button.bool = show_all
     explainer_pos = UIgraph.Point(x + len(UNKNOWN_MODS_ALL) + 4 + 3 + 2, pos.y + 1)
-    pos += UIgraph.Point(0, 4)
+    pos += UIgraph.Point(0, 3)
+    # the second row: the search, in every column of the mods (also the ones past the right
+    # edge: what the strategies say) and in the readers' notes and the recognizer's reasons
+    prompt_length = min(60, max(20, main_win_size.x - 30))
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'unknown_mods_search', pos,
+                                          "search: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table('unknown_mods'),
+                                          search=True)
+    search = search_scope.data.get('prompt', '')
+    pos += UIgraph.Point(0, 3)
 
     loaded = data['mods']
     if loaded is not None:
         screenState.footer_text += "| reload=r "
         if loaded.get('error'):
             put_text(win, pos + UIgraph.Point(0, 1), loaded['error'], P_error, bold=True)
-    key = (show, show_all, id(loaded))
+    # what each strategy says, in a thread once the mods are read (rule 6)
+    if loaded and not loaded.get('error') and 'views' not in data:
+        data['views'] = None
+
+        def load_views(mods=loaded['mods']):
+            try:
+                data['views'] = SCAN.unknown_mod_views(mods)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"UNKNOWN PUZZLE MODS views: {e}")
+                data['views'] = {}
+        thread = threading.Thread(target=load_views, daemon=True, name='unknown puzzle mods views')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+    views = data.get('views')
+    # the first height of the time window, once per window (block_times of the puzzles DB)
+    since_cache = data.setdefault('window_since', {})
+    if window not in since_cache:
+        try:
+            since_cache[window] = SCAN.height_since(SCAN.TIME_WINDOWS[window]) if SCAN.TIME_WINDOWS[window] else None
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"UNKNOWN PUZZLE MODS window: {e}")
+            since_cache[window] = None
+    since = since_cache[window]
+    key = (window, show_all, id(loaded), search, id(views))
     if loaded and not loaded.get('error') and data.get('rows_key') != key:
-        wanted = UNKNOWN_MODS_SHOW[show]
-        found, hidden = [], 0
+        groups = ELEMENTS.parse_filter(search)
+        found = []
         for m in loaded['mods']:
             if m['curried'] == 'values' and not show_all:
-                hidden += 1
                 continue
-            ordered = PUZ.code_matches_ordered(m['matches'], m['subtrees'])
-            kind = PUZ.code_match_kind(*ordered[0][1:3], m['subtrees']) if ordered else 'no match'
-            if wanted is not None and kind != wanted:
+            if since is not None and (m['last_height'] is None or m['last_height'] < since):
                 continue
-            close = mod_match_texts(m['matches'], m['subtrees'])
-            # the hash at the end: cut on a narrow screen, whole in the copy banner (y)
-            found.append(([PUZ.label_name(m['mod_hash']), close[0] if close else 'no match',
-                           f"{m['layered']:,}", f"{m['spends']:,}", f"{m['size']:,}",
-                           f"{m['first_height']:,}" if m['first_height'] is not None else '-',
-                           f"{m['last_height']:,}" if m['last_height'] is not None else '-',
-                           ', '.join(close[1:]) or '-', m['mod_hash']],
-                          m['mod_hash'], m['spends']))
+            view = (views or {}).get(m['mod_hash'])
+            row = unknown_mod_row(m, view)
+            # the search finds the readers' notes and the recognizer's reasons too
+            if groups and not ELEMENTS.filter_match(groups, row + unknown_mod_view_texts(view)):
+                continue
+            found.append((row, m['mod_hash'], m['spends']))
         data['rows'], data['row_keys'] = [r[0] for r in found], [r[1] for r in found]
         data['rows_spends'], data['rows_key'] = sum(r[2] for r in found), key
+        data['unknown_mods_rows'] = len(found)
         data['values_mods'] = sum(m['curried'] == 'values' for m in loaded['mods'])
+        data['mods_by_hash'] = {m['mod_hash']: m for m in loaded['mods']}
     ready = data.get('rows_key') == key
     rows, keys = (data['rows'], data['row_keys']) if ready else ([], [])
 
     if ready:
-        status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends"],
+        status = fit_parts([f"{len(rows):,} of {len(loaded['mods']):,} puzzle mods", f"{data['rows_spends']:,} spends"]
+                           + (["asking each strategy..."] if views is None else []),
                            main_win_size.x - status_pos.x - 2)
     elif loaded is None:
         status = "reading the trees..."
@@ -10810,25 +10914,48 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
         if width > 10:
             put_text(win, explainer_pos, f" {fit_parts(parts, width - 2)} ", P_strip, bold=True)
 
-    column_widths = UNKNOWN_MODS_WIDTHS_WIDE if main_win_size.x >= KNOWN_CATS_WIDE_FROM else UNKNOWN_MODS_WIDTHS
+    screenState.help_notes.append(UNKNOWN_MOD_STRATEGIES_HELP)
+    screenState.help_notes.extend(UNKNOWN_MODS_NOTES)
+    # in the middle, what each strategy says about the mod selected below; a fixed height, so the
+    # table below does not move
+    tab_scope = screenState.scopes.get(f"{main_scope.id}_unknown_mods")
+    focus_height = max(min(UNKNOWN_MODS_FOCUS_ROWS + 4, (main_win_size.y - pos.y - 2) // 2), 5)
+    selected = (keys[tab_scope.cursor % len(keys)] if tab_scope is not None else keys[0]) if keys else None
+    if selected is None:
+        focus_rows = [['-', '-', '-', 'no puzzle mod selected']]
+    elif views is None:
+        focus_rows = [['-', '-', '-', 'asking each strategy...']]
+    else:
+        m = data['mods_by_hash'][selected]
+        focus_rows = unknown_mod_strategy_detail_rows(dict(views=views.get(selected), matches=m['matches'],
+                                                           subtrees=m['subtrees']))
+    legend = [PUZ.label_name(selected) if selected else 'strategy', 'answer', 'sure', 'what it says']
+    ELEMENTS.create_tab(win, screenState, main_scope, 'unknown_mods_focus', focus_rows,
+                        [str(n) for n in range(len(focus_rows))], fresh_table_colors(focus_rows), False, pos,
+                        UIgraph.Point(main_win_size.x - 2, focus_height), keyboardState,
+                        scopeAction_nothing, True, False, legend, [None, None, None, None], no_cache=True)
+    pos += UIgraph.Point(0, focus_height + 1)
+
+    # below, the mods: what was measured, then past the right edge what the strategies say (for
+    # the search, and → shows it)
     if rows:
-        tab_scope = screenState.scopes.get(f"{main_scope.id}_unknown_mods")
         if tab_scope is not None and tab_scope.data.get('rows_key') != data.get('rows_key'):
             # new rows: create_tab compares only the first and the last row with its cache
             tab_scope.data['cached_data_table'] = tab_scope.data['column_sizes'] = None
             tab_scope.data['rows_key'] = data.get('rows_key')
-        tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2)
+            tab_scope.cursor = 0
+        tab_size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
         ELEMENTS.create_tab(win, screenState, main_scope, 'unknown_mods', rows, keys, fresh_table_colors(rows),
                             False, pos, tab_size, keyboardState, scopeAction_open_unknown_mod, True, False,
-                            UNKNOWN_MODS_LEGEND, column_widths)
+                            UNKNOWN_MODS_LEGEND, UNKNOWN_MODS_WIDTHS)
     elif ready:
-        put_text(win, pos + UIgraph.Point(0, 1), "no puzzle mods like this", P_text)
+        put_text(win, pos + UIgraph.Point(0, 1), "no puzzle mods like this", P_text, bold=True)
 
     for draw in menus:
         draw(False)
 
 
-UNKNOWN_MOD_PAGES = ['code', 'layered puzzles', 'closest']
+UNKNOWN_MOD_PAGES = ['code', 'layered puzzles', 'closest', 'strategies']
 
 
 def scopeAction_compare_mod_with(scope: Scope, screenState: ScreenState, catalog_puzzle: str = None):
@@ -10840,6 +10967,72 @@ def scopeAction_compare_mod_with(scope: Scope, screenState: ScreenState, catalog
         main_scope.cursor_x = UNKNOWN_MOD_PAGES.index('code')
     screenState.activeScope = main_scope
     return main_scope
+
+
+# under the table of the STRATEGIES page: how each strategy tries to tell what a mod is or does
+# [strategy, what it reads, how it decides, what it answers]
+UNKNOWN_MOD_STRATEGY_HOW = [
+    ['code guess', "its code tree against every catalog puzzle", "a build: match kind match, share 50% or more",
+     "the catalog puzzle (~name); no custody"],
+    ['recognizer', "its code, uncurried, in its most spent tree",
+     "rules on signatures, announcements, coins, keys, layer", "a custody and the rule that decided"],
+    ['spend output', "what its spends output on chain, run again", "kind of conditions: signed, open, by announcement...",
+     "a hint and the custodies it fits; never contract"],
+    ['readers', "a sheet: layers, matches, curried values, spends, code", "an agent or a person reads the code",
+     "a custody, sure or not, branches, a note"],
+]
+UNKNOWN_MOD_STRATEGY_HOW_LEGEND = ['strategy', 'what it reads', 'how it decides', 'what it answers']
+
+
+# the keys banner (?) of the unknown puzzle mods view and of the STRATEGIES page: what each
+# strategy reads, a legend (ui-rules 3)
+UNKNOWN_MOD_STRATEGIES_HELP = TYPES.HelpTable('the strategies', [
+    ('code guess', "its code against the catalog's: the catalog puzzle it is a build of, no custody"),
+    ('recognizer', "rules on what its code can do (signatures, announcements, coins, keys, layer): a "
+                   "custody; └ why: what made its rule fire"),
+    ('spend output', "what its spends output on chain, run again: a hint and the custodies it fits"),
+    ('readers', "an agent or a person read its code (a reader pack): a custody, sure or not, a note"),
+    ('✓ ✗', "the same custody as the readers, or not"),
+])
+UNKNOWN_MODS_NOTES = [
+    "time window: the mods spent in it (their last spend)",
+    "columns past the right edge: what the strategies say, for the search; → shows them",
+]
+
+
+def unknown_mod_strategy_detail_rows(detail: dict) -> list:
+    """The STRATEGIES page of a puzzle mod: [strategy, answer, sure, what it says], a row per
+    strategy (SCAN.unknown_mod_views), the readers last, ✓ ✗ against the readers"""
+    view = detail.get('views')
+    if not view:
+        return [['-', '-', '-', 'the strategies were not read']]
+    cmp = unknown_mod_compare({}, view)
+    guess = view['code_guess']
+    close = mod_match_texts(detail['matches'], detail['subtrees'])
+    rows = [['code guess', CONF.KNOWN_PUZZLES.get(guess, {}).get('name', '-') if guess else '-', '-',
+             f"closest: {close[0]}" if close else 'no catalog puzzle has code in common with it']]
+    rec = view['recognizer']
+    rows.append(['recognizer', custody_cell(rec and rec['custody']) + agreement_mark(cmp['recognizer_agrees']), '-',
+                 f"{custody_cell(rec['custody'])}: {rec['summary']}" if rec else 'the code could not be read'])
+    for reason in (rec or {}).get('reasons', []):  # what made its rule fire, a row each
+        rows.append(['  └ why', '', '', reason])
+    beh = view['behaviour']
+    fits = SCAN.BEHAVIOUR_FITS.get(beh['custody_hint']) if beh else None
+    rows.append(['spend output', (beh['custody_hint'] if beh else '-') + agreement_mark(cmp['hint_fits']), '-',
+                 (f"{beh['runs']:,} spends run" + (f", fits {', '.join(custody_cell(c) for c in fits)}" if fits else
+                                                   ", tells no custody")) if beh else 'no spend run'])
+    for reader, g in sorted(view['readers'].items()):
+        says = [g.get('note') or '']
+        if g.get('branches'):
+            says.append('branches: ' + '; '.join(g['branches']))
+        if g.get('effective'):
+            says.append(f"effective: {g['effective']}")
+        if g.get('secret'):
+            says.append('a secret gates it')
+        rows.append([reader, custody_cell(g.get('custody')), 'yes' if g.get('sure') else 'no', ' | '.join(says)])
+    if not view['readers']:
+        rows.append(['readers', '-', '-', 'no reader answered'])
+    return rows
 
 
 def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -10868,7 +11061,11 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
 
         def load():
             try:
-                data['detail'] = SCAN.unknown_mod_detail(mod_hash)
+                detail = SCAN.unknown_mod_detail(mod_hash)
+                if not detail.get('error'):  # what each strategy says (the STRATEGIES page)
+                    mod = dict(mod_hash=mod_hash, matches=detail['matches'], subtrees=detail['subtrees'])
+                    detail['views'] = SCAN.unknown_mod_views([mod]).get(mod_hash)
+                data['detail'] = detail
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"PUZZLE MOD detail: {e}")
                 data['detail'] = {'error': str(e)}
@@ -10984,6 +11181,25 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
             else:
                 put_text(win, table_pos + UIgraph.Point(0, 1), "no catalog puzzle has code in common with it", P_text)
 
+        case 'strategies':
+            # EXPLORING: classification: what each way of recognizing it says, the readers last
+            screenState.help_notes.append(UNKNOWN_MOD_STRATEGIES_HELP)
+            rows = unknown_mod_strategy_detail_rows(detail)
+            ELEMENTS.create_tab(win, screenState, main_scope, 'mod_strategies', rows, [str(n) for n in range(len(rows))],
+                                fresh_table_colors(rows), False, table_pos, sized(rows), keyboardState,
+                                scopeAction_nothing, True, False, ['strategy', 'answer', 'sure', 'what it says'],
+                                column_widths=[None, None, None, None])
+            # under it, how each strategy works, in the room left
+            how_pos = table_pos + UIgraph.Point(0, sized(rows).y + 1)
+            how_height = min(len(UNKNOWN_MOD_STRATEGY_HOW) + 4, main_win_size.y - how_pos.y - 2)
+            if how_height >= 5:
+                ELEMENTS.create_tab(win, screenState, main_scope, 'mod_strategies_how', UNKNOWN_MOD_STRATEGY_HOW,
+                                    [r[0] for r in UNKNOWN_MOD_STRATEGY_HOW],
+                                    fresh_table_colors(UNKNOWN_MOD_STRATEGY_HOW), False, how_pos,
+                                    UIgraph.Point(main_win_size.x - 2, how_height), keyboardState,
+                                    scopeAction_nothing, True, False, UNKNOWN_MOD_STRATEGY_HOW_LEGEND,
+                                    column_widths=[None, None, None, None])
+
     ##### the tabs, after the page: the ▀ under the selected one is the top border of the table (rule 2)
     P_tab_title = screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
@@ -10996,6 +11212,177 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
         ELEMENTS.create_text(win, underline, (u'▀' if selected else ' ') * (len(text) + 2),
                              P_tab_soft if selected else P_used, True)
         pos += UIgraph.Point(len(text) + 2, 0)
+
+
+# EXPLORING: classification (internal/classification.md, "Guesses"): the reader packs screen
+READER_PACK_COUNTS = ['10', '20', '50', '100']  # the mods of a new pack
+READER_PACK_SHEETS = ['1', '2', '4']  # the sheets it is cut in: one reader (an agent) a sheet
+READER_PACK_NEW = 'only new'  # only the mods no reader guessed yet (guess.py pack --new)
+READER_PACKS_LEGEND = ['pack', 'made', 'mods', 'sheets', 'answers', 'imported', 'readers']
+# what to give a reader (an LLM) with a sheet: the rules are in resources/puzzles/AGENTS.md
+READER_PACK_PROMPT = ("Read resources/puzzles/AGENTS.md, \"Guessing the custody of unknown puzzle mods\", then "
+                      "{sheet}. Copy {answers} to answers_{part}.<your reader id>.json in the same folder and "
+                      "fill it, following resources/puzzles/guesses/todo/schema.json. Read alone: do not open "
+                      "resources/puzzles/guesses/*.json nor src/RECOGNIZEtiller.py.")
+READER_PACKS_HELP = [
+    "reader pack: unknown mods to read, a sheet each reader, with an answers file to fill",
+    "prompt: what to give the reader (an LLM) with its sheet; y copies it",
+    "import answers: the answers files of the pack selected into guesses/<reader id>.json, the "
+    "readers of the unknown puzzle mods view (guess.py submit checks them first)",
+]
+
+
+def reader_pack_rows(pack: dict) -> list:
+    """The properties of a pack, for the table under the packs: its folder, a prompt per sheet,
+    its answers files"""
+    rows = [['folder', str(pack['folder'])]]
+    for part in sorted(pack['sheets'], key=int):
+        rows.append([f"prompt, sheet {part}", READER_PACK_PROMPT.format(
+            sheet=pack['folder'] / f"sheet_{part}.md", answers=pack['folder'] / f"answers_{part}.json", part=part)])
+    for a in pack['answers']:
+        rows.append([f"answers of {a['reader'] or '?'}",
+                     f"{a['file'].name}: {'imported' if a['imported'] else 'not imported yet'}"])
+    if not pack['answers']:
+        rows.append(['answers', 'none yet: the reader writes answers_N.<its id>.json next to its sheet'])
+    return rows
+
+
+def screen_reader_packs(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """Reader packs: make a pack of unknown puzzle mods for readers (an LLM or a person), with the
+    prompt to give it, and import their answers (resources/puzzles/guess.py pack and submit, in
+    their own process). The packs of resources/puzzles/guesses/todo, the newest first; under them
+    the pack selected; under it the output of the last job. r reads the packs again"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update_2d()
+    data = main_scope.data
+
+    title = 'reader packs'
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    P_text = screenState.colorPairs["body"]
+    status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
+    screenState.help_notes.extend(READER_PACKS_HELP)
+    job = data.get('job')
+    running = job is not None and not job['done']
+
+    # the packs, in a thread, again after a job and with r (rule 6)
+    if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
+            and data.get('packs') is not None):
+        data.pop('packs')
+    if job and job['done'] and not job.get('reloaded'):
+        job['reloaded'] = True
+        data.pop('packs', None)
+    if 'packs' not in data:
+        data['packs'] = None
+
+        def load():
+            try:
+                data['packs'] = SCAN.reader_packs()
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"READER PACKS: {e}")
+                data['packs'] = []
+        thread = threading.Thread(target=load, daemon=True, name='reader packs')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+    packs = data['packs']
+
+    def start_job(what: str, runs: list):
+        """runs: the argument lists of guess.py, one after the other"""
+        job = dict(what=what, lines=[], done=False, code=None)
+        data['job'] = job
+
+        def work():
+            try:
+                for args in runs:
+                    job['lines'].append(f"guess.py {' '.join(str(a) for a in args)}")
+                    job['code'] = SCAN.run_guess_script(args, job['lines'])
+            except Exception as e:
+                job['lines'].append(f"error: {e}")
+                job['code'] = -1
+            job['done'] = True
+        thread = threading.Thread(target=work, daemon=True, name='reader pack job')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    # the buttons: a new pack (how many mods, how many sheets, only new), import answers
+    menus = []
+    draw_count = lambda only_init, pos=pos: ELEMENTS.create_button_menu(win, screenState, main_scope, 'mods',
+                                                                        READER_PACK_COUNTS, pos, only_init,
+                                                                        value_width=3)
+    count = READER_PACK_COUNTS[draw_count(True).cursor % len(READER_PACK_COUNTS)]
+    menus.append(draw_count)
+    x = pos.x + len('mods') + 2 + 3 + 7 + 2
+    draw_sheets = lambda only_init, pos=UIgraph.Point(x, pos.y): ELEMENTS.create_button_menu(
+        win, screenState, main_scope, 'sheets', READER_PACK_SHEETS, pos, only_init, value_width=1)
+    sheets = READER_PACK_SHEETS[draw_sheets(True).cursor % len(READER_PACK_SHEETS)]
+    menus.append(draw_sheets)
+    x += len('sheets') + 2 + 1 + 7 + 2
+    new_button = ELEMENTS.create_button(win, screenState, main_scope, READER_PACK_NEW, UIgraph.Point(x, pos.y),
+                                        custom_scope_function=ScopeActions.press_enter, button_type='boolean')
+    if new_button.data.pop('pressed_enter', False):
+        data['only_new'] = not data.get('only_new', True)
+    only_new = bool(data.get('only_new', True))
+    new_button.bool = only_new
+    x += len(READER_PACK_NEW) + 9 + 2  # its width, a gap of 2
+    make_button = ELEMENTS.create_button(win, screenState, main_scope, 'make pack', UIgraph.Point(x, pos.y),
+                                         custom_scope_function=ScopeActions.press_enter, button_type='execution')
+    if make_button.data.pop('pressed_enter', False) and not running:
+        name = SCAN.next_pack_name(datetime.now().date().isoformat())
+        start_job(f"making {name}", [['pack', '--count', count, '--parts', sheets, '--name', name]
+                                     + (['--new'] if only_new else [])])
+    x += len('make pack') + 8 + 2
+    import_button = ELEMENTS.create_button(win, screenState, main_scope, 'import answers', UIgraph.Point(x, pos.y),
+                                           custom_scope_function=ScopeActions.press_enter, button_type='execution')
+    pos += UIgraph.Point(0, 4)
+
+    # the packs, the newest first
+    tab_scope = screenState.scopes.get(f"{main_scope.id}_reader_packs")
+    selected = None
+    if packs:
+        rows = [[p['name'], p['made'], f"{p['mods']:,}", f"{len(p['sheets']):,}", f"{len(p['answers']):,}",
+                 f"{sum(a['imported'] for a in p['answers']):,}",
+                 ', '.join(a['reader'] or '?' for a in p['answers']) or '-'] for p in packs]
+        selected = packs[tab_scope.cursor % len(packs)] if tab_scope is not None else packs[0]
+        height = max(min(len(rows) + 4, 10), 5)
+        ELEMENTS.create_tab(win, screenState, main_scope, 'reader_packs', rows, [p['name'] for p in packs],
+                            fresh_table_colors(rows), False, pos, UIgraph.Point(main_win_size.x - 2, height),
+                            keyboardState, scopeAction_nothing, True, False, READER_PACKS_LEGEND,
+                            [None] * len(READER_PACKS_LEGEND), no_cache=True)
+        pos += UIgraph.Point(0, height + 1)
+        # the pack selected: its prompts (y copies one) and its answers
+        pos = tab_properties(win, screenState, keyboardState, main_scope, 'reader_pack', reader_pack_rows(selected),
+                             pos, main_win_size)
+    else:
+        put_text(win, pos + UIgraph.Point(0, 1), "reading the packs..." if packs is None else
+                 "no pack yet: make pack writes one in resources/puzzles/guesses/todo", P_text, bold=True)
+        pos += UIgraph.Point(0, 3)
+    if import_button.data.pop('pressed_enter', False) and not running and selected:
+        files = [a['file'] for a in selected['answers']]
+        if files:
+            start_job(f"importing the answers of {selected['name']}", [['submit', f] for f in files])
+        else:
+            data['job'] = dict(what=f"importing the answers of {selected['name']}", done=True, code=0,
+                               lines=["nothing to import: no answers file in the pack yet"], reloaded=True)
+
+    # the output of the last job (a table, a line a row: ui-rules 20)
+    job = data.get('job')
+    if job:
+        state = 'running...' if not job['done'] else 'done' if job['code'] == 0 else f"failed ({job['code']})"
+        lines = [[line] for line in job['lines']] or [['started...']]
+        height = max(main_win_size.y - pos.y - 2, 5)
+        ELEMENTS.create_tab(win, screenState, main_scope, 'reader_pack_job', lines,
+                            [str(n) for n in range(len(lines))], fresh_table_colors(lines), False, pos,
+                            UIgraph.Point(main_win_size.x - 2, height), keyboardState, scopeAction_nothing, True,
+                            False, [f"{job['what']}: {state}"], [None], no_cache=True)
+    status = (f"{len(packs):,} packs" if packs is not None else "reading the packs...") + \
+        (f" | {job['what']}..." if running else '')
+    put_text(win, status_pos, status, P_text, bold=True)
+
+    for draw in menus:
+        draw(False)
 
 
 # the lists of taxonomy_overrides.json: menu name -> field
@@ -11568,7 +11955,7 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
     else:
         table_pos = UIgraph.Point(pos.x, pos.y + 2)  # no room for the graph: the table under the tabs
     field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_spends_info", left, right,
-                      ['spends', '', 'behaviour', ''], table_pos, main_win_size.y - 2)
+                      ['spends', '', 'spend output', ''], table_pos, main_win_size.y - 2)
 
 
 def example_spend_job(coin_id: str, height: int) -> dict:
