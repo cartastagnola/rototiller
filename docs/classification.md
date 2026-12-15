@@ -270,7 +270,7 @@ On the review page this shows as a line under the fields: the class, a **custody
 the layers give no custody, the known puzzles it behaves like, how many other puzzles have the
 same template, the template (a line per mode), and a warning when the class disagrees with the
 catalog. In rototiller the same hint is on the puzzle
-detail screen, and the all puzzles view has a `spend output` column and filter (e.g. every unknown
+detail screen, and the all puzzles view has a `spend output` filter (e.g. every unknown
 puzzle that is "open"). Both read `db/puzzles/chain_scan/behaviour.json`: run `behaviour.py` again to
 update it, rototiller reloads it.
 
@@ -296,31 +296,35 @@ slot`, the percentage is its jaccard), shown in the unknown puzzle mods view and
 ### Comparing the strategies (being explored)
 
 The unknown puzzle mods view has three parts. At the top the **time window** (only the mods
-spent in it: their last height in the window), **all mods** and a **search:**. In the middle, a
+spent in it: their last spend in the window), **curried values** (the mods with values curried in
+too) and a **search:**. In the middle, a
 table of what every way of recognizing the mod selected below says (`SCAN.unknown_mod_views`),
-one row each:
+labelled `the guesses about ?<mod>` (the label style of the live log, ui-rules 2), one row per
+**strategy**, its **guess** and **why**:
 
 - **code guess**: the catalog puzzle it is a build of (the `~name` of the labels), from the code
   match, and its closest code match;
 - **recognizer**: the custody inferred from its code (`RECOGNIZEtiller`, static, as the walk runs
-  it), ✓ or ✗ against the readers, with its rule, and a `why` row for each of its reasons;
-- **spend output**: the class of what its spends output; ✓ when it fits the readers' custody, ✗ when
-  it does not;
-- **the readers**: one row per file of `resources/puzzles/guesses/` (an agent's answers,
-  `guess.py`): its custody, whether it was sure, its note.
+  it), with its rule, and a `└ why` row for each of its reasons;
+- **spend output**: the class of what its spends output, and the custodies it fits;
+- **the readers**: one row per file of `resources/puzzles/guesses/`, `reader <id>` (an agent's answers,
+  `guess.py`): its custody, `?` after it when the reader was not sure, its note.
 
-Below, the mods, one row each: what was measured (layered puzzles, spends, bytes, heights, hash),
-then, past the right edge, what the strategies say (code match, code guess, recognizer and its
-rule, spend output, the readers' custodies, whether they agree). They are there for the search,
-which also finds the readers' notes and the recognizer's reasons: `royalty`, `differ`, `key ✗`.
+Below, the mods, one row each: what was measured (layered puzzles, spends, bytes, first seen, last
+spend, hash), then, past the right edge, what the strategies say (closest, also close, code guess,
+recognizer and its rule, spend output, the readers' custodies). They are there for the search, which also finds
+the readers' notes and the recognizer's reasons: `royalty`, `opus key`, `contract?`.
 The STRATEGIES page of a mod has the same rows as the middle table, and under them a table of
-how each strategy works: what it reads, how it decides, what it answers.
+how each strategy works: what it reads, how it decides, what it guesses.
 
-The **reader packs** screen (puzzles menu) makes a pack of unknown mods for readers (`guess.py
-pack`, in its own process): how many mods, how many sheets, only the mods no reader guessed yet.
-For the pack selected it gives the prompt to paste to a reader (an LLM) with each sheet, and
-**import answers** runs `guess.py submit` on each answers file of the pack: the reader's
-`guesses/<reader id>.json`, a reader of the unknown puzzle mods view.
+The **reader manager** screen (puzzles menu) shows the readers at the top, a row per file of
+`resources/puzzles/guesses/`: its model, how many guesses and how many sure, the custodies it
+guessed, the packs imported, its last guess. Under it, **a pack for an LLM**: on a panel, the
+time window (only the mods spent in it, `guess.py pack --since-height`), how many mods, only the
+mods no reader guessed yet, and make pack (`guess.py pack`, in its own process, one sheet). For
+the pack selected it gives the prompt to paste to a reader (an LLM), and **import answers** runs
+`guess.py submit` on each answers file of the pack: the reader's `guesses/<reader id>.json`, a
+reader of the unknown puzzle mods view.
 
 ## How much to trust each answer
 

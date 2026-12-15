@@ -157,7 +157,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
-| CAT names | `interFace()`; known CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
+| CAT names | `interFace()`; CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Jobs (processes) | the services screen, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
 | The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |

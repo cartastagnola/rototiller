@@ -47,9 +47,10 @@ intro
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
     │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
-    │   ├── reader packs                    unknown mods for an LLM to read, the prompt to give it, import its answers
-    │   ├── lists                           families, puzzle types, custodies, issuances, projects
-    │   └── known CATs                      the CATs with a name, their prices
+    │   ├── reader manager                  the readers and their guesses; a pack of unknown mods for an LLM, its prompt, import its answers
+    │   ├── classification                  read only: the flow from the catalog to the label, the fields, the values of each list
+    │   ├── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS
+    │   └── CATs                            KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name
     └── services                            every job beside the screens, a tab each (being explored):
         │                                   OVERVIEW, PUZZLES, PRICES, TAILS, PUZZLE INDEX, CATALOG, SPLASH
         ├── live offers, saved offers       from the SPLASH tab
@@ -104,10 +105,12 @@ reached the chain (replaced, expired, conflict), or delete every bundle, `after`
 deletes every bundle, each after a banner with the counts; then the file is compacted. A watched bundle (in
 watch later) is never deleted: `w` in the bundle view takes it out of watch later.
 
-The main menu also has three test screens: menu test (25 items, to try a long menu and the
+The main menu also has test screens: menu test (25 items, to try a long menu and the
 numbers of its items) and candle test, to be removed, and
 **colors**, every color in use with its role, the elements drawn with them and the data colors
-(see [UI rules](ui-rules.md), rule 15).
+(see [UI rules](ui-rules.md), rule 15), and **lists test**, the lists of the classification
+(families, puzzle types, custodies, issuances, projects) to edit them (rule 11); the puzzles menu
+has them read only, in classification.
 
 With `DEBUGGING = True` in `src/CONFtiller.py` the main menu also lists **wallet**,
 **harvester analytics**, **dex** and **tabs**, and **full node** shows **blocks**,
@@ -122,17 +125,20 @@ ids). Press `/` to focus the `search:` prompt, then type a ticker, CAT name or a
 table follows the text (see [Filters](#filters)). `Enter` in the prompt goes to the first row of the table; `↑` and `↓` move through
 the results, and `Enter` opens the selected pair's candle graph. `Esc` returns to the pair list.
 
-## Known CATs
+## CATs
 
-The CATs with a name from Dexie and Spacescan, with their last price. The names are
-downloaded at startup when there are none, and asked again when they are over an hour old: at
-startup and each time known CATs or trading opens (the title row says `asking dexie...`). The `search:` prompt
-works as in trading ([Filters](#filters)): the table follows the text, `Enter` in the prompt goes to the table, `Enter` on a row
-opens the CAT's price graph.
+Puzzles → CATs has two tabs (←→ switches them). **KNOWN**: the CATs with a name from Dexie and
+Spacescan, with their last price. The names are downloaded at startup when there are none, and
+asked again when they are over an hour old: at startup and each time CATs or trading opens (the
+title row says `asking dexie...`); `Enter` on a row opens the CAT's price graph. **UNKNOWN**: the
+CATs the TAIL scan found that have no name in those sources (asset id, CAT1 or CAT2, its TAIL and
+issuance, revocable, runs, the first and last run), the last run first. The `search:` prompt
+searches the tab shown and works as in trading ([Filters](#filters)): the table follows the text,
+`Enter` in the prompt goes to the table.
 
 ## Filters
 
-Every `search:` prompt (trading, known CATs, the mempool, the spend bundles views, the live log) reads the text the same way,
+Every `search:` prompt (trading, CATs, the mempool, the spend bundles views, the live log) reads the text the same way,
 case-insensitive; the footer reminds it while you type:
 
 | You type | It keeps |
@@ -159,7 +165,7 @@ text prompts switch to *insert* mode when selected.
 | `p` or `ctrl-v` | Paste | `ctrl-v` pastes |
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
-| `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like known CATs, trading or the live log) | `/` types `/` |
+| `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like CATs, trading or the live log) | `/` types `/` |
 | `0`–`9` | In a menu: go to the item with that number (`2` for trading); a menu of more than 10 items waits 0.2 s for a second digit (`12`) | Types the digit |
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
 | `?` | The list of all the keys (any key closes it) | Types `?` |
@@ -352,7 +358,7 @@ a plot NFT...) has two more after **puzzle**, a CAT the first one:
   verifications needed and metadata. The puzzle of the current coin shows only once it is
   spent, so these are read from the last spend, with what that spend changed (the metadata
   uris added, the new owner DID); `read from` gives its height. A CAT: its asset id, its name
-  (the known CATs) and who holds it.
+  (the known CATs of puzzles → CATs) and who holds it.
 - **lineage** (singletons): the coins of the singleton from its launcher to its current coin,
   who held each (the hint of the coin), the coins of this puzzle hash dark on white. `Enter` on a
   coin opens its coin record.

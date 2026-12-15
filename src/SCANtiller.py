@@ -938,7 +938,30 @@ def read_guesses() -> dict:
     return out
 
 
-# EXPLORING: classification (internal/classification.md, "Guesses"): the reader packs screen
+def reader_files() -> list:
+    """The files of the readers (CONF.GUESSES_DIR/*.json), for the reader manager: reader, model,
+    file, guesses, sure (the guesses it was sure of), custodies (custody -> guesses), reviews (the
+    packs imported), last (the date of its newest guess)"""
+    out = []
+    for path in sorted(CONF.GUESSES_DIR.glob('*.json')):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as e:
+            logging(debug_logger, "DEBUG", f"GUESSES {path} not read: {e}")
+            continue
+        guesses = list((data.get('guesses') or {}).values())
+        custodies = {}
+        for g in guesses:
+            custodies[g.get('custody') or '-'] = custodies.get(g.get('custody') or '-', 0) + 1
+        models = {g.get('by') for g in guesses if g.get('by')}
+        out.append(dict(reader=path.stem, model=data.get('model') or ', '.join(sorted(models)) or None, file=path,
+                        guesses=len(guesses), sure=sum(bool(g.get('sure')) for g in guesses), custodies=custodies,
+                        reviews=sorted({g.get('review') for g in guesses if g.get('review')}),
+                        last=max((g.get('date') or '' for g in guesses), default='') or None))
+    return out
+
+
+# EXPLORING: classification (internal/classification.md, "Guesses"): the reader manager screen
 # makes packs and imports the answers with resources/puzzles/guess.py, in its own process
 GUESS_SCRIPT = Path('./resources/puzzles/guess.py')
 
@@ -971,6 +994,7 @@ def reader_packs() -> list:
             answers.append(dict(file=path, reader=reader, imported=imported))
         sheets = manifest.get('sheets', {})
         out.append(dict(name=folder.name, made=manifest.get('made', '-'), sheets=sheets, folder=folder,
+                        since=manifest.get('since_height'),
                         mods=sum(len(v) for v in sheets.values()), answers=answers))
     return sorted(out, key=lambda p: (p['made'], p['name']), reverse=True)
 
@@ -1033,28 +1057,6 @@ def unknown_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
     finally:
         conn.close()
     return out
-
-
-def readers_custody(readers: dict, without: str = None):
-    """The custody most of the readers give (without one of them), None when none answered or
-    the most given ones tie"""
-    counts = {}
-    for r, g in readers.items():
-        if r != without and g.get('custody'):
-            counts[g['custody']] = counts.get(g['custody'], 0) + 1
-    if not counts:
-        return None
-    ranked = sorted(counts.items(), key=lambda x: -x[1])
-    return ranked[0][0] if len(ranked) == 1 or ranked[0][1] > ranked[1][1] else None
-
-
-def behaviour_fits(custody_hint: str, custody: str):
-    """True when the behaviour hint fits the custody, False when it contradicts it, None when the
-    hint can not tell (BEHAVIOUR_FITS: the custodies a hint fits)"""
-    fits = BEHAVIOUR_FITS.get(custody_hint)
-    if not fits or not custody:
-        return None
-    return custody in fits
 
 
 def unknown_mod_detail(mod_hash: str, db=CONF.DB_PUZZLES) -> dict:
@@ -3322,6 +3324,26 @@ def tail_kinds(conn) -> list:
         if labels.count(k['label']) > 1:
             k['label'] = tail_label(k['fingerprint'], lineage=True)
     return sorted(out, key=lambda k: (-(k['cat1'] + k['cat2']), k['label']))
+
+
+def tail_cats(conn) -> list:
+    """Every CAT the TAIL scan found (in a run still on the main chain): [dict(asset_id, versions
+    (CAT1, CAT2), tail (tail_label of its TAIL), issuance, revocable, runs, first, last)], the
+    last run first"""
+    rows = conn.execute("""
+        SELECT r.asset_id, GROUP_CONCAT(DISTINCT r.cat_version), MAX(r.hidden_puzzle_hash IS NOT NULL),
+               COUNT(*), MIN(r.height), MAX(r.height), MAX(t.tail_fingerprint)
+        FROM tail_runs r JOIN tails t USING (cat_version, asset_id)
+        GROUP BY r.asset_id ORDER BY MAX(r.height) DESC""").fetchall()
+    labels = {}
+    out = []
+    for asset_id, versions, revocable, runs, first, last, fp in rows:
+        if fp not in labels:
+            labels[fp] = (tail_label(fp), tail_issuance(fp))
+        out.append(dict(asset_id=asset_id, versions=', '.join(f"CAT{v}" for v in sorted(versions.split(','))),
+                        tail=labels[fp][0], issuance=labels[fp][1], revocable=bool(revocable), runs=runs,
+                        first=first, last=last))
+    return out
 
 
 def cat_tail_data(asset_id: str, db_path=None) -> list:

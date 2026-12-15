@@ -130,9 +130,9 @@ name, the entry says so.
 - **reader**: who answered a guess pack about the unknown mods (an agent run, or a person), one
   file of `resources/puzzles/guesses/`: a custody per mod, sure or not, and a note. A hint,
   never applied on its own.
-- **reader pack** (guess pack): unknown mods for readers, cut in sheets (`sheet_N.md`), each with
-  an answers file to fill (`resources/puzzles/guesses/todo/<pack>/`); made and imported by
-  `guess.py`, or the reader packs screen.
+- **reader pack** (guess pack): unknown mods for readers in a sheet (`sheet_1.md`; `guess.py
+  --parts` cuts it in more), with an answers file to fill (`resources/puzzles/guesses/todo/<pack>/`);
+  made and imported by `guess.py`, or the reader manager screen.
 - **subtype** (puzzle override of a catalog puzzle): a word shown after a label to tell apart puzzles
   of the same type and custody, `plot NFT contract · pool member`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
@@ -151,7 +151,9 @@ Being explored (the TAIL scan): these words can still change.
     proof is `()`): it must run the TAIL. A mint is an eve spend; a melt is a TAIL run with
     `extra_delta` not 0.
   - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `tibet/liquidity_tail`),
-    a row of the TAILS tab. Not "TAIL family": family is the coin type.
+    a row of the TAILS tab and of puzzles → tails (its two tabs). An **unknown CAT** is a CAT the
+    TAIL scan found that has no name in the name sources (puzzles → CATs, UNKNOWN). A **known tail** has its mod in the catalog,
+    an **unknown tail** not. Not "TAIL family": family is the coin type.
   - **issuance**: who can mint and melt the CATs of a TAIL kind: single mint, key, singleton,
     genesis or singleton, contract, unknown. A puzzle override of the TAIL mod (`issuance`,
     list `issuances` of the taxonomy).

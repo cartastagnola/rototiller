@@ -230,12 +230,14 @@ def cmd_pack(args):
     for reader, data in guesses.items():
         if args.new or reader in args.skip_guessed_by:
             skip |= set(data["guesses"])
-    pool = [r for r in rows if r["h"] not in skip]
+    pool = [r for r in rows if r["h"] not in skip
+            and (args.since_height is None or (r["m"]["last_height"] or 0) >= args.since_height)]
     picked = random.Random(args.seed).sample(pool, min(args.count, len(pool)))
     out_dir.mkdir(parents=True)
     (TODO_DIR / "schema.json").write_text(json.dumps(SCHEMA, indent=1) + "\n")
     size = -(-len(picked) // args.parts)
-    manifest = {"name": args.name, "made": datetime.date.today().isoformat(), "seed": args.seed, "sheets": {}}
+    manifest = {"name": args.name, "made": datetime.date.today().isoformat(), "seed": args.seed,
+                "since_height": args.since_height, "sheets": {}}
     for part in range(args.parts):
         chunk = picked[part * size:(part + 1) * size]
         if not chunk:
@@ -437,6 +439,7 @@ def main():
     p.add_argument("--name", required=True, help="the pack's folder in guesses/todo/")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--new", action="store_true", help="only mods nobody guessed yet")
+    p.add_argument("--since-height", type=int, help="only mods spent from this height on (a time window)")
     p.add_argument("--skip-guessed-by", nargs="*", default=[], metavar="READER")
     p = sub.add_parser("submit", help="check a filled answers file and import it")
     p.add_argument("file")

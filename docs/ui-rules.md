@@ -24,16 +24,18 @@ one with `ELEMENTS.create_tag(scr, screenState, x, y, text, kind)`: the kind giv
 
 | Kind | Says | Color |
 | --- | --- | --- |
-| `value` | the address, the coin id: what is shown | white on `tab_softer` (`tag_value`) |
+| `value` | the address, the coin id, the counts: what is shown | white on `tab_softer` (`tag_value`) |
 | `type` | what it is: `type XCH`, the puzzle name | white on `azure_up` (`tag_type`) |
 | `not known` | the type cannot be known yet: `no spent coin`, `...` | `gray` on `tab_soft` (`tag_not_known`) |
 | `held by` | who holds it: `in vault`, `pool contract` | dark on `light_azure` (`tag_held`) |
 | `flag` | something to notice, last: `hinted` | dark on `yellow_bee` (`header`) |
 
 Only the title is green. A tag that does not fit goes on its own row under the title (the long
-`value`), or is left out.
+`value`), or is left out. The work in the background is never a tag, nor a status beside the title:
+the loading line of the header shows it (`| <thread name> - loading...`, the threads of
+`screenState.running_threads`), so a thread has a name that says what it reads.
 
-Example: `screen_address_viewer`, `screen_coin_record`.
+Example: `screen_address_viewer`, `screen_coin_record`, `screen_puzzles_unknown_mods` (the counts).
 
 ## 2. Tabs touch the content below
 
@@ -197,7 +199,7 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   prompt's label)
   (`create_prompt(..., search=True)`). One search prompt per screen.
 - A search prompt over a table filters it while the text is typed, and its label is always
-  `search:`, whether it only filters the rows (the mempool, trading, known CATs) or searches more
+  `search:`, whether it only filters the rows (the mempool, trading, CATs) or searches more
   than the table shows (the live log, the whole log; all spend bundles and watch later, a coin or
   an address the rows do not show);
   enter in the prompt goes to
@@ -392,7 +394,7 @@ save and cancel of an edit.
   the strip says why; enter on a row opens the confirmation banner (rule 5); esc leaves the
   delete mode, so does the end of the banner.
 
-Example: `screen_puzzle_list`.
+Example: `screen_puzzle_list` (main menu → lists test).
 
 ## 12. A panel for the options of a button
 
