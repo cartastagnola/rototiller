@@ -36,7 +36,7 @@ and the guesses about the puzzles seen on chain that are not in the catalog yet.
    prompt..., or null).
 3. One entry per mod: `custody`, `branches`, `effective`, `secret`, `sure`, `note`. Leave
    `checked` null: only a person sets it.
-4. Give the file back. A maintainer runs `guess.py submit` on it: it is refused when it does
+4. Give the file back. A maintainer runs `guess.py submit` on it (or import answers in roto's reader manager screen): it is refused when it does
    not follow `guesses/todo/schema.json` or its pack.
 
 Rules:

@@ -24,12 +24,12 @@ RGB = {
     'orange_ee': (254, 133, 13),  # second warning, beside yellow: syncing, off the candle's scale, quit
     'background': (0, 10, 45),  # screen background
     'background_header': (20, 30, 65),  # header and footer; heat map cell with no count (data)
-    'azure_up': (80, 150, 210),  # graph bars: up (data)
-    'light_azure': (150, 215, 250),  # VDF chains: icc (data); the creation line of a bundle's coins
+    'azure_up': (80, 150, 210),  # graph bars: up (data); a tag: what it is (the type)
+    'light_azure': (150, 215, 250),  # VDF chains: icc (data); the creation line of a bundle's coins; a tag: who holds it
     'white_down': (250, 245, 245),  # graph bars: down (data)
     'tab_dark': (0, 10, 45),  # table rows, dark
     'tab_soft': (28, 36, 68),  # table rows, light; tab titles; cancel button
-    'tab_softer': (38, 46, 78),  # banners
+    'tab_softer': (38, 46, 78),  # banners; a tag: a value (an address, a coin id)
     'tab_even_softer': (58, 66, 98),  # text field in a banner; the notes in the keys banner
     'tab_selected': (244, 43, 3),  # table: rows marked in a multiple selection
     'bar_dark': (20, 25, 50),  # (not in use)
@@ -64,6 +64,53 @@ BLOCK_FULLNESS_PALETTES = [
 ]
 # a projected mempool block by its fullness: light azure (empty) to dark azure (full)
 MEMPOOL_FULLNESS = [RGB['light_azure'], (35, 105, 185)]
+
+# --- tags beside a title (EXPLORING: UI tests, the tag colors screen) ------------------------------
+# candidate ways to color the boxes beside a title (the address viewer: the address, the type,
+# who holds it, the hinted flag), by the kind of the tag: (text, background), names of RGB or of
+# TAG_TRY. 'type XCH', 'type CAT', 'type singleton': the type by its family, when the scheme has them.
+# All variants of 'by role': the title green, the address neutral, the type and who holds it
+# each its own color, not known gray, the flag dark on yellow
+TAG_TRY = {  # colors to try, not in the palette: only for the tag colors screen
+    'deep_azure': (35, 105, 185),  # the full end of MEMPOOL_FULLNESS
+    'teal': (60, 175, 165),
+    'violet': (130, 105, 205),
+    'lavender': (185, 170, 235),
+    'rose': (225, 115, 150),
+    'slate': (70, 80, 115),
+    'amber': (230, 165, 50),
+    'pale_yellow': (250, 225, 130),
+    'olive': (140, 125, 35),
+    'lime': (185, 215, 85),
+}
+TAG_KINDS = ['title', 'address', 'type', 'held by', 'not known', 'flag']
+_BY_ROLE = {
+    'title': ('white', 'chia_green'), 'address': ('white', 'tab_softer'), 'type': ('white', 'azure_up'),
+    'held by': ('background', 'light_azure'), 'not known': ('gray', 'tab_soft'), 'flag': ('background', 'yellow_bee')}
+TAG_SCHEMES_ROLE = [  # the type, who holds it and the address in other colors
+    ('by role', _BY_ROLE),
+    ('deep type', {**_BY_ROLE, 'type': ('white', 'deep_azure')}),  # the type darker, held by stands out more
+    ('held teal', {**_BY_ROLE, 'held by': ('background', 'teal')}),  # who holds it: another hue than the type
+    ('held violet', {**_BY_ROLE, 'held by': ('white', 'violet')}),
+    ('held rose', {**_BY_ROLE, 'held by': ('background', 'rose')}),
+    ('quiet address', {**_BY_ROLE, 'address': ('gray', 'background')}),  # the address as text, no box color
+    ('slate address', {**_BY_ROLE, 'address': ('white', 'slate'), 'type': ('white', 'deep_azure'),
+                       'held by': ('background', 'lavender')}),
+    ('type by family', {**_BY_ROLE, 'type XCH': ('white', 'azure_up'), 'type CAT': ('background', 'teal'),
+                        'type singleton': ('white', 'violet')}),  # held by stays light azure
+]
+TAG_SCHEMES_FLAG = [  # the flag (hinted) in other colors
+    ('by role', _BY_ROLE),
+    ('yellow text', {**_BY_ROLE, 'flag': ('yellow_bee', 'tab_softer')}),  # a box like the address, yellow text
+    ('yellow, no box', {**_BY_ROLE, 'flag': ('yellow_bee', 'background')}),  # only the word, in yellow
+    ('amber', {**_BY_ROLE, 'flag': ('background', 'amber')}),  # a warmer, less bright yellow
+    ('pale yellow', {**_BY_ROLE, 'flag': ('background', 'pale_yellow')}),
+    ('olive', {**_BY_ROLE, 'flag': ('white', 'olive')}),  # a dark yellow, white text reads on it
+    ('orange', {**_BY_ROLE, 'flag': ('background', 'orange_ee')}),  # the second warning
+    ('lime', {**_BY_ROLE, 'flag': ('background', 'lime')}),  # not a warning: a note, near the green
+    ('violet', {**_BY_ROLE, 'flag': ('white', 'violet')}),  # not a warning: its own color
+]
+TAG_SCHEME_GROUPS = [('flag', TAG_SCHEMES_FLAG), ('type, held by, address', TAG_SCHEMES_ROLE)]
 
 # --- heat maps ----------------------------------------------------------------------------------
 HEAT_ZERO = RGB['background_header']  # a cell with no count
@@ -277,6 +324,21 @@ def init_colors(screen_state):  # UItiller.ScreenState
     # title white on soft background
     screen_state.colorPairs["title"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["white"], screen_state.colors["tab_soft"]),
+        screen_state.cursesColors)
+    # the boxes beside a title (ELEMENTS.create_tag, ui rule 15), by what they say: the address
+    # or coin id neutral, what it is azure, who holds it light azure, not known gray; the flag
+    # (hinted) is the header pair, dark on yellow
+    screen_state.colorPairs["tag_value"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["white"], screen_state.colors["tab_softer"]),
+        screen_state.cursesColors)
+    screen_state.colorPairs["tag_type"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["white"], screen_state.colors["azure_up"]),
+        screen_state.cursesColors)
+    screen_state.colorPairs["tag_held"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["background"], screen_state.colors["light_azure"]),
+        screen_state.cursesColors)
+    screen_state.colorPairs["tag_not_known"] = UIgraph.addCustomColorTuple(
+        (screen_state.colors["gray"], screen_state.colors["tab_soft"]),
         screen_state.cursesColors)
     # the title of a sub menu (where we are)
     screen_state.colorPairs["menu_title"] = UIgraph.addCustomColorTuple(

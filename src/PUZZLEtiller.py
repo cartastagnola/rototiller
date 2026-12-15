@@ -259,6 +259,9 @@ MIPS_INDEX_WRAPPER_MOD_HASH = '847d971ef523417d555ea9854b1612837155d34d453298def
 MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HASH = '9db33d93853179903d4dd272a00345ee6630dc94907dbcdd96368df6931060fd'
 MIPS_SINGLETON_MEMBER_MOD_HASH = '6f1cebc5a6d3661ad87d3558146259ca580729b244b7662757f8d1c34a6a9ad9'
 MIPS_PREFIX = [MIPS_INDEX_WRAPPER_MOD_HASH, MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HASH]
+# a plot NFT's pool contract: the pool rewards, claimed by the plot NFT singleton (or, after a
+# delay, by its owner)
+P2_SINGLETON_OR_DELAYED_MOD_HASH = 'adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b'
 CAT_ASSETS = {CAT_V1_MOD_HASH: 'CAT1', CAT_V2_MOD_HASH: 'CAT2'}  # the outer layer -> the asset
 TOKEN_ASSETS = ('CAT1', 'CAT2', 'REVOCABLE_CAT')  # the assets that are CATs
 HELD_SINGLETON = 'SINGLETON'  # the type of a held singleton with no purpose layer (it has no asset)
@@ -736,6 +739,8 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
     # (1_of_n, m_of_n). It assumes the singleton is a vault: its launcher id is not followed
     if layers[-3:] == MIPS_PREFIX + [MIPS_SINGLETON_MEMBER_MOD_HASH]:
         out['held_by'] = ('VAULT', 'vault rule')
+    elif layers == [P2_SINGLETON_OR_DELAYED_MOD_HASH]:
+        out['held_by'] = ('POOL', 'pool contract rule')
     else:
         out['held_by'] = (None, 'not known')
 
@@ -2176,8 +2181,8 @@ class CodeIndex:
         return math.log(len(self.all_lineages) / len(self.lineages_with[kind][subtree])) + 0.01
 
     def similar(self, mod_id: str, kind: int = 1, top: int = 3, among=None) -> list:
-        """[(other mod, jaccard, share of this mod found in the other)], weighted, the biggest
-        share first (measured on the catalog's own versions: the share tells a new build of a
+        """[(other mod, jaccard, share of this mod found in the other)], weighted: the top by
+        share, the biggest first, then the top by jaccard not among them (measured on the catalog's own versions: the share tells a new build of a
         puzzle from the rest, 70% against 25%; the jaccard is low when the sizes differ).
         kind: 0 exact subtrees, 1 shapes. among: only these mods (e.g. the known ones)"""
         mine = self.mods[mod_id][kind]
@@ -2196,7 +2201,10 @@ class CodeIndex:
         for other, w in shared.items():
             other_total = sum(self.weight(kind, h) for h in sorted(self.mods[other][kind]))
             out.append((other, w / (total + other_total - w), w / total))
-        return sorted(out, key=lambda x: (-x[2], x[0]))[:top]
+        by_share = sorted(out, key=lambda x: (-x[2], x[0]))[:top]
+        # and the best by jaccard (the screens show the closest by it), when not among them
+        by_jaccard = [m for m in sorted(out, key=lambda x: (-x[1], x[0]))[:top] if m not in by_share]
+        return by_share + by_jaccard
 
 
 # what a code match (CodeIndex.similar, shapes) says. share is one way: a small mod scores 100% in
@@ -2223,23 +2231,28 @@ def code_match_kind(share: float, jaccard: float, subtrees: int):
 CODE_MATCH_KIND_ORDER = ['match', 'same shape', 'inside', 'too small']  # the most telling first
 
 
-def code_matches_ordered(matches, subtrees: int) -> list:
+def code_matches_ordered(matches, subtrees: int, by: str = 'jaccard') -> list:
     """The matches [(other, share, jaccard, ...)] that are one (code_match_kind not None), the
-    most telling kind first (CODE_MATCH_KIND_ORDER), then the biggest share"""
+    most telling kind first (CODE_MATCH_KIND_ORDER), then the biggest jaccard (the closest; the
+    share is one way, a small mod has 100% in any bigger puzzle that holds it), or share with
+    by='share' (the recognizer's rules were measured on it)"""
+    value = 2 if by == 'jaccard' else 1
     kinds = [(code_match_kind(m[1], m[2], subtrees), m) for m in matches]
     return [m for kind, m in sorted(((k, m) for k, m in kinds if k),
-                                    key=lambda x: (CODE_MATCH_KIND_ORDER.index(x[0]), -x[1][1]))]
+                                    key=lambda x: (CODE_MATCH_KIND_ORDER.index(x[0]), -x[1][value]))]
 
 
-def code_match_text(other: str, share: float, jaccard: float, subtrees: int):
-    """A code match as the screens show it: '72% slot_machine: slot', '100% inside circuit: oracle',
-    the share kept: most mods with a low jaccard have only some code inside the other one,
-    'same shape as cni: secp256k1_member', 'too small', or None (no match)"""
+def code_match_text(other: str, share: float, jaccard: float, subtrees: int, by: str = 'jaccard'):
+    """A code match as the screens show it, with its jaccard: '72% slot_machine: slot',
+    '4% inside circuit: oracle' (its code is found inside a much bigger one), 'same shape as cni:
+    secp256k1_member', 'too small', or None (no match). by='share': the share in its place (the
+    recognizer's rules read it)"""
     kind = code_match_kind(share, jaccard, subtrees)
+    value = jaccard if by == 'jaccard' else share
     if kind == 'match':
-        return f"{share:.0%} {label_project_name(other)}"
+        return f"{value:.0%} {label_project_name(other)}"
     if kind == 'inside':
-        return f"{share:.0%} inside {label_project_name(other)}"
+        return f"{value:.0%} inside {label_project_name(other)}"
     if kind == 'same shape':
         return f"same shape as {label_project_name(other)}"
     return kind
@@ -2264,9 +2277,10 @@ def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):
             puz_names, puz_hashes = puzzle_layers(program)
             layered_puzzle_type, layered_puzzle_name = compare_unrolled_puzzle_to_known_layered_puzzles(puz_hashes, program)
 
+            fingerprint = '|'.join(puz_hashes)
             puz = TYPES.PuzzleRecord(out, puzzle_disassembled, unroll_puzzles, layered_puzzle_type, layered_puzzle_name,
-                                     layered_puzzle_status('|'.join(puz_hashes)),
-                                     auto_label('|'.join(puz_hashes), program))
+                                     layered_puzzle_status(fingerprint), auto_label(fingerprint, program),
+                                     fingerprint, classify_fingerprint(fingerprint, program))
 
         except Exception as e:
             logging(debug_logger, "DEBUG", f"LOAD program exc {e}")
@@ -2560,19 +2574,19 @@ def tail_data(tail: PyProgram) -> list:
 
 
 def hint_owner(hint: bytes32, coin_puzzle_hash: bytes32, nodes: list = None) -> str:
-    """Is the hint the hash of one of the coin's layers? The hint is a memo the sender
+    """The hint owner check: is the hint the hash of one of the coin's layers (passed, failed)? The hint is a memo the sender
     writes, nothing checks it on chain. nodes: unroll_puzzle_to_nodes of the coin's own
     puzzle, None while the coin is not spent (its puzzle is not on chain yet)."""
     if hint is None:
         return 'no hint'
     if nodes is None:
         if hint == coin_puzzle_hash:
-            return "yes: the coin's puzzle hash"
+            return "passed: the coin's puzzle hash"
         return 'not checked (unspent)'
     for n, node in enumerate(nodes):
         if node['puzzle_hash'] == hint.hex():
-            return f"yes: layer ({n}) {node['puzz_name']}"
-    return 'no'
+            return f"passed: layer ({n}) {node['puzz_name']}"
+    return 'failed'
 
 
 def coin_puzzle_data(coin: TYPES.CoinRecordRoto, hint: bytes32 = None) -> tuple:

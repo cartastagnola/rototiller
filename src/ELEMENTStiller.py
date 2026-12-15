@@ -777,6 +777,19 @@ def create_text_double_space(scr, screenState: ScreenState, pos: UIgraph.Point, 
 
 
 # double space is not clear
+# the boxes beside a title, by what they say (ui rule 15): the pair of each kind
+TAG_PAIRS = {'value': 'tag_value', 'type': 'tag_type', 'held by': 'tag_held', 'not known': 'tag_not_known',
+             'flag': 'header'}
+
+
+def create_tag(scr, screenState: ScreenState, x: int, y: int, text: str, kind: str) -> int:
+    """A box beside a title, like the title's, in the color of its kind (TAG_PAIRS: value, type,
+    held by, not known, flag); returns where the next one goes (a space after it)"""
+    create_text_double_space(scr, screenState, UIgraph.Point(x, y), text, screenState.colorPairs[TAG_PAIRS[kind]],
+                             screenState.colors["background"], 3, True)
+    return x + len(text) + 4
+
+
 def text_double_space(scr, pos: UIgraph.Point, text: str,
                       P_text_color, P_background_color,
                       edge_type: int, row_height: int):

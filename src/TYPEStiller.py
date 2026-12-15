@@ -118,6 +118,14 @@ class PuzzleStatus(StrEnum):
 
 
 @dataclass
+class HelpTable:
+    """A note of the keys banner (screenState.help_notes) drawn as a table: each keyword on the
+    green of the titles, what it means beside it"""
+    title: str
+    rows: list  # (keyword, meaning)
+
+
+@dataclass
 class PuzzleRecord:
     puzzle_and_sol_rpc: str
     puzzle_disassembled: str
@@ -126,6 +134,8 @@ class PuzzleRecord:
     layered_puzzle_name: str
     layered_puzzle_status: PuzzleStatus
     layered_puzzle_auto_name: str = ''  # the label from the layers only (PUZ.auto_label), for debugging
+    layered_puzzle_fingerprint: str = ''
+    classification: dict = None  # PUZ.classify_fingerprint: each field (value, where it comes from)
 
 
 @dataclass

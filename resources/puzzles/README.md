@@ -44,7 +44,7 @@ In the table below, the paths of the local files are relative to `db/puzzles/`.
 | `catalog/overrides/taxonomy_overrides.json` | yes | — | The taxonomy: the values of each field, id → label (families, types, custodies, assets, holders, issuances, projects with the sources each one groups, project roles) |
 | `catalog/overrides/spend_bundle_overrides.json` | yes | a solution action id (`forge_swap`) | The solution actions a spend performs, recognized from the hashes of its layers and of the puzzles in its solution (see below). Read by the spend bundles view, reloaded when it changes (being explored) |
 | `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `unknown_mods` of the puzzles DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
-| `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack`: `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
+| `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack` (or roto's reader manager screen, which gives the prompt for the sheet and imports the answers): `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
 | `puzzle_harvesting/puzzles.json` | no, generated | puzzle hash | Puzzles seen on chain that are not in the catalog |
 | `puzzle_harvesting/layered_puzzles.json` | no, generated | the layered puzzle fingerprint | Combinations with an unknown layer (`unknown_layered_NN`) |
 | `PUZZLECATALOGiller.py` | yes | — | Script that rebuilds the catalog (`catalog/puzzles/`) |
@@ -254,7 +254,9 @@ that holds it.
   KEYS, OFFER, SINGLETON, ANYONE, HIDDEN), its asset (origin `held`), SINGLETON for a singleton;
   else none (an app contract);
 - **held_by**: the code: VAULT when the last three layers are `index_wrapper |
-  delegated_puzzle_feeder | singleton_member` (a coin of a vault: XCH, a CAT, an NFT); else none.
+  delegated_puzzle_feeder | singleton_member` (a coin of a vault: XCH, a CAT, an NFT); POOL when
+  the only layer is `p2_singleton_or_delayed_puzhash` (a plot NFT's pool contract, origin `pool
+  contract rule`); else none.
   Never a puzzle override or a layered override;
 - **project**: the lead, of the projects of the layers (`PUZ.owner_projects`) the ones with the strongest role (app >
   framework > base): one, that one; more, undecided (set it by hand); only the base and an
@@ -377,7 +379,7 @@ the [Glossary](../../docs/glossary.md), "The tree system":
   puzzles menu views `unknown puzzle mods` (each unknown puzzle mod, its closest catalog
   puzzle and the layered puzzles it is in; enter shows its code over the code of the catalog
   puzzle; the mods with values curried in, two or more arguments or one atom
-  (`SCAN.unknown_mod_curried`), are hidden unless the `all mods` button is on: the mod under
+  (`SCAN.unknown_mod_curried`), are hidden unless the `curried values` button is on: the mod under
   the values has a row of its own); the labels name an unknown layer by its code match
   (`~name`, see Classification).
 
@@ -447,7 +449,7 @@ combination at once, set its field in its entry of `catalog/puzzles/<project>.js
 Main menu → services (`screen_services`, a tab each, `services_tabs`, ←→ switch them) has the
 scanners, the PUZZLE INDEX tab (the fingerprints, the trees and code matches, the fingerprints of
 the saved spend bundles: their state) and the CATALOG tab (below, "The catalog's state"). Main
-menu → puzzles has all puzzles, the lists and known CATs (`unknown puzzle mods` is in Trees, above):
+menu → puzzles has all puzzles, classification, tails and CATs (`unknown puzzle mods` is in Trees, above):
 
 - **the scanners** (services: PUZZLES, PRICES, TAILS). PUZZLES: how many heights of the chain are counted
   (coverage, the first gaps), the full scan (chunks, time left), the live and mempool scanners.
@@ -459,13 +461,13 @@ menu → puzzles has all puzzles, the lists and known CATs (`unknown puzzle mods
 - **all puzzles** (`screen_puzzles_all`): every puzzle seen, with its spends in a time window
   (all, 1y, 1m, 1w, 1d, 1h) and only the ones spent in it; the counts are next to the title, the
   filters in use next to the `filters` button. `filters` opens a panel under it to add filters:
-  a field (family, puzzle type, custody, project, status, behaviour) with a value, or a text searched in
+  a field (family, puzzle type, custody, project, status, spend output) with a value, or a text searched in
   the name, the layers (the names of the single puzzles) or the fingerprint. Filters on the same
   field are alternatives, different fields must all match (puzzle type = NFT, then project = chia).
   `c` clears all the filters, from anywhere in the screen except while typing a filter text.
-  `behaviour`: the custody class of its spends and how many were run (`signed 9k`), from
-  `db/puzzles/chain_scan/behaviour.json` (see [How puzzles are classified](../../docs/classification.md), step 4);
-  `-` when the fingerprint was not run. The spends page of the puzzle detail screen shows the whole hint, under the
+  The `spend output` filter (the behaviour hint): the custody class of its spends, from
+  `db/puzzles/chain_scan/behaviour.json` (see [How puzzles are classified](../../docs/classification.md), step 4).
+  The spends page of the puzzle detail screen shows the whole hint, under the
   classification: the class, a custody hint when the layers give none, the known puzzles it
   behaves like, the other puzzles with the same template, a disagreement with the catalog, and the
   template (a row per mode, from 30 rows). `SCAN.CatalogFileWatcher`
@@ -474,13 +476,18 @@ menu → puzzles has all puzzles, the lists and known CATs (`unknown puzzle mods
   plus the deepest curried program among its arguments: puzzles side by side (the NFT ownership
   layer's transfer program and inner puzzle) count once, so an NFT has 5 layers and depth 4. A
   puzzle curried in two steps (`+`, "(curried again)" in the layers) is one level.
-- **lists** (`screen_puzzle_lists`): families, puzzle types, custodies, issuances, projects. Each list in a
-  table (label, description, catalog entries and puzzles seen that use it, `code` for the ids the
-  code needs) with the new value and delete buttons above it. Enter on a row opens it in the
-  table and edits its cells (label, description; a project's role and sources); new value adds
-  such a row at the end (its id is made from the label). delete goes into the table in red:
-  enter on a row deletes it after a confirmation, only a value that no code, catalog entry or
-  puzzle seen uses (the others are gray).
+- **classification** (`screen_puzzle_classification`): read only, a tab each, to see what the
+  catalogation and the recognition are made of: FLOW (the steps from the catalog to the label,
+  grouped in catalog (1-3), recognition (4-5) and overrides (6, 6.1 the hints), who runs each one
+  and when), FIELDS (what each field says, how many values its list has) and a tab for each list
+  of `taxonomy_overrides.json` (families, puzzle types, custodies, issuances, projects: label, id,
+  description, the catalog entries and puzzles seen that use it, `code` for the ids the code needs). To edit the lists: the
+  **lists test** screen of the main menu (`screen_puzzle_lists`, a test screen), or the file.
+- **tails** (`screen_tails`): a tab each, **KNOWN TAILS** and **UNKNOWN TAILS**, the TAIL
+  kinds of the TAIL scan (`SCAN.tail_kinds`, the services TAILS tab) whose mod is or is not in the
+  catalog: issuance, CATs (CAT2, CAT1, revocable), runs, the first and last run, the mod hash.
+- **CATs** (`screen_cats`): a tab each, KNOWN (the CATs with a name, their prices) and UNKNOWN (the
+  CATs of the TAIL scan with no name, `SCAN.tail_cats`: their TAIL, issuance, runs).
 
 The counts are in `db/DBiller_puzzles.db` (`SCAN.create_puzzles_db`, version 6: an older DB is dropped at start, and scan everything fills it again):
 

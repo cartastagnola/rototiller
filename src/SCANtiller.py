@@ -188,6 +188,11 @@ def catalog_classification(layered_puzzle_fingerprint: str, puzzle_reveal: bytes
     puzzle = PyProgram.from_bytes(bytes(puzzle_reveal)) if puzzle_reveal else None
     c = PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle)
     c['label'] = PUZ.classification_label(c, layered_puzzle_fingerprint)
+    # the label from the layers only (PUZ.auto_label), when a person saved a name or overrides
+    # for it; else it is the label
+    c['auto_label'] = (PUZ.classification_label(PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle,
+                                                                         overrides=False), layered_puzzle_fingerprint)
+                       if CONF.KNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint) else c['label'])
     c['status'] = PUZ.layered_puzzle_status(layered_puzzle_fingerprint)
     # how many puzzles deep (PUZ.puzzle_depth): from the example, None without one. A puzzle
     # that is not curried (shape_, quoted conditions) is 1, like its one layer
@@ -892,6 +897,165 @@ def unknown_mods(db=CONF.DB_PUZZLES) -> dict:
     except sqlite3.Error as e:
         out['error'] = f"the trees were not read ({e}): run the tree_index job"
     out['mods'].sort(key=lambda m: -m['spends'])
+    return out
+
+
+# EXPLORING: classification (internal/classification.md, "Guesses"): what each way of recognizing an
+# unknown puzzle mod says about it, to compare them in the unknown puzzle mods view
+def height_since(seconds: int, db=CONF.DB_PUZZLES):
+    """The first transaction block of the last seconds, by the times of the blocks scanned
+    (block_times, before the last one scanned), or None when there is none. The heights grow with
+    the times: a binary search on the primary key"""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        last = conn.execute("SELECT height, timestamp FROM block_times ORDER BY height DESC LIMIT 1").fetchone()
+        if last is None:
+            return None
+        since = last[1] - seconds
+        lo, hi = conn.execute("SELECT MIN(height) FROM block_times").fetchone()[0], last[0]
+        while lo < hi:
+            mid = (lo + hi) // 2
+            row = conn.execute("SELECT timestamp FROM block_times WHERE height >= ? ORDER BY height LIMIT 1",
+                               (mid,)).fetchone()
+            if row[0] >= since:
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo
+    finally:
+        conn.close()
+
+
+def read_guesses() -> dict:
+    """reader -> {mod hash -> guess (custody, sure, note, branches, effective, secret, review)}:
+    the files of CONF.GUESSES_DIR (resources/puzzles/guess.py submit), {} without them"""
+    out = {}
+    for path in sorted(CONF.GUESSES_DIR.glob('*.json')):
+        try:
+            out[path.stem] = json.loads(path.read_text()).get('guesses') or {}
+        except (OSError, ValueError) as e:
+            logging(debug_logger, "DEBUG", f"GUESSES {path} not read: {e}")
+    return out
+
+
+def reader_files() -> list:
+    """The files of the readers (CONF.GUESSES_DIR/*.json), for the reader manager: reader, model,
+    file, guesses, sure (the guesses it was sure of), custodies (custody -> guesses), reviews (the
+    packs imported), last (the date of its newest guess)"""
+    out = []
+    for path in sorted(CONF.GUESSES_DIR.glob('*.json')):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError) as e:
+            logging(debug_logger, "DEBUG", f"GUESSES {path} not read: {e}")
+            continue
+        guesses = list((data.get('guesses') or {}).values())
+        custodies = {}
+        for g in guesses:
+            custodies[g.get('custody') or '-'] = custodies.get(g.get('custody') or '-', 0) + 1
+        models = {g.get('by') for g in guesses if g.get('by')}
+        out.append(dict(reader=path.stem, model=data.get('model') or ', '.join(sorted(models)) or None, file=path,
+                        guesses=len(guesses), sure=sum(bool(g.get('sure')) for g in guesses), custodies=custodies,
+                        reviews=sorted({g.get('review') for g in guesses if g.get('review')}),
+                        last=max((g.get('date') or '' for g in guesses), default='') or None))
+    return out
+
+
+# EXPLORING: classification (internal/classification.md, "Guesses"): the reader manager screen
+# makes packs and imports the answers with resources/puzzles/guess.py, in its own process
+GUESS_SCRIPT = Path('./resources/puzzles/guess.py')
+
+
+def reader_packs() -> list:
+    """The packs of CONF.GUESSES_DIR/todo, the newest first: name, made, mods, sheets (mod
+    hashes per sheet), folder, answers [{file, reader (its id, None when not read), imported (its
+    reader's file has guesses of this pack)}]"""
+    todo = CONF.GUESSES_DIR / 'todo'
+    if not todo.is_dir():
+        return []
+    guesses = read_guesses()
+    out = []
+    for folder in sorted(todo.iterdir()):
+        manifest_path = folder / 'pack.json'
+        if not manifest_path.exists():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text())
+        except (OSError, ValueError) as e:
+            logging(debug_logger, "DEBUG", f"READER PACK {folder} not read: {e}")
+            continue
+        answers = []
+        for path in sorted(folder.glob('answers_*.*.json')):  # answers_N.<reader id>.json, not answers_N.json
+            try:
+                reader = json.loads(path.read_text())['reader']['id']
+            except (OSError, ValueError, KeyError, TypeError):
+                reader = None
+            imported = any(g.get('review') == folder.name for g in guesses.get(reader, {}).values())
+            answers.append(dict(file=path, reader=reader, imported=imported))
+        sheets = manifest.get('sheets', {})
+        out.append(dict(name=folder.name, made=manifest.get('made', '-'), sheets=sheets, folder=folder,
+                        since=manifest.get('since_height'),
+                        mods=sum(len(v) for v in sheets.values()), answers=answers))
+    return sorted(out, key=lambda p: (p['made'], p['name']), reverse=True)
+
+
+def next_pack_name(day: str) -> str:
+    """A free pack name for the day: pack_<day>_<n>"""
+    n = 1
+    while (CONF.GUESSES_DIR / 'todo' / f"pack_{day}_{n}").exists():
+        n += 1
+    return f"pack_{day}_{n}"
+
+
+def run_guess_script(args: list, lines: list) -> int:
+    """Run resources/puzzles/guess.py with args (pack, submit) in its own process, its output
+    appended to lines while it runs. Returns its exit code"""
+    proc = subprocess.Popen([sys.executable, str(GUESS_SCRIPT), *args], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    for line in proc.stdout:
+        lines.append(line.rstrip())
+    return proc.wait()
+
+
+def unknown_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
+    """mod hash -> what each way of recognizing it says, for the mods of unknown_mods (run it in a
+    thread: a few seconds): code_guess (PUZ.code_guess: the catalog puzzle the labels name it
+    after, None), recognizer (RECOGNIZEtiller.infer_custody as the walk runs it, static, on the
+    mod as curried in its most spent tree: custody and summary, None when it can not be read),
+    behaviour (the behaviour hint of that tree's layered puzzle: custody_hint, runs; None),
+    readers (reader -> guess, read_guesses)"""
+    import src.RECOGNIZEtiller as RECOGNIZE  # here: RECOGNIZEtiller imports PUZZLEtiller
+    guesses = read_guesses()
+    out = {}
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        codes = {h: bytes(c) for h, c in conn.execute("SELECT mod_hash, code FROM unknown_mods")}
+        for m in mods:
+            h = m['mod_hash']
+            view = dict(code_guess=PUZ.code_guess(m['matches'], m['subtrees']), recognizer=None, behaviour=None,
+                        readers={r: g[h] for r, g in guesses.items() if h in g})
+            row = conn.execute("SELECT layered_puzzle_fingerprint, example_puzzle_reveal FROM trees "
+                               "WHERE tree_fingerprint LIKE ? ORDER BY seen_count DESC LIMIT 1", (f"%{h}%",)).fetchone()
+            try:
+                instance = None
+                if row is not None and row[1]:
+                    instance = RECOGNIZE.find_mod_instance_in_reveal(PyProgram.from_bytes(bytes(row[1])), h)
+                if instance is None and h in codes:
+                    instance = PyProgram.from_bytes(codes[h])
+                if instance is not None:
+                    layers = [CONF.KNOWN_PUZZLES[x]['name'] for x in PUZ.layer_hashes(row[0])
+                              if x in CONF.KNOWN_PUZZLES] if row is not None else []
+                    rec = RECOGNIZE.infer_custody(instance, layers)
+                    view['recognizer'] = dict(custody=rec['custody'], summary=rec['summary'],
+                                                  reasons=rec.get('reasons', []))
+            except Exception as e:  # a program the recognizer does not expect
+                logging(debug_logger, "DEBUG", f"UNKNOWN MOD VIEWS {h}: {e!r}")
+            hint = BEHAVIOUR_HINTS.get(row[0]) if row is not None else None
+            if hint:
+                view['behaviour'] = dict(custody_hint=hint['custody_hint'], runs=hint['runs'])
+            out[h] = view
+    finally:
+        conn.close()
     return out
 
 
@@ -3160,6 +3324,26 @@ def tail_kinds(conn) -> list:
         if labels.count(k['label']) > 1:
             k['label'] = tail_label(k['fingerprint'], lineage=True)
     return sorted(out, key=lambda k: (-(k['cat1'] + k['cat2']), k['label']))
+
+
+def tail_cats(conn) -> list:
+    """Every CAT the TAIL scan found (in a run still on the main chain): [dict(asset_id, versions
+    (CAT1, CAT2), tail (tail_label of its TAIL), issuance, revocable, runs, first, last)], the
+    last run first"""
+    rows = conn.execute("""
+        SELECT r.asset_id, GROUP_CONCAT(DISTINCT r.cat_version), MAX(r.hidden_puzzle_hash IS NOT NULL),
+               COUNT(*), MIN(r.height), MAX(r.height), MAX(t.tail_fingerprint)
+        FROM tail_runs r JOIN tails t USING (cat_version, asset_id)
+        GROUP BY r.asset_id ORDER BY MAX(r.height) DESC""").fetchall()
+    labels = {}
+    out = []
+    for asset_id, versions, revocable, runs, first, last, fp in rows:
+        if fp not in labels:
+            labels[fp] = (tail_label(fp), tail_issuance(fp))
+        out.append(dict(asset_id=asset_id, versions=', '.join(f"CAT{v}" for v in sorted(versions.split(','))),
+                        tail=labels[fp][0], issuance=labels[fp][1], revocable=bool(revocable), runs=runs,
+                        first=first, last=last))
+    return out
 
 
 def cat_tail_data(asset_id: str, db_path=None) -> list:

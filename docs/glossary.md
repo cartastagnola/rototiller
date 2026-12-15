@@ -59,7 +59,10 @@ name, the entry says so.
   approval), OFFER, ANYONE, CONTRACT, HIDDEN (the inner puzzle is only a hash), UNKNOWN. How a
   coin is spent, not who owns it (see **held by**).
 - **held by**: who owns a coin, when its layers show it: VAULT (the vault's MIPS custody around
-  `singleton_member`: XCH, a CAT, an NFT of a vault); none otherwise. Set by the code only (list
+  `singleton_member`: XCH, a CAT, an NFT of a vault), POOL (a plot NFT's pool contract,
+  `p2_singleton_or_delayed_puzhash`: the pool rewards, claimed by the plot NFT singleton or by
+  its owner after a delay); none otherwise. The address viewer shows it in a box: `in vault`,
+  `pool contract`. Set by the code only (list
   `holders` of the **taxonomy**). Not "owner": an NFT has its own owner field. "Held by a
   key" and "held by a contract" below say it in words for custody KEY and CONTRACT, where how
   it is spent and who owns it are the same: the value is set only where they differ.
@@ -114,6 +117,22 @@ name, the entry says so.
   its code match); none for a verified puzzle.
 - **code guess** (`~name` in a label, `PUZ.CODE_GUESSES`): an unknown puzzle mod named after the
   catalog puzzle of its code match, when the match kind is match and the share 0.5 or more.
+- **auto name** (`PUZ.auto_label`): the label a layered puzzle gets from its layers alone,
+  without the name and the overrides a person saved.
+- **strategy** (of recognition): one way of saying what an unknown puzzle mod is: the code
+  guess, the **recognizer** (the custody inferred from its code, `RECOGNIZEtiller`), the
+  spend output, a reader's guess. The unknown puzzle mods view compares them.
+- **spend output** (the behaviour hint, `chain_scan/behaviour.json`): what the spends of a
+  layered puzzle output when they are run again with their on-chain solution, as a class of
+  conditions (signed, by message, sends messages, by announcement, open, mixed) and the custodies
+  it fits. What a puzzle did, not what its code allows. The screens call it spend output; the
+  files and the code keep the name behaviour.
+- **reader**: who answered a guess pack about the unknown mods (an agent run, or a person), one
+  file of `resources/puzzles/guesses/`: a custody per mod, sure or not, and a note. A hint,
+  never applied on its own.
+- **reader pack** (guess pack): unknown mods for readers in a sheet (`sheet_1.md`; `guess.py
+  --parts` cuts it in more), with an answers file to fill (`resources/puzzles/guesses/todo/<pack>/`);
+  made and imported by `guess.py`, or the reader manager screen.
 - **subtype** (puzzle override of a catalog puzzle): a word shown after a label to tell apart puzzles
   of the same type and custody, `plot NFT contract · pool member`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
@@ -132,7 +151,9 @@ Being explored (the TAIL scan): these words can still change.
     proof is `()`): it must run the TAIL. A mint is an eve spend; a melt is a TAIL run with
     `extra_delta` not 0.
   - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `tibet/liquidity_tail`),
-    a row of the TAILS tab. Not "TAIL family": family is the coin type.
+    a row of the TAILS tab and of puzzles → tails (its two tabs). An **unknown CAT** is a CAT the
+    TAIL scan found that has no name in the name sources (puzzles → CATs, UNKNOWN). A **known tail** has its mod in the catalog,
+    an **unknown tail** not. Not "TAIL family": family is the coin type.
   - **issuance**: who can mint and melt the CATs of a TAIL kind: single mint, key, singleton,
     genesis or singleton, contract, unknown. A puzzle override of the TAIL mod (`issuance`,
     list `issuances` of the taxonomy).
@@ -256,7 +277,8 @@ How roto peels a puzzle into layers and compares unknown code with the catalog (
   data atoms blanked (shapes). A subtree that many puzzle mods have (library code) weighs
   little.
 - **code match**: the catalog puzzle that shares the most code with an unknown puzzle mod, by
-  its code tree (`unknown_mod_matches`, the 3 best).
+  its code tree (`unknown_mod_matches`: the 3 best by share and the 3 best by jaccard). The
+  screens show the closest first, by jaccard, with its jaccard as the percentage.
   - **share**: how much of the unknown puzzle mod's code is in the catalog puzzle, weighted.
     One way only: a small mod has a share of 100% in any bigger puzzle that holds its few
     pieces. Under 5% it is code most puzzles have: no match.
@@ -265,8 +287,8 @@ How roto peels a puzzle into layers and compares unknown code with the catalog (
   - **match kind** (`PUZ.code_match_kind`), from the share, the jaccard and the number of
     subtrees of the mod; each is shown its own way:
     - **match** (`72% slot_machine: slot`): a build of it;
-    - **inside** (`13% inside solslot: mint_offer_delegate`, jaccard under 0.25): that much of
-      the mod's code is found in a much bigger puzzle, usually shared helpers;
+    - **inside** (`13% inside solslot: mint_offer_delegate`, jaccard under 0.25): the mod's
+      code is found in a much bigger puzzle, usually shared helpers;
     - **same shape** (`same shape as cni: secp256k1_member`, fewer than 10 subtrees, jaccard
       0.9 or more): a small mod with the same code and other constants; it can do something
       else;

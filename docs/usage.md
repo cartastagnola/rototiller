@@ -40,12 +40,14 @@ intro
     ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
     ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
     ├── puzzles
-    │   ├── all puzzles                     every layered puzzle seen, with its classification
+    │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
-    │   ├── unknown puzzle mods             puzzle mods not in the catalog, the closest catalog puzzle
-    │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in
-    │   ├── lists                           families, puzzle types, custodies, issuances, projects
-    │   └── known CATs                      the CATs with a name, their prices
+    │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
+    │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
+    │   ├── reader manager                  the readers and their guesses; a pack of unknown mods for an LLM, its prompt, import its answers
+    │   ├── classification                  read only: the flow from the catalog to the label, the fields, the values of each list
+    │   ├── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS
+    │   └── CATs                            KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name
     └── services                            every job beside the screens, a tab each (being explored):
         │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, SPLASH, PRICES
         ├── live offers, saved offers       from the SPLASH tab
@@ -102,10 +104,12 @@ reached the chain (replaced, expired, conflict), or delete every bundle, `after`
 deletes every bundle, each after a banner with the counts; then the file is compacted. A watched bundle (in
 watch later) is never deleted: `w` in the bundle view takes it out of watch later.
 
-The main menu also has three test screens: menu test (25 items, to try a long menu and the
+The main menu also has test screens: menu test (25 items, to try a long menu and the
 numbers of its items) and candle test, to be removed, and
 **colors**, every color in use with its role, the elements drawn with them and the data colors
-(see [UI rules](ui-rules.md), rule 15).
+(see [UI rules](ui-rules.md), rule 15), and **lists test**, the lists of the classification
+(families, puzzle types, custodies, issuances, projects) to edit them (rule 11); the puzzles menu
+has them read only, in classification.
 
 The **wallet**, **dex** and **tabs** screens are unfinished: like the test screens, they are
 `dev` screens ([UI rules](ui-rules.md), rule 23).
@@ -119,17 +123,20 @@ ids). Press `/` to focus the `search:` prompt, then type a ticker, CAT name or a
 table follows the text (see [Filters](#filters)). `Enter` in the prompt goes to the first row of the table; `↑` and `↓` move through
 the results, and `Enter` opens the selected pair's candle graph. `Esc` returns to the pair list.
 
-## Known CATs
+## CATs
 
-The CATs with a name from Dexie and Spacescan, with their last price. The names are
-downloaded at startup when there are none, and asked again when they are over an hour old: at
-startup and each time known CATs or trading opens (the title row says `asking dexie...`). The `search:` prompt
-works as in trading ([Filters](#filters)): the table follows the text, `Enter` in the prompt goes to the table, `Enter` on a row
-opens the CAT's price graph.
+Puzzles → CATs has two tabs (←→ switches them). **KNOWN**: the CATs with a name from Dexie and
+Spacescan, with their last price. The names are downloaded at startup when there are none, and
+asked again when they are over an hour old: at startup and each time CATs or trading opens (the
+title row says `asking dexie...`); `Enter` on a row opens the CAT's price graph. **UNKNOWN**: the
+CATs the TAIL scan found that have no name in those sources (asset id, CAT1 or CAT2, its TAIL and
+issuance, revocable, runs, the first and last run), the last run first. The `search:` prompt
+searches the tab shown and works as in trading ([Filters](#filters)): the table follows the text,
+`Enter` in the prompt goes to the table.
 
 ## Filters
 
-Every `search:` prompt (trading, known CATs, the mempool, the spend bundles views, the live log) reads the text the same way,
+Every `search:` prompt (trading, CATs, the mempool, the spend bundles views, the live log) reads the text the same way,
 case-insensitive; the footer reminds it while you type:
 
 | You type | It keeps |
@@ -156,7 +163,7 @@ text prompts switch to *insert* mode when selected.
 | `p` or `ctrl-v` | Paste | `ctrl-v` pastes |
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
-| `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like known CATs, trading or the live log) | `/` types `/` |
+| `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like CATs, trading or the live log) | `/` types `/` |
 | `0`–`9` | In a menu: go to the item with that number (`2` for trading); a menu of more than 10 items waits 0.2 s for a second digit (`12`) | Types the digit |
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
 | `?` | The list of all the keys (any key closes it) | Types `?` |
@@ -319,10 +326,24 @@ in the top-right corner as `<task name> - loading...`.
 
 ## Address viewer
 
-The title row: the watchlist name (or `address`), the address, and its **type** in a box like
-the title's (`type XCH`, `type CAT2`, `type NFT`, `type vault`). It comes from any spent coin of
-the address (or from the hinted row it was opened from); with no coin spent yet it says
-`no spent coin`, `...` while it loads.
+The title row: the watchlist name (or `address`), then its tags, boxes colored by what they
+say: the address (neutral) and its **type** in azure (`type XCH`, `type CAT2`, `type NFT`, `type vault`); the address goes on its
+own row when they do not fit. The type comes from any spent coin of the address (or from the
+hinted row it was opened from); with no coin spent yet it says `no spent coin`, `...` while it
+loads (in gray: not known). A light azure box after it says who holds the coins (**held by** in the glossary, read from the
+layers of the spent coin's puzzle): **in vault** for a vault's receive address (the type is that
+of the coins: XCH, a CAT or an NFT), **pool contract** for a plot NFT's pool contract address
+(the pool rewards, claimed by the plot NFT). A yellow **hinted** box comes last when a coin of the address is hinted to another
+address (read from the node DB in the background, or opened from a row of a hinted tab).
+
+Under it, the state in a table of one row: the **balance** (XCH, or mojos with ω below 0.001),
+the **unspent** and **total coins**, the **unspent** and **total hinted** coins, the
+**custody** (what a spend of its coins needs: KEY, SINGLETON, CONTRACT..., see the glossary;
+read from the puzzle of a spent coin, `no spent coin` without one), the **puzzle hash**, the **address** and, when it is hinted, **hinted to**: all the addresses its coins are
+hinted to, `...` after them while they are read. Usually one; a wallet that hinted something
+wrong can give more, listed with commas, their number in the title (`hinted to (3)`). At a new
+block only the coins of the new blocks are read. The columns spread on the whole width; what
+does not fit is cut, an id in the middle; the copy (`y`) has it whole.
 
 Six tabs, switched with `←`/`→`: **inbound** and **outbound** coins, **puzzle** (its layers),
 and the coins hinted to the address: **CAT**, **NFT** and **other**. A singleton (an NFT, a DID,
@@ -336,7 +357,7 @@ a plot NFT...) has two more after **puzzle**, a CAT the first one:
   verifications needed and metadata. The puzzle of the current coin shows only once it is
   spent, so these are read from the last spend, with what that spend changed (the metadata
   uris added, the new owner DID); `read from` gives its height. A CAT: its asset id, its name
-  (the known CATs) and who holds it.
+  (the known CATs of puzzles → CATs) and who holds it.
 - **lineage** (singletons): the coins of the singleton from its launcher to its current coin,
   who held each (the hint of the coin), the coins of this puzzle hash dark on white. `Enter` on a
   coin opens its coin record.
@@ -417,19 +438,26 @@ is not in the log, and the table says so.
 
 ## Coin record
 
-The title is the coin id, then the name of its puzzle (a spent coin: its puzzle is on chain).
-Three tabs (`←`/`→`, `Enter` goes into the table):
+The title is `coin`, then its tags: the coin id (neutral), the name of its puzzle in azure (a
+spent coin: its puzzle is on chain), and **in vault** or **pool contract** in light azure when
+the coin is held by one (as in the address viewer).
+Four tabs (`←`/`→`, `Enter` goes into the table):
 
 - **COIN**: its parent, puzzle hash, amount, confirmed and spent heights, memo, hint, and the
   data of its puzzle (a section; for an unspent coin, its parent's).
   The underlined values open something with `Enter`: a height its block (on COINS ADDED or
   COINS REMOVED, the coin selected), the parent its coin record, a puzzle hash or an address
   (the hint, the owner) the address viewer.
+- **CLASSIFICATION**: what the layers of its puzzle make of the coin
+  (`PUZ.classify_fingerprint`): the label and status, then **family**, **puzzle type**,
+  **custody**, **asset**, **held by**, **project** and its **dependencies** (the words of the
+  glossary), each with where its value comes from in brackets (`layer 1`, `walk`, `set` by a
+  person, `vault rule`...), and the layered puzzle fingerprint. Unspent: not on chain yet.
 - **PUZZLE**: the puzzle type, name and status, its layers and clvm, then each layer as a
   section: its path, its puzzle and its curried arguments. Under the name, **auto name** (for
   debugging): the label the code makes from the layers alone, without the name and the
   overrides a person saved (`PUZ.auto_label`); it differs from the name only when a person
-  set them.
+  set them. The all puzzles view has it in its **auto name** column (`=` when it is the name).
 - **SOLUTION**: the data given to the puzzle as it is: its clvm, disassembled, and its items
   (`arg 0`, `arg 1`, ...).
 
@@ -441,13 +469,16 @@ An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
   is a list in brackets. Memos meant as a list that are a single value show `not a list, no
   hint`: chia reads no hint from them. **Raw Memo** has each one in hex.
 - **Hint** and **Raw Hint**: the hint as an address, and in hex.
-- **Hint Owner**: whether the hint is the puzzle hash of one of the coin's layers (`yes: layer
-  (1) ...`), so the coin really belongs to the hinted address. Nothing checks a hint on chain:
+- **Hint owner check**: whether the hint is the puzzle hash of one of the coin's layers:
+  `passed: layer (1) ...` (the layer it matched, 0 the outer one), so the coin really belongs to
+  the hinted address, or `failed`. Nothing checks a hint on chain:
   the sender writes what it wants. An unspent coin's puzzle is not on chain yet, so only a
   hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
 
-The help banner (`?`) explains the memo and the hint owner too: what is certain (a list or not,
-the hint) and what is a guess (a text: a short number can look like one, Raw Memo has the bytes). `w` saves the coin to the
+The help banner (`?`) shows the notes of the tab shown: on COIN the memo, the hint and the
+hint owner check (what is certain, a list or not and the hint, and what is a guess, a text: a short
+number can look like one, Raw Memo has the bytes); on CLASSIFICATION two tables, the fields and the
+words in brackets (where a value comes from); on PUZZLE the layers; on SOLUTION the solution. `w` saves the coin to the
 coin watchlist (a banner for its name and notes, as `w` in the address viewer).
 
 ## Coin watchlist

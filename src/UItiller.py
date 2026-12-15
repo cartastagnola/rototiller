@@ -148,15 +148,39 @@ def help_banner(stdscr, screenState: ScreenState) -> bool:
 
     height, width = stdscr.getmaxyx()
     mx, my = HELP_MARGIN.x, HELP_MARGIN.y
-    # a note longer than the banner can be goes on more lines, the next ones indented
-    note_w = max(min(HELP_NOTE_WIDTH, width - 2 - 2 * mx - 2), 20)
-    notes = [line for note in notes_shown
-             for line in textwrap.wrap(note, note_w, subsequent_indent='  ')]
-
     banner = screenState.colorPairs["copy_banner"]
     C = screenState.colors
     def pair(fg, bg):
         return UIgraph.addCustomColorTuple((C[fg], C[bg]), screenState.cursesColors)
+    P_note = pair('white', 'tab_even_softer')
+    P_keyword = screenState.colorPairs["xch"]  # white on green, like the titles
+
+    # the notes, each line a list of (text, pair, bold): a note longer than the banner can be goes
+    # on more lines, the next ones indented; its keyword (the words before the first ': ') on green.
+    # A table (TYPES.HelpTable): its title, then each keyword on green and its meaning beside it
+    note_w = max(min(HELP_NOTE_WIDTH, width - 2 - 2 * mx - 2), 20)
+    notes = []
+    for note in notes_shown:
+        if isinstance(note, TYPES.HelpTable):
+            if notes:
+                notes.append([])
+            notes.append([(note.title, P_note, True)])
+            kw_w = max(len(k) for k, _ in note.rows) + 2
+            for keyword, meaning in note.rows:
+                lines = textwrap.wrap(meaning, max(note_w - kw_w - 1, 10)) or ['']
+                notes.append([(f" {keyword:<{kw_w - 2}} ", P_keyword, True), (f" {lines[0]}", P_note, False)])
+                notes += [[(' ' * kw_w, P_note, False), (f" {line}", P_note, False)] for line in lines[1:]]
+            notes.append([])
+            continue
+        lines = textwrap.wrap(note, note_w, subsequent_indent='  ')
+        keyword, sep, _ = note.partition(': ')
+        if sep and len(keyword) <= 30 and lines and lines[0].startswith(keyword + ':'):
+            notes.append([(keyword, P_keyword, True), (lines[0][len(keyword):], P_note, False)])
+        else:
+            notes.append([(lines[0], P_note, False)] if lines else [])
+        notes += [[(line, P_note, False)] for line in lines[1:]]
+    while notes and not notes[-1]:
+        notes.pop()
 
     def column(parts):
         """The lines of some sections, each a list of (text, pair, bold) and the pair that fills the
@@ -164,8 +188,7 @@ def help_banner(stdscr, screenState: ScreenState) -> bool:
         of the screen in a box (only in its own section), then the keys, white in a column on the color
         of the box, with what they do green"""
         key_w = max([len(k) for _, items in parts for k, _ in items] + [0]) + 3
-        note_w = max([len(n) for n in notes] + [0]) + 2
-        P_note = pair('white', 'tab_even_softer')
+        note_w = max([sum(len(t) for t, _, _ in n) for n in notes] + [0]) + 2
         P_frame = pair('tab_even_softer', 'tab_softer')
         P_action = pair('chia_green', 'tab_softer')
         out = []
@@ -176,7 +199,10 @@ def help_banner(stdscr, screenState: ScreenState) -> bool:
             out.append(([(f" {title} ", screenState.colorPairs["xch"], True)], None))  # white on green
             if section_notes:  # the box: half blocks above and under, so it has a margin of half a row
                 out.append(([("  ", banner, False), ('▄' * note_w, P_frame, False)], None))
-                out += [([("  ", banner, False), (f" {n:<{note_w - 2}} ", P_note, False)], None) for n in section_notes]
+                for n in section_notes:
+                    used = sum(len(t) for t, _, _ in n)
+                    out.append(([("  ", banner, False), (" ", P_note, False)] + n
+                                + [(' ' * (note_w - 1 - used), P_note, False)], None))
                 out.append(([("  ", banner, False), ('▀' * note_w, P_frame, False)], None))
             # the keys: a column on the color of the box
             out += [([("  ", banner, False), (f" {k:<{key_w - 2}} ", P_note, True), (f"  {a}", P_action, False)], None)

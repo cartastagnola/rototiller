@@ -223,7 +223,7 @@ an unknown layer (2026-11-17), and some custodies stay CONTRACT, HIDDEN or UNKNO
 is **only shown**, never saved as a value or a name; the inferred custody is the one guess a
 label shows, with the `(guess)` trust tag (see "The label").
 
-### Behaviour (done)
+### Spend output: the behaviour hint (done)
 
 `chain_scan/behaviour.py` runs spends of every fingerprint with their real on-chain solution and
 looks at what comes out: the **conditions** (sign this, create that coin, assert that
@@ -270,7 +270,7 @@ On the review page this shows as a line under the fields: the class, a **custody
 the layers give no custody, the known puzzles it behaves like, how many other puzzles have the
 same template, the template (a line per mode), and a warning when the class disagrees with the
 catalog. In rototiller the same hint is on the puzzle
-detail screen, and the all puzzles view has a `behaviour` column and filter (e.g. every unknown
+detail screen, and the all puzzles view has a `spend output` filter (e.g. every unknown
 puzzle that is "open"). Both read `db/puzzles/chain_scan/behaviour.json`: run `behaviour.py` again to
 update it, rototiller reloads it.
 
@@ -290,8 +290,41 @@ How good it is (measured on 2026-11-09, 121,098 spends run, 1,227 fingerprints):
 
 Two builds of the same source share most of their code, so an unknown puzzle mod can be matched
 to the catalog puzzle it contains: the **code match** of the tree system (`72% slot_machine:
-slot`), shown in the unknown puzzle mods view and on the TREE page of a puzzle. See
+slot`, the percentage is its jaccard), shown in the unknown puzzle mods view and on the TREE page of a puzzle. See
 [Puzzle recognition](../resources/puzzles/README.md), "Trees", and the [Glossary](glossary.md).
+
+### Comparing the strategies (being explored)
+
+The unknown puzzle mods view has three parts. At the top the **time window** (only the mods
+spent in it: their last spend in the window), **curried values** (the mods with values curried in
+too) and a **search:**. In the middle, a
+table of what every way of recognizing the mod selected below says (`SCAN.unknown_mod_views`),
+labelled `the guesses about ?<mod>` (the label style of the live log, ui-rules 2), one row per
+**strategy**, its **guess** and **why**:
+
+- **code guess**: the catalog puzzle it is a build of (the `~name` of the labels), from the code
+  match, and its closest code match;
+- **recognizer**: the custody inferred from its code (`RECOGNIZEtiller`, static, as the walk runs
+  it), with its rule, and a `└ why` row for each of its reasons;
+- **spend output**: the class of what its spends output, and the custodies it fits;
+- **the readers**: one row per file of `resources/puzzles/guesses/`, `reader <id>` (an agent's answers,
+  `guess.py`): its custody, `?` after it when the reader was not sure, its note.
+
+Below, the mods, one row each: what was measured (layered puzzles, spends, bytes, first seen, last
+spend, hash), then, past the right edge, what the strategies say (closest, also close, code guess,
+recognizer and its rule, spend output, the readers' custodies). They are there for the search, which also finds
+the readers' notes and the recognizer's reasons: `royalty`, `opus key`, `contract?`.
+The STRATEGIES page of a mod has the same rows as the middle table, and under them a table of
+how each strategy works: what it reads, how it decides, what it guesses.
+
+The **reader manager** screen (puzzles menu) shows the readers at the top, a row per file of
+`resources/puzzles/guesses/`: its model, how many guesses and how many sure, the custodies it
+guessed, the packs imported, its last guess. Under it, **a pack for an LLM**: on a panel, the
+time window (only the mods spent in it, `guess.py pack --since-height`), how many mods, only the
+mods no reader guessed yet, and make pack (`guess.py pack`, in its own process, one sheet). For
+the pack selected it gives the prompt to paste to a reader (an LLM), and **import answers** runs
+`guess.py submit` on each answers file of the pack: the reader's `guesses/<reader id>.json`, a
+reader of the unknown puzzle mods view.
 
 ## How much to trust each answer
 
@@ -300,7 +333,7 @@ slot`), shown in the unknown puzzle mods view and on the TREE page of a puzzle. 
 | a person set or approved it | verified | sure |
 | every layer is known, values from the layers | recognized | probably right, not checked |
 | a layer is unknown | unknown | only what the known layers say |
-| behaviour, shared code, ... | (hints) | a guess to help a person; never saved |
+| spend output, shared code, ... | (hints) | a guess to help a person; never saved |
 
 The code decides only from hashes and ids, never from names or labels, so renaming a value or a
 puzzle changes nothing in how coins are classified.

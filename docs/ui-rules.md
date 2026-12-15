@@ -16,6 +16,27 @@ status goes in a table (rule 20), not in lines under it.
 
 Example: `screen_cache_db`, `screen_services`; `screen_puzzles_all` (status next to it).
 
+### Tags beside the title
+
+What the screen shows is said in boxes on the title row, after the title: the **tags**. Draw each
+one with `ELEMENTS.create_tag(scr, screenState, x, y, text, kind)`: the kind gives the color
+(rule 15), so a tag is told apart by its color, not only its text. The kinds, in this order:
+
+| Kind | Says | Color |
+| --- | --- | --- |
+| `value` | the address, the coin id, the counts: what is shown | white on `tab_softer` (`tag_value`) |
+| `type` | what it is: `type XCH`, the puzzle name | white on `azure_up` (`tag_type`) |
+| `not known` | the type cannot be known yet: `no spent coin`, `...` | `gray` on `tab_soft` (`tag_not_known`) |
+| `held by` | who holds it: `in vault`, `pool contract` | dark on `light_azure` (`tag_held`) |
+| `flag` | something to notice, last: `hinted` | dark on `yellow_bee` (`header`) |
+
+Only the title is green. A tag that does not fit goes on its own row under the title (the long
+`value`), or is left out. The work in the background is never a tag, nor a status beside the title:
+the loading line of the header shows it (`| <thread name> - loading...`, the threads of
+`screenState.running_threads`), so a thread has a name that says what it reads.
+
+Example: `screen_address_viewer`, `screen_coin_record`, `screen_puzzles_unknown_mods` (the counts).
+
 ## 2. Tabs touch the content below
 
 A tab selector (several lists or views in one screen) sits right on top of its table,
@@ -87,8 +108,9 @@ frame, and the same look holds for every screen.
 
        current screen                                    ← title: white bold on chia green (xch)
         ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-         the mempool blocks are an estimate: …          ← notes: white on tab_even_softer,
-           the next lines of a note, indented              half blocks above and under
+         mempool blocks: an estimate …                  ← notes: white on tab_even_softer,
+           the next lines of a note, indented              half blocks above and under; the
+                                                           keyword before ': ' on chia green
         ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
         ▐ctrl ←→      ▌  next tx block                   ← key: white bold on tab_even_softer,
         ▐home or 0    ▌  go to peak                        what it does: chia green
@@ -114,6 +136,13 @@ screenState.help_notes.append("a mempool block: its transactions, the highest fe
 ```
 
 - lowercase, no full stop, like the footer; one note per thing to say;
+- a hint, not an explanation: a few words, one line if it can (the docs explain);
+- start it with its keyword and `: ` (`memo: what the parent wrote…`): the banner draws the
+  keyword, up to 30 characters, white bold on chia green (`xch`), so the eye finds the notes by
+  their keyword;
+- a legend (each word and what it means) is a table: `TYPES.HelpTable(title, [(keyword,
+  meaning), ...])` in `help_notes`, its keywords on green in a column, the meanings beside them;
+- a screen with tabs gives the notes of the tab shown only (the coin view: `coin_record_help`);
 - only while it is true (the mempool block note only while a mempool block is selected);
 - a long note wraps at 72 columns (`UI.HELP_NOTE_WIDTH`), or the screen's width, the next
   lines indented;
@@ -173,7 +202,7 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   prompt's label)
   (`create_prompt(..., search=True)`). One search prompt per screen.
 - A search prompt over a table filters it while the text is typed, and its label is always
-  `search:`, whether it only filters the rows (the mempool, trading, known CATs) or searches more
+  `search:`, whether it only filters the rows (the mempool, trading, CATs) or searches more
   than the table shows (the live log, the whole log; all spend bundles and watch later, a coin or
   an address the rows do not show);
   enter in the prompt goes to
@@ -373,7 +402,7 @@ save and cancel of an edit.
   the strip says why; enter on a row opens the confirmation banner (rule 5); esc leaves the
   delete mode, so does the end of the banner.
 
-Example: `screen_puzzle_list`.
+Example: `screen_puzzle_list` (main menu → lists test).
 
 ## 12. A panel for the options of a button
 
@@ -576,6 +605,8 @@ elements.
 - a state of a few short values above the main element of a screen (a graph, a table) is a
   table of one row, a column per property, each as wide as its title or value
   (`SCREENS.state_row`): `blocks out of chain`, `forks`, `deepest fork` in `screen_reorgs`;
+  when they do not fit, the widest get narrower and the table cuts them; `spread=True` gives
+  the room left to all the columns (`screen_address_viewer`);
 - an explanation (what the screen is, what a table means, how a number is made) is a note of the
   keys banner (`screenState.help_notes`, rule 3), never in the body;
 - what is not text in this sense: the screen title (rule 1), the tab titles (rule 2), the
@@ -585,7 +616,8 @@ elements.
   DB`, `no fork in this cell`; the live log while it reads or searches).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
-`screen_reorgs` and `screen_heatmap_selector` (the state of the scan, what the cell holds). Still to
+`screen_reorgs`, `screen_heatmap_selector` (the state of the scan, what the cell holds) and
+`screen_address_viewer` (its balance, coins and hinted coins, puzzle hash and address). Still to
 do: the screens with status lines under their title or between their elements.
 
 ## 21. A banner that asks a name has no button
@@ -654,6 +686,8 @@ color in a new role, is a decision of the user: ask first.
 | Not available, not checked | `gray` text; `mid_gray` in a table whose rows also flash white (a mempool transaction under the node's minimum fee) |
 | Error | `red` text (`error`), white on red (`error_white`) |
 | Warning | `yellow_bee` text |
+| Tags beside the title (rule 1) | a value white on `tab_softer`, a type white on `azure_up`, who holds it dark on `light_azure`, not known `gray` on `tab_soft` |
+| A flag beside the title, in a box like it | dark on `yellow_bee` (`header`): `hinted` in the address viewer |
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
 | Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |

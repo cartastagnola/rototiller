@@ -66,7 +66,7 @@ retries every frame until the node is reachable.
 | `db/puzzles/puzzle_harvesting/layered_puzzles.json` | puzzle decoder | Layer combinations not named yet |
 
 Rototiller writes the catalog (`resources/puzzles/catalog/`) only when you save something in
-the puzzles views: a name or a value of a puzzle, or a value of the lists.
+the puzzles views: a name or a value of a puzzle, or a value of the lists (lists test).
 
 ## Output after exit
 
