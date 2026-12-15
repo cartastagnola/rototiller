@@ -9,8 +9,8 @@ mempool, search, address and coin watchlists, reorgs, log heat map, live log), *
 (existing CAT/XCH and CAT/CAT pairs), **puzzles** (the puzzles seen on chain and their
 classification, the TAILs and the CATs, named or not) and **services** (every job beside the screens, a tab each: the
 chain scanners, the puzzle index, the catalog, Splash). Wallet,
-DEX, harvester and "tabs" screens exist in the code but only show up when `DEBUGGING = True`
-in `src/CONFtiller.py`.
+DEX and "tabs" screens exist in the code but are not shown: like the test screens they are `dev`
+screens ([UI rules](ui-rules.md), rule 23).
 
 ## Contents
 

@@ -15,7 +15,7 @@ from chia.util.bech32m import decode_puzzle_hash, encode_puzzle_hash
 
 import src.UIgraph as UIgraph
 from src.CONFtiller import (
-    debug_logger, logging, DEBUGGING, DB_BLOCKCHAIN_RO,
+    debug_logger, logging, DB_BLOCKCHAIN_RO,
     DB_WDB, DB_SB, SQL_TIMEOUT)
 import src.ELEMENTStiller as ELEMENTS
 import src.WDBtiller as WDB
@@ -29,6 +29,7 @@ import src.SERVICEStiller as SERVICES
 import src.KEYBOARDtiller as KEYBOARD
 import src.RPCtiller as RPC
 import src.CONFtiller as CONF
+
 import src.TYPEStiller as TYPES
 import src.UTILStiller as UTILS
 import src.SCANtiller as SCAN
@@ -37,6 +38,8 @@ import src.CATNAMEStiller as CATNAME
 import src.CHIALOGtiller as CHIALOG
 
 import src.DEBUGtiller as DEBUGtiller
+
+WALLET_DEBUG_FOOTER = False  # a footer line with the wallets of the fingerprints (the old wallet screens)
 
 #### global for debugging
 DEBUG_OBJ = DEBUGtiller.DEBUG_OBJ
@@ -651,7 +654,7 @@ def interFace(stdscr):
                 fps = f"fps eff./real: {fps:.1f} / {fps_real:.1f} "
                 if width > 100:
                     fps = fps + f"| blit time ratio: {curses_percent*100:.1f}% | "
-                window_info = fps + windowDim
+                window_info = {'preview': "dev | ", 'dev': "deep-dev | "}.get(CONF.SHOW_LEVEL, "") + fps + windowDim  # the flag of the script
                 y, x = 0, width - len(window_info) - 1
                 header.addstr(y, x, window_info)
 
@@ -697,7 +700,7 @@ def interFace(stdscr):
                 # debug footer
                 extraLines = 1
                 nLinesDebug = 0
-                if DEBUGGING:
+                if WALLET_DEBUG_FOOTER:
                     footerTextDebug = f"server count: {count_server[0]}"
                     if len(fingers_list) >= 1:
                         footerTextDebug += f", finger 0: {fingers_list[0]}"
@@ -747,6 +750,9 @@ def interFace(stdscr):
                     quit_from.screen(stdscr, KeyboardState(), screenState, fullNodeState)
                     screenState.activeScope = banner_scope
                     screenState.footer_text = "| quit=y cancel=n "
+                elif not SCREENS.screen_visible(activeScope.screen):
+                    # a screen not shown in this run (a link to it): one line, esc goes back
+                    SCREENS.screen_not_in_version(stdscr, keyboardState, screenState, fullNodeState)
                 else:
                     activeScope.screen(stdscr, keyboardState,
                                        screenState, fullNodeState)

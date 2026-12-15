@@ -50,7 +50,10 @@ buttons and other tables come under it.
 - the tab titles are drawn **after** the table, so the `▀` line under the selected tab
   replaces the table's top border;
 - the selected tab uses `xch`, the others `title`;
-- ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`;
+- ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`; in a screen
+  with tabs and rows of buttons (2d selection, rule 4), `SCREENS.tab_from_arrows` keeps the tab:
+  ←→ switch it when the selected row has one element, and move between the buttons of a row
+  (`screen_services`);
 - draw the titles with `ELEMENTS.create_tab_titles`: when they do not fit the width they
   scroll, the selected one always visible, and a fade touches them on the side where there are
   more out of view: on the right of the last one, on the left of the first one (the titles then
@@ -313,6 +316,11 @@ an item chooses it, the field keeps its name and the focus goes to the table it 
 
 The selection line of the name field of a name banner goes around its `save … >` too (rule 21).
 
+A text field can have a **hint** (`create_prompt(hint=...)`): what it accepts, the fewest words,
+`mid_gray` inside the empty field, where the text goes. It goes away as soon as enter goes into
+the field, and comes back when the field is left empty. It replaces a line of explanation above
+the field (rule 20). Example: the search of the full node, `address, puzzle hash, coin id, …`.
+
 Example: `create_tab` (tables), `create_time_heatmap` (graphs), the asset selector of the
 offers view (`create_prompt_dropdown`, `screen_splash_saved`).
 
@@ -361,7 +369,7 @@ heat map (`screen_heatmap_selector`): the title, a state row (rule 20) with the 
 cell and what it holds, then a table of the things of the cell; enter on a row opens it. A heat
 map gives it a `HeatmapSelector` (its title, state, table columns, row action and, when the
 rows are read from disk, a load done once in a thread), not a screen of its own. The reference is
-the reorg selector (`REORG_SELECTOR`); the event selector of the errors and warnings heat maps is another.
+the reorg selector (`REORG_SELECTOR`); the event selector of the errors and warnings heat map is another.
 
 Example: `create_time_heatmap`, `screen_heatmap_selector`.
 
@@ -622,6 +630,11 @@ bold (`xch`), says what enter does (`save address >`, `rename address >`). A nam
 taken) is said inside the field (rule 4), and the cursor stays there. Its text is lowercase
 (rule 8): `do you want to save the following address?`, `address name:`.
 
+A banner with a second field (the notes of a watchlist entry, above the name) still opens in the
+name field, so a plain save is still name and `Enter`. `Esc` in a field goes up to the fields
+(`↑↓` chooses one, `Enter` goes into it), `Esc` there closes the banner. `Enter` in the other
+field goes to the name field; only `Enter` in the name saves (all the fields).
+
 Example: `w` in the address viewer and on a coin, `r` in the watchlist, watch later of a bundle.
 
 ## 22. Buttons of one subject: a group on a panel
@@ -640,6 +653,13 @@ the keep policy): on the screen background, one empty line under the panel.
 
 Example: `_storage_policy_panel` (storage → spend bundles DB and Splash offers DB: `keep`,
 `after`, `delete now` on the panel, `clear the whole DB` under it).
+
+## 23. Every screen has a level
+
+A screen is `ready` (reviewed against these rules), `preview` (not reviewed yet) or `dev` (a test
+or a tool). A new screen starts as `preview`; it becomes `ready` when the user decides it after
+its review. The level is in `SCREEN_LEVELS` at the end of `src/SCREENStiller.py`; a menu takes
+the levels of its items (`MENU_ITEMS`).
 
 ## 15. Colors: only the palette, each color for its role
 
@@ -678,6 +698,7 @@ color in a new role, is a decision of the user: ask first.
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |
+| Hint of an empty text field (rule 9) | `mid_gray` on the field background |
 | Lines between the coins of a bundle | creation `light_azure`, announcements `orange_btc`, on the background (`screen_transaction`, REMOVED ⇄ EPHEMERAL ⇄ ADDED) |
 
 Data colors are not interface colors: a heat map, the block band, the VDF chains have their

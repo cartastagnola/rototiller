@@ -11,7 +11,7 @@ from chia.util.config import load_config
 from chia.util.default_root import DEFAULT_ROOT_PATH
 #from chia_rs.sized_ints import uint16, uint32, uint64, uint128
 
-DEBUGGING = False
+SHOW_LEVEL = 'ready'  # the screens shown: 'ready', 'preview' (ready and preview) or 'dev' (all); set by the hidden flags of the rototiller script
 
 # LOGGING
 # logging is initialized here

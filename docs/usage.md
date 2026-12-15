@@ -28,12 +28,9 @@ intro
     │   │   │   ├── reorg selector          enter on a cell of a heat map (the heatmap selector): its forks
     │   │   │   │   └── live log            enter on a fork: as below
     │   │   │   └── live log                enter on a fork: the whole chia log and its archive, on its reorg (lines on white)
-    │   │   ├── errors                      the errors of the whole chia log (its files and roto's archive)
-    │   │   │   └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors; a row: an event, with the lines without a time after it (a traceback)
-    │   │   │       └── live log            enter on an event: the whole log on it, the events of the cell on white
-    │   │   └── warnings                    the warnings of the whole chia log, the same way
-    │   │       └── event selector
-    │   │           └── live log
+    │   │   └── errors and warnings         the errors and the warnings of the whole chia log (its files and roto's archive), a tab each (←→)
+    │   │       └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors or warnings; a row: an event, with the lines without a time after it (a traceback)
+    │   │           └── live log            enter on an event: the whole log on it, the events of the cell on white
     │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     ├── storage                             the space roto uses, and its maintenance (being explored)
     │   ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB
@@ -52,12 +49,13 @@ intro
     │   ├── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS
     │   └── CATs                            KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name
     └── services                            every job beside the screens, a tab each (being explored):
-        │                                   OVERVIEW, PUZZLES, PRICES, TAILS, PUZZLE INDEX, CATALOG, SPLASH
+        │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, SPLASH, PRICES
         ├── live offers, saved offers       from the SPLASH tab
         └── install Splash, uninstall       from the SPLASH tab
 ```
 
-**services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them).
+**services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them; on a
+row of buttons they move between the buttons, `↑` to the table first to switch).
 Every tab starts with a table, its state in rows; what a tab means is in `?`:
 
 - **OVERVIEW**: every job in one table: the service's (its status file, written every 5 s), and
@@ -78,7 +76,8 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
   process, its output under the buttons and in `logs/catalog.log`; `assemble` when only that is
   needed. Start roto and the service again after a build, to load the new catalog.
 - **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
-  **live offers** and **saved offers**, or install and uninstall it. **saved offers** (also **offers** in
+  **live offers** and **saved offers** side by side (or install it), and **uninstall Splash** is
+  alone at the bottom of the tab. **saved offers** (also **offers** in
   the main menu) lists the newest 200 with their status, what each gives and asks (the CAT
   tickers, an NFT by its id), its price (XCH per unit of the other asset, for XCH against one CAT),
   when it ends, the fee and the bundle that takes or ended it (enter opens it); the `status` list
@@ -112,9 +111,8 @@ numbers of its items) and candle test, to be removed, and
 (families, puzzle types, custodies, issuances, projects) to edit them (rule 11); the puzzles menu
 has them read only, in classification.
 
-With `DEBUGGING = True` in `src/CONFtiller.py` the main menu also lists **wallet**,
-**harvester analytics**, **dex** and **tabs**, and **full node** shows **blocks**,
-**mempool** and **spend bundles** instead. These screens are unfinished.
+The **wallet**, **dex** and **tabs** screens are unfinished: like the test screens, they are
+`dev` screens ([UI rules](ui-rules.md), rule 23).
 
 ## Trading
 
@@ -305,7 +303,8 @@ REMOVED ⇄ EPHEMERAL ⇄ ADDED opens.
 
 ## Search
 
-The **search** item of the full node menu.
+The **search** item of the full node menu. While the Search field is empty, a gray hint in it says
+what it accepts; it goes away when you go into the field.
 
 
 | Field | Accepts |
@@ -377,7 +376,7 @@ CAT as parent).
 | `s` | Toggle hiding spent coins |
 | `t` | Toggle hiding self transactions |
 | `i` | Outbound tab only: show sibling coins (outputs that did not go to this address) |
-| `w` | Save the address to the watchlist: a banner opens with the cursor in its name field, `Enter` saves, `Esc` closes it (every save and rename banner works so) |
+| `w` | Save the address to the watchlist: a banner opens with the cursor in its name field, a notes field above it; `Enter` in the name saves the name and the note, `Enter` in the notes goes to the name. `Esc` goes up to the fields: `↑↓` chooses one, `Enter` goes into it, `Esc` again closes the banner (the save and rename banners of the watchlists work so) |
 | `Enter` on a coin | Open its coin record |
 
 The viewer reloads automatically when the node reports a new block.
@@ -396,8 +395,8 @@ xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6, ACH, 'exchange w
 ```
 
 You can edit the file directly or add entries with `w` in the address viewer. `Enter`
-on a row opens the address viewer; `r` renames it (a banner with its name, refused when
-empty or used by another entry); `d` or delete removes it, after a confirmation (only its
+on a row opens the address viewer; `r` renames it (a banner with its name and its notes, the
+name refused when empty or used by another entry); `d` or delete removes it, after a confirmation (only its
 line: the coins saved in the cache DB stay).
 
 The watchlist addresses are followed: on every new block the cache brings them up to date in
@@ -477,9 +476,10 @@ An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
   hint equal to its puzzle hash can be checked (`not checked (unspent)` otherwise).
 
 The help banner (`?`) shows the notes of the tab shown: on COIN the memo, the hint and the
-hint owner check; on CLASSIFICATION two tables, the fields and the
+hint owner check (what is certain, a list or not and the hint, and what is a guess, a text: a short
+number can look like one, Raw Memo has the bytes); on CLASSIFICATION two tables, the fields and the
 words in brackets (where a value comes from); on PUZZLE the layers; on SOLUTION the solution. `w` saves the coin to the
-coin watchlist (a banner for its name).
+coin watchlist (a banner for its name and notes, as `w` in the address viewer).
 
 ## Coin watchlist
 

@@ -28,6 +28,9 @@ def main():
     """roto in the terminal. Called only when this script runs, not when a process of a pool
     (multiprocessing 'spawn') imports it as its __main__: it would start a second roto (and the UI
     is imported here, not at the top: a process of a pool does not need it)"""
+    import src.CONFtiller as CONF
+    args = sys.argv[1:]  # hidden flags: --dev adds the preview screens, --deep-dev shows every screen
+    CONF.SHOW_LEVEL = 'dev' if '--deep-dev' in args else 'preview' if '--dev' in args else 'ready'
     from src.UItiller import curses_main_loop
     try:
         mystdout = StdOutWrapper()
