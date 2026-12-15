@@ -22,6 +22,7 @@ CTRL_H = 8   # the terminals here send ^? (127) for backspace, so ^H is only ctr
 CTRL_L = 12  # ctrl-j is not used: it is the same byte as enter (10)
 CTRL_F = 6
 CTRL_Q = 17  # quit, also in a text field: the terminal flow control (IXON) is off, see UI.interFace
+CTRL_R = 18  # with a dev flag: reload roto on the same screen (UI.save_reload_path), also in a text field
 
 
 def ctrl_arrow(key: int):
@@ -83,6 +84,9 @@ def processing(stdscr, screen_state: TYPE.ScreenState, keyboard_state: TYPE.Keyb
             return
         if key == CTRL_Q:
             keyboard_state.quit = True
+            continue
+        if key == CTRL_R:
+            keyboard_state.reload = True
             continue
         match active_scope.mode:
             case TYPE.ScopeMode.INSERT:

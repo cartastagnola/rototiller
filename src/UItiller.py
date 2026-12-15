@@ -1,5 +1,6 @@
 import os
 import re
+import json
 import textwrap
 import sys
 import termios
@@ -142,7 +143,8 @@ def help_banner(stdscr, screenState: ScreenState) -> bool:
         notes_shown.remove(ELEMENTS.HIGHLIGHT_NOTE)
     for label, lines in shown.items():
         sections.append((label, list(lines) + HELP_FILTER + (HELP_HIGHLIGHT if highlight else [])))
-    sections.append(("every screen", HELP_GENERAL))
+    sections.append(("every screen", HELP_GENERAL + ([('ctrl-r', 'dev: reload roto, back on this screen')]
+                                                     if CONF.SHOW_LEVEL != 'ready' else [])))
 
     height, width = stdscr.getmaxyx()
     mx, my = HELP_MARGIN.x, HELP_MARGIN.y
@@ -248,6 +250,73 @@ def quit_banner_lines(screenState: ScreenState, service_pid=None) -> list:
         lines.append(f"quit: the service (pid {service_pid}) goes on recording, with Splash")
         lines.append(f"{QUIT_EVERYTHING}: it stops too, and the Splash it runs")
     return lines
+
+
+# ctrl-r with a dev flag (CONF.SHOW_LEVEL not 'ready'): a light quit (this roto only: no banner,
+# the service goes on) and the rototiller script starts roto again, with the same flags; the new
+# roto walks the path to the screen again (internal/release.md)
+RELOAD_WAIT_FRAMES = 90  # frames a step of the path waits for its scope to be made (3 s at 30 fps)
+
+
+def reload_path(scope: Scope) -> list:
+    """The path from the main menu (the first scope without a parent) to scope: for each step its
+    key in the sub scopes of the scope before, its cursors and its tab (data['tab'], screens with tabs and a 2d selection). It stops
+    before a scope that is not a sub scope of its parent (a banner, a screen opened on the fly)"""
+    chain = []
+    while scope is not None:
+        chain.append(scope)
+        scope = scope.parent_scope
+    chain.reverse()
+    path = []
+    for parent, child in zip(chain, chain[1:]):
+        key = next((k for k, s in parent.sub_scopes.items() if s is child), None)
+        if key is None:
+            break
+        step = {'key': key, 'cursor': child.cursor, 'cursor_x': child.cursor_x}
+        if isinstance(child.data.get('tab'), int):
+            step['tab'] = child.data['tab']
+        path.append(step)
+    return path
+
+
+def save_reload_path(screenState: ScreenState):
+    """ctrl-r: the path to the screen shown (under the quit banner, its screen) in CONF.RELOAD_FILE"""
+    scope = screenState.quit_from or screenState.activeScope
+    try:
+        CONF.RELOAD_FILE.write_text(json.dumps(reload_path(scope)))
+    except OSError as e:
+        logging(debug_logger, "DEBUG", f"RELOAD path not saved: {e}")
+
+
+def load_reload_path() -> list:
+    """The path saved by the last ctrl-r, read once: the file is removed"""
+    try:
+        path = json.loads(CONF.RELOAD_FILE.read_text())
+        CONF.RELOAD_FILE.unlink()
+        return path if isinstance(path, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def reload_step(screenState: ScreenState, path: list) -> bool:
+    """One step of the path: the next scope, once its parent (the active scope) has made it, is
+    selected and activated with its cursors; when the screen went into it by itself (a table
+    active when its screen opens), only its cursors. False when it is not there yet"""
+    parent = screenState.activeScope
+    step = path[0]
+    child = parent.sub_scopes.get(step['key'])
+    above = parent.parent_scope
+    if child is None and above is not None and above.sub_scopes.get(step['key']) is parent:
+        child, parent = parent, above
+    if child is None:
+        return False
+    parent.select_sub_scope(child)
+    child.cursor, child.cursor_x = step['cursor'], step['cursor_x']
+    if 'tab' in step:
+        child.data['tab'] = step['tab']
+    screenState.activeScope = child
+    path.pop(0)
+    return True
 
 
 REORG_GLITCH_POLL = 2  # seconds between two reads of the events DB, for the reorgs
@@ -490,6 +559,12 @@ def interFace(stdscr):
     scopeIntro.sub_scopes[scopeMainMenu.name] = scopeMainMenu
     scopeIntro.keyboard_exec = KEYBOARD.default_execution
     screenState.activeScope = scopeIntro
+    # after a ctrl-r: the path to the screen it was on, walked one step a frame
+    pending_path = load_reload_path() if CONF.SHOW_LEVEL != 'ready' else []
+    pending_wait = 0
+    if pending_path:  # the path starts at the main menu (it has no parent: esc does not go back to the intro)
+        screenState.activeScope = scopeMainMenu
+        logging(debug_logger, "DEBUG", f"RELOAD path: {[step['key'] for step in pending_path]}")
 
     try:
 
@@ -500,6 +575,27 @@ def interFace(stdscr):
             activeScope: Scope = screenState.activeScope
             keyboardState = KeyboardState()
             KEYBOARD.processing(stdscr, screenState, keyboardState, activeScope)
+
+            # ctrl-r with a dev flag: a light quit and a restart on the same screen (RELOAD)
+            if keyboardState.reload and CONF.SHOW_LEVEL != 'ready':
+                save_reload_path(screenState)
+                global RELOAD
+                RELOAD = True
+                break
+            # the path of the last ctrl-r: a key stops it, a step that does not come stops it
+            if pending_path:
+                if ([k for k in keyboardState.keys if k != chr(curses.KEY_RESIZE)]  # a resize is no key
+                        or keyboardState.enter or keyboardState.esc):
+                    logging(debug_logger, "DEBUG", f"RELOAD path stopped by a key, {len(pending_path)} steps left")
+                    pending_path = []
+                elif reload_step(screenState, pending_path):
+                    pending_wait = 0
+                    activeScope = screenState.activeScope
+                else:
+                    pending_wait += 1
+                    if pending_wait > RELOAD_WAIT_FRAMES:
+                        logging(debug_logger, "DEBUG", f"RELOAD path stopped: no {pending_path[0]['key']}")
+                        pending_path = []
 
             # the keys banner: ? opens it, ↑↓ and page up/down scroll it when it does not fit, any
             # other key closes it (the key does nothing else)
@@ -880,6 +976,8 @@ def interFace(stdscr):
 
 # the traceback of a crash of the main loop, printed when roto is closed
 CRASH = None
+# ctrl-r with a dev flag: the main loop ended for a reload, the rototiller script starts roto again
+RELOAD = False
 
 
 def background_service_pid():

@@ -37,6 +37,13 @@ def exit_now(code: int = 0, logger=None, wait: float = 2):
     finalization stops it (Python 3.12 ends it with pthread_exit, which cannot unwind through the
     PyO3 frames: SIGABRT, seen 2026-11-27). The log queue is written first (up to wait seconds);
     the atexit functions do not run: call what they do before"""
+    flush_log(logger, wait)
+    os._exit(code)
+
+
+def flush_log(logger=None, wait: float = 2):
+    """Write the log queue (up to wait seconds) and flush stdout and stderr: before exit_now, or
+    before the process is replaced (os.execv, the ctrl-r reload of the rototiller script)"""
     import sys
     logger = logger or CONF.debug_logger
     end = time.time() + wait
@@ -47,7 +54,6 @@ def exit_now(code: int = 0, logger=None, wait: float = 2):
             stream.flush()
         except Exception:
             pass
-    os._exit(code)
 
 
 def write_json_atomic(path, obj):

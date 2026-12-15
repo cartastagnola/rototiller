@@ -400,6 +400,7 @@ class KeyboardState:
     search: bool = False  # / or ctrl-f: to the search prompt of the screen (create_prompt search=True)
     quit: bool = False  # ctrl-q anywhere, q outside the text fields: the quit banner
     help: bool = False  # ? outside the text fields: the banner with all the keys
+    reload: bool = False  # ctrl-r anywhere, with a dev flag: reload roto on the same screen
 
 
 class FullNodeMeta:

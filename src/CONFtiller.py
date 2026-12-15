@@ -104,6 +104,7 @@ CATALOG_STATUS = DB_FOLDER / 'catalog_status.json'
 CATALOG_LOG = Path('logs') / 'catalog.log'  # the output of the builds and assembles started from roto
 CATALOG_CHECK_EVERY = 600  # s between two checks of the service, without the network
 CATALOG_UPSTREAM_EVERY = 86_400  # s between two checks of the source repos for new commits (the network)
+RELOAD_FILE = DB_FOLDER / 'dev_reload.json'  # ctrl-r with a dev flag: the path to the screen, read once by the next roto
 MAINTENANCE_FILE = DB_FOLDER / 'maintenance.json'  # the last daily maintenance and the last compacting of each DB
 SB_KEEP_DAYS = 30  # the spend bundle deletes by age, by default: older than this
 SB_KEEP = 'spend_bundles_keep'  # setting: the keep policy of the spend bundles (WDB.SB_KEEPS)

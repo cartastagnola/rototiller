@@ -65,6 +65,10 @@ def main():
     if crash:  # outside the main loop (UI.CRASH is logged by it)
         CONF.logging(CONF.debug_logger, "DEBUG", f"ROTOTILLER crashed:\n{crash}")
     crash = crash or UI.CRASH
+    if UI.RELOAD and not crash:  # ctrl-r with a dev flag: roto again, same command, no figlet
+        import src.UTILStiller as UTILS
+        UTILS.flush_log()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     if crash:
         print("rototiller crashed (also in logs/debug.log):\n")
         print(crash)
