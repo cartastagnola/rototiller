@@ -16,6 +16,25 @@ status goes in a table (rule 20), not in lines under it.
 
 Example: `screen_cache_db`, `screen_services`; `screen_puzzles_all` (status next to it).
 
+### Tags beside the title
+
+What the screen shows is said in boxes on the title row, after the title: the **tags**. Draw each
+one with `ELEMENTS.create_tag(scr, screenState, x, y, text, kind)`: the kind gives the color
+(rule 15), so a tag is told apart by its color, not only its text. The kinds, in this order:
+
+| Kind | Says | Color |
+| --- | --- | --- |
+| `value` | the address, the coin id: what is shown | white on `tab_softer` (`tag_value`) |
+| `type` | what it is: `type XCH`, the puzzle name | white on `azure_up` (`tag_type`) |
+| `not known` | the type cannot be known yet: `no spent coin`, `...` | `gray` on `tab_soft` (`tag_not_known`) |
+| `held by` | who holds it: `in vault`, `pool contract` | dark on `light_azure` (`tag_held`) |
+| `flag` | something to notice, last: `hinted` | dark on `yellow_bee` (`header`) |
+
+Only the title is green. A tag that does not fit goes on its own row under the title (the long
+`value`), or is left out.
+
+Example: `screen_address_viewer`, `screen_coin_record`.
+
 ## 2. Tabs touch the content below
 
 A tab selector (several lists or views in one screen) sits right on top of its table,
@@ -645,6 +664,7 @@ color in a new role, is a decision of the user: ask first.
 | Not available, not checked | `gray` text; `mid_gray` in a table whose rows also flash white (a mempool transaction under the node's minimum fee) |
 | Error | `red` text (`error`), white on red (`error_white`) |
 | Warning | `yellow_bee` text |
+| Tags beside the title (rule 1) | a value white on `tab_softer`, a type white on `azure_up`, who holds it dark on `light_azure`, not known `gray` on `tab_soft` |
 | A flag beside the title, in a box like it | dark on `yellow_bee` (`header`): `hinted` in the address viewer |
 | Second warning, beside the first | `orange_ee`: the node syncing on the block band, a trade off the scale of its candle |
 | Highlight for a moment | `white` text (a mempool transaction just validated) |

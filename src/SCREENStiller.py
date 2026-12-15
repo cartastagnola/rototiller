@@ -11,6 +11,7 @@ import traceback
 import json
 import os
 import textwrap
+import hashlib
 import re
 from pathlib import Path
 
@@ -263,6 +264,7 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
             ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
             ('colors', screen_colors, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
+            ('tag colors', screen_tag_colors_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
         ]
         if DEBUGGING:
             menu_items += [
@@ -5142,10 +5144,13 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     held_by = main_scope.data.get('held_by') if fingerprint is not None else None
     held_tag = {'VAULT': 'in vault', 'POOL': 'pool contract'}.get(held_by)
 
-    def title_box(x, y, text, pair=P_title_selected):
-        """A box like the title's (a space each side); returns where the next one goes"""
+    def title_box(x, y, text, kind=None):
+        """The title (kind None), or a box beside it in the color of its kind (ELEMENTS.create_tag);
+        returns where the next one goes"""
+        if kind is not None:
+            return ELEMENTS.create_tag(add_viewer, screenState, x, y, text, kind)
         ELEMENTS.create_text_double_space(add_viewer, screenState, UIgraph.Point(x, y), text,
-                                          pair, C_background, 3, True)
+                                          P_title_selected, C_background, 3, True)
         return x + len(text) + 2 + 2
 
     # hinted: a coin of it is hinted to another address (or it was opened from a hinted group)
@@ -5155,21 +5160,21 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                                             if main_scope.data.get('hinted_from') is not None else [])
 
     def tag_boxes(x, y):
-        """the type, who holds it (in vault, pool contract), then the hinted flag in yellow"""
-        x = title_box(x, y, type_tag)
+        """the type (gray while not known), who holds it (in vault, pool contract), the hinted flag"""
+        x = title_box(x, y, type_tag, 'not known' if puzzle_type in ('no spent coin', '...') else 'type')
         if held_tag:
-            x = title_box(x, y, held_tag)
+            x = title_box(x, y, held_tag, 'held by')
         if hint_addresses:
-            title_box(x, y, 'hinted', screenState.colorPairs["header"])
+            title_box(x, y, 'hinted', 'flag')
 
     tags_len = len(type_tag) + 2 + (len(held_tag) + 4 if held_tag else 0) + (len('hinted') + 4 if hint_addresses else 0)
     pos = pos_orig + UIgraph.Point(0, 4)
     address_x = title_box(pos_orig.x, pos_orig.y, title)
     if address_x + len(address) + 4 + tags_len <= max_x:
-        tag_boxes(title_box(address_x, pos_orig.y, address), pos_orig.y)
+        tag_boxes(title_box(address_x, pos_orig.y, address, 'value'), pos_orig.y)
     else:  # the address in its box on its own row, the type and the flag after the title
         tag_boxes(address_x, pos_orig.y)
-        title_box(pos_orig.x, pos.y, address)
+        title_box(pos_orig.x, pos.y, address, 'value')
         pos += UIgraph.Point(0, 4)
 
     ##### state (rule 20): the balance, the coins and the hinted coins (unspent, total), the custody, the puzzle
@@ -5812,18 +5817,24 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     with screenState.lock:
         coin_record = main_scope.data.get('coin_cache')
 
-    # the title: the coin, then the name of its puzzle in the same style (a spent coin: its puzzle
-    # is on chain; read by query_db)
+    # the title (rule 1): "coin", then its tags (ELEMENTS.create_tag): the coin id, the name of its
+    # puzzle (a spent coin: its puzzle is on chain; read by query_db), who holds it (in vault, pool
+    # contract), each while it fits
     with screenState.lock:
         puzzle_record, unrolled = main_scope.data.get('coin_puzzle_record') or (None, None)
-    text = f"coin: {coin_name_hex}"
-    ELEMENTS.create_text_double_space(coin_win, screenState, pos, text, P_title_selected, C_background,
+    ELEMENTS.create_text_double_space(coin_win, screenState, pos, "coin", P_title_selected, C_background,
                                       3, True, inv_color=False)
-    puzzle_name = puzzle_record.layered_puzzle_name if puzzle_record is not None else None
-    name_x = pos.x + len(text) + 3  # the frame of the title (a space each side), then a space
-    if puzzle_name and name_x + len(puzzle_name) + 2 < width:
-        ELEMENTS.create_text_double_space(coin_win, screenState, UIgraph.Point(name_x, pos.y), puzzle_name,
-                                          P_title_selected, C_background, 3, True, inv_color=False)
+    tags = [(coin_name_hex, 'value')]
+    if puzzle_record is not None and puzzle_record.layered_puzzle_name:
+        tags.append((puzzle_record.layered_puzzle_name, 'type'))
+    held_by = ((puzzle_record.classification or {}).get('held_by') or (None,))[0] if puzzle_record is not None else None
+    if held_by in ('VAULT', 'POOL'):
+        tags.append(({'VAULT': 'in vault', 'POOL': 'pool contract'}[held_by], 'held by'))
+    x = pos.x + len("coin") + 4
+    for text, kind in tags:
+        if x + len(text) + 2 > width:
+            break
+        x = ELEMENTS.create_tag(coin_win, screenState, x, pos.y, text, kind)
     pos += UIgraph.Point(0, 4)
 
     if coin_record is None:
@@ -9112,6 +9123,118 @@ def colors_view_data(win, screenState, pos, width, bottom, swatch, pair):
         + [('4+', COLORS.HEAT_OVER)])
     row("heat maps: harvester", [('', c) for c in HARVEST_STYLE.ramp] + [('more', COLORS.HEAT_OVER)])
     row("heat maps: log lines", [('none', COLORS.HEAT_ZERO)] + [('', c) for c in COUNT_RAMP])
+
+
+# EXPLORING: UI tests (internal/ui-tests.md): the title rows of the tag colors screen, the most common
+# of the address viewer: (title, type, family of the type, held by, hinted); None type: not known
+TAG_COLORS_CASES = [
+    ('address', 'XCH', 'XCH', None, False),
+    ('my wallet', 'XCH', 'XCH', None, True),
+    ('vault', 'XCH', 'XCH', 'in vault', False),
+    ('vault cats', 'CAT2', 'CAT', 'in vault', True),
+    ('pool address', 'XCH', 'XCH', 'pool contract', False),
+    ('nft', 'NFT', 'singleton', None, False),
+    ('did', 'DID', 'singleton', None, True),
+    ('plot nft', 'plot NFT', 'singleton', None, False),
+    ('new address', 'no spent coin', None, None, False),
+]
+
+
+def tag_colors_tags(case, address=True):
+    """The boxes of a title row of TAG_COLORS_CASES: [(text, kind)], the kind a key of a tag scheme;
+    address 'short': its start and end only"""
+    title, type_label, family, held, hinted = case
+    tags = [(title, 'title')]
+    if address:
+        text = encode_puzzle_hash(bytes32(hashlib.sha256(title.encode()).digest()), 'xch')
+        tags.append((f"{text[:8]}…{text[-4:]}" if address == 'short' else text, 'address'))
+    tags.append((f"type {type_label}", f"type {family}" if family else 'not known'))
+    if held:
+        tags.append((held, 'held by'))
+    if hinted:
+        tags.append(('hinted', 'flag'))
+    return tags
+
+
+def screen_tag_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """EXPLORING: UI tests (internal/ui-tests.md): the boxes beside a title (the address viewer: the
+    address, the type, who holds it, hinted) in each scheme of a group of COLORS.TAG_SCHEME_GROUPS
+    (variants of 'by role'; g changes the group), one tab a scheme: its legend, then the common title rows; the last tab, one row in every scheme"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'tag colors')
+    P_text = screenState.colorPairs["body"]
+    if keyboardState.key == 'g':
+        main_scope.data['tag_group'] = (main_scope.data.get('tag_group', 0) + 1) % len(COLORS.TAG_SCHEME_GROUPS)
+    group_name, schemes = COLORS.TAG_SCHEME_GROUPS[main_scope.data.get('tag_group', 0)]
+    put_text(win, UIgraph.Point(1 + len('tag colors') + 4 + 2, 2), f"group: {group_name}", P_text, True)
+    tab_names = [name for name, _ in schemes] + ['side by side']
+    tab = main_scope.cursor_x % len(tab_names)
+    pairs = main_scope.data.setdefault('tag_pairs', {})
+    screenState.footer_text += "| scheme=←→ | group=g "
+    width = main_win_size.x - 2
+    bottom = main_win_size.y - 2  # the footer line stays free
+    C_background = screenState.colors["background"]
+
+    def pair(colors):
+        if colors not in pairs:
+            pairs[colors] = UIgraph.addCustomColorTuple_FAST(
+                tuple({**COLORS.RGB, **COLORS.TAG_TRY}[c] for c in colors), screenState.cursesColors)
+        return pairs[colors]
+
+    def colors_of(scheme, kind):
+        if kind.startswith('type '):
+            return scheme.get(kind) or scheme['type']
+        return scheme[kind]
+
+    def box(x, y, text, colors):
+        ELEMENTS.create_text_double_space(win, screenState, UIgraph.Point(x, y), text, pair(colors),
+                                          C_background, 3, True)
+        return x + len(text) + 4
+
+    def row(p, scheme, tags):
+        """the boxes on one row; the address on its own row when they do not fit, as in the viewer;
+        returns where the next row goes, None when it does not fit"""
+        lines = 3 if sum(len(t) + 4 for t, _ in tags) <= width - p.x else 6
+        if p.y + lines > bottom:
+            return None
+        x = p.x
+        for text, kind in tags:
+            if kind == 'gap':
+                x += 4
+                continue
+            if kind == 'address' and lines == 6:
+                box(p.x, p.y + 3, text, colors_of(scheme, kind))
+                continue
+            x = box(x, p.y, text, colors_of(scheme, kind))
+        return p + UIgraph.Point(0, lines + 1)
+
+    pos_tabs = pos
+    pos += UIgraph.Point(0, 3)
+    if tab < len(schemes):
+        scheme = schemes[tab][1]
+        kinds = COLORS.TAG_KINDS + [k for k in scheme if k not in COLORS.TAG_KINDS]
+        p = row(pos, scheme, [(kind, kind) for kind in kinds])  # the legend: each kind in its colors
+        for case in TAG_COLORS_CASES:
+            if p is None:
+                break
+            p = row(p, scheme, tag_colors_tags(case))
+    else:  # every scheme on a row: three cases side by side, the address of the first one short
+        name_w = max(len(name) for name, _ in schemes) + 2
+        cases = (TAG_COLORS_CASES[3], TAG_COLORS_CASES[4], TAG_COLORS_CASES[8])
+        tags = [t for i, case in enumerate(cases)
+                for t in ([('', 'gap')] if i else []) + tag_colors_tags(case, 'short' if i == 0 else False)]
+        p = pos
+        for name, scheme in schemes:
+            if p is None:
+                break
+            put_text(win, p + UIgraph.Point(0, 1), name, P_text, True)
+            p = row(p + UIgraph.Point(name_w, 0), scheme, tags)
+            p = p and p + UIgraph.Point(-name_w, 0)
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [f" {n} " for n in tab_names], tab, width)
 
 
 def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):

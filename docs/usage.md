@@ -320,11 +320,11 @@ in the top-right corner as `<task name> - loading...`.
 
 ## Address viewer
 
-The title row: the watchlist name (or `address`), then in boxes like the title's the address
-and its **type** (`type XCH`, `type CAT2`, `type NFT`, `type vault`); the address goes on its
+The title row: the watchlist name (or `address`), then its tags, boxes colored by what they
+say: the address (neutral) and its **type** in azure (`type XCH`, `type CAT2`, `type NFT`, `type vault`); the address goes on its
 own row when they do not fit. The type comes from any spent coin of the address (or from the
 hinted row it was opened from); with no coin spent yet it says `no spent coin`, `...` while it
-loads. A box after it says who holds the coins (**held by** in the glossary, read from the
+loads (in gray: not known). A light azure box after it says who holds the coins (**held by** in the glossary, read from the
 layers of the spent coin's puzzle): **in vault** for a vault's receive address (the type is that
 of the coins: XCH, a CAT or an NFT), **pool contract** for a plot NFT's pool contract address
 (the pool rewards, claimed by the plot NFT). A yellow **hinted** box comes last when a coin of the address is hinted to another
@@ -432,7 +432,9 @@ is not in the log, and the table says so.
 
 ## Coin record
 
-The title is the coin id, then the name of its puzzle (a spent coin: its puzzle is on chain).
+The title is `coin`, then its tags: the coin id (neutral), the name of its puzzle in azure (a
+spent coin: its puzzle is on chain), and **in vault** or **pool contract** in light azure when
+the coin is held by one (as in the address viewer).
 Four tabs (`←`/`→`, `Enter` goes into the table):
 
 - **COIN**: its parent, puzzle hash, amount, confirmed and spent heights, memo, hint, and the
