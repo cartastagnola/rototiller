@@ -4,7 +4,7 @@ import traceback
 import src.UTILStiller as UTILS
 
 from src.CONFtiller import (
-    debug_logger, logging, DEBUGGING, config, self_hostname,
+    debug_logger, logging, config, self_hostname,
     full_node_rpc_port, wallet_rpc_port, DEFAULT_ROOT_PATH)
 
 try:

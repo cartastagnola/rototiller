@@ -54,7 +54,7 @@ from src.TYPEStiller import (
     FullNodeState, ScreenState, ScopeActions)
 
 from src.CONFtiller import (
-    debug_logger, logging, DEBUGGING, DB_BLOCKCHAIN_RO, DB_WDB, DB_SB, DB_BLOCKCHAIN_RO, SQL_TIMEOUT, XCH_FAKETAIL,
+    debug_logger, logging, DB_BLOCKCHAIN_RO, DB_WDB, DB_SB, DB_BLOCKCHAIN_RO, SQL_TIMEOUT, XCH_FAKETAIL,
     BTC_FAKETAIL, XCH_CUR, USD_CUR, XCH_MOJO, CAT_MOJO, full_node_port, full_node_rpc_port,
     DOOM_FONT, FUTURE_FONT, BLOCK_MAX_COST, SMALL_FONT, FUTURE_FONT)
 import src.CONFtiller as CONF
@@ -250,39 +250,86 @@ def screen_main_menu(stdscr, keyboardState: KeyboardState, screenState: ScreenSt
     activeScope: Scope = screenState.activeScope
     screenState.scope_exec_args = [screenState]
 
-    menu_items = []
-    if len(activeScope.sub_scopes) == 0:
-        menu_items = [
-            ('full node', screen_full_node, ScopeActions.activate_scope, None),
-            ('storage', screen_storage, ScopeActions.activate_scope, None),  # EXPLORING: storage (internal/storage.md)
-            ('trading', screen_trading, ScopeActions.activate_scope, None),
-            ('offers', screen_splash_saved, ScopeActions.activate_scope, None),  # the Splash offers, also from services, SPLASH
-            ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
-            ('services', screen_services, ScopeActions.activate_scope, None),  # EXPLORING: services (internal/services.md)
-            ('menu test', screen_menu_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
-            ('candle test', screen_candle_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
-            ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
-            ('colors', screen_colors, ScopeActions.activate_scope, None),  # EXPLORING: UI tests (internal/ui-tests.md)
-        ]
-        if DEBUGGING:
-            menu_items += [
-                ('wallet', screen_fingers, ScopeActions.activate_scope, None),
-                ('harvester analytics', screen_harvester, ScopeActions.activate_scope, None),
-                ('dex', screen_dex, ScopeActions.activate_scope, None),
-                ("tabs", screen_tabs, ScopeActions.activate_scope, None),
-                #('debugging screen', DEBUGtiller.screen_debugging, ScopeActions.activate_scope),
-            ]
-
-        ## TODO: move it back in factory_menu?
-        for name, handler, exec_fun, exec_key in menu_items:
-            new_scope: Scope = Scope(name, handler, screenState)
-            new_scope.exec = exec_fun
-            new_scope.parent_scope = activeScope
-            activeScope.sub_scopes[name] = new_scope
-            if exec_key:
-                new_scope.keyboard_exec = exec_key
-
+    menu_items = main_menu_items()
+    make_menu_scopes(activeScope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+def main_menu_items() -> list:
+    # internal notes: storage (internal/storage.md), services (internal/services.md), the test
+    # screens (internal/ui-tests.md)
+    return [
+        ('full node', screen_full_node, ScopeActions.activate_scope, None),
+        ('storage', screen_storage, ScopeActions.activate_scope, None),
+        ('trading', screen_trading, ScopeActions.activate_scope, None),
+        ('offers', screen_splash_saved, ScopeActions.activate_scope, None),  # the Splash offers, also from services, SPLASH
+        ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
+        ('services', screen_services, ScopeActions.activate_scope, None),
+        ('menu test', screen_menu_test, ScopeActions.activate_scope, None),
+        ('candle test', screen_candle_test, ScopeActions.activate_scope, None),
+        ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),
+        ('colors', screen_colors, ScopeActions.activate_scope, None),
+        ('wallet', screen_fingers, ScopeActions.activate_scope, None),
+        ('dex', screen_dex, ScopeActions.activate_scope, None),
+        ("tabs", screen_tabs, ScopeActions.activate_scope, None),
+    ]
+
+
+######################## levels of the screens ##########################
+# ui-rules 23. A screen is ready (always shown), preview (not reviewed yet: with the hidden flags,
+# the default of a screen not listed) or dev (tests and tools: only with --deep-dev). How the flags
+# and the levels work: rototiller_internal/internal/release.md
+SCREEN_LEVELS = {}  # screen -> 'ready', 'preview' or 'dev'; filled at the end of the module
+MENU_ITEMS = {}  # menu screen -> the function of its items ((name, screen, ...)); idem
+LEVEL_ORDER = ('ready', 'preview', 'dev')
+
+
+def screen_level(screen) -> str:
+    """The level of a screen; a menu takes the lowest level of its items"""
+    level = SCREEN_LEVELS.get(screen)
+    if level is not None:
+        return level
+    if screen in MENU_ITEMS:
+        levels = [screen_level(item[1]) for item in MENU_ITEMS[screen]()]
+        return min(levels, key=LEVEL_ORDER.index) if levels else 'preview'
+    return 'preview'
+
+
+def screen_released(screen) -> bool:
+    """Shown without a flag: a ready screen, or a menu with one item ready"""
+    return screen_level(screen) == 'ready'
+
+
+def screen_visible(screen) -> bool:
+    """Shown in this run: the levels up to CONF.SHOW_LEVEL (the flags of the script)"""
+    return LEVEL_ORDER.index(screen_level(screen)) <= LEVEL_ORDER.index(CONF.SHOW_LEVEL)
+
+
+def make_menu_scopes(active_scope: Scope, menu_items: list, screenState: ScreenState):
+    """The scopes of the items of a menu, once: (name, screen, exec, keyboard exec); only the
+    items shown in this run (screen_visible)"""
+    if active_scope.sub_scopes:
+        return
+    for name, handler, exec_fun, exec_key in menu_items:
+        if not screen_visible(handler):
+            continue
+        new_scope: Scope = Scope(name, handler, screenState)
+        new_scope.exec = exec_fun
+        new_scope.parent_scope = active_scope
+        active_scope.sub_scopes[name] = new_scope
+        if exec_key:
+            new_scope.keyboard_exec = exec_key
+
+
+def screen_not_in_version(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """What the main loop shows in place of a screen not shown in this run (a link to it)"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update_2d()
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "not in this version")
+    state_row(win, screenState, keyboardState, main_scope, "not_in_version_state",
+              [['view', "not ready yet, esc goes back"]], pos, main_win_size)
 
 
 def _install_progress_text(step, done, total):
@@ -2193,10 +2240,6 @@ def screen_tabs(stdscr, keyboardState, screenState: ScreenState, fullNodeState: 
                keyboardState, "test_tabs_small", active, False, legend)
 
 
-def screen_harvester():
-    pass
-
-
 MENU_NUMBER_WAIT = 0.2  # s: on a menu of more than 10 items, the wait for the second digit of a number
 
 
@@ -2267,7 +2310,12 @@ def factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState: 
     P_title = screenState.colorPairs['menu_title']
 
     # new menu
-    menu_select_def(test_win, activeScope, list(activeScope.sub_scopes.keys()),
+    # with a flag, a preview item has a * after it, a dev item ** (ui-rules 23; ASCII: the menu is
+    # measured with a figlet font)
+    marks = {'ready': "", 'preview': " *", 'dev': " **"}
+    labels = [name + (marks[screen_level(item.screen)] if CONF.SHOW_LEVEL != 'ready' else "")
+              for name, item in activeScope.sub_scopes.items()]
+    menu_select_def(test_win, activeScope, labels,
                     screenState.colorPairs['body'], screenState.colorPairs["body_sel"],
                     align_h=1, align_v=1, prefix=True, title=title, P_title=P_title)
 
@@ -2942,39 +2990,45 @@ def screen_spend_bundles_all(stdscr, keyboardState, screenState, fullNodeState: 
     _screen_spend_bundles_view(stdscr, keyboardState, screenState, 'all spend bundles', 'all')
 
 
-def screen_spend_bundles_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The spend bundles submenu: patterns, all spend bundles, watch later"""
-    active_scope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = [
+def spend_bundles_menu_items() -> list:
+    return [
         ('patterns', screen_spend_bundles, ScopeActions.activate_scope, None),
         ('all spend bundles', screen_spend_bundles_all, ScopeActions.activate_scope, None),
         ('watch later', screen_spend_bundles_watch_later, ScopeActions.activate_scope, None),
     ]
-    if len(active_scope.sub_scopes) == 0:
-        for name, handler, exec_fun, exec_key in menu_items:
-            child = Scope(name, handler, screenState)
-            child.exec = exec_fun
-            child.parent_scope = active_scope
-            active_scope.sub_scopes[name] = child
+
+
+def screen_spend_bundles_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The spend bundles submenu: patterns, all spend bundles, watch later"""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    menu_items = spend_bundles_menu_items()
+    make_menu_scopes(active_scope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+def watchlist_menu_items() -> list:
+    return [
+        ('addresses', screen_address_watchlist, ScopeActions.activate_scope, None),
+        ('coins', screen_coin_watchlist, ScopeActions.activate_scope, None),
+    ]
 
 
 def screen_watchlist_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The watchlist submenu: the saved addresses, the saved coins"""
     active_scope: Scope = screenState.activeScope
     screenState.scope_exec_args = [screenState]
-    menu_items = [
-        ('addresses', screen_address_watchlist, ScopeActions.activate_scope, None),
-        ('coins', screen_coin_watchlist, ScopeActions.activate_scope, None),
-    ]
-    if len(active_scope.sub_scopes) == 0:
-        for name, handler, exec_fun, exec_key in menu_items:
-            child = Scope(name, handler, screenState)
-            child.exec = exec_fun
-            child.parent_scope = active_scope
-            active_scope.sub_scopes[name] = child
+    menu_items = watchlist_menu_items()
+    make_menu_scopes(active_scope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
+def heatmaps_menu_items() -> list:
+    return [
+        ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
+        ('errors', screen_errors_heatmap, ScopeActions.activate_scope, None),
+        ('warnings', screen_warnings_heatmap, ScopeActions.activate_scope, None),
+    ]
 
 
 def screen_heatmaps_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -2982,50 +3036,27 @@ def screen_heatmaps_menu(stdscr, keyboardState, screenState, fullNodeState: Full
     chia log"""
     active_scope: Scope = screenState.activeScope
     screenState.scope_exec_args = [screenState]
-    menu_items = [
-        ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
-        ('errors', screen_errors_heatmap, ScopeActions.activate_scope, None),
-        ('warnings', screen_warnings_heatmap, ScopeActions.activate_scope, None),
-    ]
-    if len(active_scope.sub_scopes) == 0:
-        for name, handler, exec_fun, exec_key in menu_items:
-            child = Scope(name, handler, screenState)
-            child.exec = exec_fun
-            child.parent_scope = active_scope
-            active_scope.sub_scopes[name] = child
+    menu_items = heatmaps_menu_items()
+    make_menu_scopes(active_scope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
+def full_node_menu_items() -> list:
+    return [
+        ('blocks', screen_blocks, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
+        ('mempool', screen_mempool, ScopeActions.activate_scope, None),
+        ('spend bundles', screen_spend_bundles_menu, ScopeActions.activate_scope, None),  # internal/spend-bundles.md
+        ('search', screen_full_node_search, ScopeActions.activate_scope, None),
+        ('watchlist', screen_watchlist_menu, ScopeActions.activate_scope, None),
+        ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
+        ('heat maps', screen_heatmaps_menu, ScopeActions.activate_scope, None),
+        ('live log', screen_live_log, ScopeActions.activate_scope, None),
+    ]
+
+
 def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-
-    if DEBUGGING:
-        menu_items = [
-            ('blocks', screen_blocks, ScopeActions.activate_scope, None),
-            ('mempool', screen_mempool, ScopeActions.activate_scope, None),
-            ('spend bundles', screen_spend_bundles_menu, ScopeActions.activate_scope, None)
-        ]
-    else:
-        menu_items = [
-            ('blocks', screen_blocks, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
-            ('mempool', screen_mempool, ScopeActions.activate_scope, None),
-            ('spend bundles', screen_spend_bundles_menu, ScopeActions.activate_scope, None),  # EXPLORING: spend bundles
-            ('search', screen_full_node_search, ScopeActions.activate_scope, None),
-            ('watchlist', screen_watchlist_menu, ScopeActions.activate_scope, None),
-            ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
-            ('heat maps', screen_heatmaps_menu, ScopeActions.activate_scope, None),
-            ('live log', screen_live_log, ScopeActions.activate_scope, None),
-        ]
-
-    active_scope: Scope = screenState.activeScope
-    if len(active_scope.sub_scopes) == 0:
-        for name, handler, exec_fun, exec_key in menu_items:
-            new_scope: Scope = Scope(name, handler, screenState)
-            new_scope.exec = exec_fun
-            new_scope.parent_scope = active_scope
-            active_scope.sub_scopes[name] = new_scope
-            if exec_key:
-                new_scope.keyboard_exec = exec_key
-
+    menu_items = full_node_menu_items()
+    make_menu_scopes(screenState.activeScope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
@@ -4338,24 +4369,22 @@ def start_cache_job(screenState: ScreenState, data: dict, job: str, done_message
         screenState.running_threads.append(job_thread)
 
 
-# EXPLORING: storage (internal/storage.md)
-def screen_storage(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
-    """The storage menu: the disk use of every DB and folder, the cache blockchain DB, the spend
-    bundles DB, the Splash offers DB"""
-    active_scope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = [
+def storage_menu_items() -> list:
+    return [
         ('disk use', screen_disk_use, ScopeActions.activate_scope, None),
         ('cache blockchain DB', screen_cache_db, ScopeActions.activate_scope, None),
         ('spend bundles DB', screen_storage_spend_bundles, ScopeActions.activate_scope, None),
         ('Splash offers DB', screen_storage_splash_offers, ScopeActions.activate_scope, None),
     ]
-    if len(active_scope.sub_scopes) == 0:
-        for name, handler, exec_fun, exec_key in menu_items:
-            child = Scope(name, handler, screenState)
-            child.exec = exec_fun
-            child.parent_scope = active_scope
-            active_scope.sub_scopes[name] = child
+
+
+def screen_storage(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The storage menu: the disk use of every DB and folder, the cache blockchain DB, the spend
+    bundles DB, the Splash offers DB"""
+    active_scope: Scope = screenState.activeScope
+    screenState.scope_exec_args = [screenState]
+    menu_items = storage_menu_items()
+    make_menu_scopes(active_scope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
@@ -8611,14 +8640,8 @@ def puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
     """A menu of puzzle views, like the main menu: items is a list of (name, screen)"""
     activeScope: Scope = screenState.activeScope
     screenState.scope_exec_args = [screenState]
-    menu_items = []
-    if len(activeScope.sub_scopes) == 0:
-        menu_items = [(name, handler, ScopeActions.activate_scope, None) for name, handler in items]
-        for name, handler, exec_fun, exec_key in menu_items:
-            new_scope: Scope = Scope(name, handler, screenState)
-            new_scope.exec = exec_fun
-            new_scope.parent_scope = activeScope
-            activeScope.sub_scopes[name] = new_scope
+    menu_items = [(name, handler, ScopeActions.activate_scope, None) for name, handler in items]
+    make_menu_scopes(activeScope, menu_items, screenState)
     factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
@@ -9109,9 +9132,12 @@ def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNode
 def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The puzzles menu: all the puzzles seen, the lists that classify them (the scanners are in
     the services screen)"""
-    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
-                   [('all puzzles', screen_puzzles_all),
-                    ('unknown puzzle mods', screen_puzzles_unknown_mods), ('lists',screen_puzzle_lists), ('known CATs', screen_known_cats)])
+    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState, puzzles_menu_items())
+
+
+def puzzles_menu_items() -> list:
+    return [('all puzzles', screen_puzzles_all), ('unknown puzzle mods', screen_puzzles_unknown_mods),
+            ('lists', screen_puzzle_lists), ('known CATs', screen_known_cats)]
 
 
 KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'asset id', 'check', 'denom']
@@ -13205,3 +13231,20 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
         x += len(label) + 12
     screenState.help_notes.append("Splash: the offers of the network, received by the service and saved; "
                                   "live offers shows them as they come")
+
+
+# the levels of the screens and the items of the menus (see screen_released): ready are the screens
+# reviewed (rototiller_internal/PLAN.md, screen review); a screen not listed is preview
+SCREEN_LEVELS.update({
+    screen_intro: 'ready', screen_main_menu: 'ready',
+    screen_blocks: 'ready', screen_mempool: 'ready', screen_reorgs: 'ready',
+    screen_heatmap_selector: 'ready', screen_live_log: 'ready',
+    screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
+    screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
+    screen_tabs: 'dev',
+})
+MENU_ITEMS.update({
+    screen_full_node: full_node_menu_items, screen_spend_bundles_menu: spend_bundles_menu_items,
+    screen_watchlist_menu: watchlist_menu_items, screen_heatmaps_menu: heatmaps_menu_items,
+    screen_storage: storage_menu_items, screen_puzzles: puzzles_menu_items,
+})

@@ -108,9 +108,8 @@ numbers of its items) and candle test, to be removed, and
 **colors**, every color in use with its role, the elements drawn with them and the data colors
 (see [UI rules](ui-rules.md), rule 15).
 
-With `DEBUGGING = True` in `src/CONFtiller.py` the main menu also lists **wallet**,
-**harvester analytics**, **dex** and **tabs**, and **full node** shows **blocks**,
-**mempool** and **spend bundles** instead. These screens are unfinished.
+The **wallet**, **dex** and **tabs** screens are unfinished: like the test screens, they are
+`dev` screens ([UI rules](ui-rules.md), rule 23).
 
 ## Trading
 

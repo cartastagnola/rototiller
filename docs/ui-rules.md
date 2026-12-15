@@ -609,6 +609,13 @@ the keep policy): on the screen background, one empty line under the panel.
 Example: `_storage_policy_panel` (storage → spend bundles DB and Splash offers DB: `keep`,
 `after`, `delete now` on the panel, `clear the whole DB` under it).
 
+## 23. Every screen has a level
+
+A screen is `ready` (reviewed against these rules), `preview` (not reviewed yet) or `dev` (a test
+or a tool). A new screen starts as `preview`; it becomes `ready` when the user decides it after
+its review. The level is in `SCREEN_LEVELS` at the end of `src/SCREENStiller.py`; a menu takes
+the levels of its items (`MENU_ITEMS`).
+
 ## 15. Colors: only the palette, each color for its role
 
 The interface uses only these colors, each for the role it has here. Every color of rototiller

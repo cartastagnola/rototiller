@@ -294,7 +294,6 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 
 | Constant | Default | Meaning |
 | --- | --- | --- |
-| `DEBUGGING` | `False` | Shows unfinished screens and a debug footer |
 | `logging_level` | `"DEBUG"` | Minimum level written to `logs/debug.log` (`DEBUG`, `INFO`, `ERROR`) |
 | `log_file_max_size` | 10 MB | Log rotation size |
 | `SQL_TIMEOUT` | 10 s | SQLite busy timeout |
