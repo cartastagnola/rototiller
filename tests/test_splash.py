@@ -190,6 +190,7 @@ def test_offer_state_read_once_then_checked_on_chain(tmp_path, monkeypatch):
     assert WDB.keep_label(WDB.SPLASH_KEEPS, 'active', 7) == "keep only the active offers"
     assert WDB.delete_splash_offers(conn, 'active') == 3
     assert sorted(o['offer'] for o in WDB.load_splash_offers(db_path=db)) == ['not_on_chain', 'open']
+    assert WDB.splash_storage_stats(conn, 'all')['to_delete'] == 2  # the clear: every offer
     assert conn.execute("SELECT COUNT(*) FROM splash_offer_coins").fetchone()[0] == 2  # with their coins
 
 
@@ -336,3 +337,20 @@ def test_price_and_fee_texts():
     assert SCREENS.splash_price_text({'offered': [['cd' * 32, 'singleton', 1]], 'requested': [['xch', 'XCH', 5]]}, cats) == '-'
     assert SCREENS.splash_fee_text(offer) == '0.00005 XCH'
     assert SCREENS.splash_fee_text({'fee': None}) == '-'
+
+
+def test_asset_list_and_the_uses_filter(tmp_path, monkeypatch):
+    sbx, nft = 'ab' * 32, 'cd' * 32
+    sides = {'sell_sbx': ([['xch', 'XCH', 2]], [[sbx, 'CAT', 1000]]),
+             'buy_sbx': ([[sbx, 'CAT', 500]], [['xch', 'XCH', 1]]),
+             'nft': ([[nft, 'singleton', 1]], [['xch', 'XCH', 5]])}
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: {
+        'coins': [offer.encode().ljust(32, b'.')], 'nonce': None, 'offered': sides[offer][0],
+        'requested': sides[offer][1], 'expires_height': None, 'expires_time': None})
+    db = tmp_path / 'offers.db'
+    for offer in sides:
+        WDB.save_splash_offer(offer, db)
+    WDB.read_new_splash_offers(WDB.splash_connection(db))
+    assert WDB.splash_offer_assets(db) == {'xch': 3, sbx: 2}  # not the NFT
+    used = WDB.load_splash_offers(db_path=db, sides=[('uses', [sbx])])
+    assert sorted(o['offer'] for o in used) == ['buy_sbx', 'sell_sbx']

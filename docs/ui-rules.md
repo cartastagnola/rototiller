@@ -146,8 +146,14 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
   Do not activate a list on open (`list_tab_scope`) in such a screen: the list would take
   the arrows, and the other elements (e.g. the tab switch) stop working.
 - `list_tab_scope` is only for screens whose only element is one list.
-- With elements in rows and columns, use `main_scope.update_2d()`, so ↑↓←→ follow the
-  layout; `update()` cycles through the elements in creation order.
+- The selection is always 2d: `main_scope.update_2d()`, so ↑↓←→ follow the place of the
+  elements on the screen (↑↓ the rows, ←→ the elements of a row), whatever order they were made
+  in. `update()` cycles through them in creation order: an element made later (a button shown by
+  a choice, a button whose label changes, which makes a new scope) goes to the end, and ↓ jumps
+  over the screen. Elements side by side are on one row of the selection only when their
+  `base_point` has the same `y`: a button's is its text row (`pos.y + 1`), so a prompt next to it
+  goes on that row (`screen_live_log`, `screen_splash_saved`). Older screens with `update()` are
+  fixed when they are reviewed.
 - In a table, ↑↓ move one row and go round at the ends (`TableLook(cycle=False)`: they stop
   there; a chunk loader stops by default); page up and page down move by the visible rows and
   stop at the ends; 0 or home go to the first row (in a log, the newest line is the last one:
@@ -240,6 +246,10 @@ Example: `screen_cache_db` (`start_cache_job`, stats loading).
   much worse without it. Example: `screen_blocks_vdf`, whose full graph needs 52 rows
   (`VDF_FULL_FROM_ROWS`): below that it shows a compact graph, and below 33 rows
   (`VDF_TABS_FROM_ROWS`) the tabs under it open with enter.
+- Elements side by side adapt to the window: each goes on the right of the one before when it
+  fits, else at the start of the next row (`flow_places`; the buttons of the search in the full
+  node menu, `screen_full_node_search`). A button that appears (e.g. after a choice) goes on the
+  right of the one it belongs to, not under it, when there is space.
 - Keep one empty line between blocks (title, status, buttons, table).
   Not between a prompt and the table it filters or searches: they are one block, the labels of
   the table right under the bottom row of the prompt (`screen_live_log`, `screen_mempool`, the
@@ -268,12 +278,14 @@ and the prompt's selection line goes around both: down their right side, then un
 dropdown and the label, on one row. Under the label, down to that line, the background is
 `tab_soft` on every row. The
 dropdown rows have the colors of a table: `tab_soft` and `tab_dark` alternating, the selected
-row `tab_select`.
+row `tab_select`. A selector (choose one item of a long list, `search=False`) is the same field
+with its own label (`asset:`), not the search of the screen (one per screen, rule 4): enter on
+an item chooses it, the field keeps its name and the focus goes to the table it filters.
 
 The selection line of the name field of a name banner goes around its `save … >` too (rule 21).
 
-Example: `create_tab` (tables), `create_time_heatmap` (graphs). No screen uses the dropdown
-prompt now (`create_prompt_dropdown`, kept for later).
+Example: `create_tab` (tables), `create_time_heatmap` (graphs), the asset selector of the
+offers view (`create_prompt_dropdown`, `screen_splash_saved`).
 
 In a graph, the selection is shown on these lines: the part of the bottom line under the
 selected columns is white, the row of column labels right above the grid is dark on white over
@@ -579,6 +591,23 @@ taken) is said inside the field (rule 4), and the cursor stays there. Its text i
 (rule 8): `do you want to save the following address?`, `address name:`.
 
 Example: `w` in the address viewer and on a coin, `r` in the watchlist, watch later of a bundle.
+
+## 22. Buttons of one subject: a group on a panel
+
+The buttons of one subject (a setting and what acts on it: the keep policy of a DB, its time,
+its delete now) are one group on a common background, like the panel of the filters (rule
+12), but as wide as its content: `dark_green` from 2 columns before its buttons to 2 columns after
+its widest row (not the whole width of the screen), as high as its rows of buttons (3 rows each),
+the buttons drawn on it (`C_background`, and for `create_button` `C_button` `chia_green`,
+`C_text` white, `C_selection` gray). Inside it they flow side by side (rule 7), the next row when
+the window is too narrow; the panel grows with the rows and shrinks with the buttons shown. One
+empty line between it and the block above (rule 7). The selection goes through them in 2d (rule
+4). Draw the drop-downs last (`only_init`), so an open list goes over the panel. A button of
+another subject stays out of the panel, even when it is near (the clear of the whole DB is not
+the keep policy): on the screen background, one empty line under the panel.
+
+Example: `_storage_policy_panel` (storage → spend bundles DB and Splash offers DB: `keep`,
+`after`, `delete now` on the panel, `clear the whole DB` under it).
 
 ## 15. Colors: only the palette, each color for its role
 

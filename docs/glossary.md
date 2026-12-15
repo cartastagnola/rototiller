@@ -220,6 +220,8 @@ Being explored: these words can still change.
   the same coins), **closed** (a coin spent, taken or cancelled not found), **expired** (its height
   or time has passed), **unreadable** (chia can not read it: a partial offer), **unchecked** (not
   read yet). **Ended**: taken, cancelled, closed or expired.
+- **asset selector**: the `asset:` field of the offers view: type a ticker, a name or an asset id
+  and choose XCH or a CAT in the list under it; the view shows the offers that give or ask it.
 - **keep policy**: what the daily maintenance keeps of a DB of the storage menu. The saved offers:
   everything, only the active ones, or the ended ones for a time; the spend bundles: everything,
   or the never confirmed ones or every bundle for a time. The time (**after**): 1 week, 1 month

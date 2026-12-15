@@ -254,10 +254,13 @@ default, `CONF.SPLASH_OFFERS_KEEP_DAYS`) or 1 year (setting `splash_offers_keep_
 offer gives or asks: the screen turns it into the asset ids of the CATs with that ticker (the CAT
 names DB); the tickers are not saved with the offers, so a name corrected later is found at once.
 The side words `gives:`, `asks:` and `pair:` (`WDB.split_splash_sides`) match `offered` and
-`requested`; the fee of an offer is read from its bundle in the spend bundle DB
+`requested`, the asset selector of the screen too (`uses`: given or asked); its list is the assets
+of `offered` and `requested`, XCH and the CATs, with the offers of each (`WDB.splash_offer_assets`,
+JSON functions of SQLite, ~1 s for 17,000 offers, again every 5 minutes); the fee of an offer is read from its bundle in the spend bundle DB
 (`WDB.splash_bundle_fees`), not saved with it. The
 daily maintenance applies it (`WDB.delete_splash_offers`, 2,000 per transaction, with their coins);
-the screen applies it at once with `delete now`, then compacts the file.
+the screen applies it at once with `delete now`, or deletes every offer with `clear the whole DB`
+(the `all` delete, not a policy), then compacts the file.
 
 ## Maintenance (being explored)
 

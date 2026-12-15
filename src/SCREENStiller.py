@@ -622,10 +622,12 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
+    main_scope.update_2d()
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "Splash offers")
     data = main_scope.data
     screenState.help_notes.append(f"status, checked by the service at each block: {SPLASH_STATUS_NOTE}")
+    screenState.help_notes.append("asset: type a ticker, a name or an asset id and choose with enter: the offers that "
+                                  "give or ask it (XCH and the CATs of the saved offers; all: every asset)")
     screenState.help_notes.append("search: a ticker (or xch) finds the offers that give or ask it; gives:SBX, asks:XCH "
                                   "one side only, pair:SBX/XCH both ways round (a ticker, xch or an asset id); times "
                                   "in UTC, like the date words after: and before:")
@@ -641,21 +643,65 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
                     aliases.setdefault(ticker.strip().casefold(), []).append(asset_id)
         data['splash_aliases'] = aliases
 
-    # the status list, then the filter (rule 4): and, or, not, exact text, and the date words
+    # the assets of the saved offers (XCH and the CATs), for the asset selector: loaded in a thread,
+    # again every 5 minutes (new offers)
+    if not data.get('splash_assets_loading') and time.monotonic() - data.get('splash_assets_at', -1e9) > 300:
+        data['splash_assets_loading'] = True
+
+        def load_assets():
+            try:
+                data['splash_assets'] = WDB.splash_offer_assets()
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"SPLASH ASSETS ERROR {e}")
+            finally:
+                data['splash_assets_at'] = time.monotonic()
+                data['splash_assets_loading'] = False
+        _start_screen_thread(screenState, "Splash offer assets", load_assets)
+
+    # the status list, the asset selector and the filter (rule 4): and, or, not, exact text, the date
+    # words; side by side, the next row when the window is narrow (rule 7), the text fields on the
+    # text row of the button (one row for the 2d selection)
     tab_name = "splash_saved_offers"
     value_width = max(map(len, SPLASH_VIEW_STATUSES))
-    draw_status = lambda only_init, p=pos: ELEMENTS.create_button_menu(win, screenState, main_scope, 'status',
-                                                                       SPLASH_VIEW_STATUSES, p, only_init,
-                                                                       value_width=value_width)
+    asset_length = len("asset: ") + 22
+    search_length = max(30, min(60, main_win_size.x - 2 - 4))
+    places = flow_places([len('status: ') + value_width + 7, asset_length + 1, search_length + 1], pos,
+                         pos.x + main_win_size.x - 3)
+    draw_status = lambda only_init, p=places[0]: ELEMENTS.create_button_menu(win, screenState, main_scope, 'status',
+                                                                             SPLASH_VIEW_STATUSES, p, only_init,
+                                                                             value_width=value_width)
     status_scope = draw_status(True)
     status = SPLASH_VIEW_STATUSES[status_scope.cursor % len(SPLASH_VIEW_STATUSES)]
-    prompt_x = pos.x + len('status: ') + value_width + 7 + 2
-    prompt_length = max(10, min(60, main_win_size.x - prompt_x - 3))
+
+    cats = data['splash_cats']
+    assets = data.get('splash_assets') or {}
+    if data.get('splash_asset_options_of') is not assets:  # the options, made again with the list
+        options = [("all every asset", ["all", "every asset", "", ""], None)]
+        for asset, n in sorted(assets.items(), key=lambda a: (-a[1], a[0])):
+            if asset == 'xch':
+                options.append(("xch chia", ["XCH", "Chia", f"{n:,} offers", ""], 'xch'))
+                continue
+            cat = CATNAME.cat_name(asset, cats) or {}
+            ticker, name = cat.get('ticker') or asset[:8], cat.get('name') or ''
+            options.append((f"{ticker} {name} {asset}", [ticker, name, f"{n:,} offers", asset[:16]], asset))
+        data['splash_asset_options'], data['splash_asset_options_of'] = options, assets
+
+    def choose_asset(scope, screen_state, key):
+        data['splash_asset'] = key
+        scope.data['prompt'] = '' if key is None else next(
+            o[1][0] for o in data['splash_asset_options'] if o[2] == key)
+        scope.data['cursor'] = len(scope.data['prompt'])
+        data['splash_saved_query'] = None  # filter again now
+        # then to the table, like enter in the search: the list closes, the field keeps the ticker
+        return scopeAction_search_to_table(tab_name)(scope, screen_state)
+    asset = data.get('splash_asset')
+
     search_scope = ELEMENTS.create_prompt(
-        win, screenState, keyboardState, main_scope, "splash_offer_search", UIgraph.Point(prompt_x, pos.y),
-        "search: ", prompt_length, screenState.colorPairs["body"], True, False,
+        win, screenState, keyboardState, main_scope, "splash_offer_search", places[2] + UIgraph.Point(0, 1),
+        "search: ", search_length, screenState.colorPairs["body"], True, False,
         custom_scope_function=scopeAction_search_to_table(tab_name), search=True,
     )
+    pos = UIgraph.Point(pos.x, places[-1].y)
     search = search_scope.data.get("prompt", "")
     if screenState.activeScope is search_scope:
         screenState.footer_text += ("| gives:SBX | asks:XCH | pair:SBX/XCH | since=after:YYYY-MM-DD "
@@ -664,7 +710,7 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
             screenState.footer_text += "| results=enter "
 
     now = time.monotonic()
-    query = (search, status)
+    query = (search, status, asset)
     if (not data.get("splash_saved_loading")
             and (data.get("splash_saved_query") != query
                  or now - data.get("splash_saved_refresh", 0) >= 2)):
@@ -674,6 +720,8 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
             try:
                 text, after, before = WDB.split_splash_dates(search)
                 text, sides = WDB.split_splash_sides(text)
+                if asset:
+                    sides.append(('uses', [asset]))
                 offers = WDB.load_splash_offers(
                     ELEMENTS.parse_filter(text), after, before, limit=200,
                     status=None if status == 'all' else status, aliases=data['splash_aliases'], sides=sides)
@@ -702,8 +750,8 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
 
     offers = [] if data.get("splash_saved_error") else data.get("splash_saved_offers", [])
     data[f"{tab_name}_rows"] = len(offers)
-    pos_labels = pos + UIgraph.Point(0, 2)  # right under the bottom row of the prompt (rule 7)
-    pos += UIgraph.Point(0, 3)
+    pos_labels = pos + UIgraph.Point(0, 3)  # right under the bottom rows of the button and the prompt (rule 7)
+    pos += UIgraph.Point(0, 4)
 
     legend = ["last seen", "status", "gives", "asks", "price", "ends", "fee", "seen", "bundle", "offer", "digest"]
     if data.get("splash_saved_error"):
@@ -746,10 +794,21 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     if table_scope is screenState.activeScope and offers and keys[table_scope.cursor % len(keys)]:
         screenState.footer_text += "| open bundle=enter "
     found = f"{len(offers):,} found" + (", the newest 200 shown" if len(offers) >= 200 else "")
-    title = f"search results: {search}" if search else None
-    # the labels start under the prompt: the status button takes the row on the left
-    table_labels(win, screenState, UIgraph.Point(prompt_x, pos_labels.y), main_win_size.x - 2 - (prompt_x - pos.x),
-                 found if offers else None, screenState.colorPairs["title"], title)
+    asset_text = None
+    if asset:
+        cat = CATNAME.cat_name(asset, data['splash_cats']) or {} if asset != 'xch' else {}
+        asset_text = "XCH" if asset == 'xch' else f"{cat.get('ticker') or asset[:8]} ({asset[:8]}...)"
+    title = " | ".join(t for t in (f"asset: {asset_text}" if asset_text else None,
+                                    f"search results: {search}" if search else None) if t) or None
+    table_labels(win, screenState, pos_labels, main_win_size.x - 2, found if offers else None,
+                 screenState.colorPairs["title"], title)
+    # the asset selector last: its open menu goes over the table (once a frame: it reads the keys)
+    asset_scope, _ = ELEMENTS.create_prompt_dropdown(
+        win, screenState, keyboardState, main_scope, "splash_asset", data['splash_asset_options'],
+        places[1] + UIgraph.Point(0, 1), asset_length, 12, screenState.colorPairs["body"], choose_asset,
+        pre_text="asset: ", empty_label="no CAT matches", column_max=[12, 24, 14, 16], search=False)
+    if screenState.activeScope is asset_scope:
+        screenState.footer_text += "| a ticker, a name or an asset id "
     draw_status(False)  # last: the open list goes over the rest
 
 
@@ -4368,7 +4427,7 @@ def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeSta
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
+    main_scope.update_2d()
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "disk use")
     data = main_scope.data
     screenState.help_notes.append("reclaimable: the space of a DB file that holds no data (free pages and the empty "
@@ -4426,23 +4485,46 @@ def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeSta
             data['storage_loaded_at'] = 0
 
 
-def _keep_policy_menus(win, screenState: ScreenState, main_scope: Scope, data: dict, pos: UIgraph.Point,
-                       keeps: dict, keep: str, keep_setting: str, days: int, days_setting: str):
-    """The keep policy of a storage screen: the 'keep' list button and, for a policy by age
-    (WDB.KEEPS_BY_AGE), the 'after' list button on its right (WDB.KEEP_AFTERS: 1 week, 1 month,
-    1 year). A choice is saved in its setting once the list is closed. Returns (keep, days, draw):
-    call draw() at the end of the screen, so an open list goes over the rest"""
+def flow_places(widths: list, pos: UIgraph.Point, max_x: int, gap: int = 2, row_height: int = 3) -> list:
+    """The places of elements side by side (ui-rules 22): each on the right of the one before when
+    it fits before max_x, else at the start of the next row. Returns a point per width"""
+    places, x, y = [], pos.x, pos.y
+    for w in widths:
+        if x > pos.x and x + w > max_x:
+            x, y = pos.x, y + row_height
+        places.append(UIgraph.Point(x, y))
+        x += w + gap
+    return places
+
+
+def _storage_policy_panel(win, screenState: ScreenState, main_scope: Scope, data: dict, pos: UIgraph.Point,
+                          main_win_size: UIgraph.Point, keeps: dict, keep: str, keep_setting: str, days: int,
+                          days_setting: str, delete_now_label):
+    """The keep policy of a storage screen, one group on a panel (ui-rules 22): 'keep' (a list
+    button), 'after' for a policy by age (WDB.KEEPS_BY_AGE: 1 week, 1 month, 1 year) and 'delete now'
+    (delete_now_label(keep, days) gives its label, None: the policy deletes nothing); side by side, the
+    next row when the window is too narrow. Under the panel, outside it (another subject), 'clear the
+    whole DB'. A choice is saved in its setting once the list is closed; delete now and clear open a
+    banner (data['storage_banner']: 'delete_now' or 'clear'). Returns (keep, days, place under the
+    clear button, draw): call draw() at the end of the screen, so an open list goes over the rest"""
+    C_panel = screenState.colors["dark_green"]
+    panel_buttons = dict(C_background=C_panel, C_button=screenState.colors["chia_green"],
+                         C_text=screenState.colors["white"], C_selection=screenState.colors["gray"])
+    pos = pos + UIgraph.Point(0, 1)  # an empty line between the block above and the panel (rule 7)
     names, afters = list(keeps), list(WDB.KEEP_AFTERS)
     labels = [keeps[k] for k in names]
-    width = max(map(len, labels))
-    after_pos = pos + UIgraph.Point(len('keep') + 2 + width + 7 + 2, 0)
     after_labels = [WDB.KEEP_AFTERS[d] for d in afters]
-    draw_keep = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'keep', labels, pos,
-                                                              only_init, value_width=width)
-    draw_after = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'after', after_labels,
-                                                               after_pos, only_init,
-                                                               value_width=max(map(len, after_labels)))
-    keep_scope = draw_keep(True)
+    keep_w, after_w = max(map(len, labels)), max(map(len, after_labels))
+    inner = pos + UIgraph.Point(2, 0)  # the buttons start 2 columns into the panel
+    max_x = pos.x + main_win_size.x - 2 - 2
+
+    # the choices first: they decide which buttons the panel has
+    keep_menu = lambda only_init, p: ELEMENTS.create_button_menu(win, screenState, main_scope, 'keep', labels, p,
+                                                                 only_init, value_width=keep_w, C_background=C_panel)
+    after_menu = lambda only_init, p: ELEMENTS.create_button_menu(win, screenState, main_scope, 'after', after_labels,
+                                                                  p, only_init, value_width=after_w,
+                                                                  C_background=C_panel)
+    keep_scope = keep_menu(True, inner)
     if not keep_scope.data.get('loaded'):  # the saved value, once
         keep_scope.data['loaded'] = True
         keep_scope.cursor = names.index(keep) if keep in names else 0
@@ -4453,7 +4535,7 @@ def _keep_policy_menus(win, screenState: ScreenState, main_scope: Scope, data: d
         keep = chosen
     by_age = keep in WDB.KEEPS_BY_AGE
     if by_age:  # the after list only for a policy by age: made, it can be selected
-        after_scope = draw_after(True)
+        after_scope = after_menu(True, inner)
         if not after_scope.data.get('loaded'):
             after_scope.data['loaded'] = True
             after_scope.cursor = afters.index(days) if days in afters else 0
@@ -4463,34 +4545,46 @@ def _keep_policy_menus(win, screenState: ScreenState, main_scope: Scope, data: d
             data['storage_loaded_at'] = 0
             days = chosen_days
 
+    # the elements in their order, side by side
+    items = [('keep', len('keep') + 2 + keep_w + 7)]
+    if by_age:
+        items.append(('after', len('after') + 2 + after_w + 7))
+    buttons = []
+    if not data.get('storage_job'):
+        delete_now = delete_now_label(keep, days)
+        if delete_now:
+            buttons.append((delete_now, 'delete_now', panel_buttons))
+    items += [(label, len(label) + 7 + 3) for label, _, _ in buttons]
+    places = flow_places([w for _, w in items], inner, max_x)
+    rows = (places[-1].y - pos.y) // 3 + 1
+
+    # the panel as wide as its widest row of buttons, 2 columns on each side
+    panel_width = max(p.x + w for p, (_, w) in zip(places, items)) + 2 - pos.x
+    P_panel = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], C_panel), screenState.cursesColors)
+    for i in range(rows * 3):
+        put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
+    place = dict(zip([name for name, _ in items], places))
+    under = pos + UIgraph.Point(0, rows * 3 + 1)  # an empty line under the panel (rule 7)
+    if not data.get('storage_job'):  # the clear: not the policy, outside its panel
+        buttons.append(('clear the whole DB', 'clear', {}))
+        place['clear the whole DB'] = under
+        under = under + UIgraph.Point(0, 4)
+    for label, banner, colors in buttons:
+        button = ELEMENTS.create_button(win, screenState, main_scope, label, place[label],
+                                        custom_scope_function=ScopeActions.press_enter, button_type='execution',
+                                        **colors)
+        if button.data.get('pressed_enter'):
+            button.data['pressed_enter'] = False
+            data['storage_banner'] = banner
+            banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, banner)
+            banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+            screenState.activeScope = banner_scope
+
     def draw():
         if by_age:
-            draw_after(False)
-        draw_keep(False)
-    return keep, days, draw
-
-
-def _sort_by_place(scope: Scope):
-    """The sub scopes of a screen in the order of their place (top to bottom, left to right), so
-    ↑↓ follow the screen: a button made later (a new label, a list shown by a choice) is otherwise
-    the last; the ones without a place (a banner) at the end"""
-    def place(item):
-        point = item[1].base_point
-        return (0, point.y, point.x) if point is not None else (1, 0, 0)
-    scope.sub_scopes = dict(sorted(scope.sub_scopes.items(), key=place))
-
-
-def _delete_now_button(win, screenState: ScreenState, main_scope: Scope, data: dict, pos: UIgraph.Point,
-                       label: str, banner: str):
-    """An execution button that opens a confirmation banner (rule 5), cancel selected"""
-    button = ELEMENTS.create_button(win, screenState, main_scope, label, pos,
-                                    custom_scope_function=ScopeActions.press_enter, button_type='execution')
-    if button.data.get('pressed_enter'):
-        button.data['pressed_enter'] = False
-        data['storage_banner'] = banner
-        banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, banner)
-        banner_scope.cursor_x = 1  # cancel is selected when the banner opens
-        screenState.activeScope = banner_scope
+            after_menu(False, place['after'])
+        keep_menu(False, place['keep'])
+    return keep, days, under, draw
 
 
 def _storage_state(data: dict, state: list) -> list:
@@ -4537,7 +4631,7 @@ def screen_storage_spend_bundles(stdscr, keyboardState, screenState: ScreenState
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
+    main_scope.update_2d()
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "spend bundles DB")
     data = main_scope.data
     screenState.help_notes.append("the mempool recorder saves every bundle it sees: pending, then confirmed, or never "
@@ -4563,23 +4657,16 @@ def screen_storage_spend_bundles(stdscr, keyboardState, screenState: ScreenState
     if stats is None or data.get('storage_error'):
         return
 
-    keep, days, draw_menus = _keep_policy_menus(win, screenState, main_scope, data, pos, WDB.SB_KEEPS, WDB.sb_keep(),
-                                                CONF.SB_KEEP, WDB.sb_keep_days(), CONF.SB_KEEP_AFTER)
-    pos += UIgraph.Point(0, 4)
-    if not data.get('storage_job'):
-        if keep != 'everything':
-            n = stats['deletes'][keep]['bundles']
-            _delete_now_button(win, screenState, main_scope, data, pos, f"delete now: {n:,} bundles", 'sb_delete_banner')
-        # clear the whole DB, at the bottom (the watched bundles stay)
-        _delete_now_button(win, screenState, main_scope, data,
-                           UIgraph.Point(pos.x, max(pos.y + 4, main_win_size.y - 6)), 'clear the whole DB',
-                           'sb_clear_banner')
+    # the watched bundles stay, also with the clear
+    keep, days, pos, draw_menus = _storage_policy_panel(
+        win, screenState, main_scope, data, pos, main_win_size, WDB.SB_KEEPS, WDB.sb_keep(), CONF.SB_KEEP,
+        WDB.sb_keep_days(), CONF.SB_KEEP_AFTER,
+        lambda k, d: f"delete now: {stats['deletes'][k]['bundles']:,} bundles" if k in stats['deletes'] else None)
     draw_menus()  # last: an open list goes over the rest
-    _sort_by_place(main_scope)
 
     banner = data.get('storage_banner')
-    if banner in ('sb_delete_banner', 'sb_clear_banner'):
-        kind = keep if banner == 'sb_delete_banner' else 'all'
+    kind = keep if banner == 'delete_now' else 'all'
+    if banner in ('delete_now', 'clear') and kind in stats['deletes']:
         count = stats['deletes'][kind]
         what = WDB.keep_label(WDB.SB_KEEPS, kind, days) if kind != 'all' else "clear the whole DB"
         lines = [f"Delete {count['bundles']:,} spend bundles ({what})?",
@@ -4608,7 +4695,8 @@ def _splash_delete(keep, days):
     finally:
         conn.close()
     before, after = WDB.compact_db(CONF.DB_SPLASH)
-    return (f"{n:,} offers deleted ({WDB.keep_label(WDB.SPLASH_KEEPS, keep, days)}), the file "
+    what = "the whole DB" if keep == 'all' else WDB.keep_label(WDB.SPLASH_KEEPS, keep, days)
+    return (f"{n:,} offers deleted ({what}), the file "
             f"{UTILS.human_bytes(before)} -> {UTILS.human_bytes(after)}")
 
 
@@ -4619,7 +4707,7 @@ def screen_storage_splash_offers(stdscr, keyboardState, screenState: ScreenState
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
+    main_scope.update_2d()
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "Splash offers DB")
     data = main_scope.data
     screenState.help_notes.append(f"the service reads every new offer and checks it at each block: {SPLASH_STATUS_NOTE}")
@@ -4643,25 +4731,27 @@ def screen_storage_splash_offers(stdscr, keyboardState, screenState: ScreenState
     if stats is None or data.get('storage_error'):
         return
 
-    keep, days, draw_menus = _keep_policy_menus(
-        win, screenState, main_scope, data, pos, WDB.SPLASH_KEEPS,
+    keep, days, pos, draw_menus = _storage_policy_panel(
+        win, screenState, main_scope, data, pos, main_win_size, WDB.SPLASH_KEEPS,
         CONF.load_setting(CONF.SPLASH_OFFERS_KEEP, 'everything'), CONF.SPLASH_OFFERS_KEEP,
-        WDB.splash_keep_days(), CONF.SPLASH_OFFERS_KEEP_AFTER)
-    pos += UIgraph.Point(0, 4)
-    if keep != 'everything' and not data.get('storage_job'):
-        _delete_now_button(win, screenState, main_scope, data, pos, f"delete now: {stats['to_delete']:,} offers",
-                           'splash_delete_banner')
+        WDB.splash_keep_days(), CONF.SPLASH_OFFERS_KEEP_AFTER,
+        lambda k, d: f"delete now: {stats['to_delete']:,} offers" if k != 'everything' else None)
     draw_menus()  # last: an open list goes over the rest
-    _sort_by_place(main_scope)
 
-    if data.get('storage_banner') == 'splash_delete_banner':
+    banner = data.get('storage_banner')
+    if banner == 'delete_now' and keep != 'everything':
         what = WDB.keep_label(WDB.SPLASH_KEEPS, keep, days)
         lines = [f"Delete {stats['to_delete']:,} Splash offers?",
                  f"The policy: {what}. Then the file is compacted."]
-        if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'splash_delete_banner', lines,
-                                          'delete them'):
+        if ELEMENTS.create_confirm_banner(win, screenState, main_scope, banner, lines, 'delete them'):
             data['storage_banner'] = None
             _storage_job(screenState, data, f"deleting the Splash offers: {what}", _splash_delete, keep, days)
+    elif banner == 'clear':
+        lines = [f"Delete all the {stats['total']:,} Splash offers?",
+                 "The active ones too. Then the file is compacted."]
+        if ELEMENTS.create_confirm_banner(win, screenState, main_scope, banner, lines, 'delete them'):
+            data['storage_banner'] = None
+            _storage_job(screenState, data, "clearing the Splash offers DB", _splash_delete, 'all', days)
 
 
 def hinted_tab_of(puzzle_type) -> str:

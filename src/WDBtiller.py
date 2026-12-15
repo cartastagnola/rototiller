@@ -221,6 +221,28 @@ def split_splash_sides(text: str):
     return SPLASH_SIDE_FILTER.sub(" ", text).strip(), sides
 
 
+def splash_offer_assets(db_path=None) -> dict:
+    """The assets the saved offers give or ask, XCH and the CATs (not the NFTs): asset ('xch' or the
+    CAT's asset id hex) -> how many offers use it"""
+    conn = splash_connection(db_path)
+    try:
+        rows = conn.execute("""
+            SELECT asset, COUNT(*) FROM (
+                SELECT DISTINCT o.offer_digest AS digest, json_extract(j.value, '$[0]') AS asset
+                FROM splash_offers o,
+                     json_each(COALESCE(o.offered, '[]')) j
+                WHERE json_extract(j.value, '$[1]') IN ('XCH', 'CAT')
+                UNION
+                SELECT DISTINCT o.offer_digest, json_extract(j.value, '$[0]')
+                FROM splash_offers o,
+                     json_each(COALESCE(o.requested, '[]')) j
+                WHERE json_extract(j.value, '$[1]') IN ('XCH', 'CAT'))
+            GROUP BY asset""").fetchall()
+    finally:
+        conn.close()
+    return dict(rows)
+
+
 def splash_bundle_fees(sb_conn, bundle_hashes: list) -> dict:
     """bundle hash (hex) -> its fee in mojos, as the spend bundle DB saved it (None: not known)"""
     out = {}
@@ -281,7 +303,9 @@ def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_
             params.extend(f'%"{a}"%' for a in ids)
             return "(" + " OR ".join(f"COALESCE({column}, '') LIKE ?" for _ in ids) + ")"
         for word, assets in sides or ():
-            if word == 'gives':
+            if word == 'uses':  # the asset selector of the screen: given or asked
+                conditions.append(f"({side('offered', assets[0])} OR {side('requested', assets[0])})")
+            elif word == 'gives':
                 conditions.append(side('offered', assets[0]))
             elif word == 'asks':
                 conditions.append(side('requested', assets[0]))
@@ -583,7 +607,10 @@ def splash_keep_days() -> int:
 
 
 def _splash_keep_where(keep: str, now: float = None, days: int = None):
-    """The WHERE of the offers a keep policy deletes, with its parameters; None: it deletes nothing"""
+    """The WHERE of the offers a keep policy deletes, with its parameters; None: it deletes nothing.
+    'all' (not a policy: the clear of the screen) deletes every offer"""
+    if keep == 'all':
+        return "1 = 1", ()
     if keep == 'active':
         return f"status IN ({', '.join(repr(s) for s in SPLASH_ENDED + ('unreadable',))})", ()
     if keep == 'days':
