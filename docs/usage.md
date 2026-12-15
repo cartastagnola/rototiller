@@ -47,12 +47,13 @@ intro
     │   ├── lists                           families, puzzle types, custodies, issuances, projects
     │   └── known CATs                      the CATs with a name, their prices
     └── services                            every job beside the screens, a tab each (being explored):
-        │                                   OVERVIEW, PUZZLES, PRICES, TAILS, PUZZLE INDEX, CATALOG, SPLASH
+        │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, SPLASH, PRICES
         ├── live offers, saved offers       from the SPLASH tab
         └── install Splash, uninstall       from the SPLASH tab
 ```
 
-**services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them).
+**services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them; on a
+row of buttons they move between the buttons, `↑` to the table first to switch).
 Every tab starts with a table, its state in rows; what a tab means is in `?`:
 
 - **OVERVIEW**: every job in one table: the service's (its status file, written every 5 s), and
@@ -73,7 +74,8 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
   process, its output under the buttons and in `logs/catalog.log`; `assemble` when only that is
   needed. Start roto and the service again after a build, to load the new catalog.
 - **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
-  **live offers** and **saved offers**, or install and uninstall it. **saved offers** (also **offers** in
+  **live offers** and **saved offers** side by side (or install it), and **uninstall Splash** is
+  alone at the bottom of the tab. **saved offers** (also **offers** in
   the main menu) lists the newest 200 with their status, what each gives and asks (the CAT
   tickers, an NFT by its id), its price (XCH per unit of the other asset, for XCH against one CAT),
   when it ends, the fee and the bundle that takes or ended it (enter opens it); the `status` list

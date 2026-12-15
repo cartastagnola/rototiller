@@ -9751,24 +9751,41 @@ def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNod
 
 def services_tabs() -> list:
     """The tabs of the services screen: (title, section). A new job with a screen is a new tab"""
-    return [('OVERVIEW', services_overview_section), ('PUZZLES', puzzle_scanner_section),
-            ('PRICES', price_scanner_section), ('TAILS', tail_scanner_section),
-            ('PUZZLE INDEX', puzzle_index_section), ('CATALOG', catalog_section), ('SPLASH', splash_section)]
+    return [('OVERVIEW', services_overview_section), ('CATALOG', catalog_section),
+            ('PUZZLES', puzzle_scanner_section), ('PUZZLE INDEX', puzzle_index_section),
+            ('TAILS', tail_scanner_section), ('SPLASH', splash_section), ('PRICES', price_scanner_section)]
+
+
+def tab_from_arrows(main_scope: Scope, data: dict, n_tabs: int) -> int:
+    """The tab of a screen with tabs and a 2d selection (update_2d, ui-rules 2 and 4), call it
+    before update_2d: ←→ on the main scope switch the tab when the selected row has one element;
+    on a row of buttons they move between them. The tab is kept in data['tab']"""
+    rows = {}
+    for sub_scope in main_scope.sub_scopes.values():
+        if sub_scope.visible:
+            rows.setdefault(sub_scope.base_point.y, []).append(sub_scope)
+    row = [rows[y] for y in sorted(rows)][main_scope.cursor % len(rows)] if rows else []
+    moved = main_scope.cursor_x - data.get('cursor_x', main_scope.cursor_x)
+    if moved and len(row) <= 1:
+        data['tab'] = data.get('tab', 0) + moved
+        main_scope.cursor_x = 0
+    return data.get('tab', 0) % n_tabs
 
 
 def screen_services(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The jobs that run beside the screens, one tab each (services_tabs): ←→ switch the tab, ↑↓ go
-    through its buttons and tables. Each tab keeps its own data, and only the tab shown reads its
-    DB"""
+    """The jobs that run beside the screens, one tab each (services_tabs): ←→ switch the tab (on a
+    row of buttons they move between them), ↑↓ go through its buttons and tables. Each tab keeps
+    its own data, and only the tab shown reads its DB"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()  # ←→ are the tabs (as in the CAT price view)
     data = main_scope.data
+    tabs = services_tabs()
+    tab = tab_from_arrows(main_scope, data, len(tabs))
+    main_scope.update_2d()  # the buttons of a row side by side (rule 4)
+    data['cursor_x'] = main_scope.cursor_x
 
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'services')
-    tabs = services_tabs()
-    tab = main_scope.cursor_x % len(tabs)
     title, section = tabs[tab]
     pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
     section(win, screenState, keyboardState, main_scope, data.setdefault(title, {}), pos_tabs + UIgraph.Point(0, 2),
@@ -13208,8 +13225,8 @@ def scopeAction_open_screen(name: str, screen):
 def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
                    pos: UIgraph.Point, main_win_size: UIgraph.Point):
     """The SPLASH tab: Splash (the offers of the network, run by the service): its state and the
-    saved offers (a table of properties), and the buttons to its views (live offers, saved offers)
-    or to install or uninstall it"""
+    saved offers (a table of properties), the buttons to its views (live offers, saved offers) or
+    to install it on a row, and uninstall alone at the bottom of the tab (another subject)"""
     manager = SERVICES.SPLASH_MANAGER
     if time.time() - data.get('read_at', 0) > SERVICES_RELOAD and not data.get('loading'):
         data['loading'] = True
@@ -13233,14 +13250,19 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'splash_state', rows, pos, main_win_size)
     buttons = ([('live offers', screen_splash_live), ('saved offers', screen_splash_saved)] if binary else
                [('install Splash', screen_splash_install)])
-    if managed is not None:
-        buttons.append(('uninstall Splash', screen_splash_uninstall))
-    x = 0
-    for label, screen in buttons:
-        ELEMENTS.create_button(win, screenState, main_scope, label, pos + UIgraph.Point(x, 0),
+    widths = [len(label) + 8 for label, _ in buttons]  # an execution button: ███label > ██
+    places = flow_places(widths, pos, main_win_size.x - 2, gap=3)
+    for (label, screen), place in zip(buttons, places):
+        ELEMENTS.create_button(win, screenState, main_scope, label, place,
                                custom_scope_function=scopeAction_open_screen(f"services_{label}", screen),
                                button_type='execution')
-        x += len(label) + 12
+    if managed is not None:
+        # at the bottom of the tab, under the others even in a short window
+        y = max(places[-1].y + 4, main_win_size.y - 4)
+        label = 'uninstall Splash'
+        ELEMENTS.create_button(win, screenState, main_scope, label, UIgraph.Point(pos.x, y),
+                               custom_scope_function=scopeAction_open_screen(f"services_{label}", screen_splash_uninstall),
+                               button_type='execution')
     screenState.help_notes.append("Splash: the offers of the network, received by the service and saved; "
                                   "live offers shows them as they come")
 

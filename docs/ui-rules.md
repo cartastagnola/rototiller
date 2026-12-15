@@ -29,7 +29,10 @@ buttons and other tables come under it.
 - the tab titles are drawn **after** the table, so the `▀` line under the selected tab
   replaces the table's top border;
 - the selected tab uses `xch`, the others `title`;
-- ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`;
+- ←→ on the main scope switch tabs: the selected tab is `main_scope.cursor_x % n`; in a screen
+  with tabs and rows of buttons (2d selection, rule 4), `SCREENS.tab_from_arrows` keeps the tab:
+  ←→ switch it when the selected row has one element, and move between the buttons of a row
+  (`screen_services`);
 - draw the titles with `ELEMENTS.create_tab_titles`: when they do not fit the width they
   scroll, the selected one always visible, and a fade touches them on the side where there are
   more out of view: on the right of the last one, on the left of the first one (the titles then
