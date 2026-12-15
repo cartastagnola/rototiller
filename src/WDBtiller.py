@@ -114,6 +114,25 @@ def get_connection(db_path):
     return conn
 
 
+# the state of a saved offer: NULL (not read yet), then one of SPLASH_STATUSES. closed: one of its
+# coins was spent, taken or cancelled not found (an offer that asks nothing has no nonce)
+SPLASH_STATUSES = ('active', 'taking', 'taken', 'cancelled', 'closed', 'expired', 'unreadable')
+SPLASH_BUNDLE_LINK_BLOCKS = 32  # an ended offer gets its bundle up to this many blocks later (the recorder confirms it late)
+SPLASH_ENDED = ('taken', 'cancelled', 'closed', 'expired')
+SPLASH_OFFER_COLUMNS = (
+    ('status', 'TEXT'),            # SPLASH_STATUSES, NULL: not read or not checked yet
+    ('offered', 'TEXT'),           # JSON [[asset, kind, amount]]: asset 'xch' or its id hex, amount in mojos
+    ('requested', 'TEXT'),         # the same, what the maker asks
+    ('expires_height', 'INTEGER'),  # the offer can not be taken from this height on
+    ('expires_time', 'REAL'),       # the offer can not be taken in a block from this time on
+    ('closed_height', 'INTEGER'),   # the height where one of its coins was spent (taken or cancelled)
+    ('nonce', 'BLOB'),              # the nonce of its requested payments: the taker's settlement spend carries it
+    ('bundle_hash', 'BLOB'),        # the bundle of the spend bundle DB that ended it (confirmed), or takes it (pending)
+    ('ended_at', 'REAL'),           # when it stopped being active (the time of that block, or of the expiry)
+    ('checked_height', 'INTEGER'),  # the chain tip of its last check
+)
+
+
 def splash_connection(db_path=None):
     """Open the local Splash offers database and ensure its schema exists."""
     path = Path(db_path or CONF.DB_SPLASH)
@@ -130,6 +149,16 @@ def splash_connection(db_path=None):
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_splash_offers_last_seen "
                  "ON splash_offers(last_seen DESC)")
+    # the state of an offer (SPLASH_STATUSES), read from the offer once (its coins, what it offers and
+    # requests, when it expires) and checked on chain at each block (check_splash_offers)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(splash_offers)")}
+    for name, kind in SPLASH_OFFER_COLUMNS:
+        if name not in columns:
+            conn.execute(f"ALTER TABLE splash_offers ADD COLUMN {name} {kind}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_splash_offers_status ON splash_offers(status)")
+    conn.execute("CREATE TABLE IF NOT EXISTS splash_offer_coins (coin_id BLOB NOT NULL, offer_digest TEXT NOT NULL, "
+                 "PRIMARY KEY (coin_id, offer_digest)) WITHOUT ROWID")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_splash_offer_coins_offer ON splash_offer_coins(offer_digest)")
     conn.commit()
     return conn
 
@@ -176,13 +205,73 @@ def split_splash_dates(text: str):
     return SPLASH_DATE_FILTER.sub(" ", text).strip(), after, before
 
 
-def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_path=None) -> list:
+SPLASH_SIDE_FILTER = re.compile(r"(?:^|\s)(gives|asks|pair):(\S+)")
+
+
+def split_splash_sides(text: str):
+    """Take the side words of a saved offers filter out of its text: ``gives:<asset>``,
+    ``asks:<asset>`` and ``pair:<asset>/<asset>`` (either way round); an asset is a ticker, xch or
+    an asset id. Returns (the text without them, [(word, [assets])])"""
+    sides = []
+    for word, value in SPLASH_SIDE_FILTER.findall(text):
+        assets = value.split('/') if word == 'pair' else [value]
+        if word == 'pair' and (len(assets) != 2 or not all(assets)):
+            raise ValueError("pair: must be two assets, like pair:SBX/XCH")
+        sides.append((word, assets))
+    return SPLASH_SIDE_FILTER.sub(" ", text).strip(), sides
+
+
+def splash_offer_assets(db_path=None) -> dict:
+    """The assets the saved offers give or ask, XCH and the CATs (not the NFTs): asset ('xch' or the
+    CAT's asset id hex) -> how many offers use it"""
+    conn = splash_connection(db_path)
+    try:
+        rows = conn.execute("""
+            SELECT asset, COUNT(*) FROM (
+                SELECT DISTINCT o.offer_digest AS digest, json_extract(j.value, '$[0]') AS asset
+                FROM splash_offers o,
+                     json_each(COALESCE(o.offered, '[]')) j
+                WHERE json_extract(j.value, '$[1]') IN ('XCH', 'CAT')
+                UNION
+                SELECT DISTINCT o.offer_digest, json_extract(j.value, '$[0]')
+                FROM splash_offers o,
+                     json_each(COALESCE(o.requested, '[]')) j
+                WHERE json_extract(j.value, '$[1]') IN ('XCH', 'CAT'))
+            GROUP BY asset""").fetchall()
+    finally:
+        conn.close()
+    return dict(rows)
+
+
+def splash_bundle_fees(sb_conn, bundle_hashes: list) -> dict:
+    """bundle hash (hex) -> its fee in mojos, as the spend bundle DB saved it (None: not known)"""
+    out = {}
+    for i in range(0, len(bundle_hashes), 500):
+        part = [bytes.fromhex(h) for h in bundle_hashes[i:i + 500]]
+        for bundle_hash, fee in sb_conn.execute(
+                f"SELECT spend_bundle_hash, fee FROM spend_bundles WHERE spend_bundle_hash IN ({','.join('?' * len(part))})",
+                part):
+            out[bytes(bundle_hash).hex()] = fee
+    return out
+
+
+def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_path=None,
+                       status: str = None, aliases: dict = None, sides: list = None) -> list:
     """The newest saved offers that match a parsed filter (ELEMENTS.parse_filter: groups of
-    (negated, text); one group is enough, every word of it must be in the digest or the offer)
-    and the date bounds of split_splash_dates, newest first"""
+    (negated, text); one group is enough, every word of it must be in the digest, the offer or what
+    it gives or asks) and the date bounds of split_splash_dates, newest first; with status, only
+    those (SPLASH_STATUSES, or 'unchecked'). aliases: a word (casefolded) -> asset ids ('xch' or
+    the id hex): a ticker matches the offers that give or ask one of them, not the offer text.
+    sides: the side words of split_splash_sides, every one must match (an asset not in aliases is
+    taken as an asset id)"""
     conn = splash_connection(db_path)
     try:
         conditions, params = [], []
+        if status == 'unchecked':
+            conditions.append("status IS NULL")
+        elif status:
+            conditions.append("status = ?")
+            params.append(status)
         if after is not None:
             conditions.append("last_seen >= ?")
             params.append(after)
@@ -193,24 +282,52 @@ def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_
         for group in groups:
             ands = []
             for negated, text in group:
+                assets = (aliases or {}).get(text.casefold())
+                if assets:  # a ticker: the asset ids in what it gives or asks
+                    both = "(COALESCE(offered, '') || COALESCE(requested, ''))"
+                    ands.append(f"{'NOT ' if negated else ''}(" + " OR ".join(f"{both} LIKE ?" for _ in assets) + ")")
+                    params += [f'%"{a}"%' for a in assets]
+                    continue
                 # LIKE ignores the case of ASCII letters (offers and digests are ASCII)
                 escaped = re.sub(r"([\\%_])", r"\\\1", text)
-                ands.append(f"(offer_digest || ' ' || offer) {'NOT ' if negated else ''}LIKE ? ESCAPE '\\'")
+                ands.append(f"(offer_digest || ' ' || offer || ' ' || COALESCE(offered, '') || ' ' || "
+                            f"COALESCE(requested, '')) {'NOT ' if negated else ''}LIKE ? ESCAPE '\\'")
                 params.append(f"%{escaped}%")
             if ands:
                 ors.append("(" + " AND ".join(ands) + ")")
         if ors:
             conditions.append("(" + " OR ".join(ors) + ")")
+
+        def side(column: str, asset: str) -> str:
+            ids = (aliases or {}).get(asset.casefold()) or [asset.lower().removeprefix('0x')]
+            params.extend(f'%"{a}"%' for a in ids)
+            return "(" + " OR ".join(f"COALESCE({column}, '') LIKE ?" for _ in ids) + ")"
+        for word, assets in sides or ():
+            if word == 'uses':  # the asset selector of the screen: given or asked
+                conditions.append(f"({side('offered', assets[0])} OR {side('requested', assets[0])})")
+            elif word == 'gives':
+                conditions.append(side('offered', assets[0]))
+            elif word == 'asks':
+                conditions.append(side('requested', assets[0]))
+            else:
+                a, b = assets
+                conditions.append(f"(({side('offered', a)} AND {side('requested', b)}) OR "
+                                  f"({side('offered', b)} AND {side('requested', a)}))")
         where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
         rows = conn.execute(
-            "SELECT offer_digest, offer, first_seen, last_seen, sightings "
+            "SELECT offer_digest, offer, first_seen, last_seen, sightings, status, offered, requested, "
+            "expires_height, expires_time, closed_height, ended_at, bundle_hash "
             f"FROM splash_offers {where}"
             "ORDER BY last_seen DESC LIMIT ?",
             (*params, int(limit)),
         ).fetchall()
         return [
             {"offer_digest": row[0], "offer": row[1], "first_seen": row[2],
-             "last_seen": row[3], "sightings": row[4]}
+             "last_seen": row[3], "sightings": row[4], "status": row[5],
+             "offered": json.loads(row[6]) if row[6] else None,
+             "requested": json.loads(row[7]) if row[7] else None,
+             "expires_height": row[8], "expires_time": row[9], "closed_height": row[10], "ended_at": row[11],
+             "bundle_hash": bytes(row[12]).hex() if row[12] else None}
             for row in rows
         ]
     finally:
@@ -223,6 +340,316 @@ def splash_offer_count(db_path=None) -> int:
         return conn.execute("SELECT COUNT(*) FROM splash_offers").fetchone()[0]
     finally:
         conn.close()
+
+
+def read_splash_offer(offer: str) -> dict:
+    """What an offer string holds for its state: the coins whose spend ends it (taken or cancelled,
+    Offer.get_cancellation_coins), what it offers and requests ([[asset, kind, amount]], asset 'xch'
+    or the asset id hex, kind CAT, singleton (an NFT), ...) and its expiry: the smallest absolute
+    max_height and max_time of its coins (a relative one, after the coin's creation, is not read), and
+    the nonce of its requested payments (one per offer: Offer.notarize_payments), None when it asks nothing"""
+    from chia.wallet.trading.offer import Offer
+    parsed = Offer.from_bech32(offer)
+    try:
+        offered, requested, infos, _ = parsed.summary()
+    except Exception as e:  # rare: chia can not follow every spend; the coins and expiry still count
+        logging(debug_logger, "DEBUG", f"SPLASH offer summary failed: {e}")
+        offered, requested, infos = {}, {}, {}
+
+    def sides(amounts: dict) -> list:
+        return [[str(asset), (infos.get(asset) or {}).get('type', 'XCH' if asset == 'xch' else ''), int(amount)]
+                for asset, amount in amounts.items()]
+
+    heights, times = [], []
+    for valid in parsed.valid_times().values():
+        if valid.max_height is not None:
+            heights.append(int(valid.max_height))
+        if valid.max_time is not None:
+            times.append(int(valid.max_time))
+    nonces = [bytes(p.nonce) for payments in parsed.get_requested_payments().values() for p in payments]
+    return {'coins': [bytes(c.name()) for c in parsed.get_cancellation_coins()],
+            'nonce': nonces[0] if nonces else None,
+            'offered': sides(offered), 'requested': sides(requested),
+            'expires_height': min(heights) if heights else None,
+            'expires_time': min(times) if times else None}
+
+
+def read_new_splash_offers(conn, limit: int = 500) -> int:
+    """Read the offers not read yet (read_splash_offer), the oldest first: their coins in
+    splash_offer_coins, what they offer and request, their expiry. An offer that can not be read is
+    `unreadable` (a partial offer, `partial1...`, is not an offer chia can read). Returns how many were read"""
+    rows = conn.execute("SELECT offer_digest, offer FROM splash_offers WHERE status IS NULL AND offered IS NULL "
+                        "ORDER BY first_seen LIMIT ?", (int(limit),)).fetchall()
+    for digest, offer in rows:
+        try:
+            info = read_splash_offer(offer)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"SPLASH offer {digest[:12]} not read: {e}")
+            conn.execute("UPDATE splash_offers SET status = 'unreadable', offered = '[]', requested = '[]', "
+                         "ended_at = last_seen WHERE offer_digest = ?", (digest,))
+            continue
+        conn.executemany("INSERT OR IGNORE INTO splash_offer_coins (coin_id, offer_digest) VALUES (?, ?)",
+                         [(coin_id, digest) for coin_id in info['coins']])
+        conn.execute("UPDATE splash_offers SET offered = ?, requested = ?, expires_height = ?, expires_time = ?, "
+                     "nonce = ? WHERE offer_digest = ?",
+                     (json.dumps(info['offered']), json.dumps(info['requested']), info['expires_height'],
+                      info['expires_time'], info.get('nonce'), digest))
+    conn.commit()
+    return len(rows)
+
+
+def read_new_splash_offers_at(db_path, limit: int = 500) -> int:
+    """read_new_splash_offers in its own connection: for a worker process (SERVICES.SplashOfferJob).
+    chia's offer code holds chia_rs objects that only the thread that made them may use: a thread
+    that did not import chia first panics, a process of its own does not"""
+    conn = splash_connection(db_path)
+    try:
+        return read_new_splash_offers(conn, limit)
+    finally:
+        conn.close()
+
+
+def node_tip(node_conn) -> tuple:
+    """(height, timestamp) of the newest transaction block of the node DB"""
+    row = node_conn.execute("SELECT confirmed_index, timestamp FROM coin_record WHERE confirmed_index = "
+                            "(SELECT MAX(confirmed_index) FROM coin_record) LIMIT 1").fetchone()
+    return (row[0], row[1]) if row else (0, 0)
+
+
+def node_height_time(node_conn, height: int, cache: dict = None):
+    """The timestamp of the first transaction block at or after a height, None past the tip"""
+    if cache is not None and height in cache:
+        return cache[height]
+    row = node_conn.execute("SELECT timestamp FROM coin_record WHERE confirmed_index >= ? "
+                            "ORDER BY confirmed_index LIMIT 1", (int(height),)).fetchone()
+    value = row[0] if row else None
+    if cache is not None and value is not None:
+        cache[height] = value
+    return value
+
+
+def splash_close_kind(coins: list, spent: dict, nonce, block_solutions) -> str:
+    """Taken or cancelled, for an offer with a spent coin. coins: its coins; spent: coin -> height of
+    the spent ones; block_solutions(height): the solutions (bytes) of the spends of that block, None
+    when it can not be read.
+    - cancelled: a coin still unspent, or coins spent in different blocks (taking it spends them all
+      in one bundle);
+    - taken: all spent in one block where a spend (the taker's settlement payment) carries the
+      nonce of its requested payments;
+    - cancelled: all spent in one block, without the nonce (also a coin of it spent by another
+      offer of the same maker, taken);
+    - closed: not found (no nonce, the block not read)"""
+    heights = {spent[c] for c in coins if c in spent}
+    if len(heights) > 1 or any(c not in spent for c in coins):
+        return 'cancelled'
+    if not nonce or not heights:
+        return 'closed'
+    solutions = block_solutions(heights.pop())
+    if solutions is None:
+        return 'closed'
+    return 'taken' if any(bytes(nonce) in s for s in solutions) else 'cancelled'
+
+
+def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> dict:
+    """The state of the read offers not ended yet (status NULL, active or taking), at the node's tip:
+    - taken, cancelled (splash_close_kind with block_solutions, else closed): one of its coins was
+      spent before it expired;
+    - expired: the tip reached its expiry height or time, without a spend before;
+    - active (or taking, as mark_splash_takings left it): else, also when its coins are not on chain yet.
+    With sb_conn (the spend bundle DB), the ended ones get the bundle that ended them (link_splash_bundles).
+    Returns {status: count} of the offers checked"""
+    tip_height, tip_time = node_tip(node_conn)
+    rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status FROM splash_offers "
+                        "WHERE offered IS NOT NULL AND (status IS NULL OR status IN ('active', 'taking'))").fetchall()
+    if not rows:
+        if sb_conn is not None:
+            link_splash_bundles(conn, sb_conn, [], tip_height)
+        return {}
+    coins = {}
+    digests = [r[0] for r in rows]
+    for i in range(0, len(digests), 500):
+        part = digests[i:i + 500]
+        for coin_id, digest in conn.execute(
+                f"SELECT coin_id, offer_digest FROM splash_offer_coins WHERE offer_digest IN ({','.join('?' * len(part))})",
+                part):
+            coins.setdefault(digest, []).append(coin_id)
+    every_coin = list({c for cs in coins.values() for c in cs})
+    spent = {}
+    for i in range(0, len(every_coin), 500):
+        part = every_coin[i:i + 500]
+        for coin_id, spent_index in node_conn.execute(
+                f"SELECT coin_name, spent_index FROM coin_record WHERE coin_name IN ({','.join('?' * len(part))})",
+                part):
+            if spent_index and spent_index > 0:
+                spent[bytes(coin_id)] = spent_index
+    times, counts, updates = {}, {}, []
+    for digest, expires_height, expires_time, nonce, current in rows:
+        heights = [spent[c] for c in coins.get(digest, []) if c in spent]
+        status, closed_height, ended_at = current or 'active', None, None
+        if heights:
+            closed_height = min(heights)
+            closed_time = node_height_time(node_conn, closed_height, times)
+            before_height = expires_height is None or closed_height < expires_height
+            before_time = expires_time is None or closed_time is None or closed_time < expires_time
+            if before_height and before_time:
+                kind = (splash_close_kind(coins.get(digest, []), spent, nonce, block_solutions)
+                        if block_solutions else 'closed')
+                status, ended_at = kind, closed_time
+        if status in ('active', 'taking') and expires_height is not None and tip_height >= expires_height:
+            status, ended_at = 'expired', node_height_time(node_conn, expires_height, times) or tip_time
+        if status in ('active', 'taking') and expires_time is not None and tip_time >= expires_time:
+            status, ended_at = 'expired', expires_time
+        if status not in ('taken', 'cancelled', 'closed'):
+            closed_height = None
+        counts[status] = counts.get(status, 0) + 1
+        updates.append((status, closed_height, ended_at, tip_height, digest))
+    conn.executemany("UPDATE splash_offers SET status = ?, closed_height = ?, ended_at = ?, checked_height = ? "
+                     "WHERE offer_digest = ?", updates)
+    conn.commit()
+    if sb_conn is not None:
+        link_splash_bundles(conn, sb_conn, [(u[4], u[1]) for u in updates if u[1] is not None], tip_height)
+    return counts
+
+
+def _sb_bundles_spending(sb_conn, coin_ids: list, where: str, params: tuple = ()) -> list:
+    """(coin id, bundle id, bundle hash) of the saved bundles that spend these coins, with a
+    condition on the bundle (b.status, b.block_height)"""
+    out = []
+    for i in range(0, len(coin_ids), 500):
+        part = coin_ids[i:i + 500]
+        out += [(bytes(c), b, bytes(h)) for c, b, h in sb_conn.execute(
+            "SELECT s.coin_id, b.id, b.spend_bundle_hash FROM coin_spends s JOIN spend_bundles b ON b.id = s.spend_bundle_id "
+            f"WHERE s.coin_id IN ({','.join('?' * len(part))}) AND {where}", (*part, *params))]
+    return out
+
+
+def link_splash_bundles(conn, sb_conn, ended: list, tip_height: int) -> int:
+    """The bundle that ended an offer, from the spend bundle DB (its mempool recorder): the confirmed
+    bundle that spent one of its coins at closed_height. ended: (digest, closed_height) of the
+    offers ended now; the ones ended in the last SPLASH_BUNDLE_LINK_BLOCKS without a bundle are tried
+    again (the recorder marks a bundle confirmed when it reads the block, maybe after this check).
+    About 1 in 10 is never found: a bundle the recorder did not see. Returns how many were linked"""
+    items = dict(ended)
+    for digest, height in conn.execute(
+            "SELECT offer_digest, closed_height FROM splash_offers WHERE closed_height >= ? AND bundle_hash IS NULL",
+            (tip_height - SPLASH_BUNDLE_LINK_BLOCKS,)):
+        items.setdefault(digest, height)
+    linked = 0
+    for digest, height in items.items():
+        coins = [bytes(r[0]) for r in conn.execute("SELECT coin_id FROM splash_offer_coins WHERE offer_digest = ?",
+                                                   (digest,))]
+        found = _sb_bundles_spending(sb_conn, coins, "b.status = 'confirmed' AND b.block_height = ?", (height,))
+        if found:
+            conn.execute("UPDATE splash_offers SET bundle_hash = ? WHERE offer_digest = ?", (found[0][2], digest))
+            linked += 1
+    conn.commit()
+    return linked
+
+
+def mark_splash_takings(conn, sb_conn) -> dict:
+    """The offers being taken now: active offers with a coin spent by a pending bundle of the spend
+    bundle DB that carries their nonce (the taker's settlement payment) are `taking`, with that
+    bundle; a taking offer whose bundle left the mempool without a block (replaced, conflict,
+    expired) is active again. A pending cancel leaves the offer active: the block tells. Returns
+    {'taking': n, 'active again': n}"""
+    rows = conn.execute("SELECT o.offer_digest, o.status, o.nonce, c.coin_id FROM splash_offers o "
+                        "JOIN splash_offer_coins c ON c.offer_digest = o.offer_digest "
+                        "WHERE o.status IN ('active', 'taking')").fetchall()
+    offers, by_coin = {}, {}
+    for digest, status, nonce, coin_id in rows:
+        offers[digest] = (status, nonce)
+        by_coin.setdefault(bytes(coin_id), []).append(digest)
+    solutions, taking = {}, {}
+    for coin_id, bundle_id, bundle_hash in _sb_bundles_spending(sb_conn, list(by_coin), "b.status = 'pending'"):
+        if bundle_id not in solutions:
+            solutions[bundle_id] = [bytes(r[0]) for r in sb_conn.execute(
+                "SELECT solution FROM coin_spends WHERE spend_bundle_id = ? AND solution IS NOT NULL", (bundle_id,))]
+        for digest in by_coin[coin_id]:
+            nonce = offers[digest][1]
+            if nonce and any(bytes(nonce) in s for s in solutions[bundle_id]):
+                taking[digest] = bundle_hash
+    again = [d for d, (status, _) in offers.items() if status == 'taking' and d not in taking]
+    conn.executemany("UPDATE splash_offers SET status = 'taking', bundle_hash = ? WHERE offer_digest = ?",
+                     [(h, d) for d, h in taking.items() if offers[d][0] != 'taking'])
+    conn.executemany("UPDATE splash_offers SET status = 'active', bundle_hash = NULL WHERE offer_digest = ?",
+                     [(d,) for d in again])
+    conn.commit()
+    return {'taking': len(taking), 'active again': len(again)}
+
+
+# the times of a keep policy by age (storage screens, the 'after' list): days -> label
+KEEP_AFTERS = {7: "1 week", 30: "1 month", 365: "1 year"}
+
+
+def keep_after_days(setting: str, default: int) -> int:
+    """The days of a keep policy by age, from its setting (one of KEEP_AFTERS, else default)"""
+    days = CONF.load_setting(setting, default)
+    return days if days in KEEP_AFTERS else default
+
+
+def keep_label(keeps: dict, keep: str, days: int) -> str:
+    """A keep policy in words, with its time when it deletes by age"""
+    label = keeps.get(keep, keep)
+    return f"{label} after {KEEP_AFTERS.get(days, f'{days} days')}" if keep in KEEPS_BY_AGE else label
+
+
+# the keep policy of the saved offers (setting CONF.SPLASH_OFFERS_KEEP, its time
+# CONF.SPLASH_OFFERS_KEEP_AFTER), applied by the daily maintenance
+SPLASH_KEEPS = {
+    'everything': "keep everything",
+    'active': "keep only the active offers",
+    'days': "delete the ended offers",
+}
+
+
+def splash_keep_days() -> int:
+    return keep_after_days(CONF.SPLASH_OFFERS_KEEP_AFTER, CONF.SPLASH_OFFERS_KEEP_DAYS)
+
+
+def _splash_keep_where(keep: str, now: float = None, days: int = None):
+    """The WHERE of the offers a keep policy deletes, with its parameters; None: it deletes nothing.
+    'all' (not a policy: the clear of the screen) deletes every offer"""
+    if keep == 'all':
+        return "1 = 1", ()
+    if keep == 'active':
+        return f"status IN ({', '.join(repr(s) for s in SPLASH_ENDED + ('unreadable',))})", ()
+    if keep == 'days':
+        days = CONF.SPLASH_OFFERS_KEEP_DAYS if days is None else days
+        limit = (time.time() if now is None else now) - days * 86400
+        return (f"(status IN ({', '.join(repr(s) for s in SPLASH_ENDED)}) AND ended_at < ?) "
+                "OR (status = 'unreadable' AND last_seen < ?)",
+                (limit, limit))
+    return None
+
+
+def splash_storage_stats(conn, keep: str = None, days: int = None) -> dict:
+    """The saved offers by status ('unchecked': not read or not checked yet), and how many the keep
+    policy deletes now"""
+    by_status = {(s or 'unchecked'): n for s, n in
+                 conn.execute("SELECT status, COUNT(*) FROM splash_offers GROUP BY status")}
+    where = _splash_keep_where(keep, days=days) if keep else None
+    to_delete = conn.execute(f"SELECT COUNT(*) FROM splash_offers WHERE {where[0]}", where[1]).fetchone()[0] \
+        if where else 0
+    return {'total': sum(by_status.values()), 'by_status': by_status, 'to_delete': to_delete}
+
+
+def delete_splash_offers(conn, keep: str, now: float = None, days: int = None) -> int:
+    """Delete the offers that a keep policy (SPLASH_KEEPS) does not keep, with their coins, 2,000
+    per transaction. Returns how many"""
+    where = _splash_keep_where(keep, now, days)
+    if where is None:
+        return 0
+    total = 0
+    while True:
+        digests = [r[0] for r in conn.execute(f"SELECT offer_digest FROM splash_offers WHERE {where[0]} LIMIT 2000",
+                                              where[1])]
+        if not digests:
+            return total
+        marks = ','.join('?' * len(digests))
+        conn.execute(f"DELETE FROM splash_offer_coins WHERE offer_digest IN ({marks})", digests)
+        conn.execute(f"DELETE FROM splash_offers WHERE offer_digest IN ({marks})", digests)
+        conn.commit()
+        total += len(digests)
 
 
 # EXPLORING: services (internal/services.md)
@@ -6115,13 +6542,33 @@ if __name__ == "__main__":
 # The space of the DBs and folders (the storage menu), the spend bundle deletes, the compacting
 # (VACUUM) and the daily maintenance of the service. A watched bundle (keep = 1) is never deleted.
 
-# the deletes of the spend bundles screen: (label, what it deletes)
+# the deletes of the spend bundles: what each takes (never a watched bundle)
 SB_NEVER_CONFIRMED = ('conflict', 'replaced', 'expired')
 SB_DELETES = {
-    'never_confirmed_old': f"never reached the chain, older than {CONF.SB_KEEP_DAYS} days",
-    'old': f"all older than {CONF.SB_KEEP_DAYS} days",
-    'all': "everything",
+    'never_confirmed_old': "the never confirmed, by age",
+    'old': "all, by age",
+    'all': "everything (the watched kept)",
 }
+# the keep policy of the spend bundles (setting CONF.SB_KEEP, its time CONF.SB_KEEP_AFTER), applied by
+# the daily maintenance; a policy by age is one of the deletes
+SB_KEEPS = {
+    'everything': "keep everything",
+    'never_confirmed_old': "delete the never confirmed",
+    'old': "delete every bundle",
+}
+KEEPS_BY_AGE = ('days', 'never_confirmed_old', 'old')  # the policies with a time (SPLASH_KEEPS, SB_KEEPS)
+
+
+def sb_keep() -> str:
+    """The keep policy of the spend bundles; without the setting, the old switch (CONF.SB_DELETE_OLD)"""
+    keep = CONF.load_setting(CONF.SB_KEEP, None)
+    if keep in SB_KEEPS:
+        return keep
+    return 'never_confirmed_old' if CONF.load_setting(CONF.SB_DELETE_OLD, False) else 'everything'
+
+
+def sb_keep_days() -> int:
+    return keep_after_days(CONF.SB_KEEP_AFTER, CONF.SB_KEEP_DAYS)
 SB_DELETE_CHUNK = 2_000  # bundles per transaction: the mempool recorder writes between two
 
 
@@ -6250,24 +6697,42 @@ def maintained_dbs(folder=None) -> list:
 
 
 def daily_maintenance(folder=None, report=print) -> list:
-    """The daily maintenance of the service: the spend bundle delete by age when the user turned
-    it on (CONF.SB_DELETE_OLD, off by default), then the compacting of each DB that wastes more
-    than COMPACT_SHARE and COMPACT_MIN_BYTES. Returns the lines it reported"""
+    """The daily maintenance of the service: the spend bundles by their keep policy (sb_keep, keep
+    everything by default), the Splash offers by their keep policy
+    (CONF.SPLASH_OFFERS_KEEP, keep everything by default), then the compacting of each DB that wastes more
+    than COMPACT_SHARE and COMPACT_MIN_BYTES, then the trim of the Splash log (CONF.SPLASH_LOG_MAX).
+    Returns the lines it reported"""
     lines = []
 
     def say(text):
         lines.append(text)
         report(text)
 
-    if CONF.load_setting(CONF.SB_DELETE_OLD, False):
+    sb_policy = sb_keep()
+    if sb_policy != 'everything':
         conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
         try:
-            n = delete_spend_bundles(conn, 'never_confirmed_old')
-            say(f"spend bundles: {n:,} never confirmed, older than {CONF.SB_KEEP_DAYS} days, deleted")
+            days = sb_keep_days()
+            n = delete_spend_bundles(conn, sb_policy, keep_days=days)
+            say(f"spend bundles: {n:,} deleted ({keep_label(SB_KEEPS, sb_policy, days)})")
         except sqlite3.Error as e:
             say(f"spend bundles not deleted: {e}")
         finally:
             conn.close()
+    keep = CONF.load_setting(CONF.SPLASH_OFFERS_KEEP, 'everything')
+    if keep != 'everything':
+        splash_path = CONF.DB_SPLASH if folder is None else Path(folder) / Path(CONF.DB_SPLASH).name
+        if Path(splash_path).exists():
+            conn = splash_connection(splash_path)
+            try:
+                days = splash_keep_days()
+                n = delete_splash_offers(conn, keep, days=days)
+                if n:
+                    say(f"Splash offers: {n:,} deleted ({keep_label(SPLASH_KEEPS, keep, days)})")
+            except sqlite3.Error as e:
+                say(f"Splash offers not deleted: {e}")
+            finally:
+                conn.close()
     for path in maintained_dbs(folder):
         try:
             space = db_space(path)
@@ -6277,6 +6742,11 @@ def daily_maintenance(folder=None, report=print) -> list:
             say(f"{path.name}: compacted, {UTILS.human_bytes(before)} -> {UTILS.human_bytes(after)}")
         except (OSError, sqlite3.Error) as e:
             say(f"{path.name}: not compacted: {e}")
+    # the log of the folder maintained: a test with its own folder never trims the real one
+    splash_log = CONF.SPLASH_LOG if folder is None else Path(folder) / CONF.SPLASH_LOG.parent.name / CONF.SPLASH_LOG.name
+    removed = UTILS.trim_log(splash_log, CONF.SPLASH_LOG_MAX, CONF.SPLASH_LOG_KEEP)
+    if removed:
+        say(f"Splash log: trimmed, {UTILS.human_bytes(removed)} removed")
     record_maintenance(last_run=time.time(), last_result='; '.join(lines) or 'nothing to do')
     return lines
 
@@ -6299,8 +6769,8 @@ def folder_size(path) -> int:
 # the folders of the disk use screen besides the DBs: (group, name, path)
 STORAGE_FOLDERS = (
     ('db', 'chia log archive', CONF.DB_FOLDER / 'chia_log'),
-    ('db', 'Splash data', CONF.DB_FOLDER / 'splash'),
     ('logs', 'logs', Path('logs')),
+    ('logs', 'Splash log', CONF.SPLASH_LOG),
     ('catalog', 'git clones', CONF.PUZZLE_DATA_DIR / 'repo_sources'),
     ('catalog', 'built puzzles', CONF.PUZZLE_DATA_DIR / 'build'),
     ('catalog', 'catalog files', Path('resources/puzzles/catalog')),

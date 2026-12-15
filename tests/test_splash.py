@@ -131,3 +131,226 @@ def test_local_offer_hook_persists_only_valid_offer_payloads(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def _node_db(path, coins):
+    """A node DB with only coin_record: (coin_id, confirmed_index, spent_index, timestamp)"""
+    import sqlite3
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE coin_record (coin_name BLOB PRIMARY KEY, confirmed_index BIGINT, "
+                 "spent_index BIGINT, timestamp BIGINT)")
+    conn.executemany("INSERT INTO coin_record VALUES (?, ?, ?, ?)", coins)
+    conn.commit()
+    return conn
+
+
+def test_offer_state_read_once_then_checked_on_chain(tmp_path, monkeypatch):
+    infos = {  # offer text -> what read_splash_offer finds in it
+        'open': {'coins': [b'a' * 32], 'expires_height': None, 'expires_time': None},
+        'taken': {'coins': [b'b' * 32, b'c' * 32], 'expires_height': 200, 'expires_time': None},
+        'late_spend': {'coins': [b'd' * 32], 'expires_height': 105, 'expires_time': None},
+        'old_time': {'coins': [b'e' * 32], 'expires_height': None, 'expires_time': 1_500},
+        'not_on_chain': {'coins': [b'f' * 32], 'expires_height': None, 'expires_time': 99_999},
+    }
+
+    def read(offer):
+        if offer == 'broken':
+            raise ValueError("not an offer")
+        return dict(infos[offer], offered=[['xch', 'XCH', 1]], requested=[['ab' * 32, 'CAT', 1000]])
+    monkeypatch.setattr(WDB, 'read_splash_offer', read)
+    db = tmp_path / 'offers.db'
+    for offer in list(infos) + ['broken']:
+        WDB.save_splash_offer(offer, db)
+    node = _node_db(tmp_path / 'node.db', [
+        (b'a' * 32, 90, 0, 900), (b'b' * 32, 90, 0, 900), (b'c' * 32, 91, 150, 910),
+        (b'd' * 32, 92, 120, 920), (b'e' * 32, 93, 0, 930),
+        (b'x' * 32, 120, 0, 1_200), (b'y' * 32, 150, 0, 1_500), (b'z' * 32, 300, 0, 3_000)])  # 300: the tip
+    conn = WDB.splash_connection(db)
+    assert WDB.read_new_splash_offers(conn) == 6
+    assert WDB.read_new_splash_offers(conn) == 0  # read once
+    assert WDB.check_splash_offers(conn, node) == {'active': 2, 'closed': 1, 'expired': 2}
+    states = {o['offer']: o for o in WDB.load_splash_offers(db_path=db)}
+    assert {k: v['status'] for k, v in states.items()} == {
+        'open': 'active', 'taken': 'closed', 'late_spend': 'expired', 'old_time': 'expired',
+        'not_on_chain': 'active', 'broken': 'unreadable'}
+    assert states['taken']['closed_height'] == 150 and states['taken']['ended_at'] == 1_500
+    assert states['late_spend']['ended_at'] == 1_200  # spent after its expiry height: expired there
+    assert states['open']['requested'] == [['ab' * 32, 'CAT', 1000]]
+    assert [o['offer'] for o in WDB.load_splash_offers(db_path=db, status='closed')] == ['taken']
+
+    # the keep policies: everything deletes nothing; days only the offers ended long ago
+    stats = WDB.splash_storage_stats(conn, 'active')
+    assert stats['by_status'] == {'active': 2, 'closed': 1, 'expired': 2, 'unreadable': 1} and stats['to_delete'] == 4
+    assert WDB.delete_splash_offers(conn, 'everything') == 0
+    conn.execute("UPDATE splash_offers SET last_seen = 10 WHERE offer = 'broken'")
+    conn.commit()
+    assert WDB.delete_splash_offers(conn, 'days', now=10 + 7 * 86400 + 1, days=365) == 0
+    assert WDB.delete_splash_offers(conn, 'days', now=10 + 7 * 86400 + 1, days=7) == 1
+    assert WDB.keep_label(WDB.SPLASH_KEEPS, 'days', 7) == "delete the ended offers after 1 week"
+    assert WDB.keep_label(WDB.SPLASH_KEEPS, 'active', 7) == "keep only the active offers"
+    assert WDB.delete_splash_offers(conn, 'active') == 3
+    assert sorted(o['offer'] for o in WDB.load_splash_offers(db_path=db)) == ['not_on_chain', 'open']
+    assert WDB.splash_storage_stats(conn, 'all')['to_delete'] == 2  # the clear: every offer
+    assert conn.execute("SELECT COUNT(*) FROM splash_offer_coins").fetchone()[0] == 2  # with their coins
+
+
+def test_old_offer_db_gets_the_state_columns(tmp_path):
+    import sqlite3
+    db = tmp_path / 'old.db'
+    old = sqlite3.connect(db)
+    old.execute("CREATE TABLE splash_offers (offer_digest TEXT PRIMARY KEY, offer TEXT NOT NULL, "
+                "first_seen REAL NOT NULL, last_seen REAL NOT NULL, sightings INTEGER NOT NULL DEFAULT 1)")
+    old.execute("INSERT INTO splash_offers VALUES ('d', 'offer1', 1, 2, 1)")
+    old.commit()
+    old.close()
+    offers = WDB.load_splash_offers(db_path=db)
+    assert offers[0]['status'] is None and offers[0]['offered'] is None
+
+
+def test_splash_close_kind_taken_or_cancelled():
+    a, b = b'a' * 32, b'b' * 32
+    nonce = b'n' * 32
+    blocks = {10: [b'x' + nonce + b'y'], 11: [b'nothing'], 12: None}
+    kind = lambda coins, spent, n=nonce: WDB.splash_close_kind(coins, spent, n, blocks.get)
+    assert kind([a, b], {a: 10}) == 'cancelled'            # a coin still unspent
+    assert kind([a, b], {a: 10, b: 11}) == 'cancelled'     # spent in two blocks
+    assert kind([a, b], {a: 10, b: 10}) == 'taken'         # one block, with the settlement nonce
+    assert kind([a], {a: 11}) == 'cancelled'               # one block, no nonce
+    assert kind([a], {a: 12}) == 'closed'                  # the block not read
+    assert kind([a], {a: 10}, None) == 'closed'            # an offer that asks nothing
+
+
+def test_check_tells_taken_from_cancelled_and_search_finds_tickers(tmp_path, monkeypatch):
+    nonce = b'n' * 32
+    infos = {
+        'taken': {'coins': [b'a' * 32], 'nonce': nonce, 'requested': [['ab' * 32, 'CAT', 5000]]},
+        'cancelled': {'coins': [b'b' * 32], 'nonce': b'm' * 32, 'requested': [['xch', 'XCH', 1]]},
+    }
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: dict(
+        infos[offer], offered=[['xch', 'XCH', 7]], expires_height=None, expires_time=None))
+    db = tmp_path / 'offers.db'
+    for offer in infos:
+        WDB.save_splash_offer(offer, db)
+    node = _node_db(tmp_path / 'node.db', [(b'a' * 32, 90, 100, 900), (b'b' * 32, 90, 100, 900),
+                                          (b'z' * 32, 101, 0, 1_010)])
+    conn = WDB.splash_connection(db)
+    WDB.read_new_splash_offers(conn)
+    assert WDB.check_splash_offers(conn, node, {100: [b'..' + nonce]}.get) == {'taken': 1, 'cancelled': 1}
+    assert [o['offer'] for o in WDB.load_splash_offers(db_path=db, status='taken')] == ['taken']
+
+    aliases = {'sbx': ['ab' * 32], 'xch': ['xch']}
+    find = lambda text: sorted(o['offer'] for o in WDB.load_splash_offers(
+        ELEMENTS.parse_filter(text), db_path=db, aliases=aliases))
+    assert find('SBX') == ['taken']                 # the ticker: in what it asks
+    assert find('xch') == ['cancelled', 'taken']    # both give XCH
+    assert find('-SBX') == ['cancelled']
+    assert find('ab' * 32) == ['taken']             # an asset id, without alias
+
+
+def _sb_db(path, bundles):
+    """A spend bundle DB with only what the offers read: (id, hash, status, height, [(coin, solution)])"""
+    import sqlite3
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE spend_bundles (id INTEGER PRIMARY KEY, spend_bundle_hash BLOB, status TEXT, block_height INT)")
+    conn.execute("CREATE TABLE coin_spends (coin_id BLOB, spend_bundle_id INT, solution BLOB)")
+    for bundle_id, bundle_hash, status, height, spends in bundles:
+        conn.execute("INSERT INTO spend_bundles VALUES (?, ?, ?, ?)", (bundle_id, bundle_hash, status, height))
+        conn.executemany("INSERT INTO coin_spends VALUES (?, ?, ?)", [(c, bundle_id, s) for c, s in spends])
+    conn.commit()
+    return conn
+
+
+def test_taking_in_the_mempool_then_taken_with_its_bundle(tmp_path, monkeypatch):
+    nonce = b'n' * 32
+    coins = {'offer_a': b'a' * 32, 'offer_b': b'b' * 32}
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: {
+        'coins': [coins[offer]], 'nonce': nonce if offer == 'offer_a' else b'm' * 32,
+        'offered': [['xch', 'XCH', 1]], 'requested': [['xch', 'XCH', 2]], 'expires_height': None, 'expires_time': None})
+    db = tmp_path / 'offers.db'
+    for offer in coins:
+        WDB.save_splash_offer(offer, db)
+    conn = WDB.splash_connection(db)
+    WDB.read_new_splash_offers(conn)
+    node = _node_db(tmp_path / 'node.db', [(b'a' * 32, 90, 0, 900), (b'b' * 32, 90, 0, 900), (b'z' * 32, 99, 0, 990)])
+    assert WDB.check_splash_offers(conn, node) == {'active': 2}
+
+    # in the mempool: a bundle with the nonce of offer_a takes it; offer_b's coin is spent without its nonce
+    sb = _sb_db(tmp_path / 'sb.db', [(1, b'T' * 32, 'pending', None, [(b'a' * 32, b'sol'), (b'x' * 32, b'..' + nonce)]),
+                                     (2, b'C' * 32, 'pending', None, [(b'b' * 32, b'cancel')])])
+    assert WDB.mark_splash_takings(conn, sb) == {'taking': 1, 'active again': 0}
+    status = lambda: {o['offer']: (o['status'], o['bundle_hash']) for o in WDB.load_splash_offers(db_path=db)}
+    assert status() == {'offer_a': ('taking', ('T' * 32).encode().hex()), 'offer_b': ('active', None)}
+
+    # the bundle left the mempool without a block: active again
+    sb.execute("UPDATE spend_bundles SET status = 'replaced' WHERE id = 1")
+    sb.commit()
+    assert WDB.mark_splash_takings(conn, sb) == {'taking': 0, 'active again': 1}
+    assert status()['offer_a'] == ('active', None)
+
+    # the block at 100 spends both: taken with its confirmed bundle; the recorder confirms the other late
+    sb.execute("UPDATE spend_bundles SET status = 'confirmed', block_height = 100 WHERE id = 1")
+    sb.commit()
+    node.execute("UPDATE coin_record SET spent_index = 100")
+    node.execute("INSERT INTO coin_record VALUES (?, 100, 0, 1000)", (b'y' * 32,))
+    node.commit()
+    counts = WDB.check_splash_offers(conn, node, {100: [b'..' + nonce, b'cancel']}.get, sb)
+    assert counts == {'taken': 1, 'cancelled': 1}
+    assert status() == {'offer_a': ('taken', ('T' * 32).encode().hex()), 'offer_b': ('cancelled', None)}
+    sb.execute("UPDATE spend_bundles SET status = 'confirmed', block_height = 100 WHERE id = 2")
+    sb.commit()
+    assert WDB.link_splash_bundles(conn, sb, [], 101) == 1  # tried again in the next blocks
+    assert status()['offer_b'] == ('cancelled', ('C' * 32).encode().hex())
+
+
+def test_side_words_find_a_pair_either_way_round(tmp_path, monkeypatch):
+    sbx = 'ab' * 32
+    sides = {'sell_sbx': ([['xch', 'XCH', 2 * 10**12]], [[sbx, 'CAT', 1000_000]]),
+             'buy_sbx': ([[sbx, 'CAT', 500_000]], [['xch', 'XCH', 10**12]]),
+             'nft': ([['cd' * 32, 'singleton', 1]], [['xch', 'XCH', 5]])}
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: {
+        'coins': [offer.encode().ljust(32, b'.')], 'nonce': None, 'offered': sides[offer][0],
+        'requested': sides[offer][1], 'expires_height': None, 'expires_time': None})
+    db = tmp_path / 'offers.db'
+    for offer in sides:
+        WDB.save_splash_offer(offer, db)
+    WDB.read_new_splash_offers(WDB.splash_connection(db))
+    aliases = {'sbx': [sbx], 'xch': ['xch']}
+
+    def find(search):
+        text, found_sides = WDB.split_splash_sides(search)
+        return sorted(o['offer'] for o in WDB.load_splash_offers(
+            ELEMENTS.parse_filter(text), db_path=db, aliases=aliases, sides=found_sides))
+    assert find('gives:SBX') == ['buy_sbx']
+    assert find('asks:xch') == ['buy_sbx', 'nft']
+    assert find('pair:SBX/XCH') == ['buy_sbx', 'sell_sbx']
+    assert find('pair:XCH/sbx gives:xch') == ['sell_sbx']
+    assert find('gives:' + 'cd' * 32) == ['nft']  # an asset id
+    with pytest.raises(ValueError):
+        WDB.split_splash_sides('pair:SBX')
+
+
+def test_price_and_fee_texts():
+    import src.SCREENStiller as SCREENS
+    offer = {'offered': [['xch', 'XCH', 2 * 10**12]], 'requested': [['ab' * 32, 'CAT', 1000_000]], 'fee': 50_000_000}
+    cats = {'ab' * 32: {'ticker': 'SBX'}}
+    assert SCREENS.splash_price_text(offer, cats) == '0.002 XCH/SBX'
+    assert SCREENS.splash_price_text({'offered': [['cd' * 32, 'singleton', 1]], 'requested': [['xch', 'XCH', 5]]}, cats) == '-'
+    assert SCREENS.splash_fee_text(offer) == '0.00005 XCH'
+    assert SCREENS.splash_fee_text({'fee': None}) == '-'
+
+
+def test_asset_list_and_the_uses_filter(tmp_path, monkeypatch):
+    sbx, nft = 'ab' * 32, 'cd' * 32
+    sides = {'sell_sbx': ([['xch', 'XCH', 2]], [[sbx, 'CAT', 1000]]),
+             'buy_sbx': ([[sbx, 'CAT', 500]], [['xch', 'XCH', 1]]),
+             'nft': ([[nft, 'singleton', 1]], [['xch', 'XCH', 5]])}
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: {
+        'coins': [offer.encode().ljust(32, b'.')], 'nonce': None, 'offered': sides[offer][0],
+        'requested': sides[offer][1], 'expires_height': None, 'expires_time': None})
+    db = tmp_path / 'offers.db'
+    for offer in sides:
+        WDB.save_splash_offer(offer, db)
+    WDB.read_new_splash_offers(WDB.splash_connection(db))
+    assert WDB.splash_offer_assets(db) == {'xch': 3, sbx: 2}  # not the NFT
+    used = WDB.load_splash_offers(db_path=db, sides=[('uses', [sbx])])
+    assert sorted(o['offer'] for o in used) == ['buy_sbx', 'sell_sbx']

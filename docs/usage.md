@@ -36,10 +36,12 @@ intro
     │   │           └── live log
     │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     ├── storage                             the space roto uses, and its maintenance (being explored)
-    │   ├── cache DB                        addresses saved in the cache DB, their size
-    │   ├── disk use                        every DB and folder: size, waste, last compacting; c compacts a DB
-    │   └── spend bundles                   what the spend bundle DB holds, the deletes, the delete by age
+    │   ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB
+    │   ├── cache blockchain DB             addresses saved in the cache DB, their size; clear the whole cache
+    │   ├── spend bundles DB                the bundles by status, the keep policy, delete now, clear the whole DB
+    │   └── Splash offers DB                the saved offers by status, the keep policy, delete now, clear the whole DB
     ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
+    ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
     ├── puzzles
     │   ├── all puzzles                     every layered puzzle seen, with its classification
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
@@ -74,14 +76,32 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
   process, its output under the buttons and in `logs/catalog.log`; `assemble` when only that is
   needed. Start roto and the service again after a build, to load the new catalog.
 - **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
-  **live offers** and **saved offers**, or install and uninstall it.
+  **live offers** and **saved offers**, or install and uninstall it. **saved offers** (also **offers** in
+  the main menu) lists the newest 200 with their status, what each gives and asks (the CAT
+  tickers, an NFT by its id), its price (XCH per unit of the other asset, for XCH against one CAT),
+  when it ends, the fee and the bundle that takes or ended it (enter opens it); the `status` list
+  shows one status only (active, taking, taken, cancelled, closed, expired, unreadable,
+  unchecked). The `asset:` selector shows the offers that give or ask one asset: type a ticker, a
+  name or an asset id, the list under it shows XCH and the CATs of the saved offers with how many
+  use each, enter chooses (`all`: every asset) and goes to the table. The `search:` filters the offer text, a ticker or `xch` what it gives or asks;
+  `gives:SBX` and `asks:XCH` one side, `pair:SBX/XCH` both ways round (a ticker, `xch` or an asset
+  id), and `after:`/`before:` the dates (UTC like the times shown).
 
-**storage → spend bundles** shows the bundles by status, full and trimmed, and the watched ones.
-Three buttons delete, each after a banner with the counts: the bundles that never reached the
-chain (replaced, expired, conflict) older than 30 days, all the bundles older than 30 days, or
-everything; then the file is compacted. A watched bundle (in watch later) is never deleted: `w`
-in the bundle view takes it out of watch later. The switch above the buttons (off by default)
-lets the service delete every day the never-confirmed bundles older than 30 days.
+**storage → Splash offers DB** shows the saved offers by status (active, taking, taken, cancelled,
+closed, expired, unreadable, unchecked), the size of the file, and the keep policy: keep everything (the default),
+keep only the active offers, or delete the ended ones; with a policy by age the `after` list next
+to it chooses 1 week, 1 month (the default) or 1 year. The daily maintenance of the service applies
+it; `delete now` applies it at once and `clear the whole DB` deletes every offer, the active ones
+too, each after a banner; then the file is compacted. `keep`, `after` and `delete now` are one group
+on a green panel, side by side, on two rows when the window is narrow; `clear the whole DB` is under
+it.
+
+**storage → spend bundles DB** is like it: the bundles by status, full, trimmed and watched, the
+size of the file, and the keep policy: keep everything (the default), delete the bundles that never
+reached the chain (replaced, expired, conflict), or delete every bundle, `after` 1 week, 1 month or
+1 year, on the same green panel. `delete now` applies it at once and `clear the whole DB`
+deletes every bundle, each after a banner with the counts; then the file is compacted. A watched bundle (in
+watch later) is never deleted: `w` in the bundle view takes it out of watch later.
 
 The main menu also has three test screens: menu test (25 items, to try a long menu and the
 numbers of its items) and candle test, to be removed, and

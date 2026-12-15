@@ -197,7 +197,8 @@ a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
 `logs/tree_index.log`, one at a time: `db/tree_index.lock`). It also asks
 `SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
 compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
-`logs/sb_refingerprint.log`). It checks the puzzle catalog too (`PUZ.check_catalog`, the
+`logs/sb_refingerprint.log`). At each new block it reads the new Splash offers and checks the ones
+not ended on chain (`SERVICES.SplashOfferJob`, see [Data and storage](data.md)). It checks the puzzle catalog too (`PUZ.check_catalog`, the
 builder's `status` step in a process of its own): every 10 minutes without the network, the source
 repos for new commits once a day (`CONF.CATALOG_CHECK_EVERY`, `CATALOG_UPSTREAM_EVERY`), written
 in `db/catalog_status.json`; it never builds (a build changes files of the repo). One service runs at a time

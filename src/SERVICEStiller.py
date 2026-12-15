@@ -17,6 +17,7 @@ import queue
 import traceback
 import asyncio
 import threading
+from concurrent.futures.process import BrokenProcessPool
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timedelta
@@ -322,7 +323,8 @@ class SplashManager:
 
             self.start_receiver()
             self.config_dir.mkdir(parents=True, exist_ok=True)
-            log_path = self.config_dir / "splash.log"
+            log_path = self.config_dir / CONF.SPLASH_LOG.name
+            UTILS.trim_log(log_path, CONF.SPLASH_LOG_MAX, CONF.SPLASH_LOG_KEEP)
             try:
                 self.log_file = log_path.open("ab")
                 args = [
@@ -550,6 +552,116 @@ class SplashJob:
         except Exception as e:
             self.failed_at = time.time()
             self.status = f"error: {e}"
+
+
+class SplashOfferJob:
+    """The state of the saved Splash offers, in a thread of the service: at each new block (wake,
+    set by SCAN.wake_on_block) or every CONF.SERVICE_FALLBACK_DELAY, it reads the offers not read
+    yet (WDB.read_new_splash_offers: the first time, every offer saved before, a few minutes), then
+    checks the ones not ended on chain (WDB.check_splash_offers: taken, cancelled, expired) and links
+    each ended one to its bundle (the spend bundle DB). Between two blocks, every MEMPOOL_EVERY
+    seconds, it marks the offers being taken in the mempool (WDB.mark_splash_takings). The offers
+    are read in a worker process: chia's offer code panics in a thread (WDB.read_new_splash_offers_at)"""
+
+    BATCH = 500  # offers read per transaction: the screens read the DB between two
+    MEMPOOL_EVERY = 5  # s between two looks at the pending bundles of the mempool recorder
+
+    def __init__(self, db_path=None):
+        self.db_path = db_path
+        self.wake = threading.Event()
+        self.stopping = threading.Event()
+        self.delay = CONF.SERVICE_FALLBACK_DELAY
+        self.status = 'waiting for its first round'
+        self.thread = None
+        self.pool = None  # the worker process that reads the offers, made at the first round
+
+    def start(self):
+        self.thread = threading.Thread(target=self.run, name='splash offers', daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        self.stopping.set()
+        self.wake.set()
+        if self.pool is not None:
+            self.pool.shutdown(wait=False, cancel_futures=True)
+
+    def read_batch(self) -> int:
+        if self.pool is None:
+            import multiprocessing as mp
+            from concurrent.futures import ProcessPoolExecutor
+            self.pool = ProcessPoolExecutor(1, mp_context=mp.get_context('spawn'))
+        return self.pool.submit(WDB.read_new_splash_offers_at, self.db_path or CONF.DB_SPLASH, self.BATCH).result()
+
+    def sb_connection(self):
+        """The spend bundle DB, read only; None while the mempool recorder has not made it"""
+        if not Path(CONF.DB_SB).exists():
+            return None
+        return sqlite3.connect(f"file:{CONF.DB_SB}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
+
+    def mempool_round(self):
+        sb = self.sb_connection()
+        if sb is None:
+            return {}
+        conn = WDB.splash_connection(self.db_path)
+        try:
+            return WDB.mark_splash_takings(conn, sb)
+        finally:
+            conn.close()
+            sb.close()
+
+    def round(self):
+        conn = WDB.splash_connection(self.db_path)
+        node = sqlite3.connect(CONF.DB_BLOCKCHAIN_RO, uri=True, timeout=60)
+        sb = self.sb_connection()
+        try:
+            read = 0
+            while not self.stopping.is_set():
+                n = self.read_batch()
+                if not n:
+                    break
+                read += n
+                left = conn.execute("SELECT COUNT(*) FROM splash_offers WHERE status IS NULL AND offered IS NULL").fetchone()[0]
+                if left:
+                    self.status = f"reading the saved offers: {read:,} read, {left:,} to read"
+            import src.SCANtiller as SCAN  # not at the top: SCANtiller imports TYPEStiller, which imports this module
+            blocks, refs = {}, {}
+
+            def block_solutions(height):
+                if height not in blocks:
+                    try:
+                        blocks[height] = [bytes(s.solution) for s in SCAN.spends_at_height(node, height, refs).values()]
+                    except Exception as e:
+                        logging(debug_logger, "DEBUG", f"SPLASH OFFERS block {height} not read: {e}")
+                        blocks[height] = None
+                return blocks[height]
+            counts = WDB.check_splash_offers(conn, node, block_solutions, sb)
+            by_status = WDB.splash_storage_stats(conn)['by_status']
+            self.status = (f"checked at {time.strftime('%H:%M')}: " +
+                           ', '.join(f"{by_status.get(s, 0):,} {s}" for s in WDB.SPLASH_STATUSES[:4] + ('expired',)) +
+                           (f" | {read:,} new read" if read else ''))
+            return counts
+        finally:
+            conn.close()
+            node.close()
+            if sb is not None:
+                sb.close()
+
+    def run(self):
+        last_round = 0
+        while not self.stopping.is_set():
+            full = self.wake.is_set() or time.time() - last_round >= self.delay
+            self.wake.clear()
+            try:
+                if full:
+                    last_round = time.time()
+                    self.round()
+                self.mempool_round()
+            except BaseException as e:  # also a panic of chia_rs: the job goes on at the next round
+                UTILS.logging_traceback("SPLASH OFFERS")
+                self.status = f"error: {e}"
+                if self.pool is not None and isinstance(e, BrokenProcessPool):
+                    self.pool = None
+            self.wake.wait(self.MEMPOOL_EVERY)
 
 
 class EventServer:

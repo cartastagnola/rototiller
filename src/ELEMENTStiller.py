@@ -572,7 +572,7 @@ def create_prompt_dropdown(stdscr, screenState: ScreenState, keyboardState: Keyb
                            parent_scope: Scope, name: str, options: list, position: UIgraph.Point,
                            prompt_length: int, dropdown_height: int, P_text_color,
                            scope_activation_func, pre_text: str = "search: ",
-                           empty_label: str = "no matching item", column_max: list = None):
+                           empty_label: str = "no matching item", column_max: list = None, search: bool = True):
     """A search prompt with its dropdown menu attached under the input. Each option is
     (searchable_text, row, key); all whitespace-separated search terms must occur in its
     searchable text, without regard to case. The prompt and menu share one scope: type to filter,
@@ -580,7 +580,9 @@ def create_prompt_dropdown(stdscr, screenState: ScreenState, keyboardState: Keyb
     The menu opens when the search has text, right under the text field box (after pre_text),
     its first column under the typed text; then the text field gets as long as the menu
     (prompt_length at least, also without a search), and the selection line of the prompt goes
-    around both (ui-rules, 9). The rows alternate the two backgrounds of a table (create_tab)."""
+    around both (ui-rules, 9). The rows alternate the two backgrounds of a table (create_tab).
+    search=False: a selector, not the search prompt of its screen (/ does not go to it; one search
+    prompt per screen, ui-rules 4)"""
     win_h, win_w = stdscr.getmaxyx()
     menu_x = position.x + len(pre_text)  # where the box of the text field starts
     label_room = win_w - menu_x - 2  # a space after the line, the right line
@@ -595,7 +597,7 @@ def create_prompt_dropdown(stdscr, screenState: ScreenState, keyboardState: Keyb
     prompt_length = min(prompt_length, max(win_w - position.x - 1, 1))
     prompt_scope = create_prompt(
         stdscr, screenState, keyboardState, parent_scope, f"{name}_search", position,
-        pre_text, prompt_length, P_text_color, True, False, search=True)
+        pre_text, prompt_length, P_text_color, True, False, search=search)
     prompt_scope.data["prompt_dropdown"] = True
     prompt_scope.keyboard_exec = prompt_dropdown_keyboard_exec
     query = prompt_scope.data.get("prompt", "")

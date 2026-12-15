@@ -317,6 +317,27 @@ def launcher_to_singleton_id(launcher_id: bytes, puzzle_type: str) -> str:
     return encode_puzzle_hash(bytes32(launcher_id), prefix)
 
 
+def trim_log(path, max_bytes: int, keep_bytes: int) -> int:
+    """Past max_bytes, keep only the last keep_bytes of a log (from a line start), in place: a
+    process that writes it in append mode goes on at its new end. Returns the bytes removed"""
+    path = Path(path)
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return 0
+    if size <= max_bytes:
+        return 0
+    with open(path, 'r+b') as f:
+        f.seek(size - keep_bytes)
+        tail = f.read(keep_bytes)
+        start = tail.find(b'\n')
+        tail = tail[start + 1:] if start >= 0 else tail
+        f.seek(0)
+        f.write(tail)
+        f.truncate()
+    return size - len(tail)
+
+
 def truncate(n, decimals=0):
     """You can use negative to truncate on the left side"""
     multiplier = 10**decimals

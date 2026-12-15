@@ -7,6 +7,7 @@ import pytest
 
 import src.CONFtiller as CONF
 import src.WDBtiller as WDB
+import src.UTILStiller as UTILS
 
 DAY = 86400
 
@@ -138,10 +139,18 @@ def test_daily_maintenance_deletes_by_age_only_when_turned_on(sb_db, tmp_path, m
     assert lines == [] and len(_left(conn)) == 7  # off by default: nothing deleted
     assert WDB.load_maintenance()['last_result'] == 'nothing to do'
 
-    settings[CONF.SB_DELETE_OLD] = True
+    settings[CONF.SB_DELETE_OLD] = True  # the old switch: the never confirmed after a month
     lines = WDB.daily_maintenance(folder=tmp_path / 'none', report=lambda t: None)
-    assert lines == ["spend bundles: 2 never confirmed, older than 30 days, deleted"]
+    assert lines == ["spend bundles: 2 deleted (delete the never confirmed after 1 month)"]
     assert ids['old_watched'] in _left(conn) and ids['old_expired'] not in _left(conn)
+
+    settings[CONF.SB_KEEP] = 'everything'  # the policy wins over the old switch
+    assert WDB.sb_keep() == 'everything'
+    settings.update({CONF.SB_KEEP: 'old', CONF.SB_KEEP_AFTER: 365})
+    lines = WDB.daily_maintenance(folder=tmp_path / 'none', report=lambda t: None)
+    assert lines == ["spend bundles: 0 deleted (delete every bundle after 1 year)"]
+    settings[CONF.SB_KEEP_AFTER] = 12  # not a time of the list: the default, a month
+    assert WDB.sb_keep_days() == CONF.SB_KEEP_DAYS
 
 
 def test_daily_maintenance_compacts_only_the_wasteful_dbs_and_never_the_cache(tmp_path, monkeypatch):
@@ -176,3 +185,26 @@ def test_storage_rows_have_the_dbs_and_the_folders(tmp_path, monkeypatch):
     assert [(r['group'], r['name']) for r in rows] == [('db', 'a.db'), ('logs', 'logs'), ('catalog', 'gone')]
     assert rows[0]['is_db'] and 'waste' in rows[0] and rows[0]['compacted_at'] is None
     assert rows[1]['size'] == 1234 and rows[2]['size'] == 0
+
+
+def test_trim_log_keeps_the_last_lines_in_place(tmp_path):
+    log = tmp_path / 'splash.log'
+    log.write_bytes(b''.join(b'line %06d\n' % i for i in range(1000)))
+    assert UTILS.trim_log(log, 20_000, 1_000) == 0  # under the limit: untouched
+    removed = UTILS.trim_log(log, 5_000, 1_000)
+    text = log.read_bytes()
+    assert removed == 12_000 - len(text) and len(text) <= 1_000
+    assert text.startswith(b'line ') and text.endswith(b'line 000999\n')
+
+
+def test_daily_maintenance_trims_the_splash_log_of_its_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(CONF, 'MAINTENANCE_FILE', tmp_path / 'maintenance.json')
+    monkeypatch.setattr(CONF, 'load_setting', lambda name, default=None: default)
+    monkeypatch.setattr(CONF, 'SPLASH_LOG_MAX', 5_000)
+    monkeypatch.setattr(CONF, 'SPLASH_LOG_KEEP', 1_000)
+    log = tmp_path / 'db' / 'splash' / 'splash.log'
+    log.parent.mkdir(parents=True)
+    log.write_bytes(b'x' * 99 + b'\n' * 1 + b''.join(b'line %06d\n' % i for i in range(1000)))
+    lines = WDB.daily_maintenance(folder=tmp_path / 'db', report=lambda t: None)
+    assert len(lines) == 1 and lines[0].startswith('Splash log: trimmed')
+    assert log.stat().st_size <= 1_000

@@ -46,6 +46,8 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_cat_names.db` | The names of the CATs from the name sources (`CONF.DB_CAT_NAMES`, `CATNAMEStiller`) |
 | `db/DBiller_prices.db` | The CAT trades read from the spends (`CONF.DB_PRICES`, `PRICEtiller`) |
 | `db/DBiller_tails.db` | The TAILs that ran on chain and the spends that ran them (`CONF.DB_TAILS`, `SCANtiller`; being explored) |
+| `db/DBiller_splash_offers.db` | The offers received from Splash, their state (active, taking, taken, cancelled, expired), their coins and the bundle that ended them (`CONF.DB_SPLASH`; see below) |
+| `db/splash/` | Splash's own files: `identity.json` (its peer id) and `splash.log` (all it prints, trimmed past 10 MB) (`CONF.DB_SPLASH_DATA`) |
 | `db/DBiller_events.db` | The events of the live scanners: trades, TAIL runs, new CATs, reverted ones, kept 30 days (`CONF.DB_EVENTS`; the service, being explored) |
 | `db/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
 | `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`), and `started_by_roto` |
@@ -199,23 +201,82 @@ solutions, until the `sb_solutions` job reads them back from the node
 (`SCAN.backfill_trimmed_solutions`). A coin spent with another solution makes it `conflict`, kept
 whole. Bundles in a group (`keep`) are never trimmed.
 
-Nothing is deleted by itself unless the user turns on the delete by age (`spend_bundles_delete_old`,
-storage → spend bundles): the service then deletes once a day the bundles that never reached the
-chain, older than 30 days (`CONF.SB_KEEP_DAYS`, by `first_seen`). The screen also deletes them by
-hand, or all the bundles older than 30 days, or everything (`WDB.delete_spend_bundles`, 2,000 per
-transaction, with their spends and created coins). A bundle in a group (`keep`) is never deleted;
+Nothing is deleted by itself unless the user picks a keep policy that deletes (setting
+`spend_bundles_keep`, storage → spend bundles DB, `WDB.SB_KEEPS`): keep everything (the default),
+delete the bundles that never reached the chain, or delete every bundle, after 1 week, 1 month (the
+default, `CONF.SB_KEEP_DAYS`) or 1 year (`spend_bundles_keep_days`, `WDB.KEEP_AFTERS`), by
+`first_seen`. Without the setting, the old switch `spend_bundles_delete_old` on means the never
+confirmed after 1 month (`WDB.sb_keep`). The daily maintenance of the service applies it; the
+screen applies it at once with `delete now`, and `clear the whole DB` deletes every bundle
+(`WDB.delete_spend_bundles`, 2,000 per transaction, with their spends and created coins), each
+then compacts the file. A bundle in a group (`keep`) is never deleted;
 taking it out of its last group (`WDB.remove_spend_bundle_from_group`) clears `keep`.
+
+## Splash offers DB (`DBiller_splash_offers.db`)
+
+Every offer Splash posts to roto's hook is saved once (`WDB.save_splash_offer`, the key is a
+SHA-256 of the offer string; a repeat counts in `sightings` and moves `last_seen`). The service then
+gives it a state (`SERVICES.SplashOfferJob`, a thread, at each new block and at least every minute):
+
+- **read** once (`WDB.read_new_splash_offers`, in a worker process: chia's offer code panics in a
+  thread): its coins in `splash_offer_coins` (the coins whose spend ends it,
+  `Offer.get_cancellation_coins`), what it gives and asks in `offered` and `requested`
+  (`[[asset, kind, amount]]`, `xch` or the asset id, amounts in mojos), its expiry in
+  `expires_height` and `expires_time` (the smallest of its coins; a relative expiry is not read),
+  and the `nonce` of its requested payments.
+  An offer chia can not read (a partial offer, `partial1...`) is `unreadable`. The first time it
+  reads every offer saved before: about 2 minutes for 17,000 offers;
+- **checked** on chain (`WDB.check_splash_offers`), only the ones not ended: when one of its coins
+  was spent before its expiry (`closed_height`), `WDB.splash_close_kind` tells how: `cancelled`
+  when a coin is still unspent or they were spent in different blocks (taking an offer spends
+  them all in one bundle); when they were all spent in one block, `taken` if a spend of that block
+  carries the offer's nonce (the taker's settlement payment, read from the block generator with
+  `SCAN.spends_at_height`), else `cancelled` (also when another offer of the same coins was
+  taken); `closed` when it can not tell (no nonce, the block not read). Comparing the maker's spend
+  with the offer's does not work: a CAT spend changes when the taker's spends join it. `expired`
+  when the tip passed its expiry height or time, else `active` (also while its coins are not on
+  chain yet). `ended_at` is the time of the block that ended it, or of its expiry. A check of the
+  active ones takes a few milliseconds; on 17,058 offers: 434 taken, 1,425 cancelled, 15,127
+  expired, 71 active;
+- **linked** to its bundle (`WDB.link_splash_bundles`): an ended offer gets in `bundle_hash` the
+  confirmed bundle of the spend bundle DB that spent one of its coins at `closed_height`, tried
+  again for 32 blocks (`SPLASH_BUNDLE_LINK_BLOCKS`: the mempool recorder marks a bundle confirmed
+  when it reads the block). About 1 in 10 is never found, a bundle the recorder did not see
+  (on 17,058 offers: 89% of the cancelled, 79% of the taken). A bundle deleted later leaves the link;
+- **taking** (`WDB.mark_splash_takings`, every 5 s between two blocks): an active offer with a coin
+  spent by a pending bundle of the spend bundle DB that carries its nonce is `taking`, with that
+  bundle; when the bundle leaves the mempool without a block (replaced, conflict, expired) the
+  offer is `active` again. A pending cancel leaves it active: the block tells.
+
+The keep policy (setting `splash_offers_keep`, storage → Splash offers DB): keep everything (the
+default), keep only the active offers, or delete the ended offers after 1 week, 1 month (the
+default, `CONF.SPLASH_OFFERS_KEEP_DAYS`) or 1 year (setting `splash_offers_keep_days`,
+`WDB.KEEP_AFTERS`: taken, cancelled, closed and expired by `ended_at`, unreadable by `last_seen`). The search of the saved offers (`WDB.load_splash_offers`) finds a ticker in what an
+offer gives or asks: the screen turns it into the asset ids of the CATs with that ticker (the CAT
+names DB); the tickers are not saved with the offers, so a name corrected later is found at once.
+The side words `gives:`, `asks:` and `pair:` (`WDB.split_splash_sides`) match `offered` and
+`requested`, the asset selector of the screen too (`uses`: given or asked); its list is the assets
+of `offered` and `requested`, XCH and the CATs, with the offers of each (`WDB.splash_offer_assets`,
+JSON functions of SQLite, ~1 s for 17,000 offers, again every 5 minutes); the fee of an offer is read from its bundle in the spend bundle DB
+(`WDB.splash_bundle_fees`), not saved with it. The
+daily maintenance applies it (`WDB.delete_splash_offers`, 2,000 per transaction, with their coins);
+the screen applies it at once with `delete now`, or deletes every offer with `clear the whole DB`
+(the `all` delete, not a policy), then compacts the file.
 
 ## Maintenance (being explored)
 
 Once a day (`CONF.MAINTENANCE_EVERY`), in a thread of the service: the events older than 30 days
-are deleted, the spend bundles by age when the user turned it on, then every DB of `db/` that
-wastes more than 25% and more than 50 MB (`COMPACT_SHARE`, `COMPACT_MIN_BYTES`) is compacted with
-a VACUUM (`WDB.compact_db`). The waste is the free pages plus the empty space inside the pages
+are deleted, the spend bundles by age when the user turned it on, the Splash offers by their keep
+policy, then every DB of `db/` that
+has more than 25% and more than 50 MB of reclaimable space (`COMPACT_SHARE`, `COMPACT_MIN_BYTES`) is compacted with
+a VACUUM (`WDB.compact_db`). The reclaimable space is the free pages plus the empty space inside the pages
 (`WDB.db_space`, from `dbstat`): a trimmed spend bundle row is rewritten smaller in place and
 leaves a hole. The cache DB is never compacted by the service (a VACUUM of 4 GB takes about a
 minute and as much free disk again): `c` in storage → disk use does it by hand. A VACUUM holds the
-write lock while it runs; a writer waits up to `SQL_TIMEOUT`.
+write lock while it runs; a writer waits up to `SQL_TIMEOUT`. Last, the Splash log
+(`db/splash/splash.log`, all that Splash prints, never read by roto) past 10 MB keeps only its last
+2 MB (`CONF.SPLASH_LOG_MAX`, `SPLASH_LOG_KEEP`, `UTILS.trim_log`, in place: Splash goes on writing
+at its end); the service trims it also when it starts Splash.
 
 ## Configuration constants
 
@@ -226,7 +287,11 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | --- | --- |
 | `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
 | `splash_autostart` | The service starts Splash (set when it is installed from the Splash menu) |
-| `spend_bundles_delete_old` | The service deletes every day the never-confirmed spend bundles older than 30 days, default off |
+| `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`) |
+| `splash_offers_keep_days` | The time of the `days` policy: 7, 30 (default) or 365 |
+| `spend_bundles_keep` | What the daily maintenance keeps of the spend bundles: `everything` (default), `never_confirmed_old`, `old` (every bundle), both for `spend_bundles_keep_days` |
+| `spend_bundles_keep_days` | The time of a spend bundle policy by age: 7, 30 (default) or 365 |
+| `spend_bundles_delete_old` | Old switch, read only when `spend_bundles_keep` is not set: on means `never_confirmed_old` |
 
 | Constant | Default | Meaning |
 | --- | --- | --- |
