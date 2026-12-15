@@ -28,12 +28,9 @@ intro
     │   │   │   ├── reorg selector          enter on a cell of a heat map (the heatmap selector): its forks
     │   │   │   │   └── live log            enter on a fork: as below
     │   │   │   └── live log                enter on a fork: the whole chia log and its archive, on its reorg (lines on white)
-    │   │   ├── errors                      the errors of the whole chia log (its files and roto's archive)
-    │   │   │   └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors; a row: an event, with the lines without a time after it (a traceback)
-    │   │   │       └── live log            enter on an event: the whole log on it, the events of the cell on white
-    │   │   └── warnings                    the warnings of the whole chia log, the same way
-    │   │       └── event selector
-    │   │           └── live log
+    │   │   └── errors and warnings         the errors and the warnings of the whole chia log (its files and roto's archive), a tab each (←→)
+    │   │       └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors or warnings; a row: an event, with the lines without a time after it (a traceback)
+    │   │           └── live log            enter on an event: the whole log on it, the events of the cell on white
     │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     ├── storage                             the space roto uses, and its maintenance (being explored)
     │   ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB

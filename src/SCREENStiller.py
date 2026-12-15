@@ -3026,8 +3026,7 @@ def screen_watchlist_menu(stdscr, keyboardState, screenState, fullNodeState: Ful
 def heatmaps_menu_items() -> list:
     return [
         ('reorgs', screen_reorgs, ScopeActions.activate_scope, None),
-        ('errors', screen_errors_heatmap, ScopeActions.activate_scope, None),
-        ('warnings', screen_warnings_heatmap, ScopeActions.activate_scope, None),
+        ('errors and warnings', screen_log_heatmap, ScopeActions.activate_scope, None),
     ]
 
 
@@ -12128,7 +12127,7 @@ def count_style(count_name: str):
     return HEAT.HeatmapStyle(COUNT_RAMP, zero=COLORS.HEAT_ZERO, count_name=count_name,
                              top_quantile=HEATMAP_TOP_QUANTILE, log_scale=True)
 
-# the log heat maps of the heat maps menu, each a screen with one tab (screen_log_heatmap):
+# the log heat map of the heat maps menu, a tab each (screen_log_heatmap):
 # (tab name, regex of the lines that are events, style, column scale when the heat map opens)
 LOG_HEATMAP_FILTERS = [
     ('errors', r': ERROR ', count_style('errors'), HEAT.SCALE_INDEX['24h']),
@@ -12136,7 +12135,7 @@ LOG_HEATMAP_FILTERS = [
 ]
 # not shown: the harvester tab, kept for a harvester screen to come (rototiller_internal/PLAN.md,
 # time heat map); it needs log_level INFO in the chia config. To show it, put it back in the list
-# and add its screen to the heat maps menu (as screen_errors_heatmap)
+# it becomes a tab of the log heat map
 LOG_HEATMAP_HARVESTER = ('harvester', r'eligible for farming', HARVEST_STYLE, HEAT.SCALE_INDEX['15m'])
 LOG_HEATMAP_SOURCES = {}  # tab name -> CHIALOG.LogEvents (the whole log and its archive), kept while the app runs
 
@@ -12172,19 +12171,19 @@ def scopeAction_open_event_selector(scope: Scope, screenState: ScreenState, *arg
     return scopeAction_open_heatmap_selector(scope, screenState, event_selector(tab_name))
 
 
-def screen_errors_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """heat maps menu, errors: the ERROR lines of the chia log"""
-    screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState, 'errors')
+def log_tab_text(name: str) -> str:
+    return f" {name.upper()} "
 
 
-def screen_warnings_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """heat maps menu, warnings: the WARNING lines of the chia log"""
-    screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState, 'warnings')
+def log_tabs_width() -> int:
+    """The columns of the tab titles (create_text_double_space adds a space on each side)"""
+    return sum(len(log_tab_text(name)) + 2 for name, *_ in LOG_HEATMAP_FILTERS)
 
 
-def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, tab_name: str):
-    """The lines of the chia log of one kind (tab_name, a tab of LOG_HEATMAP_FILTERS: errors or
-    warnings) as a time heat map (ELEMENTS.create_time_heatmap), the whole log and its archive.
+def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """heat maps menu, errors and warnings: the lines of the chia log of one kind, a tab each
+    (LOG_HEATMAP_FILTERS, ←→ switches them as the tabs of the reorgs), as a time heat map
+    (ELEMENTS.create_time_heatmap), the whole log and its archive. Each tab keeps its own view.
     Enter on a cell opens its event selector"""
 
     height = screenState.screen_size.y
@@ -12210,13 +12209,16 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                       3, True, inv_color=False)
     pos += UIgraph.Point(0, 3)
 
-    # one tab, the kind of line: its title anchors the legend, as the tabs of the reorgs
+    # a tab for each kind of line: their titles anchor the legend, as the tabs of the reorgs
+    tab_name, regex, style, scale_idx = LOG_HEATMAP_FILTERS[main_scope.cursor_x % len(LOG_HEATMAP_FILTERS)]
     data['tab'] = tab_name
-    _, regex, style, scale_idx = next(f for f in LOG_HEATMAP_FILTERS if f[0] == tab_name)
     source = log_heatmap_source(tab_name)
-    if 'view' not in data:
-        data['view'] = HEAT.HeatmapView(scale_idx)
-    view = data['view']
+    views = data.setdefault('views', {})
+    if tab_name not in views:
+        views[tab_name] = HEAT.HeatmapView(scale_idx)
+    view = views[tab_name]
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| switch view=←→ "
     heatmap_source_job(screenState, source)
 
     series = source.series
@@ -12235,15 +12237,22 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
             win, screenState, keyboardState, main_scope, f"log_heatmap_{tab_name}", pos,
             UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2),
             series, view, style, scopeAction_open_event_selector,
-            top_left=pos.x + len(f" {tab_name.upper()} ") + 2 + HEAT_TOP_GAP)
+            top_left=pos.x + log_tabs_width() + HEAT_TOP_GAP)
     elif not source.error:
         text = source.status if source.status.startswith('reading') else "reading the log"
         put_text(win, pos + UIgraph.Point(0, 1), text + "...", P_text, bold=True)
 
+    P_tab_title = screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
-    text = f" {tab_name.upper()} "
-    ELEMENTS.create_text_double_space(win, screenState, pos_tab_title, text, P_title, C_background, 3, True)
-    ELEMENTS.create_text(win, pos_tab_title + UIgraph.Point(0, 2), u'▀' * (len(text) + 2), P_tab_soft, True)
+    pos = pos_tab_title
+    for name, *_ in LOG_HEATMAP_FILTERS:
+        text = log_tab_text(name)
+        selected_tab = name == tab_name
+        P_used = P_title if selected_tab else P_tab_title
+        ELEMENTS.create_text_double_space(win, screenState, pos, text, P_used, C_background, 3, True)
+        underline = u'▀' * (len(text) + 2) if selected_tab else ' ' * (len(text) + 2)
+        ELEMENTS.create_text(win, pos + UIgraph.Point(0, 2), underline, P_tab_soft if selected_tab else P_used, True)
+        pos += UIgraph.Point(len(text) + 2, 0)
 
 
 # a row of the event selector: the line of an event, with the lines without a time after it
@@ -13238,7 +13247,9 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
 SCREEN_LEVELS.update({
     screen_intro: 'ready', screen_main_menu: 'ready',
     screen_blocks: 'ready', screen_mempool: 'ready', screen_reorgs: 'ready',
-    screen_heatmap_selector: 'ready', screen_live_log: 'ready',
+    screen_heatmap_selector: 'ready', screen_live_log: 'ready', screen_blocks_vdf: 'ready',
+    screen_transaction: 'ready', screen_spend_bundles: 'ready', screen_spend_bundles_all: 'ready',
+    screen_spend_bundles_watch_later: 'ready', screen_log_heatmap: 'ready',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
     screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
     screen_tabs: 'dev',

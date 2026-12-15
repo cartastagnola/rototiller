@@ -332,7 +332,7 @@ heat map (`screen_heatmap_selector`): the title, a state row (rule 20) with the 
 cell and what it holds, then a table of the things of the cell; enter on a row opens it. A heat
 map gives it a `HeatmapSelector` (its title, state, table columns, row action and, when the
 rows are read from disk, a load done once in a thread), not a screen of its own. The reference is
-the reorg selector (`REORG_SELECTOR`); the event selector of the errors and warnings heat maps is another.
+the reorg selector (`REORG_SELECTOR`); the event selector of the errors and warnings heat map is another.
 
 Example: `create_time_heatmap`, `screen_heatmap_selector`.
 
