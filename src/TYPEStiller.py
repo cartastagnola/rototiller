@@ -991,8 +991,9 @@ class ScopeActions():
     @staticmethod
     def save_to_watchlist(path, saved_message: str):
         """The save button of a watchlist banner (ELEMENTS.create_save_address_banner): adds
-        (value, name, '') to the CSV at path, a name used already is refused"""
-        def save(scope: Scope, screen_state: ScreenState, value: str, name: str, scope_prompt: Scope, *args):
+        (value, name, note) to the CSV at path, a name used already is refused"""
+        def save(scope: Scope, screen_state: ScreenState, value: str, name: str, scope_prompt: Scope,
+                 note: str = '', *args):
             watchlist_raw = WDB.load_csv(path) if path.exists() else []
             watchlist = WDB.load_csv_no_comments(path) if path.exists() else []
             if any(len(item) > 1 and item[1] == name for item in watchlist):
@@ -1000,7 +1001,7 @@ class ScopeActions():
                 scope_prompt.data["short_invalid_data_message"] = 'name exist'
                 screen_state.activeScope = scope.parent_scope
                 return scope.parent_scope
-            watchlist_raw.append((value, name, ''))
+            watchlist_raw.append((value, name, note.strip()))
             WDB.save_csv(path, watchlist_raw)
             scope_prompt.data['prompt'] = ''
             screen_state.activeScope = scope.parent_scope.parent_scope
@@ -1012,14 +1013,15 @@ class ScopeActions():
     def rename_in_watchlist(path, saved_message: str, old_name: str):
         """The button of a rename banner (ELEMENTS.create_save_address_banner kind 'rename'): the
         entry of value named old_name in the CSV at path (an address can be in it twice, with two
-        names) gets the name; an empty name, or one another entry uses, is refused"""
+        names) gets the name and the note; an empty name, or one another entry uses, is refused"""
         def entry(line):
             return bool(line) and not line[0].startswith('#')
 
         def is_it(line, value):
             return entry(line) and line[0] == value and (line[1] if len(line) > 1 else '') == old_name
 
-        def rename(scope: Scope, screen_state: ScreenState, value: str, name: str, scope_prompt: Scope, *args):
+        def rename(scope: Scope, screen_state: ScreenState, value: str, name: str, scope_prompt: Scope,
+                   note: str = None, *args):
             name = name.strip()
             lines = WDB.load_csv(path) if path.exists() else []
             used = any(entry(line) and len(line) > 1 and line[1] == name and not is_it(line, value) for line in lines)
@@ -1028,7 +1030,11 @@ class ScopeActions():
                 scope_prompt.data["short_invalid_data_message"] = 'name exist' if used else 'no name'
                 screen_state.activeScope = scope.parent_scope
                 return scope.parent_scope
-            lines = [[line[0], name] + list(line[2:]) if is_it(line, value) else line for line in lines]
+            def renamed(line):
+                if note is None:  # no note field: the note stays
+                    return [line[0], name] + list(line[2:])
+                return [line[0], name, note.strip()] + list(line[3:])
+            lines = [renamed(line) if is_it(line, value) else line for line in lines]
             WDB.save_csv(path, lines)
             scope_prompt.data['prompt'] = ''
             screen_state.activeScope = scope.parent_scope.parent_scope
@@ -1038,15 +1044,15 @@ class ScopeActions():
 
     @staticmethod
     def save_address(scope: Scope, screen_state: ScreenState, address: str,
-                     address_name: str, scope_prompt: Scope, *args):
+                     address_name: str, scope_prompt: Scope, note: str = '', *args):
         return ScopeActions.save_to_watchlist(CONF.USER_ADDX_WATCHLIST, 'address saved...')(
-            scope, screen_state, address, address_name, scope_prompt)
+            scope, screen_state, address, address_name, scope_prompt, note)
 
     @staticmethod
     def save_coin(scope: Scope, screen_state: ScreenState, coin_id: str,
-                  coin_name: str, scope_prompt: Scope, *args):
+                  coin_name: str, scope_prompt: Scope, note: str = '', *args):
         return ScopeActions.save_to_watchlist(CONF.USER_COIN_WATCHLIST, 'coin saved...')(
-            scope, screen_state, coin_id, coin_name, scope_prompt)
+            scope, screen_state, coin_id, coin_name, scope_prompt, note)
 
     @staticmethod
     def change_button_bool(scope: Scope, screenState: ScreenState):

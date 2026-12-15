@@ -2310,9 +2310,9 @@ def factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState: 
     P_title = screenState.colorPairs['menu_title']
 
     # new menu
-    # with a flag, a preview item has a * after it, a dev item ** (ui-rules 23; ASCII: the menu is
+    # with a flag, a preview item has a ! after it, a dev item ## (ui-rules 23; ASCII: the menu is
     # measured with a figlet font)
-    marks = {'ready': "", 'preview': " *", 'dev': " **"}
+    marks = {'ready': "", 'preview': " !", 'dev': " ##"}
     labels = [name + (marks[screen_level(item.screen)] if CONF.SHOW_LEVEL != 'ready' else "")
               for name, item in activeScope.sub_scopes.items()]
     menu_select_def(test_win, activeScope, labels,
@@ -4077,6 +4077,7 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
             main_scope.data['rename_value'] = row[0]
             prefill = row[1] if len(row) > 1 else ''
             main_scope.data['rename_old_name'] = prefill
+            main_scope.data['rename_note'] = row[2] if len(row) > 2 else ''
             screenState.activeScope = rename_scope  # None the first time: the banner makes its scope
         # d (or delete): remove the selected entry, after a confirmation (rule 5)
         screenState.footer_text += "| delete=d "
@@ -4091,7 +4092,8 @@ def screen_address_watchlist(stdscr, keyboardState: KeyboardState, screenState: 
         ELEMENTS.create_save_address_banner(win, screenState, tab_scope, main_scope.data['rename_value'],
                                             'address', ScopeActions.rename_in_watchlist(path, 'address renamed...',
                                                                                      main_scope.data['rename_old_name']),
-                                            kind='rename', prefill=prefill)
+                                            kind='rename', prefill=prefill, notes=True,
+                                            prefill_note=main_scope.data['rename_note'] if prefill is not None else None)
     entry = main_scope.data.get('entry_to_delete')
     if entry is not None:
         lines = ["Delete this entry from the watchlist?", f"{entry[1] or '(no name)'}  {entry[0]}",
@@ -5401,7 +5403,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
         screenState.activeScope = save_scope  # None the first time: the banner makes its scope
 
     if screenState.activeScope == save_scope or save_scope is not None and screenState.activeScope.name in save_scope.sub_scopes:
-        ELEMENTS.create_save_address_banner(add_viewer, screenState, main_scope, address)
+        ELEMENTS.create_save_address_banner(add_viewer, screenState, main_scope, address, notes=True)
 
 
 
@@ -5834,7 +5836,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     if screenState.activeScope == save_scope or (save_scope is not None and
                                                  screenState.activeScope.name in save_scope.sub_scopes):
         ELEMENTS.create_save_address_banner(coin_win, screenState, main_scope, coin_name_hex, 'coin',
-                                            ScopeActions.save_coin)
+                                            ScopeActions.save_coin, notes=True)
 
 
 def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -5879,7 +5881,8 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
     pre_text = "Search: "
     prompt_lenght = min(80, width - 4)
     scope_search = ELEMENTS.create_prompt(node_data, screenState, keyboardState, main_scope, 'search', pos,
-                                          pre_text, prompt_lenght, P_text, True, False, custom_scope_function=ScopeActions.press_enter)
+                                          pre_text, prompt_lenght, P_text, True, False, custom_scope_function=ScopeActions.press_enter,
+                                          hint="address, puzzle hash, coin id, launcher id, NFT id, DID id")
 
     new_prompt_lenght = 30
     if pos.x + prompt_lenght + 3 + new_prompt_lenght < width:
@@ -13250,6 +13253,7 @@ SCREEN_LEVELS.update({
     screen_heatmap_selector: 'ready', screen_live_log: 'ready', screen_blocks_vdf: 'ready',
     screen_transaction: 'ready', screen_spend_bundles: 'ready', screen_spend_bundles_all: 'ready',
     screen_spend_bundles_watch_later: 'ready', screen_log_heatmap: 'ready',
+    screen_address_watchlist: 'ready', screen_coin_watchlist: 'ready',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
     screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
     screen_tabs: 'dev',

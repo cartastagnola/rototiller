@@ -40,7 +40,7 @@ RGB = {
     'dark_gray': (104, 105, 100),  # VDF chains: dim (data)
     'blue_dollar': (46, 121, 204),  # (not in use)
     'green_dollar': (107, 128, 104),  # (not in use)
-    'mid_gray': (140, 141, 137),  # menu title, volume bars (between gray and dark_gray)
+    'mid_gray': (140, 141, 137),  # menu title, volume bars, hint of a text field (between gray and dark_gray)
 }
 
 

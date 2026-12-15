@@ -284,6 +284,11 @@ an item chooses it, the field keeps its name and the focus goes to the table it 
 
 The selection line of the name field of a name banner goes around its `save … >` too (rule 21).
 
+A text field can have a **hint** (`create_prompt(hint=...)`): what it accepts, the fewest words,
+`mid_gray` inside the empty field, where the text goes. It goes away as soon as enter goes into
+the field, and comes back when the field is left empty. It replaces a line of explanation above
+the field (rule 20). Example: the search of the full node, `address, puzzle hash, coin id, …`.
+
 Example: `create_tab` (tables), `create_time_heatmap` (graphs), the asset selector of the
 offers view (`create_prompt_dropdown`, `screen_splash_saved`).
 
@@ -590,6 +595,11 @@ bold (`xch`), says what enter does (`save address >`, `rename address >`). A nam
 taken) is said inside the field (rule 4), and the cursor stays there. Its text is lowercase
 (rule 8): `do you want to save the following address?`, `address name:`.
 
+A banner with a second field (the notes of a watchlist entry, above the name) still opens in the
+name field, so a plain save is still name and `Enter`. `Esc` in a field goes up to the fields
+(`↑↓` chooses one, `Enter` goes into it), `Esc` there closes the banner. `Enter` in the other
+field goes to the name field; only `Enter` in the name saves (all the fields).
+
 Example: `w` in the address viewer and on a coin, `r` in the watchlist, watch later of a bundle.
 
 ## 22. Buttons of one subject: a group on a panel
@@ -651,6 +661,7 @@ color in a new role, is a decision of the user: ask first.
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |
+| Hint of an empty text field (rule 9) | `mid_gray` on the field background |
 | Lines between the coins of a bundle | creation `light_azure`, announcements `orange_btc`, on the background (`screen_transaction`, REMOVED ⇄ EPHEMERAL ⇄ ADDED) |
 
 Data colors are not interface colors: a heat map, the block band, the VDF chains have their

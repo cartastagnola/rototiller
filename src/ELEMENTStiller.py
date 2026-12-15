@@ -230,9 +230,11 @@ def create_blinking_text(scr, pos: UIgraph.Point, text: str, P_text_color, bold:
 def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardState, parent_scope: Scope, name: str,
                   pos: UIgraph.Point, pre_text: str, total_length: int, P_text_color, bold: bool = False,
                   inverse_color: bool = False, custom_scope_function=None, ui_error_inside_the_prompt=False, prepped_scope=None,
-                  P_text_field=None, C_selected=None, search=False):
+                  P_text_field=None, C_selected=None, search=False, hint: str = None):
     """prompt text. search=True: the search prompt of its screen, / or ctrl-f moves the focus to
-    it from anywhere in the screen (ui-rules, 4)"""
+    it from anywhere in the screen (ui-rules, 4). hint: a short text of what the field accepts,
+    mid_gray inside the empty field where the text goes, gone as soon as enter goes into the
+    field (ui-rules 9)"""
     # TODO limit text displayed...
     # TODO when esc, check the data, or esc and enter should be the same...
 
@@ -376,6 +378,12 @@ def create_prompt(stdscr, screen_state: ScreenState, keyboard_state: KeyboardSta
 
     stdscr.addstr(pos.y, pos.x + len(pre_text), formatted_prompt, curses.color_pair(P_text_field) | curses.A_BOLD)
     stdscr.attroff(curses.A_REVERSE)
+    show_hint = bool(hint) and not prompt and not scope_state and field_length > 0
+    if show_hint:  # where the text goes, cut at the end of the field; not while typing in it
+        field_background = UIgraph.customColorsPairs_findByValue(screen_state.cursesColors, P_text_field)[1]
+        mid_gray = UIgraph.customColors_findByValue(screen_state.cursesColors, screen_state.colors['mid_gray'])
+        P_hint = UIgraph.addCustomColorTuple((mid_gray, field_background), screen_state.cursesColors)
+        stdscr.addstr(pos.y, pos.x + len(pre_text), hint[:field_length], curses.color_pair(P_hint))
 
     if scope_state:
         if len(prompt) <= prompt_idx:  # check if we are on the peak o the string
@@ -1796,15 +1804,23 @@ def draw_cell_frame(stdscr, screenState: ScreenState, pos: UIgraph.Point, width:
     stdscr.addstr(pos.y + 1, pos.x + width, u'▘', curses.color_pair(P_frame))
 
 
+BANNER_REOPEN_GAP = 0.5  # seconds without the save banner drawn: the next one is a new banner
+
+
 def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
                                address: str, what: str = 'address', save_action=None, kind: str = 'save',
-                               prefill: str = None):
+                               prefill: str = None, notes: bool = False, prefill_note: str = None):
     """The banner that saves a value to a watchlist with a name. what: the word for the value
     ('address', 'coin'), its scope is {kind}_{what}_banner; save_action: what enter in the name
     field does (ScopeActions.save_address by default). kind 'rename': the banner renames an
     entry, prefill (given on the frame it opens) is its current name, put in the text field.
     It opens in the name field: enter saves, esc closes the banner. No button: the green
-    '{kind} {what} >' at the end of the field says what enter does"""
+    '{kind} {what} >' at the end of the field says what enter does.
+    notes: a notes field above the name one (prefill_note, its text on the frame it opens); the
+    banner still opens in the name field. Esc in a field goes up to the fields: ↑↓ chooses one,
+    enter goes into it, esc closes the banner. Enter in the notes field goes to the name field;
+    enter in the name field saves the name and the note (save_action gets the note after the
+    prompt)"""
     scope_name = f"{kind}_{what}_banner"
 
     ### init scope and add to paren
@@ -1823,31 +1839,28 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     scope.parent_scope = parent_scope
     scope.main_scope = parent_scope.main_scope
     scope.set_visible()
-    tab_scope_is_active = False
     scope_exec_args = [screenState, address]
 
     if scope is screenState.activeScope:
-        scope.update()
+        scope.update_2d()  # the fields one above the other (rule 4)
         screenState.scope_exec_args = scope_exec_args
-        tab_scope_is_active = True
 
     #### init
 
     P_body = screenState.colorPairs["body"]
     P_banner = screenState.colorPairs["copy_banner"]  # change with a paste bannnnner
-    P_win_sel = screenState.colorPairs["up"]  # change with a paste bannnnner
-    P_win_background = screenState.colorPairs["tab_soft"]
     temp_vec = stdscr.getmaxyx()
     win_dim = UIgraph.Point(temp_vec[1], temp_vec[0])
     width = int(win_dim.x * 0.85)
-    height = 7  # blank, the question, the value, blank, the name field, blank; the last line is the body
+    # blank, the question, the value, blank, (the notes field, blank,) the name field, blank; the
+    # last line is the body
+    height = 9 if notes else 7
     pos_x = (win_dim.x - width) // 2
     pos_y = win_dim.y // 2 - height // 2
 
     banner = stdscr.subwin(height, width, pos_y, pos_x)
     banner.bkgd(' ', curses.color_pair(P_body))
 
-    temp_vec = banner.getmaxyx()
     ban_dim = UIgraph.Point(width, height)
 
     for i in range(height - 1):
@@ -1858,57 +1871,117 @@ def create_save_address_banner(stdscr, screenState: ScreenState, parent_scope: S
     create_text_aligned(banner, margin, text, P_banner, align_h=1)
     margin += UIgraph.Point(0,1)
     create_text_aligned(banner, margin, f"{address}", P_banner, bold=True, align_h=1)
-    pos = UIgraph.Point(1,4)
 
-    prompt_name = 'address_name'
-    prompt_scope_name = f"{scope.id}_{prompt_name}"
+    def field_scope(prompt_name: str) -> Scope:
+        prompt_scope_name = f"{scope.id}_{prompt_name}"
+        if prompt_scope_name not in screenState.scopes:
+            prompt_scope = Scope(prompt_scope_name, parent_scope.screen, screenState)
+            prompt_scope.parent_scope = scope
+            prompt_scope.main_scope = scope.main_scope
+            prompt_scope.exec = ScopeActions.activate_scope
+            scope.sub_scopes[prompt_scope_name] = prompt_scope
+            prompt_scope.visible = True
+            prompt_scope.data["prompt"] = ""
+            prompt_scope.data["cursor"] = 0
+            prompt_scope.data["valid_data"] = True
+            prompt_scope.data["invalid_data_message"] = 'INV'
+        return screenState.scopes[f"{scope.id}_{prompt_name}"]
 
-    if prompt_scope_name not in screenState.scopes:
-        prompt_scope = Scope(prompt_scope_name, parent_scope.screen, screenState)
-        prompt_scope.parent_scope = scope
-        prompt_scope.main_scope = scope.main_scope
-        prompt_scope.exec = ScopeActions.activate_scope
-        scope.sub_scopes[prompt_scope_name] = prompt_scope
-        prompt_scope.visible = True
-
-        prompt_scope.exec_own = ScopeActions.select_next_scope
-
-        prompt_scope.data["prompt"] = ""
-        prompt_scope.data["cursor"] = 0
-        prompt_scope.data["valid_data"] = True
-        prompt_scope.data["invalid_data_message"] = 'INV'
-
-    prompt_scope = screenState.scopes[prompt_scope_name]
-    if prefill is not None:
-        prompt_scope.data["prompt"] = prefill
-        prompt_scope.data["cursor"] = len(prefill)
-        prompt_scope.data["valid_data"] = True
-    action = save_action or ScopeActions.save_address
-
-    def save_from_prompt(prompt: Scope, screen_state: ScreenState, *args):
-        return action(prompt, screen_state, address, prompt.data['prompt'], prompt)
-
-    def close_banner(prompt: Scope, screen_state: ScreenState, *args):
-        prompt.data['prompt'], prompt.data['cursor'] = '', 0
-        screen_state.activeScope = scope.parent_scope
-        return scope.parent_scope
-
-    prompt_scope.exec_own = save_from_prompt  # every frame: the value is this frame's
-    prompt_scope.exec_esc = close_banner
-    if screenState.activeScope is scope:  # just opened, or a name refused: straight into the name field
-        scope.select_sub_scope(prompt_scope)
-        screenState.activeScope = prompt_scope
-    if screenState.activeScope is prompt_scope:
-        screenState.footer_text += f"| {kind} {what}=enter | cancel=esc "
-
+    # the fields, placed before the selection: update_2d orders them by their place
     pre_text = f"{what} name: "
+    note_pre_text = "notes: ".rjust(len(pre_text))
     prompt_len = 40
     tot_len = len(pre_text) + prompt_len
     label = f" {kind} {what} > "  # what enter does, at the end of the field
     bbox = UIgraph.Point(tot_len + len(label) + 1, 1)  # the field, the label, the frame (▌)
     margin += UIgraph.Point(0,2)
+    note_scope = None
+    if notes:
+        note_pos = align_bounding_box(banner, bbox, margin, align_h=1)
+        margin += UIgraph.Point(0, 2)
+        note_scope = field_scope('note')
+        note_scope.base_point = note_pos
     pos = align_bounding_box(banner, bbox, margin, align_h=1)
-    create_prompt(banner, screenState, KeyboardState, scope, prompt_name, pos,
+    prompt_scope = field_scope('address_name')
+    prompt_scope.base_point = pos
+    fields = [f for f in (note_scope, prompt_scope) if f is not None]
+
+    # just opened (not drawn in the frames before): empty fields, then the prefill
+    just_opened = time.monotonic() - scope.data.get('drawn_at', 0) > BANNER_REOPEN_GAP
+    scope.data['drawn_at'] = time.monotonic()
+    if just_opened:
+        for field in fields:
+            field.data['prompt'], field.data['cursor'] = '', 0
+            field.data['valid_data'] = True
+    if prefill is not None:
+        prompt_scope.data["prompt"] = prefill
+        prompt_scope.data["cursor"] = len(prefill)
+        prompt_scope.data["valid_data"] = True
+    if note_scope is not None and prefill_note is not None:
+        note_scope.data["prompt"] = prefill_note
+        note_scope.data["cursor"] = len(prefill_note)
+    action = save_action or ScopeActions.save_address
+
+    def reset():
+        for field in fields:
+            field.data['prompt'], field.data['cursor'] = '', 0
+
+    def save_from_prompt(prompt: Scope, screen_state: ScreenState, *args):
+        if note_scope is None:
+            return action(prompt_scope, screen_state, address, prompt_scope.data['prompt'], prompt_scope)
+        note = note_scope.data['prompt']
+        result = action(prompt_scope, screen_state, address, prompt_scope.data['prompt'], prompt_scope, note)
+        if screen_state.activeScope is scope:  # the name refused: back in the name field, its error on it
+            scope.select_sub_scope(prompt_scope)
+            screen_state.activeScope = prompt_scope
+            return prompt_scope
+        if screen_state.activeScope not in (scope, *fields):  # saved: the banner closed
+            reset()
+        return result
+
+    def close_banner(current: Scope, screen_state: ScreenState, *args):
+        reset()
+        screen_state.activeScope = scope.parent_scope
+        return scope.parent_scope
+
+    def up_to_fields(field: Scope, screen_state: ScreenState, *args):
+        """esc in a field with notes: up to the fields, the field still selected"""
+        scope.select_sub_scope(field)
+        screen_state.activeScope = scope
+        return scope
+
+    def to_name(field: Scope, screen_state: ScreenState, *args):
+        """enter in the notes field: on to the name field, which saves"""
+        scope.select_sub_scope(prompt_scope)
+        screen_state.activeScope = prompt_scope
+        return prompt_scope
+
+    prompt_scope.exec_own = save_from_prompt  # every frame: the value is this frame's
+    if note_scope is not None:
+        note_scope.exec_own = to_name
+    for field in fields:
+        field.exec_esc = up_to_fields if notes else close_banner
+    scope.exec_esc = close_banner
+    if screenState.activeScope is scope and just_opened:  # in the name field
+        scope.select_sub_scope(prompt_scope)
+        screenState.activeScope = prompt_scope
+    if screenState.activeScope is scope and not notes:  # a name refused: straight into the name field
+        scope.select_sub_scope(prompt_scope)
+        screenState.activeScope = prompt_scope
+    if screenState.activeScope is prompt_scope:
+        screenState.footer_text += f"| {kind} {what}=enter | {'fields' if notes else 'cancel'}=esc "
+    elif note_scope is not None and screenState.activeScope is note_scope:
+        screenState.footer_text += "| to the name=enter | fields=esc "
+    elif screenState.activeScope is scope:
+        screenState.footer_text += "| move=↑↓ | edit=enter | cancel=esc "
+
+    if note_scope is not None:
+        create_prompt(banner, screenState, KeyboardState, scope, 'note', note_scope.base_point,
+                      note_pre_text, tot_len, P_banner, prepped_scope=note_scope,
+                      ui_error_inside_the_prompt=False,
+                      P_text_field=screenState.colorPairs['text_field_banner'],
+                      C_selected=screenState.colors['chia_green'])
+    create_prompt(banner, screenState, KeyboardState, scope, 'address_name', pos,
                   pre_text, tot_len, P_banner, prepped_scope=prompt_scope,
                   ui_error_inside_the_prompt=False,
                   P_text_field=screenState.colorPairs['text_field_banner'],

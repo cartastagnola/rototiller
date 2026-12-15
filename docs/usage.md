@@ -294,7 +294,8 @@ REMOVED ⇄ EPHEMERAL ⇄ ADDED opens.
 
 ## Search
 
-The **search** item of the full node menu.
+The **search** item of the full node menu. While the Search field is empty, a gray hint in it says
+what it accepts; it goes away when you go into the field.
 
 
 | Field | Accepts |
@@ -352,7 +353,7 @@ CAT as parent).
 | `s` | Toggle hiding spent coins |
 | `t` | Toggle hiding self transactions |
 | `i` | Outbound tab only: show sibling coins (outputs that did not go to this address) |
-| `w` | Save the address to the watchlist: a banner opens with the cursor in its name field, `Enter` saves, `Esc` closes it (every save and rename banner works so) |
+| `w` | Save the address to the watchlist: a banner opens with the cursor in its name field, a notes field above it; `Enter` in the name saves the name and the note, `Enter` in the notes goes to the name. `Esc` goes up to the fields: `↑↓` chooses one, `Enter` goes into it, `Esc` again closes the banner (the save and rename banners of the watchlists work so) |
 | `Enter` on a coin | Open its coin record |
 
 The viewer reloads automatically when the node reports a new block.
@@ -371,8 +372,8 @@ xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6, ACH, 'exchange w
 ```
 
 You can edit the file directly or add entries with `w` in the address viewer. `Enter`
-on a row opens the address viewer; `r` renames it (a banner with its name, refused when
-empty or used by another entry); `d` or delete removes it, after a confirmation (only its
+on a row opens the address viewer; `r` renames it (a banner with its name and its notes, the
+name refused when empty or used by another entry); `d` or delete removes it, after a confirmation (only its
 line: the coins saved in the cache DB stay).
 
 The watchlist addresses are followed: on every new block the cache brings them up to date in
@@ -445,7 +446,7 @@ An unspent coin has no puzzle or solution on chain yet: the two tabs say so. See
 
 The help banner (`?`) explains the memo and the hint owner too: what is certain (a list or not,
 the hint) and what is a guess (a text: a short number can look like one, Raw Memo has the bytes). `w` saves the coin to the
-coin watchlist (a banner for its name).
+coin watchlist (a banner for its name and notes, as `w` in the address viewer).
 
 ## Coin watchlist
 
