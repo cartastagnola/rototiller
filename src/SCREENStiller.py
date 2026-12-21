@@ -6239,7 +6239,18 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
                 return
             else:
                 invalid_data_err.pop('add', None)
+                # new loaders for a new address: the puzzle, its type and the facts of the one
+                # searched before must not stay (an address with no spent coin kept them);
+                # only the heights and the switches go on
+                old_loaders = address_loaders
+                address_loaders = AddressLoaders()
+                address_loaders.start_height = old_loaders.start_height
+                address_loaders.end_height = old_loaders.end_height
+                address_loaders.remove_spent_coins = old_loaders.remove_spent_coins
+                address_loaders.remove_self_transactions = old_loaders.remove_self_transactions
+                address_loaders.show_phantom_coin_outputs = old_loaders.show_phantom_coin_outputs
                 address_loaders.puzzle_hash = search_value
+                main_scope.data['address_loaders'] = address_loaders
                 main_scope.data['searched_prompt'] = prompt
                 run_loader = True
                 main_scope.data['is_address'] = True
@@ -14991,6 +15002,7 @@ SCREEN_LEVELS.update({
     screen_puzzles_all: 'ready', screen_puzzle_detail: 'ready', screen_puzzles_unknown_mods: 'ready',
     screen_unknown_mod_detail: 'ready', screen_name_the_unknown: 'ready', screen_puzzle_classification: 'ready',
     screen_tails: 'ready', screen_tail_cats: 'ready', screen_cats: 'ready', screen_cat_price: 'ready',
+    screen_cat_watchlist: 'ready',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
     screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
     screen_tabs: 'dev', screen_tag_colors_test: 'dev', screen_no_node_colors_test: 'dev', screen_puzzle_lists: 'dev',
@@ -15001,4 +15013,3 @@ MENU_ITEMS.update({
     screen_storage: storage_menu_items, screen_puzzles: puzzles_menu_items,
     screen_cats_menu: cats_menu_items,
 })
-    screen_cat_watchlist: 'ready',
