@@ -13,7 +13,7 @@ PRICE_TEST_END is a height or a day (YYYY-MM-DD, UTC): the window is the DAYS be
 gives only its last 10,000 completed offers (100 pages, back to 2026-08-22 on 2026-11-16): an
 older window checks the trades only (the offers test is skipped).
 
-Each run adds its result to RECORD_PATH (resources/prices/dexie_checks.json): the window, the
+Each run adds its result to RECORD_PATH (logs/dexie_checks.json, not in git): the window, the
 counts, and every Dexie offer and trade not found, so we see if the misses grow. Not written with
 PRICE_TEST_RECORD=0.
 
@@ -42,7 +42,7 @@ import src.SCANtiller as SCAN
 DAYS = float(os.environ.get('PRICE_TEST_DAYS', 2))
 END = os.environ.get('PRICE_TEST_END')  # a height or YYYY-MM-DD; the window ends there (default: the tip)
 RECORD = os.environ.get('PRICE_TEST_RECORD', '1') != '0'
-RECORD_PATH = Path('resources/prices/dexie_checks.json')
+RECORD_PATH = Path('logs/dexie_checks.json')
 HEIGHTS_A_DAY = 4_608  # a block every 18.75 s
 TIP_MARGIN = 100  # heights left out at the tip: Dexie marks an offer completed a little after the block
 OFFERS_MIN = 0.97  # Dexie's completed offers found with both halves equal (measured 99.8%)
@@ -159,6 +159,7 @@ def record(window):
     if RECORD and ('offers' in rec or 'trades' in rec):
         runs = json.loads(RECORD_PATH.read_text()) if RECORD_PATH.exists() else []
         runs.append(rec)
+        RECORD_PATH.parent.mkdir(exist_ok=True)
         RECORD_PATH.write_text(json.dumps(runs, indent=1) + '\n')
         print(f'recorded in {RECORD_PATH}')
 
