@@ -163,7 +163,7 @@ Being explored (the TAIL scan): these words can still change.
     `extra_delta` not 0.
   - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `tibet/liquidity_tail`),
     a row of the TAILS tab and of puzzles → tails (its two tabs). An **unknown CAT** is a CAT the
-    TAIL scan found that has no name in the name sources (puzzles → CATs, UNKNOWN). A **known tail** has its mod in the catalog,
+    TAIL scan found that has no name in the name sources (CATs → all CATs, UNKNOWN). A **known tail** has its mod in the catalog,
     an **unknown tail** not. Not "TAIL family": family is the coin type.
   - **issuance**: who can mint and melt the CATs of a TAIL kind: single mint, key, singleton,
     genesis or singleton, contract, unknown. A puzzle override of the TAIL mod (`issuance`,

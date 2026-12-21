@@ -8,12 +8,17 @@ def _shown(items):
 
 def test_without_a_flag_only_the_ready_screens_and_their_menus(monkeypatch):
     monkeypatch.setattr(CONF, 'SHOW_LEVEL', 'ready')
-    assert _shown(SCREENS.main_menu_items()) == ['full node']  # the others have no ready screen yet
+    assert _shown(SCREENS.main_menu_items()) == ['full node', 'puzzles', 'CATs']  # the others: no ready screen yet
     assert _shown(SCREENS.full_node_menu_items()) == ['blocks', 'mempool', 'spend bundles', 'watchlist',
                                                       'blocks and vdf chains', 'heat maps', 'live log']
     assert _shown(SCREENS.watchlist_menu_items()) == ['addresses', 'coins']
     assert _shown(SCREENS.spend_bundles_menu_items()) == ['patterns', 'all spend bundles', 'watch later']
     assert _shown(SCREENS.heatmaps_menu_items()) == ['reorgs', 'errors and warnings']
+    puzzles = [(name, screen, None, None) for name, screen in SCREENS.puzzles_menu_items()]
+    assert _shown(puzzles) == ['all puzzles', 'unknown puzzle mods', 'name the unknown', 'classification', 'tails']
+    cats = [(name, screen, None, None) for name, screen in SCREENS.cats_menu_items()]
+    assert _shown(cats) == ['all CATs']  # the CAT watchlist: preview until it is reviewed
+    assert SCREENS.screen_visible(SCREENS.screen_puzzle_detail) and SCREENS.screen_visible(SCREENS.screen_cat_price)
     assert not SCREENS.screen_visible(SCREENS.screen_storage)  # a menu with nothing ready
     assert SCREENS.screen_visible(SCREENS.screen_transaction)  # the spend bundle, from the mempool
     assert not SCREENS.screen_visible(SCREENS.screen_coin_record)  # a link to it: not in this version

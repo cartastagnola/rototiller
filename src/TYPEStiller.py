@@ -1066,6 +1066,12 @@ class ScopeActions():
             scope, screen_state, coin_id, coin_name, scope_prompt, note)
 
     @staticmethod
+    def save_cat(scope: Scope, screen_state: ScreenState, asset_id: str,
+                 cat_name: str, scope_prompt: Scope, note: str = '', *args):
+        return ScopeActions.save_to_watchlist(CONF.USER_CAT_WATCHLIST, 'CAT saved...')(
+            scope, screen_state, asset_id, cat_name, scope_prompt, note)
+
+    @staticmethod
     def change_button_bool(scope: Scope, screenState: ScreenState):
         scope.changed = True
         scope.bool = not scope.bool

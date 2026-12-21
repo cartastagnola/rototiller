@@ -265,6 +265,7 @@ def main_menu_items() -> list:
         ('trading', screen_trading, ScopeActions.activate_scope, None),
         ('offers', screen_splash_saved, ScopeActions.activate_scope, None),  # the Splash offers, also from services, SPLASH
         ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
+        ('CATs', screen_cats_menu, ScopeActions.activate_scope, None),
         ('services', screen_services, ScopeActions.activate_scope, None),
         ('menu test', screen_menu_test, ScopeActions.activate_scope, None),
         ('candle test', screen_candle_test, ScopeActions.activate_scope, None),
@@ -9512,7 +9513,16 @@ def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
 def puzzles_menu_items() -> list:
     return [('all puzzles', screen_puzzles_all), ('unknown puzzle mods', screen_puzzles_unknown_mods),
             ('name the unknown', screen_name_the_unknown), ('classification', screen_puzzle_classification),
-            ('tails', screen_tails), ('CATs', screen_cats)]
+            ('tails', screen_tails)]
+
+
+def screen_cats_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The CATs menu: every CAT (named or not), the CAT watchlist"""
+    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState, cats_menu_items())
+
+
+def cats_menu_items() -> list:
+    return [('all CATs', screen_cats), ('watchlist', screen_cat_watchlist)]
 
 
 # the tails menu: the TAIL kinds found by the TAIL scan (SCAN.tail_kinds, the TAILS tab of the
@@ -10371,6 +10381,142 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     # the tabs, after the table: the ▀ under the selected one is its top border (rule 2)
     ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {p.upper()} " for p in CATS_PAGES],
                                main_scope.cursor_x, main_win_size.x - 4)
+    save_cat_banner(win, screenState, keyboardState, screenState.scopes.get(full_name), keys, cats)
+
+
+def save_cat_banner(win, screenState: ScreenState, keyboardState, tab_scope: Scope, keys: list, cats: dict):
+    """w on a CAT of a table: the banner that saves it to the CAT watchlist, with a name (its
+    ticker to start with) and notes, as w in the address viewer"""
+    banner_name = 'save_CAT_banner'
+    save_scope = screenState.scopes.get(banner_name)
+    prefill = None
+    if tab_scope is not None and screenState.activeScope is tab_scope and keys and keys[0] != '-':
+        screenState.footer_text += "| save_to_watchlist=w "
+        if 'w' in keyboardState.keys:
+            asset_id = keys[tab_scope.cursor % len(keys)]
+            tab_scope.main_scope.data['save_cat'] = asset_id
+            prefill = (cats.get(asset_id) or {}).get('ticker') or ''
+            screenState.activeScope = save_scope  # None the first time: the banner makes its scope
+    if prefill is not None or (save_scope is not None and (screenState.activeScope is save_scope or
+                                                           screenState.activeScope.name in save_scope.sub_scopes)):
+        ELEMENTS.create_save_address_banner(win, screenState, tab_scope, tab_scope.main_scope.data['save_cat'],
+                                            'CAT', ScopeActions.save_cat, prefill=prefill, notes=True,
+                                            prefill_note='' if prefill is not None else None)
+
+
+def cat_watchlist_rows(path, cats: dict, prices: dict) -> tuple:
+    """(rows, keys, colors, entries) of the CAT watchlist CSV (asset id, name, notes), with the
+    ticker of the name sources and the last price; key: the asset id (None for a line that is not
+    an asset id, shown in the error color); entries: (asset id, name) as the file writes them, to
+    delete a line"""
+    if not path.exists():
+        WDB.save_csv(path, [('#asset id', 'name', 'some notes')])
+    rows, keys, colors, entries = [], [], [], []
+    for line in WDB.load_csv_no_comments(path):
+        if not line:
+            continue
+        asset_id, name, notes = (list(line) + ['', ''])[:3]
+        entries.append((asset_id, name))
+        asset_hex = asset_id.strip().removeprefix('0x').lower()
+        valid = len(asset_hex) == 64 and all(c in '0123456789abcdef' for c in asset_hex)
+        if not valid:
+            rows.append([name, '', '', '', f"ERROR: not an asset id - {asset_id}", notes])
+            keys.append(None)
+            colors.append(['error_white'] * 6)
+            continue
+        price = prices.get(asset_hex) or {}
+        rows.append([name, (cats.get(asset_hex) or {}).get('ticker') or '-', price_text(price.get('price')),
+                     volume_text(price.get('volume')), asset_hex, notes])
+        keys.append(asset_hex)
+        colors.append([None] * 6)
+    return rows, keys, colors, entries
+
+
+CAT_WATCHLIST_LEGEND = ['name', 'ticker', 'price XCH', '24h XCH', 'asset id', 'notes']
+CAT_WATCHLIST_WIDTHS = [None, None, None, None, 64, None]  # the whole asset id
+
+
+def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """The CATs saved in db/cat_watchlist.csv (w in all CATs), with their ticker and last price:
+    enter opens the price screen, d deletes an entry"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    title = 'CAT watchlist'
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    data = main_scope.data
+    if data.get('cats_generation') != CATNAME.UPDATER.generation or 'cats' not in data:
+        data['cats_generation'] = CATNAME.UPDATER.generation
+        data['cats'] = CATNAME.load_cat_names()
+    # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
+    if not data.get('prices_loading') and time.time() - data.get('prices_time', 0) > PRICES_RELOAD:
+        data['prices_loading'] = True
+
+        def load_prices():
+            try:
+                data['prices'] = PRICE.cat_prices()
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"CAT watchlist prices error: {e}")
+            finally:
+                data['prices_time'] = time.time()
+                data['prices_loading'] = False
+
+        prices_thread = threading.Thread(target=load_prices, daemon=True, name='CAT prices')
+        prices_thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(prices_thread)
+
+    cats = data['cats']
+    path = CONF.USER_CAT_WATCHLIST
+    rows, keys, colors, entries = cat_watchlist_rows(path, cats, data.get('prices') or {})
+    saved = sum(k is not None for k in keys)
+    ELEMENTS.create_tag(win, screenState, 1 + len(title) + 4, 1, f"{saved:,} CAT{'s' if saved != 1 else ''}", 'value')
+    colors = [[screenState.colorPairs[c] if c else None for c in row] for row in colors]
+    if not rows:  # an empty table says why in its first row (rule 20)
+        rows, keys, colors = [["no CAT yet: w on a CAT of all CATs saves it"] + [''] * 5], [None], [[None] * 6]
+    data['cat_of'] = {k: cats[k] for k in keys if k in cats}
+
+    # the table takes the keys when the screen opens; esc leaves the screen
+    tab_name = "cat_watchlist"
+    scope_name = f"{main_scope.id}_{tab_name}"
+    if scope_name not in screenState.scopes:
+        tab_scope = Scope(scope_name, main_scope.screen, screenState)
+        tab_scope.parent_scope = main_scope
+        tab_scope.main_scope = main_scope
+        tab_scope.exec = ScopeActions.activate_scope
+        tab_scope.exec_esc = TYPES.ScopeActions.exit_scope_N(2)
+        tab_scope.exec_own = scopeAction_open_cat_price
+        main_scope.sub_scopes[tab_name] = tab_scope
+        tab_scope.visible = True
+    tab_scope = screenState.scopes[scope_name]
+    if screenState.activeScope is main_scope:
+        screenState.activeScope = tab_scope
+
+    screenState.help_notes.append(f"CAT watchlist: the CATs of {path}; w in all CATs adds one, the file can be "
+                                  f"edited too (asset id, name, notes)")
+    if screenState.activeScope is tab_scope and entries:
+        screenState.footer_text += "| price graph=enter | delete=d "
+        # d (or delete): remove the selected entry, after a confirmation (rule 5)
+        if keyboardState.delete:
+            data['entry_to_delete'] = entries[tab_scope.cursor % len(entries)]
+            banner_scope = ELEMENTS.confirm_banner_scope(screenState, tab_scope, 'delete_cat_banner')
+            banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+            screenState.activeScope = banner_scope
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                          ELEMENTS.TableSource(rows, keys, colors),
+                          ELEMENTS.TableLook(list(CAT_WATCHLIST_LEGEND), list(CAT_WATCHLIST_WIDTHS)),
+                          pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)), keyboardState,
+                          scopeAction_open_cat_price, prepped_scope=tab_scope)
+    entry = data.get('entry_to_delete')
+    if entry is not None:
+        lines = ["Delete this CAT from the watchlist?", f"{entry[1] or '(no name)'}  {entry[0]}",
+                 "Only its line of the watchlist."]
+        if ELEMENTS.create_confirm_banner(win, screenState, tab_scope, 'delete_cat_banner', lines, 'delete entry'):
+            remove_watchlist_entry(path, *entry)
+            data['entry_to_delete'] = None
+            screenState.footer_message = 'entry deleted...'
 
 
 def scopeAction_open_cat_price(scope: Scope, screenState: ScreenState, asset_id: str = None):
@@ -14842,6 +14988,9 @@ SCREEN_LEVELS.update({
     screen_transaction: 'ready', screen_spend_bundles: 'ready', screen_spend_bundles_all: 'ready',
     screen_spend_bundles_watch_later: 'ready', screen_log_heatmap: 'ready',
     screen_address_watchlist: 'ready', screen_coin_watchlist: 'ready',
+    screen_puzzles_all: 'ready', screen_puzzle_detail: 'ready', screen_puzzles_unknown_mods: 'ready',
+    screen_unknown_mod_detail: 'ready', screen_name_the_unknown: 'ready', screen_puzzle_classification: 'ready',
+    screen_tails: 'ready', screen_tail_cats: 'ready', screen_cats: 'ready', screen_cat_price: 'ready',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
     screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
     screen_tabs: 'dev', screen_tag_colors_test: 'dev', screen_no_node_colors_test: 'dev', screen_puzzle_lists: 'dev',
@@ -14850,4 +14999,5 @@ MENU_ITEMS.update({
     screen_full_node: full_node_menu_items, screen_spend_bundles_menu: spend_bundles_menu_items,
     screen_watchlist_menu: watchlist_menu_items, screen_heatmaps_menu: heatmaps_menu_items,
     screen_storage: storage_menu_items, screen_puzzles: puzzles_menu_items,
+    screen_cats_menu: cats_menu_items,
 })

@@ -46,9 +46,11 @@ intro
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
     │   ├── name the unknown                puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
     │   ├── classification                  read only: the flow from the catalog to the label, the fields, the values of each list
-    │   ├── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS (with the analysts' guessed name and issuance)
-    │   │   └── TAIL CATs                   the CATs that use the TAIL, with their name and price; enter: the price screen; an unknown TAIL: the analysts' guesses above
-    │   └── CATs                            KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name, their prices; both: their trades against other CATs; enter: the price screen
+    │   └── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS (with the analysts' guessed name and issuance)
+    │       └── TAIL CATs                   the CATs that use the TAIL, with their name and price; enter: the price screen; an unknown TAIL: the analysts' guesses above
+    ├── CATs
+    │   ├── all CATs                        KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name, their prices; both: their trades against other CATs; enter: the price screen; w: save to the CAT watchlist
+    │   └── watchlist                       the saved CATs, their ticker and price; enter: the price screen
     └── services                            every job beside the screens, a tab each (being explored):
         │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, PRICES
         ├── live offers, saved offers       from the SPLASH tab
@@ -132,14 +134,30 @@ the results, and `Enter` opens the selected pair's candle graph. `Esc` returns t
 
 ## CATs
 
-Puzzles → CATs has two tabs (←→ switches them). **KNOWN**: the CATs with a name from Dexie and
+The **CATs** menu has every CAT and the CAT watchlist.
+
+CATs → all CATs has two tabs (←→ switches them). **KNOWN**: the CATs with a name from Dexie and
 Spacescan, with their last price. The names are downloaded at startup when there are none, and
 asked again when they are over an hour old: at startup and each time CATs or trading opens (the
 title row says `asking dexie...`); `Enter` on a row opens the CAT's price graph. **UNKNOWN**: the
 CATs the TAIL scan found that have no name in those sources (asset id, CAT1 or CAT2, its TAIL and
 issuance, revocable, TAIL runs, mints, melts, the first and last run), the last run first. The `search:` prompt
 searches the tab shown and works as in trading ([Filters](#filters)): the table follows the text,
-`Enter` in the prompt goes to the table.
+`Enter` in the prompt goes to the table. `w` on a row saves the CAT to the
+[CAT watchlist](#cat-watchlist) (a banner for its name, the ticker to start with, and notes).
+
+### CAT watchlist
+
+CATs → watchlist: the CSV file `db/cat_watchlist.csv`, like the coin watchlist: an asset id, a name and
+notes on each line, lines starting with `#` ignored. `w` in all CATs adds one, or edit the file. The
+table shows the name, the ticker from the name sources, the last price and the XCH traded in 24 h;
+`Enter` on a row opens the CAT's price graph, `d` deletes the entry (after a confirmation). A line
+that is not an asset id is shown in red.
+
+```csv
+#asset id, name, 'some notes'
+38b75773894844794eb22765bb4d6b0637644d1280c90e9e1f47e731f6ceab10, $, 'a CAT to follow'
+```
 
 ## Filters
 
@@ -364,7 +382,7 @@ a plot NFT...) has two more after **puzzle**, a CAT the first one:
   verifications needed and metadata. The puzzle of the current coin shows only once it is
   spent, so these are read from the last spend, with what that spend changed (the metadata
   uris added, the new owner DID); `read from` gives its height. A CAT: its asset id, its name
-  (the known CATs of puzzles → CATs) and who holds it.
+  (the known CATs of CATs → all CATs) and who holds it.
 - **lineage** (singletons): the coins of the singleton from its launcher to its current coin,
   who held each (the hint of the coin), the coins of this puzzle hash dark on white. `Enter` on a
   coin opens its coin record.

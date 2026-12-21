@@ -7,7 +7,7 @@ Chia daemon's websocket for new blocks.
 The project is pre-alpha. The main menu has the **full node** section (block explorer,
 mempool, search, address and coin watchlists, reorgs, log heat map, live log), **storage** (the disk use, the cache blockchain DB, the spend bundles DB, the Splash offers DB), **trading**
 (existing CAT/XCH and CAT/CAT pairs), **puzzles** (the puzzles seen on chain and their
-classification, the TAILs and the CATs, named or not) and **services** (every job beside the screens, a tab each: the
+classification, the TAILs), **CATs** (every CAT, named or not, and the CAT watchlist) and **services** (every job beside the screens, a tab each: the
 chain scanners, the puzzle index, the catalog, Splash). Wallet,
 DEX and "tabs" screens exist in the code but are not shown: like the test screens they are `dev`
 screens ([UI rules](ui-rules.md), rule 23).
@@ -17,7 +17,7 @@ screens ([UI rules](ui-rules.md), rule 23).
 | Document | What it covers |
 | --- | --- |
 | [Installation](installation.md) | Requirements, Python packages, first run, files created at runtime |
-| [Usage](usage.md) | Screens, navigation, key bindings, the address and coin watchlists |
+| [Usage](usage.md) | Screens, navigation, key bindings, the address, coin and CAT watchlists |
 | [Architecture](architecture.md) | Startup sequence, main loop, scopes, threads, module map |
 | [UI rules](ui-rules.md) | How screens are built: titles, tabs, footer shortcuts, focus, confirmations, threads |
 | [Data and storage](data.md) | Data sources, local databases, cache schema, configuration constants |
