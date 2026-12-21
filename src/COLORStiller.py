@@ -19,8 +19,7 @@ RGB = {
     'light_green': (80, 160, 80),  # (not in use)
     'mini_block': (100, 200, 100),  # block band: block without transactions (data)
     'yellow_bee': (255, 190, 0),  # warning; cancel of a banner that loses nothing
-    'red': (255, 0, 0),  # error, confirm button that deletes
-    'orange_red': (244, 43, 3),  # no node screen
+    'red': (200, 30, 30),  # error, confirm button that deletes, turn everything off; the screens without a view (no node, too small terminal)
     'orange_ee': (254, 133, 13),  # second warning, beside yellow: syncing, off the candle's scale, quit
     'background': (0, 10, 45),  # screen background
     'background_header': (20, 30, 65),  # header and footer; heat map cell with no count (data)
@@ -112,6 +111,55 @@ TAG_SCHEMES_FLAG = [  # the flag (hinted) in other colors
 ]
 TAG_SCHEME_GROUPS = [('flag', TAG_SCHEMES_FLAG), ('type, held by, address', TAG_SCHEMES_ROLE)]
 
+# --- the screens without a view (EXPLORING: UI tests, the no node colors screen) ------------------
+# candidate colors for the screen without a node ('no active full node founded') and the one of a
+# too small terminal ('What am I, some dinky puppy terminal?'), both white on red now (the
+# pairs 'footer' and 'nonode', chosen 2026-12-17): (name, background, text), names of RGB or of NO_NODE_TRY
+NO_NODE_TRY = {  # colors to try, not in the palette: only for the no node colors screen
+    'orange_red': (244, 43, 3),  # the no node screen before red
+    'bright_red': (255, 0, 0),  # red before 2026-12-17
+    'deep_orange': (235, 110, 0),
+    'burnt_orange': (210, 90, 20),
+    'rust': (175, 70, 25),
+    'brown_orange': (130, 60, 20),
+}
+NO_NODE_SCHEMES = [
+    ('now', 'red', 'white'),
+    ('before', 'orange_red', 'white'),
+    ('orange', 'orange_ee', 'white'),  # the second warning; white reads less on it
+    ('orange btc', 'orange_btc', 'white'),
+    ('deep orange', 'deep_orange', 'white'),
+    ('burnt orange', 'burnt_orange', 'white'),
+    ('rust', 'rust', 'white'),
+    ('brown orange', 'brown_orange', 'white'),
+    ('dark', 'background', 'white'),  # no color: the background of the screens
+]
+
+# --- the buttons of a banner (EXPLORING: UI tests, the colors screen, elements, b) ----------------
+# candidate palettes for the buttons (docs/ui-rules.md rule 5): a button: (button, label), names of
+# RGB or of BUTTON_TRY or NO_NODE_TRY. The red of delete is the one of the no node screen (red)
+BUTTON_TRY = {  # colors to try, not in the palette: only for the colors screen
+    'crimson': (215, 25, 60),
+    'brick': (175, 50, 40),
+    'coral': (235, 90, 70),
+    'amber': (230, 165, 50),  # as in TAG_TRY
+}
+_BUTTONS_NOW = {'delete': ('red', 'white'), 'ok': ('chia_green', 'white'),
+                'quit': ('orange_ee', 'background'), 'cancel': ('yellow_bee', 'background')}
+BUTTON_SCHEMES = [
+    ('now', _BUTTONS_NOW),
+    ('bright red', {**_BUTTONS_NOW, 'delete': ('bright_red', 'white')}),  # red before 2026-12-17
+    ('orange red', {**_BUTTONS_NOW, 'delete': ('orange_red', 'white')}),  # the no node screen before
+    ('crimson', {**_BUTTONS_NOW, 'delete': ('crimson', 'white')}),
+    ('brick', {**_BUTTONS_NOW, 'delete': ('brick', 'white')}),
+    ('coral', {**_BUTTONS_NOW, 'delete': ('coral', 'white')}),
+    ('rust', {**_BUTTONS_NOW, 'delete': ('rust', 'white')}),  # an orange red, near quit
+    ('softer quit', {**_BUTTONS_NOW,
+                     'quit': ('burnt_orange', 'white'), 'cancel': ('amber', 'background')}),
+    ('brick, softer quit', {**_BUTTONS_NOW, 'delete': ('brick', 'white'),
+                            'quit': ('burnt_orange', 'white'), 'cancel': ('amber', 'background')}),
+]
+
 # --- heat maps ----------------------------------------------------------------------------------
 HEAT_ZERO = RGB['background_header']  # a cell with no count
 HEAT_OVER = (245, 245, 238)  # over the scale
@@ -168,16 +216,16 @@ def init_colors(screen_state):  # UItiller.ScreenState
         (screen_state.colors["background"], screen_state.colors["chia_green"]),
         screen_state.cursesColors)
     screen_state.colorPairs["footer"] = UIgraph.addCustomColorTuple(
-        (curses.COLOR_BLACK, screen_state.colors["orange_red"]),
+        (curses.COLOR_BLACK, screen_state.colors["red"]),
         screen_state.cursesColors)
     screen_state.colorPairs["nonode"] = UIgraph.addCustomColorTuple(
-        (curses.COLOR_WHITE, screen_state.colors["orange_red"]),
+        (curses.COLOR_WHITE, screen_state.colors["red"]),
         screen_state.cursesColors)
     screen_state.colorPairs["test"] = UIgraph.addCustomColorTuple(
-        (screen_state.colors["yellow_bee"], screen_state.colors["orange_red"]),
+        (screen_state.colors["yellow_bee"], screen_state.colors["red"]),
         screen_state.cursesColors)
     screen_state.colorPairs["test_red"] = UIgraph.addCustomColorTuple(
-        (screen_state.colors["orange_red"], screen_state.colors["orange_red"]),
+        (screen_state.colors["red"], screen_state.colors["red"]),
         screen_state.cursesColors)
     screen_state.colorPairs["up"] = UIgraph.addCustomColorTuple(
         (screen_state.colors["azure_up"], screen_state.colors["background"]),

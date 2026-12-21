@@ -17,7 +17,7 @@ A terminal UI for a Chia full node (see `README.md`). Rules for anyone working o
   the older one: `exclude` the file from the new source.
 - **Overrides:** an AI that writes or changes an entry of a file of
   `resources/puzzles/catalog/overrides/` (`puzzle_overrides.json`, `layered_puzzle_overrides.json`,
-  `spend_bundle_overrides.json`) sets `by` to its model id and removes `checked`:
+  `spend_bundle_overrides.json`, `tail_overrides.json`) sets `by` to its model id and removes `checked`:
   only a person sets `checked` (see [resources/puzzles/README.md](resources/puzzles/README.md)).
 - **Docs:** `docs/` describes how the code behaves now. A change that alters what a doc
   describes updates that doc in the same change.

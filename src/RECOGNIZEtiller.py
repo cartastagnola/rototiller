@@ -94,17 +94,17 @@ def uncurry_puzzle_instance(program: PyProgram) -> tuple[PyProgram, PyProgram | 
     levels = []
     cur = program
     for _ in range(8):
-        h = cur.get_tree_hash().hex()
+        h = PUZ.program_hash(cur).hex()
         if h in CONF.KNOWN_PUZZLES or is_compiled(cur):
             break
         mod, args = cur.uncurry()
-        if mod == cur:
+        if mod is cur:  # uncurry gives the program itself when it is not curried
             break
         levels.append(list(args.as_iter()))
         cur = mod
     user_args = [a for level in reversed(levels) for a in level]
     body, targs = cur.uncurry()
-    tlist = list(targs.as_iter()) if body != cur else []
+    tlist = list(targs.as_iter()) if body is not cur else []
     table = tlist[0] if len(tlist) == 1 else None
     return cur, table, user_args
 
@@ -413,7 +413,7 @@ def extract_static_features(whole_mod: PyProgram, table: PyProgram | None, user_
     opcodes = set()
     primitives = set()
 
-    if bytes(whole_mod) == b"\x01":
+    if whole_mod.atom == b"\x01":  # the program 1 (an atom), without serializing a big mod
         primitives.add("identity_passthrough")
 
     stack = [whole_mod]
@@ -869,15 +869,15 @@ def find_mod_instance_in_reveal(reveal: PyProgram, target_mod_hash: str) -> PyPr
         p = stack.pop()
         if p.pair is None:
             continue
-        if p.get_tree_hash().hex() == target_mod_hash:
+        if PUZ.program_hash(p).hex() == target_mod_hash:
             return p
         mod, args = p.uncurry()
-        if mod != p:
-            mh = mod.get_tree_hash().hex()
+        if mod is not p:  # uncurry gives the program itself when it is not curried
+            mh = PUZ.program_hash(mod).hex()
             if mh == target_mod_hash:
                 return p
             body, _ = mod.uncurry()
-            if body != mod and body.get_tree_hash().hex() == target_mod_hash:
+            if body is not mod and PUZ.program_hash(body).hex() == target_mod_hash:
                 return p
             stack.append(mod)
             for a in args.as_iter():

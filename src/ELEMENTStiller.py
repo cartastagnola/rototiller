@@ -1045,7 +1045,9 @@ class TableLook:
     half_rows: a row is 2 lines tall, its text line with half a
     line above and half below (▄ and ▀, shared by two rows in a row), one more line after the
     last row (row_height is not used); the rows start on the dark shade, so the half lines of the
-    first one show on the table background"""
+    first one show on the table background; C_outside: the color around the table (a curses color),
+    the background of the half blocks above the legend: None, the screen background (a table in a
+    banner: the banner color)"""
     legend: list = None
     widths: list = None
     formatters: list = None
@@ -1060,6 +1062,7 @@ class TableLook:
     marked_rows: set = None
     home_last: bool = False  # 0 or home go to the last row (the newest line of a log), not the first
     half_rows: bool = False
+    C_outside: int = None
 
 
 def table_pitch(look: TableLook) -> tuple:
@@ -1363,7 +1366,7 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     if active and (columns.hidden_left or columns.hidden_right):  # ui rule 16
         screenState.footer_text += "| columns=←→ "
     if legend is not None:
-        draw_table_legend(table, screenState, [legend[i] for i in columns.shown], columns, width)
+        draw_table_legend(table, screenState, [legend[i] for i in columns.shown], columns, width, look.C_outside)
     selected_row, drawn = draw_table_rows(table, screenState, shown_rows, colors, look, columns, marks,
                                           first - first_idx, last - first_idx, cursor - first_idx, first_idx,
                                           legend_rows, width, active)
@@ -1382,10 +1385,12 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     return scope
 
 
-def draw_table_legend(table, screenState: ScreenState, titles: list, columns: TableColumns, width: int):
-    """The legend: the column titles on the light background, half blocks above and under"""
+def draw_table_legend(table, screenState: ScreenState, titles: list, columns: TableColumns, width: int,
+                      C_outside: int = None):
+    """The legend: the column titles on the light background, half blocks above and under (above
+    on C_outside, the color around the table: the screen background by default)"""
     P_border = UIgraph.addCustomColorTuple(
-        (screenState.colors["tab_soft"], screenState.colors["background"]), screenState.cursesColors)
+        (screenState.colors["tab_soft"], C_outside or screenState.colors["background"]), screenState.cursesColors)
     table.attron(curses.color_pair(P_border) | curses.A_BOLD)
     table.addstr(0, 0, '▄' * width)
     table.addstr(2, 0, '▀' * width)
@@ -1570,13 +1575,14 @@ def create_tab(scr, screenState: ScreenState, parent_scope: Scope, tab_name: str
                multipleSelection=False, data_table_legend=None, column_widths=None, formatters=None,
                chunk_loader: WDB.DataChunkLoader = None, chunk_data_parser=None, prepped_scope=None,
                no_cache=False, background_like=None, P_frame=None, P_row_select=None, cycle=None,
-               row_height=1, marked_rows=None, home_last=False, highlight=None, highlight_columns=None):
+               row_height=1, marked_rows=None, home_last=False, highlight=None, highlight_columns=None,
+               C_outside=None):
     """The old signature of create_table (the screens move to it one at a time). active and
     multipleSelection are not used"""
     source = TableSource(dataTable, data_table_keys, data_table_color, transpose, chunk_loader, chunk_data_parser)
     look = TableLook(data_table_legend, column_widths, formatters, background_like, P_frame, P_row_select, cycle,
                      row_height, marked_rows=marked_rows, home_last=home_last, highlight=highlight,
-                     highlight_columns=highlight_columns)
+                     highlight_columns=highlight_columns, C_outside=C_outside)
     return create_table(scr, screenState, parent_scope, tab_name, source, look, position, size,
                         keyboardState, scope_activation_func, prepped_scope, no_cache)
 
@@ -1669,10 +1675,10 @@ def confirm_banner_scope(screenState: ScreenState, parent_scope: Scope, banner_n
 def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope, banner_name: str,
                           lines: list, confirm_text: str, fit: bool = False,
                           C_confirm=None, C_cancel=None, C_button_text=None,
-                          extra_text: str = None, C_extra=None):
+                          extra_text: str = None, C_extra=None, C_extra_text=None):
     """Banner with a question and two buttons: confirm_text and cancel (esc cancels too).
     extra_text: a third button between them (e.g. the quit banner's turn everything off), in
-    C_extra (C_confirm by default); it returns 'extra' in the frame it is pressed. Cancel is then
+    C_extra (C_confirm by default) with the text C_extra_text (C_button_text by default); it returns 'extra' in the frame it is pressed. Cancel is then
     the third button: cursor_x = 2 selects it when the banner opens.
     Draw it while its scope (confirm_banner_scope) or one of its buttons is active.
     fit: as wide as its content and a quarter of it more on each side, 2 rows higher (one above,
@@ -1730,7 +1736,7 @@ def create_confirm_banner(stdscr, screenState: ScreenState, parent_scope: Scope,
         extra_button = create_button(banner, screenState, scope, extra_text, pos,
                                      custom_scope_function=ScopeActions.press_enter,
                                      button_type='execution', C_background=C_background,
-                                     C_text=white, C_selection=C_selection,
+                                     C_text=C_extra_text or white, C_selection=C_selection,
                                      C_button=C_extra or C_confirm or screenState.colors['red'])
         pos += UIgraph.Point(len(extra_text) + 6 + 4, 0)
     create_button(banner, screenState, scope, cancel_text, pos,

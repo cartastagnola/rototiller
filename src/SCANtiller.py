@@ -185,7 +185,7 @@ def catalog_classification(layered_puzzle_fingerprint: str, puzzle_reveal: bytes
     if not puzzle_reveal and 'CATALOG' in globals():
         # the custody needs an example: the catalog's, so every caller gives the same label
         puzzle_reveal = CATALOG.example_reveal(layered_puzzle_fingerprint)
-    puzzle = PyProgram.from_bytes(bytes(puzzle_reveal)) if puzzle_reveal else None
+    puzzle = PUZ.hashed_program(puzzle_reveal) if puzzle_reveal else None  # its hashes are asked many times
     c = PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle)
     c['label'] = PUZ.classification_label(c, layered_puzzle_fingerprint)
     # the label from the layers only (PUZ.auto_label), when a person saved a name or overrides
@@ -214,7 +214,23 @@ def classify_puzzle(puzzle: PyProgram):
     in pre-order (PUZ.puzzle_layers). A puzzle not curried and not in the catalog is one layer,
     its uncurried code fingerprint: its hash changes with every value written in the code"""
     names, hashes = PUZ.puzzle_layers(puzzle)
-    return '|'.join(hashes), hashes
+    return shared_classification('|'.join(hashes), hashes)
+
+
+_shared_classifications = {}  # layered puzzle fingerprint -> (it, its sub puzzle hashes): shared_classification
+
+
+def shared_classification(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list) -> tuple:
+    """The result of classify_puzzle as one object per layered puzzle fingerprint (the sub puzzle
+    hashes are its parts): the caches of the scanners hold up to PUZZLE_HASH_CACHE_SIZE puzzle
+    hashes of a few hundred puzzles, each with its own copy was ~58 MB a scanner. The list is
+    shared: do not change it"""
+    hit = _shared_classifications.get(layered_puzzle_fingerprint)
+    if hit is None:
+        if len(_shared_classifications) > PUZZLE_HASH_CACHE_SIZE:
+            _shared_classifications.clear()
+        hit = _shared_classifications[layered_puzzle_fingerprint] = (layered_puzzle_fingerprint, sub_puzzle_hashes)
+    return hit
 
 
 def sub_puzzle_name(sub_puzzle_hash: str) -> str:
@@ -706,10 +722,10 @@ def load_code_guesses(conn) -> bool:
         bodies = {}
         for h in todo:
             if h in code:
-                mod = PyProgram.from_bytes(bytes(code[h]))
+                mod = PUZ.hashed_program(code[h])
                 body = mod.uncurry()[0]
-                if body != mod:
-                    bodies.setdefault(body.get_tree_hash().hex(), set()).add(guesses.get(h) or inherited[h])
+                if body is not mod:  # uncurry gives the program itself when it is not curried
+                    bodies.setdefault(PUZ.program_hash(body).hex(), set()).add(guesses.get(h) or inherited[h])
         todo = [b for b, gs in bodies.items() if len(gs) == 1 and b not in guesses and b not in inherited]
         inherited.update({b: next(iter(bodies[b])) for b in todo})
     return PUZ.set_code_guesses(guesses, inherited)
@@ -859,7 +875,7 @@ def unknown_mod_curried(code: bytes) -> str:
     values, a compiled table is an atom only for a mod with a single constant)"""
     program = PyProgram.from_bytes(code)
     mod, args = program.uncurry()
-    if mod == program:
+    if mod is program:  # uncurry gives the program itself when it is not curried
         return 'no'
     args = list(args.as_iter())
     return 'one tree' if len(args) == 1 and args[0].pair else 'values'
@@ -926,22 +942,20 @@ def height_since(seconds: int, db=CONF.DB_PUZZLES):
         conn.close()
 
 
-def read_guesses() -> dict:
-    """reader -> {mod hash -> guess (custody, sure, note, branches, effective, secret, review)}:
-    the files of CONF.GUESSES_DIR (resources/puzzles/guess.py submit), {} without them"""
-    out = {}
-    for path in sorted(CONF.GUESSES_DIR.glob('*.json')):
-        try:
-            out[path.stem] = json.loads(path.read_text()).get('guesses') or {}
-        except (OSError, ValueError) as e:
-            logging(debug_logger, "DEBUG", f"GUESSES {path} not read: {e}")
-    return out
+GUESS_KINDS = {'mods': 'puzzles', 'tails': 'tails'}  # a kind of guess -> its word in a pack's name
+GUESS_MAIN_FIELDS = {'mods': 'custody', 'tails': 'issuance'}  # null in a guess: not answered yet
 
 
-def reader_files() -> list:
-    """The files of the readers (CONF.GUESSES_DIR/*.json), for the reader manager: reader, model,
-    file, guesses, sure (the guesses it was sure of), custodies (custody -> guesses), reviews (the
-    packs imported), last (the date of its newest guess)"""
+def guess_files() -> list:
+    """The guess files of CONF.GUESSES_DIR, a dict per file and kind of guess: file, analyst (its
+    id), model, params, kind ('mods': unknown puzzle mods, 'tails': unknown TAIL mods), guesses
+    {mod hash or TAIL mod key -> guess}, pack (the pack it answers, None for an older file). The
+    file an analyst writes for a pack (<analyst id>_<pack>.json, a copy of the pack's answers.json:
+    pack, analyst, model, params, kind, date, guesses) has one kind; its guesses take the pack
+    (review) and the day (date) of the file, and those still null (their custody, their issuance)
+    are left out: not answered yet. A file of the import before it (<model>_<puzzles|tails>_<day>.json)
+    has the same fields but pack, its guesses their own review and date; an older file, one per
+    analyst (reader, model, params, guesses, tails), gives one per kind it has"""
     out = []
     for path in sorted(CONF.GUESSES_DIR.glob('*.json')):
         try:
@@ -949,33 +963,87 @@ def reader_files() -> list:
         except (OSError, ValueError) as e:
             logging(debug_logger, "DEBUG", f"GUESSES {path} not read: {e}")
             continue
-        guesses = list((data.get('guesses') or {}).values())
-        custodies = {}
+        if not isinstance(data, dict):
+            continue
+        base = dict(file=path, analyst=data.get('analyst') or data.get('reader') or path.stem,
+                    model=data.get('model'), params=data.get('params'))
+        if data.get('kind') in GUESS_KINDS:
+            main = GUESS_MAIN_FIELDS[data['kind']]
+            guesses = {key: {'review': data.get('pack'), 'date': data.get('date'), 'by': None, **g}
+                       for key, g in (data.get('guesses') or {}).items()
+                       if isinstance(g, dict) and g.get(main) is not None}
+            out.append(dict(base, kind=data['kind'], guesses=guesses, pack=data.get('pack')))
+            continue
+        for kind, key in (('mods', 'guesses'), ('tails', 'tails')):
+            if data.get(key):
+                out.append(dict(base, kind=kind, guesses=data[key], pack=None))
+    return out
+
+
+def read_guesses(kind: str = 'mods') -> dict:
+    """analyst -> {key -> guess} of a kind of guess ('mods': mod hash -> custody, sure, note,
+    branches, effective, secret, review, date; 'tails': TAIL mod key -> issuance, name, project,
+    sure, note, review, date), from every guess file (guess_files); of two guesses of one
+    analyst, the newer. {} without them"""
+    out = {}
+    for f in guess_files():
+        if f['kind'] != kind:
+            continue
+        mine = out.setdefault(f['analyst'], {})
+        for key, g in f['guesses'].items():
+            if key not in mine or (g.get('date') or '') >= (mine[key].get('date') or ''):
+                mine[key] = g
+    return out
+
+
+def guessed_tails() -> dict:
+    """TAIL mod key -> the analysts' guesses of it [(analyst, guess)], the newest first"""
+    out = {}
+    for analyst, guesses in read_guesses('tails').items():
+        for key, g in guesses.items():
+            out.setdefault(key, []).append((analyst, g))
+    for gs in out.values():
+        gs.sort(key=lambda ag: ag[1].get('date') or '', reverse=True)
+    return out
+
+
+def analyst_files() -> list:
+    """The guess files for the name the unknown screen, a row per file and kind (guess_files):
+    analyst, model, file, kind, guesses (how many), sure (the guesses it was sure of), values
+    (custody, or issuance -> guesses), reviews (the packs imported), last (the date of its newest
+    guess)"""
+    out = []
+    for f in guess_files():
+        guesses = list(f['guesses'].values())
+        field = 'issuance' if f['kind'] == 'tails' else 'custody'
+        values = {}
         for g in guesses:
-            custodies[g.get('custody') or '-'] = custodies.get(g.get('custody') or '-', 0) + 1
+            values[g.get(field) or '-'] = values.get(g.get(field) or '-', 0) + 1
         models = {g.get('by') for g in guesses if g.get('by')}
-        out.append(dict(reader=path.stem, model=data.get('model') or ', '.join(sorted(models)) or None, file=path,
-                        guesses=len(guesses), sure=sum(bool(g.get('sure')) for g in guesses), custodies=custodies,
-                        reviews=sorted({g.get('review') for g in guesses if g.get('review')}),
+        out.append(dict(analyst=f['analyst'], model=f['model'] or ', '.join(sorted(models)) or None, file=f['file'],
+                        kind=f['kind'], guesses=len(guesses), sure=sum(bool(g.get('sure')) for g in guesses),
+                        values=values, reviews=sorted({g.get('review') for g in guesses if g.get('review')}),
                         last=max((g.get('date') or '' for g in guesses), default='') or None))
     return out
 
 
-# EXPLORING: classification (internal/classification.md, "Guesses"): the reader manager screen
-# makes packs and imports the answers with resources/puzzles/guess.py, in its own process
+# EXPLORING: classification (internal/classification.md, "Guesses"): the name the unknown screen
+# makes packs with resources/puzzles/guess.py, in its own process; the analysts write their guess
+# files themselves
 GUESS_SCRIPT = Path('./resources/puzzles/guess.py')
 
 
-def reader_packs() -> list:
-    """The packs of CONF.GUESSES_DIR/todo, the newest first: name, made, mods, sheets (mod
-    hashes per sheet), folder, answers [{file, reader (its id, None when not read), imported (its
-    reader's file has guesses of this pack)}]"""
-    todo = CONF.GUESSES_DIR / 'todo'
-    if not todo.is_dir():
+def analyst_packs() -> list:
+    """The packs of CONF.GUESS_PACKS_DIR, the newest first: name, kind ('mods', or 'tails' for a
+    pack of TAIL mods), made, mods (its mods or TAIL mods), sheets (their keys per sheet), folder,
+    instructions (its INSTRUCTIONS.md, None for a pack made before it), answers: a dict per
+    analyst that answered some of it, the most first [{file (its guess file), analyst, answered
+    (how many of its mods)}], from the guesses whose review is the pack (guess_files)"""
+    if not CONF.GUESS_PACKS_DIR.is_dir():
         return []
-    guesses = read_guesses()
+    files = guess_files()
     out = []
-    for folder in sorted(todo.iterdir()):
+    for folder in sorted(CONF.GUESS_PACKS_DIR.iterdir()):
         manifest_path = folder / 'pack.json'
         if not manifest_path.exists():
             continue
@@ -984,31 +1052,37 @@ def reader_packs() -> list:
         except (OSError, ValueError) as e:
             logging(debug_logger, "DEBUG", f"READER PACK {folder} not read: {e}")
             continue
-        answers = []
-        for path in sorted(folder.glob('answers_*.*.json')):  # answers_N.<reader id>.json, not answers_N.json
-            try:
-                reader = json.loads(path.read_text())['reader']['id']
-            except (OSError, ValueError, KeyError, TypeError):
-                reader = None
-            imported = any(g.get('review') == folder.name for g in guesses.get(reader, {}).values())
-            answers.append(dict(file=path, reader=reader, imported=imported))
+        kind = manifest.get('kind') or 'mods'
         sheets = manifest.get('sheets', {})
-        out.append(dict(name=folder.name, made=manifest.get('made', '-'), sheets=sheets, folder=folder,
+        keys = {k for v in sheets.values() for k in v}
+        answers = []
+        for f in files:
+            if f['kind'] != kind:
+                continue
+            n = sum(1 for k, g in f['guesses'].items() if k in keys and g.get('review') == folder.name)
+            if n:
+                answers.append(dict(file=f['file'], analyst=f['analyst'], answered=n))
+        answers.sort(key=lambda a: -a['answered'])
+        instructions = folder / (manifest.get('instructions') or 'INSTRUCTIONS.md')
+        out.append(dict(name=folder.name, kind=kind, made=manifest.get('made', '-'), sheets=sheets, folder=folder,
                         since=manifest.get('since_height'),
+                        instructions=instructions if instructions.exists() else None,
                         mods=sum(len(v) for v in sheets.values()), answers=answers))
     return sorted(out, key=lambda p: (p['made'], p['name']), reverse=True)
 
 
-def next_pack_name(day: str) -> str:
-    """A free pack name for the day: pack_<day>_<n>"""
+def next_pack_name(day: str, kind: str) -> str:
+    """A free pack name for the day, kind 'mods' or 'tails' (what it holds): <puzzles|tails>_<day>,
+    a number only for another one of that kind and day: _2, _3..."""
+    name = f"{'tails' if kind == 'tails' else 'puzzles'}_{day}"
     n = 1
-    while (CONF.GUESSES_DIR / 'todo' / f"pack_{day}_{n}").exists():
+    while (CONF.GUESS_PACKS_DIR / (name if n == 1 else f"{name}_{n}")).exists():
         n += 1
-    return f"pack_{day}_{n}"
+    return name if n == 1 else f"{name}_{n}"
 
 
 def run_guess_script(args: list, lines: list) -> int:
-    """Run resources/puzzles/guess.py with args (pack, submit) in its own process, its output
+    """Run resources/puzzles/guess.py with args (pack) in its own process, its output
     appended to lines while it runs. Returns its exit code"""
     proc = subprocess.Popen([sys.executable, str(GUESS_SCRIPT), *args], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
@@ -1017,31 +1091,29 @@ def run_guess_script(args: list, lines: list) -> int:
     return proc.wait()
 
 
-def unknown_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
-    """mod hash -> what each way of recognizing it says, for the mods of unknown_mods (run it in a
-    thread: a few seconds): code_guess (PUZ.code_guess: the catalog puzzle the labels name it
-    after, None), recognizer (RECOGNIZEtiller.infer_custody as the walk runs it, static, on the
-    mod as curried in its most spent tree: custody and summary, None when it can not be read),
-    behaviour (the behaviour hint of that tree's layered puzzle: custody_hint, runs; None),
-    readers (reader -> guess, read_guesses)"""
+def compute_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
+    """mod hash -> what each way of recognizing it says, without the analysts (unknown_mod_views):
+    code_guess (PUZ.code_guess: the catalog puzzle the labels name it after, None), recognizer
+    (RECOGNIZEtiller.infer_custody as the walk runs it, static, on the mod as curried in its most
+    spent tree: custody, summary and reasons, None when it can not be read), behaviour (the
+    behaviour hint of that tree's layered puzzle: custody_hint, runs; None). A few seconds for
+    all the mods (the code of each is read): the service keeps them in the puzzle cache"""
     import src.RECOGNIZEtiller as RECOGNIZE  # here: RECOGNIZEtiller imports PUZZLEtiller
-    guesses = read_guesses()
     out = {}
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
     try:
         codes = {h: bytes(c) for h, c in conn.execute("SELECT mod_hash, code FROM unknown_mods")}
         for m in mods:
             h = m['mod_hash']
-            view = dict(code_guess=PUZ.code_guess(m['matches'], m['subtrees']), recognizer=None, behaviour=None,
-                        readers={r: g[h] for r, g in guesses.items() if h in g})
+            view = dict(code_guess=PUZ.code_guess(m['matches'], m['subtrees']), recognizer=None, behaviour=None)
             row = conn.execute("SELECT layered_puzzle_fingerprint, example_puzzle_reveal FROM trees "
                                "WHERE tree_fingerprint LIKE ? ORDER BY seen_count DESC LIMIT 1", (f"%{h}%",)).fetchone()
             try:
                 instance = None
                 if row is not None and row[1]:
-                    instance = RECOGNIZE.find_mod_instance_in_reveal(PyProgram.from_bytes(bytes(row[1])), h)
+                    instance = RECOGNIZE.find_mod_instance_in_reveal(PUZ.hashed_program(row[1]), h)
                 if instance is None and h in codes:
-                    instance = PyProgram.from_bytes(codes[h])
+                    instance = PUZ.hashed_program(codes[h])
                 if instance is not None:
                     layers = [CONF.KNOWN_PUZZLES[x]['name'] for x in PUZ.layer_hashes(row[0])
                               if x in CONF.KNOWN_PUZZLES] if row is not None else []
@@ -1057,6 +1129,211 @@ def unknown_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
     finally:
         conn.close()
     return out
+
+
+def unknown_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
+    """mod hash -> what each way of recognizing it says, for the mods of unknown_mods (run it in a
+    thread): compute_mod_views, from the puzzle cache when it has them (the service keeps it), the
+    others computed here and saved there; then the analysts (analyst -> guess, read_guesses: read
+    each time, a new guess file shows at once)"""
+    views = {}
+    try:
+        stamp = mod_views_stamp(db)
+        views = cached_mod_views(stamp, [m['mod_hash'] for m in mods])
+    except Exception as e:  # no cache: all computed here
+        stamp = None
+        logging(debug_logger, "DEBUG", f"PUZZLE CACHE views not read: {e!r}")
+    missing = [m for m in mods if m['mod_hash'] not in views]
+    if missing:
+        computed = compute_mod_views(missing, db)
+        views.update(computed)
+        if stamp is not None:
+            try:
+                save_mod_views(computed, stamp)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"PUZZLE CACHE views not saved: {e!r}")
+    guesses = read_guesses('mods')
+    for h, view in views.items():
+        view['readers'] = {r: g[h] for r, g in guesses.items() if h in g}
+    return views
+
+
+# --- the puzzle cache (CONF.DB_PUZZLE_CACHE) ------------------------------------------------------
+# The classifications of the puzzles seen (catalog_classification, all puzzles and the screens that
+# label them) and the views of the unknown puzzle mods (compute_mod_views) take seconds of Python:
+# they are saved with a stamp of what they depend on, and computed again only when it changes.
+# The service keeps the cache full (the puzzle_cache job, its own process, at a low priority);
+# roto reads it, and saves what it computes itself. A row with another stamp is not used: the
+# file can be deleted at any time, it only costs the time to fill it again.
+PUZZLE_CACHE_VERSION = 1  # of the rows: a change of what they hold empties the cache
+PUZZLE_CACHE_READ_EVERY = 5  # s between two reads of the cache by roto while classifications are missing
+PUZZLE_CACHE_JOB = 'puzzle_cache'  # its OwnerLock
+# the code the results come from: any change of these files computes them again
+PUZZLE_CACHE_CODE = ('PUZZLEtiller.py', 'RECOGNIZEtiller.py', 'SCANtiller.py', 'CONFtiller.py', 'TYPEStiller.py')
+
+
+def puzzle_cache_stamp() -> str:
+    """What the classifications depend on, on disk now: the catalog (its puzzles and its
+    overrides), the names of the unknown layered puzzles, the behaviour hints and the code that
+    computes them (PUZZLE_CACHE_CODE). From the size and the time of change of each file (a few
+    ms): any change, even a comment in the code, computes them again"""
+    paths = sorted(Path(CONF.PUZZLE_CATALOG_DIR).rglob('*.json'))
+    paths += [Path(CONF.UNKNOWN_LAYERED_PUZZLES_PATH), Path(CONF.BEHAVIOUR_HINTS_PATH)]
+    paths += [Path(__file__).parent / name for name in PUZZLE_CACHE_CODE]
+    content = [PUZZLE_CACHE_VERSION]
+    for path in paths:
+        try:
+            stat = path.stat()
+            content.append((str(path), stat.st_mtime_ns, stat.st_size))
+        except FileNotFoundError:
+            content.append((str(path), None))
+    return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
+
+
+def mod_views_stamp(db=CONF.DB_PUZZLES, stamp: str = None) -> str:
+    """What the views of the unknown mods depend on: puzzle_cache_stamp and the last run of the
+    tree_index job (the matches, the trees the mods are curried in)"""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        done_at = tree_index_state(conn).get('done_at')
+    finally:
+        conn.close()
+    return f"{stamp or puzzle_cache_stamp()}-{done_at}"
+
+
+def reveal_key(puzzle_reveal) -> str:
+    """The example a classification was computed from: a puzzle seen again can get another one"""
+    return hashlib.sha256(bytes(puzzle_reveal)).hexdigest()[:16] if puzzle_reveal else ''
+
+
+def puzzle_cache_connect():
+    CONF.DB_FOLDER.mkdir(exist_ok=True)
+    conn = sqlite3.connect(CONF.DB_PUZZLE_CACHE, timeout=CONF.SQL_TIMEOUT)
+    conn.execute("PRAGMA journal_mode=WAL")  # roto reads while the service writes
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS classifications (
+            layered_puzzle_fingerprint TEXT PRIMARY KEY, stamp TEXT NOT NULL, reveal TEXT NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS mod_views (
+            mod_hash TEXT PRIMARY KEY, stamp TEXT NOT NULL, data TEXT NOT NULL);
+    """)
+    return conn
+
+
+def encode_classification(c: dict) -> str:
+    """A classification as json: its (value, origin) tuples named, so they come back as tuples"""
+    return json.dumps(dict(c, _tuples=[k for k, v in c.items() if isinstance(v, tuple)]))
+
+
+def decode_classification(text: str) -> dict:
+    c = json.loads(text)
+    for key in c.pop('_tuples', []):
+        c[key] = tuple(c[key])
+    if c.get('status') is not None:
+        c['status'] = TYPES.PuzzleStatus(c['status'])
+    return c
+
+
+def cached_classifications(entries: list, stamp: str) -> dict:
+    """fingerprint -> classification of the entries the cache has with this stamp and their
+    example (reveal_key); {} without the file"""
+    if not CONF.DB_PUZZLE_CACHE.exists():
+        return {}
+    wanted = {e.layered_puzzle_fingerprint: reveal_key(e.example_puzzle_reveal) for e in entries}
+    conn = puzzle_cache_connect()
+    try:
+        rows = conn.execute("SELECT layered_puzzle_fingerprint, reveal, data FROM classifications WHERE stamp = ?",
+                            (stamp,)).fetchall()
+    finally:
+        conn.close()
+    return {fp: decode_classification(data) for fp, reveal, data in rows if wanted.get(fp) == reveal}
+
+
+def save_classifications(items: list, stamp: str):
+    """items: [(entry, classification)]"""
+    conn = puzzle_cache_connect()
+    try:
+        with conn:
+            conn.executemany("INSERT OR REPLACE INTO classifications VALUES (?, ?, ?, ?)",
+                             [(e.layered_puzzle_fingerprint, stamp, reveal_key(e.example_puzzle_reveal),
+                               encode_classification(c)) for e, c in items])
+    finally:
+        conn.close()
+
+
+def cached_mod_views(stamp: str, mod_hashes: list) -> dict:
+    """mod hash -> its view (compute_mod_views) the cache has with this stamp; {} without the file"""
+    if not CONF.DB_PUZZLE_CACHE.exists():
+        return {}
+    wanted = set(mod_hashes)
+    conn = puzzle_cache_connect()
+    try:
+        rows = conn.execute("SELECT mod_hash, data FROM mod_views WHERE stamp = ?", (stamp,)).fetchall()
+    finally:
+        conn.close()
+    return {h: json.loads(data) for h, data in rows if h in wanted}
+
+
+def save_mod_views(views: dict, stamp: str):
+    conn = puzzle_cache_connect()
+    try:
+        with conn:
+            conn.executemany("INSERT OR REPLACE INTO mod_views VALUES (?, ?, ?)",
+                             [(h, stamp, json.dumps({k: v for k, v in view.items() if k != 'readers'}))
+                              for h, view in views.items()])
+    finally:
+        conn.close()
+
+
+def puzzle_cache_reason(entries: list, db=CONF.DB_PUZZLES) -> str:
+    """Why the puzzle cache is to fill, or None: puzzles (entries: the catalog in memory) or
+    unknown mods it has not with the stamps of now. Quick (a few queries): the service asks it
+    from time to time and runs the puzzle_cache job"""
+    stamp = puzzle_cache_stamp()
+    missing = len(entries) - len(cached_classifications(entries, stamp))
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        mod_hashes = [h for (h,) in conn.execute("SELECT mod_hash FROM unknown_mods")]
+    except sqlite3.OperationalError:  # no unknown_mods table yet
+        mod_hashes = []
+    finally:
+        conn.close()
+    missing_views = len(mod_hashes) - len(cached_mod_views(mod_views_stamp(db, stamp), mod_hashes))
+    parts = ([f"{missing:,} puzzles"] if missing else []) + ([f"{missing_views:,} unknown mods"] if missing_views else [])
+    return f"{' and '.join(parts)} not in it" if parts else None
+
+
+def fill_puzzle_cache(log=print, batch: int = 50):
+    """The puzzle_cache job: the classifications of every puzzle of the puzzles DB and the views of
+    every unknown mod that the cache has not with the stamps of now, computed and saved (by batch:
+    a run stopped keeps what it did); the rows of other stamps deleted"""
+    CATALOG.load()
+    entries, _ = CATALOG.snapshot()
+    stamp = puzzle_cache_stamp()
+    have = cached_classifications(entries, stamp)
+    todo = [e for e in entries if e.layered_puzzle_fingerprint not in have]
+    log(f"puzzle_cache: {len(todo):,} of {len(entries):,} puzzles to classify")
+    started = time.time()
+    for i in range(0, len(todo), batch):
+        part = todo[i:i + batch]
+        save_classifications([(e, e.classification()) for e in part], stamp)
+    log(f"puzzle_cache: classified in {time.time() - started:.1f} s")
+    mods = unknown_mods().get('mods') or []
+    views_stamp = mod_views_stamp(stamp=stamp)
+    have_views = cached_mod_views(views_stamp, [m['mod_hash'] for m in mods])
+    todo_mods = [m for m in mods if m['mod_hash'] not in have_views]
+    log(f"puzzle_cache: {len(todo_mods):,} of {len(mods):,} unknown mods to read")
+    started = time.time()
+    for i in range(0, len(todo_mods), batch):
+        save_mod_views(compute_mod_views(todo_mods[i:i + batch]), views_stamp)
+    log(f"puzzle_cache: unknown mods read in {time.time() - started:.1f} s")
+    conn = puzzle_cache_connect()
+    try:
+        with conn:
+            gone = conn.execute("DELETE FROM classifications WHERE stamp != ?", (stamp,)).rowcount
+            gone += conn.execute("DELETE FROM mod_views WHERE stamp != ?", (views_stamp,)).rowcount
+    finally:
+        conn.close()
+    log(f"puzzle_cache: done, {gone:,} old rows deleted")
 
 
 def unknown_mod_detail(mod_hash: str, db=CONF.DB_PUZZLES) -> dict:
@@ -1272,6 +1549,7 @@ class PuzzleCatalog:
         self._classes = {}  # fingerprint -> classification, see classifications()
         self._classes_generation = None
         self._classes_thread = None  # see classifications_ready()
+        self._cache_read_at = 0  # the last read of the puzzle cache, see classifications_ready()
 
     def connection(self):
         conn = WDB.get_connection(self.db_path)
@@ -1505,23 +1783,42 @@ class PuzzleCatalog:
     def classifications_ready(self, entries: list, threads: list = None, threads_lock=None):
         """classifications() without waiting: the classifications of the entries if they are
         all known, None otherwise, and a daemon thread computes them (added to threads, e.g.
-        screenState.running_threads): call it again in the next frames. The first time a
-        catalog is classified takes seconds (PUZ.walk_custody), then it is cached"""
+        screenState.running_threads): call it again in the next frames. Classifying the
+        catalog takes seconds (PUZ.walk_custody): they come from the puzzle cache when it has them
+        (read again every PUZZLE_CACHE_READ_EVERY while some are missing: the service fills it),
+        the others are computed in the thread and saved there"""
         generation = PUZ.catalog_generation()
         if generation != self._classes_generation:
             self._classes, self._classes_generation = {}, generation
+            self._cache_read_at = 0
         classes = self._classes
         missing = [e for e in entries if e.layered_puzzle_fingerprint not in classes]
+        if len(missing) > self.CLASSIFY_NOW and time.time() - self._cache_read_at > PUZZLE_CACHE_READ_EVERY:
+            self._cache_read_at = time.time()
+            try:
+                classes.update(cached_classifications(missing, puzzle_cache_stamp()))
+            except Exception as e:  # no cache: computed here
+                logging(debug_logger, "DEBUG", f"PUZZLE CACHE classifications not read: {e!r}")
+            missing = [e for e in missing if e.layered_puzzle_fingerprint not in classes]
         if len(missing) <= self.CLASSIFY_NOW:
             for e in missing:
                 classes[e.layered_puzzle_fingerprint] = e.classification()
             return {e.layered_puzzle_fingerprint: classes[e.layered_puzzle_fingerprint] for e in entries}
         if self._classes_thread is None or not self._classes_thread.is_alive():
             def classify():
+                stamp, done = puzzle_cache_stamp(), []
                 for e in missing:
                     if e.layered_puzzle_fingerprint not in classes:
                         # classes is the dict of this generation: a newer one starts again
-                        classes[e.layered_puzzle_fingerprint] = e.classification()
+                        c = classes[e.layered_puzzle_fingerprint] = e.classification()
+                        done.append((e, c))
+                # saved for the next start, unless the catalog changed meanwhile (some would come
+                # from the old files) or what they depend on changed on disk
+                if done and generation == PUZ.catalog_generation() and stamp == puzzle_cache_stamp():
+                    try:
+                        save_classifications(done, stamp)
+                    except Exception as e:
+                        logging(debug_logger, "DEBUG", f"PUZZLE CACHE classifications not saved: {e!r}")
             self._classes_thread = threading.Thread(target=classify, daemon=True, name='classify puzzles')
             self._classes_thread.start()
             if threads is not None:
@@ -1563,10 +1860,11 @@ def scan_coin_spend(catalog: PuzzleCatalog, coin_spend: dict, puzzle_hash_cache:
         layered_puzzle_fingerprint, sub_puzzle_hashes = cached
     else:
         puzzle = PyProgram.fromhex(strip_0x(coin_spend['puzzle_reveal']))
-        layered_puzzle_fingerprint, sub_puzzle_hashes = classify_puzzle(puzzle)
+        hit = classify_puzzle(puzzle)  # one object per fingerprint (shared_classification)
+        layered_puzzle_fingerprint, sub_puzzle_hashes = hit
         if len(puzzle_hash_cache) > PUZZLE_HASH_CACHE_SIZE:
             puzzle_hash_cache.clear()
-        puzzle_hash_cache[puzzle_hash] = (layered_puzzle_fingerprint, sub_puzzle_hashes)
+        puzzle_hash_cache[puzzle_hash] = hit
 
     coin_id = UTILS.calc_coin_id(coin['parent_coin_info'], coin['puzzle_hash'], coin['amount']).hex()
     catalog.record_mempool(layered_puzzle_fingerprint, sub_puzzle_hashes, coin_id, coin_spend['puzzle_reveal'])
@@ -3084,8 +3382,8 @@ TAIL_ROW_TABLES = ('tail_runs',)  # rows by height: replaced when a range is sca
 def _curried_prefix(mod_hash: str) -> bytes:
     """The first bytes of a puzzle curried from the mod: (a (q . MOD) ...), b'' when the
     catalog does not have the mod's code"""
-    code = (CONF.KNOWN_PUZZLES.get(mod_hash) or {}).get('bytecode') or ''
-    return b'\xff\x02\xff\xff\x01' + bytes.fromhex(strip_0x(code)) if code else b''
+    code = CONF.catalog_bytecode(mod_hash)
+    return b'\xff\x02\xff\xff\x01' + code if code else b''
 
 
 CAT_PREFIXES = {version: _curried_prefix(h) for version, h in ((1, CAT1_MOD_HASH), (2, CAT2_MOD_HASH))}
@@ -3280,20 +3578,38 @@ def tail_mod(tail_fingerprint: str) -> tuple:
     return hashes[0], again
 
 
+def tail_override(mod_hash: str) -> dict:
+    """The TAIL override of a TAIL mod that is not in the catalog (tail_overrides.json: name,
+    issuance, project), {} when it has none. A catalog mod takes its values from the catalog"""
+    if mod_hash in CONF.KNOWN_PUZZLES:
+        return {}
+    return CONF.TAIL_OVERRIDES.get('tails', {}).get(mod_hash) or {}
+
+
 def tail_issuance(tail_fingerprint: str) -> str:
-    """The issuance id of a TAIL (the puzzle override of its mod, puzzle_overrides.json), UNKNOWN
-    when its mod is not in the catalog or has none"""
-    return (CONF.KNOWN_PUZZLES.get(tail_mod(tail_fingerprint)[0]) or {}).get('issuance') or 'UNKNOWN'
+    """The issuance id of a TAIL: the puzzle override of its mod (puzzle_overrides.json), or the
+    TAIL override of a mod not in the catalog (tail_overrides.json); UNKNOWN without one"""
+    mod_hash = tail_mod(tail_fingerprint)[0]
+    return ((CONF.KNOWN_PUZZLES.get(mod_hash) or {}).get('issuance') or tail_override(mod_hash).get('issuance')
+            or 'UNKNOWN')
 
 
 def tail_label(tail_fingerprint: str, lineage: bool = False) -> str:
     """The name of a TAIL kind: the short name of its mod in the catalog, with its project in
     front when it is an app's (tibet/liquidity_tail) and '+' when it is curried again; 'unknown'
     and the start of the hash for a TAIL mod that is not in the catalog. lineage: also the part
-    of the catalog name that tells apart lineages of the same short name (forge/forge_lp_cat_tail v16)"""
+    of the catalog name that tells apart lineages of the same short name (forge/forge_lp_cat_tail v16).
+    A mod not in the catalog with a TAIL override (tail_overrides.json) has its name, '~' in front:
+    a value a person or an AI decided, not read from code"""
     mod_hash, again = tail_mod(tail_fingerprint)
     if mod_hash not in CONF.KNOWN_PUZZLES:
-        return f"unknown {mod_hash.removeprefix(SHAPE_FINGERPRINT_PREFIX)[:8]}"
+        override = tail_override(mod_hash)
+        if not override.get('name'):
+            return f"unknown {mod_hash.removeprefix(SHAPE_FINGERPRINT_PREFIX)[:8]}"
+        project = override.get('project')
+        name = f"~{override['name']}"
+        label = f"{PUZ.project_label(project)}{PUZ.PROJECT_SEPARATOR}{name}" if project else name
+        return '+' * again + label
     projects = sorted(PUZ.owner_projects(mod_hash) - {PUZ.CHIA_PROJECT, None})
     name = PUZ.catalog_short_name(mod_hash)
     if lineage:
@@ -3303,21 +3619,29 @@ def tail_label(tail_fingerprint: str, lineage: bool = False) -> str:
     return '+' * again + label
 
 
+# the TAIL runs that mint (an eve spend, or a CAT coin that adds to the supply) and melt (a CAT
+# coin that takes from it). On chain every run is one or the other, but a TAIL may also approve a
+# run that changes nothing: then mints + melts < runs
+TAIL_MINT_SQL = "SUM(r.eve OR r.extra_delta > 0)"
+TAIL_MELT_SQL = "SUM(NOT r.eve AND r.extra_delta < 0)"
+
+
 def tail_kinds(conn) -> list:
     """The TAILs grouped by their fingerprint (the TAIL mod for a curried TAIL): [dict(
-    fingerprint, label, issuance, cat1, cat2, revocable, runs, first, last)], the most CATs first"""
-    rows = conn.execute("""
+    fingerprint, label, issuance, cat1, cat2, revocable, runs, mints, melts, first, last)], the
+    most CATs first"""
+    rows = conn.execute(f"""
         SELECT t.tail_fingerprint,
                COUNT(DISTINCT CASE WHEN r.cat_version = 1 THEN r.asset_id END),
                COUNT(DISTINCT CASE WHEN r.cat_version = 2 THEN r.asset_id END),
                COUNT(DISTINCT CASE WHEN r.hidden_puzzle_hash IS NOT NULL THEN r.asset_id END),
-               COUNT(*), MIN(r.height), MAX(r.height)
+               COUNT(*), {TAIL_MINT_SQL}, {TAIL_MELT_SQL}, MIN(r.height), MAX(r.height)
         FROM tail_runs r JOIN tails t USING (cat_version, asset_id)
         GROUP BY t.tail_fingerprint""").fetchall()
     out = []
-    for fp, cat1, cat2, revocable, runs, first, last in rows:
-        out.append(dict(fingerprint=fp, label=tail_label(fp), issuance=tail_issuance(fp),
-                        cat1=cat1, cat2=cat2, revocable=revocable, runs=runs, first=first, last=last))
+    for fp, cat1, cat2, revocable, runs, mints, melts, first, last in rows:
+        out.append(dict(fingerprint=fp, label=tail_label(fp), issuance=tail_issuance(fp), cat1=cat1, cat2=cat2,
+                        revocable=revocable, runs=runs, mints=mints, melts=melts, first=first, last=last))
     # two kinds with the same label: lineages of one short name, told apart by their catalog name
     labels = [k['label'] for k in out]
     for k in out:
@@ -3326,23 +3650,24 @@ def tail_kinds(conn) -> list:
     return sorted(out, key=lambda k: (-(k['cat1'] + k['cat2']), k['label']))
 
 
-def tail_cats(conn) -> list:
+def tail_cats(conn, tail_fingerprint: str = None) -> list:
     """Every CAT the TAIL scan found (in a run still on the main chain): [dict(asset_id, versions
-    (CAT1, CAT2), tail (tail_label of its TAIL), issuance, revocable, runs, first, last)], the
-    last run first"""
-    rows = conn.execute("""
+    (CAT1, CAT2), tail (tail_label of its TAIL), issuance, revocable, runs, mints, melts, first,
+    last)], the last run first. tail_fingerprint: only the CATs of that TAIL kind (tail_kinds)"""
+    where, args = ("WHERE t.tail_fingerprint = ?", (tail_fingerprint,)) if tail_fingerprint else ('', ())
+    rows = conn.execute(f"""
         SELECT r.asset_id, GROUP_CONCAT(DISTINCT r.cat_version), MAX(r.hidden_puzzle_hash IS NOT NULL),
-               COUNT(*), MIN(r.height), MAX(r.height), MAX(t.tail_fingerprint)
-        FROM tail_runs r JOIN tails t USING (cat_version, asset_id)
-        GROUP BY r.asset_id ORDER BY MAX(r.height) DESC""").fetchall()
+               COUNT(*), {TAIL_MINT_SQL}, {TAIL_MELT_SQL}, MIN(r.height), MAX(r.height), MAX(t.tail_fingerprint)
+        FROM tail_runs r JOIN tails t USING (cat_version, asset_id) {where}
+        GROUP BY r.asset_id ORDER BY MAX(r.height) DESC""", args).fetchall()
     labels = {}
     out = []
-    for asset_id, versions, revocable, runs, first, last, fp in rows:
+    for asset_id, versions, revocable, runs, mints, melts, first, last, fp in rows:
         if fp not in labels:
             labels[fp] = (tail_label(fp), tail_issuance(fp))
         out.append(dict(asset_id=asset_id, versions=', '.join(f"CAT{v}" for v in sorted(versions.split(','))),
                         tail=labels[fp][0], issuance=labels[fp][1], revocable=bool(revocable), runs=runs,
-                        first=first, last=last))
+                        mints=mints, melts=melts, first=first, last=last))
     return out
 
 

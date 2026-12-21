@@ -165,6 +165,167 @@ class OwnerLock:
 #############################################################################
 ########## debugging
 
+##############################################################################
+########### memory report: what a process holds and why (measure before reducing)
+
+MEMORY_REPORT_DIR = Path('logs')
+MEMORY_REPORT_SIGNAL = 10  # SIGUSR1 on Linux (signal.SIGUSR1; a number here: no signal module on every OS)
+
+
+def _proc_status() -> dict:
+    """/proc/self/status: field -> its value (text); {} without /proc"""
+    try:
+        return {k: v.strip() for k, _, v in (l.partition(':') for l in open('/proc/self/status'))}
+    except OSError:
+        return {}
+
+
+MALLOC_ARENAS = 2  # limit_malloc_arenas: for the long-lived processes, the service and roto
+
+
+def limit_malloc_arenas(n: int = MALLOC_ARENAS) -> bool:
+    """At most n malloc arenas in this process (glibc mallopt M_ARENA_MAX, as MALLOC_ARENA_MAX=n
+    would). glibc gives a thread its own arena (up to 8 per core): each keeps the memory it
+    freed, and in the service 17 threads held ~257 MB that way (2026-12-20). Python allocates
+    under the GIL, so threads seldom wait for an arena. Call it at the start, before the threads:
+    an arena made before stays. False outside glibc"""
+    import ctypes
+    try:
+        return bool(ctypes.CDLL('libc.so.6').mallopt(-8, n))  # -8: M_ARENA_MAX
+    except (OSError, AttributeError):
+        return False
+
+
+def malloc_arenas():
+    """glibc's malloc_info: (arenas, held, free, mmapped) in bytes, the arenas (one per thread
+    that allocated, up to 8 per core) and what they took from the system, the part of it free
+    inside them (kept by the process, not given back) and the big blocks mapped apart; None
+    outside glibc"""
+    import ctypes
+    import tempfile
+    import xml.etree.ElementTree as ET
+    try:
+        libc = ctypes.CDLL('libc.so.6')
+        libc.fopen.restype = ctypes.c_void_p
+        libc.fopen.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+        libc.malloc_info.argtypes = [ctypes.c_int, ctypes.c_void_p]
+        libc.fclose.argtypes = [ctypes.c_void_p]
+    except (OSError, AttributeError):
+        return None
+    with tempfile.NamedTemporaryFile(suffix='.xml') as tmp:
+        fp = libc.fopen(tmp.name.encode(), b'w')
+        if not fp:
+            return None
+        libc.malloc_info(0, fp)
+        libc.fclose(fp)
+        root = ET.parse(tmp.name).getroot()
+    heaps = root.findall('heap')
+    held = sum(int(s.get('size')) for h in heaps for s in h.findall('system') if s.get('type') == 'current')
+    free = sum(int(t.get('size')) for h in heaps for t in h.findall('total') if t.get('type') in ('fast', 'rest'))
+    mmapped = sum(int(t.get('size')) for t in root.findall('total') if t.get('type') == 'mmap')
+    return len(heaps), held, free, mmapped
+
+
+def deep_size(obj, limit: int = 2_000_000) -> int:
+    """The bytes of obj and of everything its dicts, lists, tuples and sets hold (each object
+    counted once), at most limit objects: an estimate for the structures of a memory report"""
+    import sys
+    seen, todo, total = set(), [obj], 0
+    while todo and len(seen) < limit:
+        o = todo.pop()
+        if id(o) in seen:
+            continue
+        seen.add(id(o))
+        total += sys.getsizeof(o)
+        if isinstance(o, dict):
+            todo.extend(o.keys())
+            todo.extend(o.values())
+        elif isinstance(o, (list, tuple, set, frozenset)):
+            todo.extend(o)
+    return total
+
+
+def memory_report(role: str, structures=None) -> Path:
+    """Write what this process holds in logs/memory_<role>_<pid>_<time>.txt and return its path:
+    the process (RSS, peak, swap, threads), glibc's arenas (malloc_arenas), the Python objects by
+    type (shallow sizes, the 25 biggest types), the sizes of the structures of structures() (name
+    -> object, deep_size), and, in a process started with PYTHONTRACEMALLOC=1, the 30 lines that
+    allocated the most. Takes a few seconds (it looks at every object)"""
+    import gc
+    import sys
+    import tracemalloc
+    mb = lambda n: f"{n / 1e6:,.1f} MB"
+    lines = [f"memory of {role}, pid {os.getpid()}, {datetime.now():%Y-%m-%d %H:%M:%S}", '']
+    status = _proc_status()
+    lines += ['== the process'] + [f"{k:8} {status.get(k, '?')}" for k in ('VmRSS', 'VmHWM', 'VmSwap', 'Threads')] + ['']
+    arenas = malloc_arenas()
+    if arenas:
+        n, held, free, mmapped = arenas
+        lines += ['== malloc (glibc)', f"{n} arenas hold {mb(held)}, of which {mb(free)} is free inside them "
+                  f"(kept, not given back to the system); {mb(mmapped)} in big blocks mapped apart", '']
+    by_type = {}
+    objects = gc.get_objects()
+    for o in objects:
+        t = type(o).__name__
+        count, size = by_type.get(t, (0, 0))
+        by_type[t] = (count + 1, size + sys.getsizeof(o))
+    total = sum(size for _, size in by_type.values())
+    lines += [f"== Python objects the collector follows: {len(objects):,}, {mb(total)} (their own size; "
+              "strings, bytes and numbers inside them are counted in the structures below)"]
+    lines += [f"{t:32} {count:>10,} {mb(size):>12}" for t, (count, size)
+              in sorted(by_type.items(), key=lambda kv: -kv[1][1])[:25]] + ['']
+    del objects
+    if structures is not None:
+        lines.append('== structures (with what they hold)')
+        try:
+            for name, obj in structures().items():
+                lines.append(f"{name:40} {len(obj) if hasattr(obj, '__len__') else '':>10} {mb(deep_size(obj)):>12}")
+        except Exception:
+            lines.append(traceback.format_exc())
+        lines.append('')
+    if tracemalloc.is_tracing():
+        stats = tracemalloc.take_snapshot().statistics('lineno')
+        lines += [f"== the lines that allocated the most (tracemalloc: {mb(sum(s.size for s in stats))} traced)"]
+        def short(path):  # site-packages/x, lib/python3.12/x, the checkout's own files relative to it
+            for cut in ('site-packages/', '/lib/python3.', os.getcwd() + '/'):
+                if cut in path:
+                    path = path.split(cut)[-1]
+                    return path.split('/', 1)[-1] if cut == '/lib/python3.' else path
+            return path
+        lines += [f"{mb(s.size):>12} {s.count:>10,}  {short(s.traceback[0].filename)}:{s.traceback[0].lineno}"
+                  for s in stats[:30]]
+    else:
+        lines.append("(no tracemalloc: start the process with PYTHONTRACEMALLOC=1 for the lines that allocate)")
+    MEMORY_REPORT_DIR.mkdir(exist_ok=True)
+    path = MEMORY_REPORT_DIR / f"memory_{role}_{os.getpid()}_{datetime.now():%Y%m%d-%H%M%S}.txt"
+    path.write_text('\n'.join(lines) + '\n')
+    return path
+
+
+def on_memory_report_signal(role: str, structures=None):
+    """Write a memory report (memory_report) when the process gets MEMORY_REPORT_SIGNAL, in a thread:
+    `python -m src.LAUNCHtiller memory_report` sends it. Call it from the main thread"""
+    import signal
+    import threading
+    if not hasattr(signal, 'SIGUSR1'):
+        return
+    signal.signal(signal.SIGUSR1, lambda *_: threading.Thread(
+        target=memory_report, args=(role, structures), name='memory_report', daemon=True).start())
+
+
+def catches_memory_report_signal(pid: int):
+    """True when process pid catches MEMORY_REPORT_SIGNAL (SigCgt of /proc/<pid>/status), False
+    when it does not (the signal would end it: a process started before memory reports), None
+    without /proc"""
+    try:
+        for line in open(f'/proc/{pid}/status'):
+            if line.startswith('SigCgt:'):
+                return bool(int(line.split()[1], 16) >> (MEMORY_REPORT_SIGNAL - 1) & 1)
+    except OSError:
+        return None
+    return None
+
+
 def logging_traceback(prefix=''):
     t_back = traceback.format_exc().split('\n')
     for n, i in enumerate(t_back):

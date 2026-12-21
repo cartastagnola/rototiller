@@ -145,6 +145,6 @@ def test_the_override_file_of_the_solution_actions():
             for h in (h for g in groups for h in g):
                 assert h in CONF.KNOWN_PUZZLES, (action_id, h)
         for h in (h for g in e.get('solution_puzzles', []) for h in g):
-            assert (len(CONF.KNOWN_PUZZLES[h]['bytecode']) - 2) // 2 >= SCAN.SOLUTION_PUZZLE_MIN, (action_id, h)
+            assert len(CONF.catalog_bytecode(h)) >= SCAN.SOLUTION_PUZZLE_MIN, (action_id, h)
         if e.get('by', '').startswith('claude'):
             assert 'checked' not in e, action_id

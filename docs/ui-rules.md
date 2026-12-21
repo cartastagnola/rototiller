@@ -242,11 +242,10 @@ if ELEMENTS.create_confirm_banner(win, screenState, parent_scope, 'my_banner', l
   and what happens after (e.g. "it is not followed anymore");
 - `cancel` is selected when the banner opens, esc cancels too.
 
-A banner that asks before something that loses nothing (quit) is not red: its buttons are the
-two warnings, with dark text, so neither looks like the right choice: confirm `orange_ee`, cancel
-`yellow_bee` (rule 15). A third button between them (`extra_text`, it returns `'extra'`) is
+A banner that asks before something that loses nothing (quit) is not red: confirm is `orange_ee`
+(a warning), cancel green, both with dark text (rule 15). A third button between them (`extra_text`, it returns `'extra'`) is
 for a second way to confirm: the quit banner's `turn everything off`, when a roto started the
-service, in `orange_ee` like quit (it loses nothing saved either); cancel is then `cursor_x = 2`.
+service, in `red` with white text (`C_extra`, `C_extra_text`): it stops the service, not only roto; cancel is then `cursor_x = 2`.
 `create_confirm_banner(..., fit=True)` makes a banner
 as wide as its content and a quarter of it more on each side, with one row above and one under.
 
@@ -614,6 +613,10 @@ elements.
 - the output of a job (log lines) is a table too, one line a row.
 - a table without rows is drawn empty, and says why in its first row, bold (`no fork in the node
   DB`, `no fork in this cell`; the live log while it reads or searches).
+- the one exception: the message of a short job started by a button of a panel (rule 22) goes on
+  the panel, white, beside the buttons, or on a row of the panel under them when it does not fit
+  (what it does, then done or failed with the line that says why; the whole output in the debug
+  log): `screen_name_the_unknown` (create pack).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
 `screen_reorgs`, `screen_heatmap_selector` (the state of the scan, what the cell holds) and
@@ -685,6 +688,7 @@ color in a new role, is a decision of the user: ask first.
 | Panel of a button (rule 12) | `dark_green` |
 | Not available, not checked | `gray` text; `mid_gray` in a table whose rows also flash white (a mempool transaction under the node's minimum fee) |
 | Error | `red` text (`error`), white on red (`error_white`) |
+| The screens without a view: no node, a too small terminal | white on `red` (`nonode`) |
 | Warning | `yellow_bee` text |
 | Tags beside the title (rule 1) | a value white on `tab_softer`, a type white on `azure_up`, who holds it dark on `light_azure`, not known `gray` on `tab_soft` |
 | A flag beside the title, in a box like it | dark on `yellow_bee` (`header`): `hinted` in the address viewer |
@@ -695,7 +699,7 @@ color in a new role, is a decision of the user: ask first.
 | A warning about a table, the label above it | `red` on `white`, not bold (`error_label`, rule 2: the mempool's `the node is syncing, …`) |
 | What enter does in a name banner | white on green, bold (`xch`, rule 21: `save address >`) |
 | Rows a screen points out, in a table | dark on `white`, the whole row (`filter_match`, `TableLook.marked_rows`: the lines of a reorg in the live log) |
-| Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel `yellow_bee`, dark text, when it loses nothing |
+| Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel green, dark text, when it loses nothing (quit) |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |
 | Hint of an empty text field (rule 9) | `mid_gray` on the field background |

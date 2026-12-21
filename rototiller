@@ -32,6 +32,10 @@ def main():
     args = sys.argv[1:]  # hidden flags: --dev adds the preview screens, --deep-dev shows every screen
     CONF.SHOW_LEVEL = 'dev' if '--deep-dev' in args else 'preview' if '--dev' in args else 'ready'
     from src.UItiller import curses_main_loop
+    import src.UTILStiller as UTILS
+    UTILS.limit_malloc_arenas()  # before its threads: each would keep an arena of its own
+    # `python -m src.LAUNCHtiller memory_report --pid <roto>`: what roto holds, in logs/memory_roto_*.txt
+    UTILS.on_memory_report_signal('roto', lambda: {'catalog (CONF.KNOWN_PUZZLES)': CONF.KNOWN_PUZZLES})
     try:
         mystdout = StdOutWrapper()
         sys.stdout = mystdout

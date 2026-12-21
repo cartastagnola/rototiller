@@ -43,8 +43,9 @@ In the table below, the paths of the local files are relative to `db/puzzles/`.
 | `catalog/overrides/layered_puzzle_overrides.json` | yes | the layered puzzle fingerprint | Names and overrides of layer combinations (rebuilt from scratch on 2026-11-03: only overrides so far) |
 | `catalog/overrides/taxonomy_overrides.json` | yes | — | The taxonomy: the values of each field, id → label (families, types, custodies, assets, holders, issuances, projects with the sources each one groups, project roles) |
 | `catalog/overrides/spend_bundle_overrides.json` | yes | a solution action id (`forge_swap`) | The solution actions a spend performs, recognized from the hashes of its layers and of the puzzles in its solution (see below). Read by the spend bundles view, reloaded when it changes (being explored) |
-| `guesses/<reader id>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `unknown_mods` of the puzzles DB) | A reader is a run (`model`, `params`), named by the agent in its answers file. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note, review, date. Opinions, never applied: being explored (`docs/classification.md`). Written by `guess.py submit` |
-| `guesses/todo/<pack>/` | not yet (to decide) | — | A pack for readers, made by `guess.py pack` (or roto's reader manager screen, which gives the prompt for the sheet and imports the answers): `sheet_N.md`, `answers_N.json` to fill in, `pack.json` (its mods); `guesses/todo/schema.json` is the schema of an answers file (its `reader` block: id, model, params; then the mods). How to answer: `AGENTS.md` of this folder |
+| `catalog/overrides/tail_overrides.json` | yes | a TAIL mod (`SCAN.tail_mod`) | The TAIL mods that are not in the catalog: a name, an issuance, a project (see below). Read by the TAIL screens, reloaded when it changes (being explored) |
+| `guesses/<analyst id>_<pack>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `unknown_mods` of the puzzles DB), or a TAIL mod | A file per analyst and pack, written by the analyst: a copy of the pack's `answers.json` filled in, checked with `guess.py check <file>`; no import. `pack` (the pack it answers: roto reads the pack's status from it), `analyst`, `model`, `params`, `kind` (`mods` or `tails`), `date`, `guesses`. An analyst is a run (`model`, `params`), named by the agent. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note; of an unknown TAIL mod: issuance, name, project, sure, note. A guess still `null` (its custody, its issuance) is not answered yet. Older files: `<model>_<puzzles\|tails>_<day>.json` (one kind, `review` and `date` in each guess), `<analyst id>.json` (both kinds, `guesses` and `tails`). Opinions, never applied: being explored (`docs/classification.md`) |
+| `guesses/packs/<pack>/` | not yet (to decide) | — | A pack for analysts, made by `guess.py pack` (or roto's name the unknown screen, which gives its prompt and shows how much of it each analyst answered): `INSTRUCTIONS.md` (all an analyst needs: the steps, the rules, the values, the fields; the prompt is "Read <pack>/INSTRUCTIONS.md and follow it."), `answers.json` (the guess file to copy to `guesses/<analyst id>_<pack>.json` and fill: every mod, its fields null; a pack copied outside roto: one level above the pack's folder, never in it, so the next model run on that folder finds no trace of it, and a person moves it to `guesses/`), `schema.json` (its schema), a `sheet_N.md` for every 10 mods (20 TAIL mods), `pack.json` (its mods by sheet; `kind: tails` for a TAIL pack, `guess.py pack --tails`). |
 | `puzzle_harvesting/puzzles.json` | no, generated | puzzle hash | Puzzles seen on chain that are not in the catalog |
 | `puzzle_harvesting/layered_puzzles.json` | no, generated | the layered puzzle fingerprint | Combinations with an unknown layer (`unknown_layered_NN`) |
 | `PUZZLECATALOGiller.py` | yes | — | Script that rebuilds the catalog (`catalog/puzzles/`) |
@@ -171,7 +172,9 @@ override: the vault rule gives VAULT (the two overrides it replaced were removed
 with `--by` for verdicts an AI made, without `checked`. Rototiller
 reloads this file and the taxonomy (`taxonomy_overrides.json`) when they change (`SCAN.CatalogFileWatcher`);
 the catalog (`catalog/puzzles/`, every file in one dict: `CONF.load_known_puzzles`) is read once at
-start.
+start. Memory keeps the code of a puzzle lean: its `bytecode` as bytes (`CONF.catalog_bytecode`), not
+its `clvm` (read from its file when asked, `CONF.catalog_clvm`) nor its `bytecode_disassembled`; the
+files on disk keep every field.
 
 ### `spend_bundle_overrides.json` entry
 
@@ -213,6 +216,33 @@ one more hash in the group. The rules use hashes only; `layer_names` and
 `solution_puzzle_names` are a readable copy, the code never reads them. A spend can perform
 more than one solution action, and the solution actions of a bundle are those of its spends, so a bundle
 that mixes two apps gets both. `by` and `checked` as in `puzzle_overrides.json`.
+
+### `tail_overrides.json` entry
+
+Being explored. The TAIL mods that are not in the catalog (an unknown tail, puzzles → tails),
+keyed by their TAIL mod as `SCAN.tail_mod` gives it: the mod hash of a curried TAIL, or
+`shape_<hash>` for a TAIL that is not curried (its code grouped by shape). A TAIL mod in the
+catalog takes its issuance from `puzzle_overrides.json`, not from here.
+
+```json
+{
+    "tails": {
+        "35a44362e93b08cabcf1d3356bd6d5ced0989cbf32c771a039bc94c28a0bc3eb": {
+            "name": "multi_mint_with_signature",
+            "issuance": "KEY",
+            "project": null,
+            "note": "a curried pubkey signs each mint and melt",
+            "by": "claude-opus-5-5"
+        }
+    }
+}
+```
+
+`name` (snake_case) is the TAIL kind's name in the screens, `~` in front (`SCAN.tail_label`:
+decided, not read from code); `issuance` an id of `issuances` (`SCAN.tail_issuance`); `project`
+a project id or null; `note` why. `by` and `checked` as in `puzzle_overrides.json`. Roto reloads
+the file when it changes (`SCAN.CatalogFileWatcher`). The analysts' TAIL guesses (`guesses/`,
+`tails`) are a way to fill it, never applied on their own.
 
 ### `taxonomy_overrides.json`
 
@@ -485,9 +515,26 @@ menu → puzzles has all puzzles, classification, tails and CATs (`unknown puzzl
   **lists test** screen of the main menu (`screen_puzzle_lists`, a test screen), or the file.
 - **tails** (`screen_tails`): a tab each, **KNOWN TAILS** and **UNKNOWN TAILS**, the TAIL
   kinds of the TAIL scan (`SCAN.tail_kinds`, the services TAILS tab) whose mod is or is not in the
-  catalog: issuance, CATs (CAT2, CAT1, revocable), runs, the first and last run, the mod hash.
+  catalog: issuance, CATs (CAT2, CAT1, revocable), TAIL runs, mints, melts, the first and last run, the mod hash.
+  UNKNOWN TAILS also shows the analysts' guesses (`SCAN.guessed_tails`): guessed name and guessed
+  issuance, the TAIL itself staying unknown until a person writes `tail_overrides.json`.
+  Enter on a TAIL kind opens **TAIL CATs** (`screen_tail_cats`): the CATs that use it
+  (`SCAN.tail_cats` of that TAIL fingerprint), the last run first: ticker and name from the name
+  sources (gray without one), asset id, CAT version, price and 24 h volume in XCH, CAT trades and
+  traded with (below), revocable,
+  runs, mints, melts, the first and last run; a search; enter opens the price screen. An unknown
+  TAIL (its mod not in the catalog) has above them **the guesses** of its mod
+  (`SCAN.guessed_tails`), the newest first, one row per analyst (the newer of two guesses of one
+  analyst): guessed name, issuance, sure, date, the pack it was answered in, the note; enter on a
+  guess shows its whole note in a pop-up (↑↓ the next guess, enter or esc closes it).
+  Shown only: the name is still decided in `tail_overrides.json`.
 - **CATs** (`screen_cats`): a tab each, KNOWN (the CATs with a name, their prices) and UNKNOWN (the
-  CATs of the TAIL scan with no name, `SCAN.tail_cats`: their TAIL, issuance, runs).
+  CATs of the TAIL scan with no name, `SCAN.tail_cats`: their TAIL, issuance, price and 24 h
+  volume in XCH, runs). The price scan reads the trades of every CAT, named or not
+  (`PRICE.cat_prices`); enter opens the price screen on both tabs. Both tabs (and TAIL CATs) also
+  have **CAT trades**, the trades against another CAT, not XCH, all time, and **traded with**,
+  the CAT it traded with the most (ticker, or the start of its asset id) and `+N` the others: a
+  CAT that trades only against other CATs (the tokens of a game) has no price in XCH, but trades.
 
 The counts are in `db/DBiller_puzzles.db` (`SCAN.create_puzzles_db`, version 6: an older DB is dropped at start, and scan everything fills it again):
 

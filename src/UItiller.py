@@ -859,19 +859,20 @@ def interFace(stdscr):
                     action()
                 screenState.pending_action = []
                 # the colors of a banner (ui-rules, 5 and 15): quitting loses nothing, so not red;
-                # the two warnings, dark text: quit orange, cancel yellow, neither looks the right choice
+                # dark text: quit orange (it loses nothing, a warning), cancel green
                 if screenState.help_open and quit_from is None:
                     scrolls = help_banner(stdscr, screenState)
                     screenState.footer_text = ("| scroll=↑↓ pgup pgdn " if scrolls else "") + "| close=any key "
                 if quit_from is not None:
                     service_here = ELEMENTS.confirm_banner_scope(
                         screenState, quit_from, QUIT_BANNER).data.get('service_here', False)
-                    # turn everything off loses nothing saved either: the same color as quit
+                    # turn everything off stops the service too: red, white text (quit loses nothing: orange)
                     answer = ELEMENTS.create_confirm_banner(
                         stdscr, screenState, quit_from, QUIT_BANNER, quit_banner_lines(screenState, service_here),
                         'quit', fit=True, C_confirm=screenState.colors['orange_ee'],
-                        C_cancel=screenState.colors['yellow_bee'], C_button_text=screenState.colors['background'],
-                        extra_text=QUIT_EVERYTHING if service_here else None)
+                        C_button_text=screenState.colors['background'],  # cancel: green (the default)
+                        extra_text=QUIT_EVERYTHING if service_here else None,
+                        C_extra=screenState.colors['red'], C_extra_text=screenState.colors['white'])
                     if answer == 'extra':
                         quit_everything = True
                         break

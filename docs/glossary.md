@@ -121,18 +121,28 @@ name, the entry says so.
   without the name and the overrides a person saved.
 - **strategy** (of recognition): one way of saying what an unknown puzzle mod is: the code
   guess, the **recognizer** (the custody inferred from its code, `RECOGNIZEtiller`), the
-  spend output, a reader's guess. The unknown puzzle mods view compares them.
+  spend output, an analyst's guess. The unknown puzzle mods view compares them.
 - **spend output** (the behaviour hint, `chain_scan/behaviour.json`): what the spends of a
   layered puzzle output when they are run again with their on-chain solution, as a class of
   conditions (signed, by message, sends messages, by announcement, open, mixed) and the custodies
   it fits. What a puzzle did, not what its code allows. The screens call it spend output; the
   files and the code keep the name behaviour.
-- **reader**: who answered a guess pack about the unknown mods (an agent run, or a person), one
-  file of `resources/puzzles/guesses/`: a custody per mod, sure or not, and a note. A hint,
-  never applied on its own.
-- **reader pack** (guess pack): unknown mods for readers in a sheet (`sheet_1.md`; `guess.py
-  --parts` cuts it in more), with an answers file to fill (`resources/puzzles/guesses/todo/<pack>/`);
-  made and imported by `guess.py`, or the reader manager screen.
+- **analyst**: who answered a guess pack about the unknown mods (an agent run, or a person); its
+  guesses are in `resources/puzzles/guesses/`, a file per analyst and pack that it writes
+  itself (`<analyst id>_<pack>.json`, its `pack` field naming the pack; older files are a file
+  per model, kind and day of import): a custody per mod, sure or not, and a note; for the
+  unknown TAILs (its `tails`), an issuance, a name and a project per TAIL mod. A hint, never
+  applied on its own. Formerly reader: the code and the files keep that name (`reader_files`,
+  the `reader` block of an answers file).
+- **pack** (known-unknown pack, guess pack): a folder of unknowns for an analyst
+  (`resources/puzzles/guesses/packs/<pack>/`, `<puzzles|tails>_<day>`, then `_2`, `_3`, when
+  the name the unknown screen makes it): `INSTRUCTIONS.md` (all the analyst needs; the prompt
+  is to read it), the sheets (`sheet_N.md`, 10 puzzle mods or 20 TAIL mods each) and
+  `answers.json`, the guess file the analyst copies to `guesses/<analyst id>_<pack>.json` and
+  fills. Made by `guess.py pack`, or the name the unknown screen; nothing is imported. A **TAIL
+  pack** (`guess.py pack --tails`, the TAILs tab) has the unknown TAIL mods in place of the puzzle
+  mods. Known unknowns: their analysts' answers are guesses, so they stay unknown until a person
+  decides (an override).
 - **subtype** (puzzle override of a catalog puzzle): a word shown after a label to tell apart puzzles
   of the same type and custody, `plot NFT contract · pool member`.
 - **variant group**: layered puzzle fingerprints that differ only in an unknown layer seen
@@ -146,7 +156,8 @@ Being explored (the TAIL scan): these words can still change.
   tree hash is the **asset id**, curried in the CAT layer; the TAIL itself shows on chain only
   when a spend runs it. Written in capitals.
   - **TAIL run**: a CAT spend whose inner puzzle outputs `(51 () -113 tail_reveal solution)`:
-    the CAT layer runs the TAIL. Table `tail_runs` of the TAIL DB.
+    the CAT layer runs the TAIL (the first mint, a later mint or a melt). Table `tail_runs` of
+    the TAIL DB. The column "TAIL runs" counts them.
   - **eve spend**: the first spend of a CAT's lineage, whose parent is no CAT (its lineage
     proof is `()`): it must run the TAIL. A mint is an eve spend; a melt is a TAIL run with
     `extra_delta` not 0.
@@ -156,7 +167,13 @@ Being explored (the TAIL scan): these words can still change.
     an **unknown tail** not. Not "TAIL family": family is the coin type.
   - **issuance**: who can mint and melt the CATs of a TAIL kind: single mint, key, singleton,
     genesis or singleton, contract, unknown. A puzzle override of the TAIL mod (`issuance`,
-    list `issuances` of the taxonomy).
+    list `issuances` of the taxonomy), or the TAIL override of a mod not in the catalog.
+  - **TAIL override**: a name, an issuance and a project set on a TAIL mod that is not in the
+    catalog, keyed by its TAIL mod (`catalog/overrides/tail_overrides.json`). Its name shows with
+    `~` in front (`~multi_mint`): decided by a person or an AI, not read from code. The kind stays
+    an unknown tail (its mod is not in the catalog).
+  - **new CAT**: a CAT whose first TAIL run is in the last day or week (services, CATS): the TAIL
+    scan finds it in the block that mints it, before any token list names it.
 - **revocable CAT**: a CAT whose inner puzzle is wrapped in the revocation layer, curried with
   a hidden puzzle hash: the issuer can spend it with the hidden puzzle (revoke it). The TAIL
   knows nothing of it: the same asset id can have plain and revocable coins.
@@ -299,12 +316,17 @@ How roto peels a puzzle into layers and compares unknown code with the catalog (
 Being explored: these words can still change.
 
 - **services**: the screen of every job that runs beside the screens (the service's, roto's, the
-  jobs in their own process), a tab each: OVERVIEW, the scanners, PUZZLE INDEX, CATALOG, SPLASH.
+  jobs in their own process), a tab each: OVERVIEW, the scanners (PUZZLES, TAILS, CATS, PRICES),
+  PUZZLE INDEX, CATALOG, SPLASH.
   Not "background" or "jobs" in the UI.
 - **puzzle index**: what keeps the recognition of the puzzles up to date after a new catalog or
   new unknown mods: the fingerprints of the puzzles (`refingerprint`), the trees and code matches
   (`tree_index`), the fingerprints of the saved spend bundles (`sb_refingerprint`). Not "code
   index" in the UI (the code index is one part of it, in `PUZ.CodeIndex`).
+- **puzzle cache**: the results that take seconds to compute, saved in `db/DBiller_puzzle_cache.db`:
+  the classification of each puzzle seen and what each strategy says of each unknown puzzle mod,
+  with a stamp of what they depend on. The service keeps it full (`puzzle_cache` job); a row
+  with another stamp is computed again. Not "index" (that is the puzzle index).
 - **catalog state**: what the puzzle catalog needs: the sources to build again (**entry or engine
   changed**, **new commits upstream**, **never built**) and whether it is **to assemble**
   (`PUZ.check_catalog`).

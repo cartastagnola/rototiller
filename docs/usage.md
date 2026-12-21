@@ -44,12 +44,13 @@ intro
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
     │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
-    │   ├── reader manager                  the readers and their guesses; a pack of unknown mods for an LLM, its prompt, import its answers
+    │   ├── name the unknown                puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
     │   ├── classification                  read only: the flow from the catalog to the label, the fields, the values of each list
-    │   ├── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS
-    │   └── CATs                            KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name
+    │   ├── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS (with the analysts' guessed name and issuance)
+    │   │   └── TAIL CATs                   the CATs that use the TAIL, with their name and price; enter: the price screen; an unknown TAIL: the analysts' guesses above
+    │   └── CATs                            KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name, their prices; both: their trades against other CATs; enter: the price screen
     └── services                            every job beside the screens, a tab each (being explored):
-        │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, SPLASH, PRICES
+        │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, PRICES
         ├── live offers, saved offers       from the SPLASH tab
         └── install Splash, uninstall       from the SPLASH tab
 ```
@@ -65,6 +66,12 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
 - **PUZZLES**, **PRICES**, **TAILS**: the chain scanners: a table of how much of the chain each
   has read, its live scanner and its full scan, the buttons start, stop and resume under it, and
   its own table (the singletons with an offer, the TAIL kinds) when there is room.
+- **CATS**: the new CATs and their names. The TAIL scan finds every CAT in the block that mints
+  it (its eve spend runs its TAIL); the names come from the token lists (Dexie, Spacescan),
+  asked again after an hour. Its table: the CATs on chain, how many have a name, the new ones of
+  the last day and week, each name source (how many CATs, when it was asked, its last error);
+  `check names` asks the sources now. Under it, every CAT the newest first: its first TAIL run,
+  asset id, name, TAIL and issuance.
 - **PUZZLE INDEX**: what keeps the recognition up to date after a new catalog or new unknown
   mods: the fingerprints of the puzzles, the trees and code matches, the fingerprints of the saved
   spend bundles; each with its state (up to date, or to make again and why). The service makes
@@ -130,7 +137,7 @@ Spacescan, with their last price. The names are downloaded at startup when there
 asked again when they are over an hour old: at startup and each time CATs or trading opens (the
 title row says `asking dexie...`); `Enter` on a row opens the CAT's price graph. **UNKNOWN**: the
 CATs the TAIL scan found that have no name in those sources (asset id, CAT1 or CAT2, its TAIL and
-issuance, revocable, runs, the first and last run), the last run first. The `search:` prompt
+issuance, revocable, TAIL runs, mints, melts, the first and last run), the last run first. The `search:` prompt
 searches the tab shown and works as in trading ([Filters](#filters)): the table follows the text,
 `Enter` in the prompt goes to the table.
 

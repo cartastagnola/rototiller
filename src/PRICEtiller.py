@@ -1292,7 +1292,8 @@ DAY_SECONDS = 86_400
 
 def cat_prices(now: float = None, db_path=None) -> dict:
     """asset -> {price, venue, timestamp (of the last trade in XCH worth MIN_PRICE_XCH or more),
-    volume (XCH in the last 24 h), trades (in the last 24 h)}"""
+    volume (XCH in the last 24 h), trades (in the last 24 h), cat_trades (all the trades against
+    another CAT, not XCH), partners ({the other CAT: its trades}, the most first)}"""
     now = now or time.time()
     min_mojos = int(MIN_PRICE_XCH * XCH_MOJOS)
     out = {}
@@ -1309,6 +1310,18 @@ def cat_prices(now: float = None, db_path=None) -> dict:
                 (XCH, int(now - DAY_SECONDS))):
             entry = out.setdefault(base, dict(price=None, venue=None, timestamp=None, volume=0.0, trades=0))
             entry.update(volume=units(XCH, volume), trades=n)
+        # the trades of a CAT against another CAT (a CAT that never trades against XCH has no price)
+        empty = dict(price=None, venue=None, timestamp=None, volume=0.0, trades=0)
+        for base, quote, n in conn.execute("SELECT base, quote, COUNT(*) FROM trades WHERE base != ? AND quote != ? "
+                                           "GROUP BY base, quote", (XCH, XCH)):
+            for asset, other in ((base, quote), (quote, base)):
+                entry = out.setdefault(asset, dict(empty))
+                entry['cat_trades'] = entry.get('cat_trades', 0) + n
+                partners = entry.setdefault('partners', {})
+                partners[other] = partners.get(other, 0) + n
+        for entry in out.values():
+            entry.setdefault('cat_trades', 0)
+            entry['partners'] = dict(sorted(entry.get('partners', {}).items(), key=lambda kv: -kv[1]))
     finally:
         conn.close()
     return out

@@ -89,6 +89,9 @@ DB_CAT_NAMES = DB_FOLDER / 'DBiller_cat_names.db'
 DB_PRICES = DB_FOLDER / 'DBiller_prices.db'
 # the TAILs revealed on chain and the spends that ran them (SCANtiller, TAIL scan)
 DB_TAILS = DB_FOLDER / 'DBiller_tails.db'
+# the classifications of the puzzles and the views of the unknown mods, kept by the service (SCAN.fill_puzzle_cache):
+# only results that can be computed again, the file can be deleted at any time
+DB_PUZZLE_CACHE = DB_FOLDER / 'DBiller_puzzle_cache.db'
 DB_SPLASH = DB_FOLDER / 'DBiller_splash_offers.db'
 DB_SPLASH_DATA = DB_FOLDER / 'splash'
 # EXPLORING: services (internal/services.md): the headless process (LAUNCHtiller services)
@@ -158,9 +161,13 @@ LAYERED_PUZZLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/layered_puzzle_override
 TAXONOMY_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/taxonomy_overrides.json'
 # the solution actions a spend performs (resources/puzzles/README.md; EXPLORING: spend bundles)
 SPEND_BUNDLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/spend_bundle_overrides.json'
+# the TAIL mods that are not in the catalog: a name, an issuance, a project (EXPLORING: TAILs)
+TAIL_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/tail_overrides.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
-# the readers' guesses about the unknown puzzle mods, one <reader>.json each (resources/puzzles/guess.py)
+# the analysts' guesses about the unknown puzzle mods and TAIL mods: a file per analyst and pack,
+# <analyst id>_<pack>.json, written by the analyst (resources/puzzles/guess.py pack, its answers.json)
 GUESSES_DIR = Path('./resources/puzzles/guesses')
+GUESS_PACKS_DIR = GUESSES_DIR / 'packs'  # the packs for the analysts (guess.py pack), a folder each
 # the behaviour hints, made by resources/puzzles/chain_scan/behaviour.py (docs/classification.md)
 BEHAVIOUR_HINTS_PATH = f'{CHAIN_SCAN_DIR}/behaviour.json'
 
@@ -227,24 +234,84 @@ def puzzle_overrides_by_hash(catalog: dict, overrides_path=PUZZLE_OVERRIDES_PATH
     return out
 
 
+# What memory keeps of the code of a catalog puzzle: 85 of the 125 MB the catalog took were its
+# code as text, in every process (roto, the service, each job and scan worker). The bytecode is
+# kept as bytes (half its hex: puzzles are run and compared with it, catalog_bytecode); the
+# Chialisp source is read from its file when it is asked for (catalog_clvm: only the names of
+# the solution use it); the disassembled bytecode is not kept (nothing reads it)
+CATALOG_COLD_FIELDS = ('clvm', 'bytecode_disassembled')
+CATALOG_FILE_FIELD = 'catalog_file'  # in an entry in memory: the file it was read from, for catalog_clvm
+
+
+def _slim_catalog_entry(d: dict) -> dict:
+    """json object_hook: an entry of a catalog file (it has a puzzle_hash) without its cold fields,
+    its bytecode as bytes, dropped as each entry is parsed (dropped after the whole file, they
+    would have been in memory all at once: the process would keep 40 MB more)"""
+    if 'puzzle_hash' in d:
+        for key in CATALOG_COLD_FIELDS:
+            d.pop(key, None)
+        code = d.get('bytecode')
+        if isinstance(code, str):
+            d['bytecode'] = bytes.fromhex(code[2:] if code.startswith('0x') else code)
+    return d
+
+
 def load_known_puzzles(folder=KNOWN_PUZZLES_DIR, overrides_path=PUZZLE_OVERRIDES_PATH) -> dict:
     """The catalog: every <project>.json of folder in one dict, puzzle hash -> entry, the files
     in name order, with the puzzle overrides of overrides_path merged in (puzzle_overrides_by_hash: by
     lineage, then by puzzle hash). A puzzle hash is in one file only (its entry lists every
-    source that builds it): in two, the catalog is broken, and the error names both files"""
+    source that builds it): in two, the catalog is broken, and the error names both files.
+    The entries keep their code as CATALOG_COLD_FIELDS says: bytecode as bytes, no clvm and no
+    disassembled bytecode, CATALOG_FILE_FIELD instead"""
     known, file_of = {}, {}
     for path in sorted(Path(folder).glob('*.json')):
         with open(path, 'r') as f:
-            entries = json.load(f)
+            entries = json.load(f, object_hook=_slim_catalog_entry)
+        path_text = str(path)  # one string shared by the entries of the file
         for puzzle_hash, entry in entries.items():
             if puzzle_hash in known:
                 raise ValueError(f"puzzle hash {puzzle_hash} is in two catalog files: "
                                  f"{file_of[puzzle_hash].name} and {path.name}")
+            entry[CATALOG_FILE_FIELD] = path_text
             known[puzzle_hash] = entry
             file_of[puzzle_hash] = path
     for puzzle_hash, fields in puzzle_overrides_by_hash(known, overrides_path).items():
         known[puzzle_hash].update(fields)
     return known
+
+
+def catalog_bytecode(puzzle_hash: str):
+    """The bytecode of a catalog puzzle as bytes, None without it (a hashes_only source). Also
+    an entry with its hex (a catalog set by a test)"""
+    code = KNOWN_PUZZLES.get(puzzle_hash, {}).get('bytecode')
+    if isinstance(code, str):
+        return bytes.fromhex(code[2:] if code.startswith('0x') else code) if code else None
+    return code or None
+
+
+_clvm_cache = {}  # puzzle hash -> its Chialisp source, the ones asked for (catalog_clvm)
+
+
+def catalog_clvm(puzzle_hash: str):
+    """The Chialisp source of a catalog puzzle, None without it: read from its catalog file the
+    first time (at most a tenth of a second for the biggest file), then kept. Also an entry
+    that has its clvm (a catalog set by a test)"""
+    entry = KNOWN_PUZZLES.get(puzzle_hash)
+    if not entry:
+        return None
+    if 'clvm' in entry:
+        return entry['clvm']
+    if puzzle_hash not in _clvm_cache:
+        path = entry.get(CATALOG_FILE_FIELD)
+        text = None
+        if path:
+            try:
+                with open(path, 'r') as f:
+                    text = (json.load(f).get(puzzle_hash) or {}).get('clvm')
+            except (OSError, ValueError):
+                text = None
+        _clvm_cache[puzzle_hash] = text
+    return _clvm_cache[puzzle_hash]
 
 
 KNOWN_PUZZLES = load_known_puzzles()
@@ -258,6 +325,10 @@ SPEND_BUNDLE_OVERRIDES = {'solution_actions': {}}
 if Path(SPEND_BUNDLE_OVERRIDES_PATH).exists():
     with open(SPEND_BUNDLE_OVERRIDES_PATH, 'r') as f:
         SPEND_BUNDLE_OVERRIDES.update(json.load(f))
+TAIL_OVERRIDES = {'tails': {}}
+if Path(TAIL_OVERRIDES_PATH).exists():
+    with open(TAIL_OVERRIDES_PATH, 'r') as f:
+        TAIL_OVERRIDES.update(json.load(f))
 
 UNKNOWN_PUZZLES = {}
 if Path(UNKNOWN_PUZZLES_PATH).exists():

@@ -181,9 +181,9 @@ def known_base_of(program: PyProgram):
     times as needed, or None. Only the shared catalog counts (the fingerprint is the same everywhere)."""
     for _ in range(8):
         base, _ = program.uncurry()
-        if base == program:
+        if base is program:
             return None
-        base_hash = base.get_tree_hash().hex()
+        base_hash = program_hash(base).hex()
         if base_hash in CONF.KNOWN_PUZZLES:
             return base_hash
         program = base
@@ -269,16 +269,87 @@ CHIA_PROJECT = 'chia'
 _custody_cache = {}  # layered puzzle fingerprint -> (custody, origin): puzzles.json is read once, at start
 
 
+# --- Programs whose hashes are kept -------------------------------------------------------------
+# The puzzle code asks the tree hash of the same sub-programs again and again (each layer, each
+# curried value, each node of a reveal searched for a mod). chia's get_tree_hash serializes the
+# program in Python every time, and a program read by PyProgram.from_bytes (LazyNode) makes new
+# children on every access, so nothing can be kept on them. A program of hashed_program is made of
+# HashedNode: places in the bytes it was read from, read only where the code looks, each keeping
+# its hash (chia_rs.tree_hash of its bytes) once asked (2026-12-20)
+
+class HashedNode:
+    """A node of a serialized program: its bytes are blob[start:end] (blob a memoryview). Its atom
+    and pair (two HashedNode) are read the first time they are asked (__getattr__: then they are
+    plain slots, read at the speed of an attribute), its tree hash (hashed) the first time
+    program_hash needs it, and kept"""
+    __slots__ = ('blob', 'start', 'end', 'atom', 'pair', 'hashed')
+
+    def __init__(self, blob, start, end):
+        self.blob, self.start, self.end = blob, start, end
+        self.hashed = None
+
+    def __getattr__(self, name):  # only for a slot not set yet: atom and pair before they are read
+        if name not in ('atom', 'pair'):
+            raise AttributeError(name)
+        blob, start = self.blob, self.start
+        first = blob[start]
+        if first == 0xff:  # a pair: its first element, then its second up to the end
+            middle = start + 1 + serialized_length(blob[start + 1:])
+            self.pair = (HashedNode(blob, start + 1, middle), HashedNode(blob, middle, self.end))
+            self.atom = None
+        else:  # an atom: one byte up to 0x7f, else a size prefix of as many bytes as its leading 1 bits
+            self.pair = None
+            if first <= 0x7f:
+                self.atom = bytes((first,))
+            else:
+                prefix = 1
+                while first & (0x80 >> prefix):
+                    prefix += 1
+                self.atom = bytes(blob[start + prefix:self.end])
+        return self.atom if name == 'atom' else self.pair
+
+
+def hashed_program(blob: bytes) -> PyProgram:
+    """The program of blob (serialized clvm), made of HashedNode: the same program as
+    PyProgram.from_bytes, whose program_hash is computed once per node. Use it for a program whose
+    hashes are asked many times (a reveal being classified or searched)"""
+    blob = bytes(blob)
+    if not is_canonical_serialization(blob):  # back references (0xfe): written again without
+        blob = bytes(PyProgram.from_bytes(blob))
+    return PyProgram.to(HashedNode(memoryview(blob), 0, len(blob)))
+
+
+def _node_hash(node: HashedNode) -> bytes:
+    if node.hashed is None:
+        node.hashed = bytes(tree_hash(node.blob[node.start:node.end]))
+    return node.hashed
+
+
+def program_hash(program) -> bytes32:
+    """The tree hash of program, as program.get_tree_hash() gives it. A program of hashed_program
+    (or a pair of two of its nodes, as uncurry and first give them): from the hashes its nodes keep;
+    any other program: get_tree_hash"""
+    if type(program) is HashedNode:
+        return bytes32(_node_hash(program))
+    pair = program.pair
+    if pair is None:
+        return bytes32(hashlib.sha256(b'\x01' + program.atom).digest())
+    left, right = pair
+    if type(left) is HashedNode and type(right) is HashedNode:
+        return bytes32(hashlib.sha256(b'\x02' + _node_hash(left) + _node_hash(right)).digest())
+    return program.get_tree_hash()
+
+
 def uncurry_fully(program: PyProgram):
     """(base hash, args) of a known puzzle curried once or more (the args of every curry, in
     the order they are passed), or (None, None)"""
     levels = []
     for _ in range(8):
         mod, curried_args = program.uncurry()
-        if mod == program:
+        if mod is program:  # uncurry gives the program itself when it is not curried
             return None, None
         levels.append(list(curried_args.as_iter()))
-        mod_hash = mod.get_tree_hash().hex()
+        mod_hash = program_hash(mod).hex()
         if mod_hash in CONF.KNOWN_PUZZLES:
             return mod_hash, [arg for level in reversed(levels) for arg in level]
         program = mod
@@ -388,23 +459,23 @@ def walk_custody(puzzle: PyProgram):
     origin = 'walk'
     layers = []  # the names of the catalog layers walked through, for the inference
     for _ in range(30):
-        puzzle_hash = puzzle.get_tree_hash().hex()
+        puzzle_hash = program_hash(puzzle).hex()
         if puzzle_hash in CONF.KNOWN_PUZZLES:
             return CONF.KNOWN_PUZZLES[puzzle_hash].get('custody', 'CONTRACT'), origin
         base_hash, args = uncurry_fully(puzzle)
         if base_hash is None:
             mod, curried_args = puzzle.uncurry()
-            if mod == puzzle and origin == 'walk' and is_quoted_conditions(puzzle):
+            if mod is puzzle and origin == 'walk' and is_quoted_conditions(puzzle):
                 # as at the top level (classify_fingerprint), quoted conditions can be spent by anyone
                 return 'ANYONE', 'quoted conditions'
             inferred = _infer_custody(puzzle, layers)
             if inferred and inferred['custody'] != 'UNKNOWN' and not inferred['wraps']:
                 return inferred['custody'], 'inferred'
-            if mod == puzzle and origin == 'walk':
+            if mod is puzzle and origin == 'walk':
                 # the inner puzzle of a known layer is code that is not curried (a program, or
                 # an atom shorter than a hash), and its code tells nothing
                 return 'UNKNOWN', 'unknown code'
-            programs = [arg for arg in curried_args.as_iter() if arg.atom is None] if mod != puzzle else []
+            programs = [arg for arg in curried_args.as_iter() if arg.atom is None] if mod is not puzzle else []
             if not programs:
                 return 'UNKNOWN', origin
             puzzle, origin = programs[-1], 'guessed'
@@ -1035,7 +1106,8 @@ def _catalog_files():
     """(path, dict in memory) of the catalog files that are watched"""
     return ((CONF.LAYERED_PUZZLE_OVERRIDES_PATH, CONF.KNOWN_LAYERED_PUZZLES),
             (CONF.TAXONOMY_OVERRIDES_PATH, CONF.TAXONOMY),
-            (CONF.SPEND_BUNDLE_OVERRIDES_PATH, CONF.SPEND_BUNDLE_OVERRIDES))
+            (CONF.SPEND_BUNDLE_OVERRIDES_PATH, CONF.SPEND_BUNDLE_OVERRIDES),
+            (CONF.TAIL_OVERRIDES_PATH, CONF.TAIL_OVERRIDES))
 
 
 def _file_stamp(path):
@@ -1370,14 +1442,14 @@ def describe_curried_arg(arg: PyProgram, cat_names: dict = None, chain: dict = N
     if arg.pair is None:
         return _describe_atom(arg.atom, cat_names, chain)
 
-    arg_hash = arg.get_tree_hash()
+    arg_hash = program_hash(arg)
     name = compare_to_known_puzzles(arg_hash.hex())
     # a known puzzle keeps its name: uncurry also splits a puzzle that is not curried,
     # e.g. settlement payments `(a (q . code) 1)` gives its code as a mod with no args
     if name == CONF.UNKNOWN_PUZZLE:
         mod, _ = arg.uncurry()
-        if mod != arg:
-            name = compare_to_known_puzzles(mod.get_tree_hash().hex())
+        if mod is not arg:
+            name = compare_to_known_puzzles(program_hash(mod).hex())
     if name != CONF.UNKNOWN_PUZZLE:
         return 'puzzle', f"{name}, address: {puzzle_hash_to_address(arg_hash)}"
 
@@ -1645,7 +1717,7 @@ def solution_by_layer(nodes: list, solution: PyProgram) -> tuple:
     while nodes and i is not None:
         node = nodes[i]
         entry = CONF.KNOWN_PUZZLES.get(node['hash'] or '', {}) if node.get('hash') else {}
-        params = mod_params(entry.get('clvm')) if entry else None
+        params = mod_params(CONF.catalog_clvm(node['hash'])) if entry else None
         named = name_solution(params, len(node['args']), solution) if params is not None else None
         if named is None:
             layers.append((i, solution_items(solution), False))
@@ -1897,7 +1969,8 @@ def collapse_curried_mods(tree, compiled=None):
 def compiled_form(mod: PyProgram):
     """(BODY, TABLE) of a mod of the compiled form whose BODY is not curried, else None"""
     body, args = mod.uncurry()
-    if body == mod or body.uncurry()[0] != body:
+    # uncurry gives the program itself when it is not curried: `is`, a deep == costs a walk of both
+    if body is mod or body.uncurry()[0] is not body:
         return None
     args = list(args.as_iter())
     if len(args) != 1 or args[0].pair is None:
@@ -2037,13 +2110,13 @@ def compiled_mod_notes(mods: dict, spends: dict = None) -> tuple:
     forms = {h: f for h, f in ((h, compiled_form(p)) for h, p in mods.items()) if f is not None}
     by_body = {}
     for h, (body, _) in forms.items():
-        by_body.setdefault(body.get_tree_hash(), []).append(h)
+        by_body.setdefault(program_hash(body), []).append(h)
     spends = spends or {}
     compiled = {h: h for h, (body, _) in forms.items() if calls_function_table(body)}
     groups = {}
     for h in compiled:
         body, table = forms[h]
-        groups.setdefault((body.get_tree_hash(), _table_shape(table)), []).append(h)
+        groups.setdefault((program_hash(body), _table_shape(table)), []).append(h)
     for members in groups.values():
         if len(members) > 1:
             top = max(members, key=lambda h: (spends.get(h, 0), h))
@@ -2051,7 +2124,7 @@ def compiled_mod_notes(mods: dict, spends: dict = None) -> tuple:
                 compiled[h] = CURRIED_AGAIN + top
     notes = {}
     for h, (body, table) in forms.items():
-        others = [o for o in by_body[body.get_tree_hash()] if o != h]
+        others = [o for o in by_body[program_hash(body)] if o != h]
         if h in compiled:
             if others:
                 found = set()
@@ -2260,8 +2333,8 @@ def code_match_text(other: str, share: float, jaccard: float, subtrees: int, by:
 
 def catalog_program(puzzle_hash: str):
     """The program of a catalog puzzle (its bytecode), or None for a hashes_only source"""
-    bytecode = CONF.KNOWN_PUZZLES.get(puzzle_hash, {}).get('bytecode')
-    return PyProgram.fromhex(bytecode[2:] if bytecode.startswith('0x') else bytecode) if bytecode else None
+    bytecode = CONF.catalog_bytecode(puzzle_hash)
+    return PyProgram.from_bytes(bytecode) if bytecode else None
 
 
 def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):

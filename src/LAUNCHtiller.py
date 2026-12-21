@@ -47,6 +47,12 @@ jobs:
   another process records the mempool with another catalog. The service runs it when the
   catalog or the unroll changed (logs/sb_refingerprint.log).
   python -m src.LAUNCHtiller sb_refingerprint [--db DB_SB]
+- puzzle_cache: the classifications of the puzzles and the views of the unknown mods that the
+  puzzle cache (CONF.DB_PUZZLE_CACHE) has not with what they depend on now, computed and saved
+  (SCAN.fill_puzzle_cache: a few seconds after a change of the catalog or of the code, else only
+  the new puzzles). The service runs it, at a low priority, when SCAN.puzzle_cache_reason says
+  so (logs/puzzle_cache.log); one at a time (its OwnerLock). Roto reads the cache.
+  python -m src.LAUNCHtiller puzzle_cache
 - services (EXPLORING: services, internal/services.md): the headless process that follows the
   chain while roto is closed: the chain puzzle scanner, the mempool recorder, the price and TAIL
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
@@ -58,6 +64,12 @@ jobs:
   (the daemon's websocket), else every SERVICE_FALLBACK_DELAY seconds. Run it as a systemd user
   service: --unit prints the unit for this checkout.
   python -m src.LAUNCHtiller services [--unit]
+- memory_report: what the service (or the roto of --pid) holds in memory and why, written by
+  that process in logs/memory_<role>_<pid>_<time>.txt and printed (UTILS.memory_report: RSS,
+  glibc's arenas, the Python objects by type, its big structures; the lines that allocate when
+  it was started with PYTHONTRACEMALLOC=1). The signal it sends (SIGUSR1) would end a process
+  started before this: such a process is refused.
+  python -m src.LAUNCHtiller memory_report [--pid PID]
 - recount_live: count the heights [START, END) of the live scanner again (default: all it
   counted): their counts are taken out of DB_PUZZLES and written again from the node, in one
   transaction. Without --write it only compares the DB with the node. For counts written wrong
@@ -182,6 +194,17 @@ def sb_refingerprint(a):
         sys.exit(SB_REFINGERPRINT_WAITED)
 
 
+def puzzle_cache(a):
+    lock = UTILS.OwnerLock(SCAN.PUZZLE_CACHE_JOB)
+    if not lock.take():
+        print(f"puzzle_cache already runs (pid {lock.owner_pid()})", flush=True)
+        sys.exit(SB_REFINGERPRINT_WAITED)
+    try:
+        SCAN.fill_puzzle_cache(log=lambda text: print(text, flush=True))
+    finally:
+        lock.release()
+
+
 def refingerprint(a):
     conn = SCAN.PuzzleCatalog(a.db).connection()
     done = run_refingerprint(conn, a.write, log=lambda text: print(text, flush=True))
@@ -245,6 +268,8 @@ TREE_INDEX_CHECK_EVERY = 600  # s between two checks of the service: is the code
 TREE_INDEX_MIN_GAP = 3600  # s from one start of tree_index to the next (1.9 GB, about 6 min)
 TREE_INDEX_LOG = Path('logs') / 'tree_index.log'  # the output of the tree_index jobs the service starts
 SB_REFINGERPRINT_LOG = Path('logs') / 'sb_refingerprint.log'  # the output of the sb_refingerprint jobs it starts
+PUZZLE_CACHE_CHECK_EVERY = 120  # s between two checks of the service: is the puzzle cache to fill (SCAN.puzzle_cache_reason)
+PUZZLE_CACHE_LOG = Path('logs') / 'puzzle_cache.log'  # the output of the puzzle_cache jobs it starts
 
 SERVICES_UNIT = """[Unit]
 Description=rototiller services: the chain scanners, the mempool recorder and the chia log archive, without the UI
@@ -278,6 +303,35 @@ def services_status_kind(text: str) -> str:
     return re.sub(r'[\d,:.]+', '#', text)
 
 
+def memory_report(a):
+    """Ask a process for its memory report (UTILS.memory_report): the service, or the process of
+    --pid (a roto); print it. Only to a process that catches the signal: to the others (started
+    before memory reports) it would be the end"""
+    import src.SERVICEStiller as SERVICES
+    pid = a.pid or UTILS.OwnerLock(SERVICES.SERVICE_LOCK).owner_pid()
+    if not pid:
+        print('no service runs: give the pid of a roto with --pid')
+        sys.exit(1)
+    catches = UTILS.catches_memory_report_signal(pid)
+    if not catches:
+        print(f"pid {pid} " + ("does not run" if catches is None else
+              "does not catch the signal (started before memory reports): restart it first, the signal would end it"))
+        sys.exit(1)
+    before = set(UTILS.MEMORY_REPORT_DIR.glob(f'memory_*_{pid}_*.txt'))
+    os.kill(pid, UTILS.MEMORY_REPORT_SIGNAL)
+    for _ in range(240):  # it looks at every object: a few seconds, more for a big process
+        new = set(UTILS.MEMORY_REPORT_DIR.glob(f'memory_*_{pid}_*.txt')) - before
+        if new:
+            path = max(new)
+            time.sleep(0.5)  # the file is written at once, but let the write end
+            print(f"{path}\n")
+            print(path.read_text())
+            return
+        time.sleep(0.25)
+    print(f"no report from pid {pid} after a minute (in {UTILS.MEMORY_REPORT_DIR})")
+    sys.exit(1)
+
+
 def services(a):
     """The headless process (EXPLORING: services, internal/services.md)"""
     if a.unit:
@@ -293,6 +347,7 @@ def services(a):
     import src.WDBtiller as WDB
 
     UTILS.PROCESS_ROLE = 'services'
+    UTILS.limit_malloc_arenas()  # before its threads: each would keep an arena of its own
     stop = threading.Event()
 
     def on_signal(signum, _frame):
@@ -301,6 +356,10 @@ def services(a):
 
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
+    # `python -m src.LAUNCHtiller memory_report`: what the service holds, in logs/memory_services_*.txt
+    UTILS.on_memory_report_signal('services', lambda: {
+        'catalog (CONF.KNOWN_PUZZLES)': CONF.KNOWN_PUZZLES,
+        **{f'{name}: puzzle_hash_cache': getattr(scanner, 'puzzle_hash_cache', {}) for name, scanner in scanners.items()}})
 
     CONF.DB_FOLDER.mkdir(exist_ok=True)
     service_lock = UTILS.OwnerLock(SERVICES.SERVICE_LOCK)
@@ -350,6 +409,7 @@ def services(a):
         jobs['maintenance'] = maintenance_state['status']
         jobs['tree_index'] = tree_index_state['status']
         jobs['sb_refingerprint'] = sb_refingerprint_state['status']
+        jobs['puzzle_cache'] = puzzle_cache_state['status']
         jobs['catalog'] = catalog_state['status']
         return jobs
 
@@ -457,6 +517,47 @@ def services(a):
         st['status'] = f"running ({reason}), see {SB_REFINGERPRINT_LOG}"
         print(f"sb_refingerprint started: {reason}", flush=True)
 
+    # the puzzle cache: the classifications and the views of the unknown mods computed again when what
+    # they depend on changed or new puzzles came, by the puzzle_cache job in its own process (pure
+    # Python for seconds: out of this process and of roto, at a low priority)
+    puzzle_cache_state = {'status': 'waiting for its first check', 'process': None, 'reason': None,
+                          'checked_at': 0}
+
+    def puzzle_cache_round():
+        st = puzzle_cache_state
+        if st['process'] is not None:
+            code = st['process'].poll()
+            if code is None:
+                st['status'] = f"filling ({st['reason']})"
+                return
+            st['status'] = (f"filled at {time.strftime('%H:%M')} ({st['reason']})" if code == 0 else
+                            f"did not run, see {PUZZLE_CACHE_LOG}" if code == SB_REFINGERPRINT_WAITED else
+                            f"error: exit {code}, see {PUZZLE_CACHE_LOG}")
+            st['process'] = None
+        if time.time() - st['checked_at'] < PUZZLE_CACHE_CHECK_EVERY:
+            return
+        st['checked_at'] = time.time()
+        try:
+            entries, _ = SCAN.CATALOG.snapshot()
+            reason = SCAN.puzzle_cache_reason(entries)
+        except Exception as e:
+            st['status'] = f"error: {e}"
+            return
+        if reason is None:
+            if not st['status'].startswith(('filled', 'error')):
+                st['status'] = f"up to date, checked at {time.strftime('%H:%M')}"
+            return
+        PUZZLE_CACHE_LOG.parent.mkdir(exist_ok=True)
+        with open(PUZZLE_CACHE_LOG, 'a') as out:
+            out.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} started by the service: {reason}\n")
+            out.flush()
+            st['process'] = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'puzzle_cache'],
+                                             stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                             preexec_fn=lambda: os.nice(10))
+        st['reason'] = reason
+        st['status'] = f"filling ({reason})"
+        print(f"puzzle_cache started: {reason}", flush=True)
+
     # the puzzle catalog: what is to build or assemble (PUZ.check_catalog), checked without the network
     # every CONF.CATALOG_CHECK_EVERY, with the source repos every CONF.CATALOG_UPSTREAM_EVERY; it never
     # builds (a build changes files of the repo: the user starts it, from the services screen)
@@ -510,6 +611,7 @@ def services(a):
             splash.status = f"error: {e}"
         tree_index_round()
         sb_refingerprint_round()
+        puzzle_cache_round()
         catalog_round()
         jobs = statuses()
         try:
@@ -582,6 +684,9 @@ def main():
     p.add_argument('--db', help='default: db/DBiller_spend_bundles.db')
     p.set_defaults(run=sb_refingerprint)
 
+    p = jobs.add_parser('puzzle_cache', help='the classifications and the unknown mod views, in the puzzle cache')
+    p.set_defaults(run=puzzle_cache)
+
     p = jobs.add_parser('recount_live', help='count the heights of the live scanner again from the node')
     p.add_argument('db')
     p.add_argument('--from', dest='start', type=int, help='default: the first height of the live scanner')
@@ -589,6 +694,10 @@ def main():
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--write', action='store_true', help='save; without it, only compare the DB with the node')
     p.set_defaults(run=recount_live)
+
+    p = jobs.add_parser('memory_report', help='what the service (or a roto) holds in memory, and why')
+    p.add_argument('--pid', type=int, help='a roto; default: the service')
+    p.set_defaults(run=memory_report)
 
     p = jobs.add_parser('services', help='follow the chain while roto is closed (a systemd user service)')
     p.add_argument('--unit', action='store_true', help='print the systemd user unit of this checkout')

@@ -197,7 +197,11 @@ a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
 `logs/tree_index.log`, one at a time: `db/tree_index.lock`). It also asks
 `SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
 compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
-`logs/sb_refingerprint.log`). At each new block it reads the new Splash offers and checks the ones
+`logs/sb_refingerprint.log`). Every 2 minutes it asks `SCAN.puzzle_cache_reason` whether the
+puzzle cache (`db/DBiller_puzzle_cache.db`) lacks puzzles or unknown mods with the stamps of now
+(new puzzles, a change of the catalog or of the code) and starts the `puzzle_cache` job, in a
+process of its own at a low priority (about 10 s when everything is to compute again, output in
+`logs/puzzle_cache.log`): all puzzles and unknown puzzle mods then open without classifying. At each new block it reads the new Splash offers and checks the ones
 not ended on chain (`SERVICES.SplashOfferJob`, see [Data and storage](data.md)). It checks the puzzle catalog too (`PUZ.check_catalog`, the
 builder's `status` step in a process of its own): every 10 minutes without the network, the source
 repos for new commits once a day (`CONF.CATALOG_CHECK_EVERY`, `CATALOG_UPSTREAM_EVERY`), written
@@ -219,6 +223,25 @@ JSON lines.
 Once a day a `maintenance` thread of the service deletes the old events, the old spend bundles
 when the user turned it on, and compacts the DBs that waste space (see
 [Data](data.md#maintenance-being-explored)); the storage menu shows the result.
+
+### Memory
+
+The service and roto run long, with many threads. Each limits glibc to two malloc arenas at start
+(`UTILS.limit_malloc_arenas`, as `MALLOC_ARENA_MAX=2`): by default each thread gets an arena of its
+own, which keeps the memory it freed (about 257 MB in a service of 17 threads). The catalog keeps
+its code lean in memory (`CONF.load_known_puzzles`: the bytecode as bytes, the Chialisp source read
+from its file when asked). The scanners' puzzle hash caches share one result per layered puzzle
+fingerprint (`SCAN.shared_classification`). `python -m src.LAUNCHtiller memory_report [--pid PID]` asks
+the service (or the roto of PID) what it holds: it writes `logs/memory_<role>_<pid>_<time>.txt`
+(`UTILS.memory_report`: RSS, the malloc arenas and what is free inside them, the Python objects by
+type, the catalog and the caches; the lines that allocate in a process started with
+`PYTHONTRACEMALLOC=1`). It is asked with `SIGUSR1`, which ends a process started before memory
+reports: the command checks that the process catches it.
+
+Classifying a puzzle asks the tree hash of the same sub-programs many times. A program read with
+`PUZ.hashed_program` is made of `PUZ.HashedNode`, places in its bytes read only where the code looks,
+each keeping its hash (`chia_rs.tree_hash` of its bytes) once `PUZ.program_hash` asked it; chia's
+`get_tree_hash` serializes the program in Python every time.
 
 `SocketDispatcher.subscribe_once(name, event, fn)` registers a one-shot callback, keyed
 by name so a screen can call it every frame without piling up duplicates.

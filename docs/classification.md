@@ -307,24 +307,55 @@ labelled `the guesses about ?<mod>` (the label style of the live log, ui-rules 2
 - **recognizer**: the custody inferred from its code (`RECOGNIZEtiller`, static, as the walk runs
   it), with its rule, and a `└ why` row for each of its reasons;
 - **spend output**: the class of what its spends output, and the custodies it fits;
-- **the readers**: one row per file of `resources/puzzles/guesses/`, `reader <id>` (an agent's answers,
-  `guess.py`): its custody, `?` after it when the reader was not sure, its note.
+- **the analysts**: one row per file of `resources/puzzles/guesses/`, `analyst <id>` (an agent's answers,
+  `guess.py`): its custody, `?` after it when the analyst was not sure, its note.
 
 Below, the mods, one row each: what was measured (layered puzzles, spends, bytes, first seen, last
 spend, hash), then, past the right edge, what the strategies say (closest, also close, code guess,
-recognizer and its rule, spend output, the readers' custodies). They are there for the search, which also finds
-the readers' notes and the recognizer's reasons: `royalty`, `opus key`, `contract?`.
+recognizer and its rule, spend output, the analysts' custodies). They are there for the search, which also finds
+the analysts' notes and the recognizer's reasons: `royalty`, `opus key`, `contract?`.
 The STRATEGIES page of a mod has the same rows as the middle table, and under them a table of
 how each strategy works: what it reads, how it decides, what it guesses.
 
-The **reader manager** screen (puzzles menu) shows the readers at the top, a row per file of
-`resources/puzzles/guesses/`: its model, how many guesses and how many sure, the custodies it
-guessed, the packs imported, its last guess. Under it, **a pack for an LLM**: on a panel, the
-time window (only the mods spent in it, `guess.py pack --since-height`), how many mods, only the
-mods no reader guessed yet, and make pack (`guess.py pack`, in its own process, one sheet). For
-the pack selected it gives the prompt to paste to a reader (an LLM), and **import answers** runs
-`guess.py submit` on each answers file of the pack: the reader's `guesses/<reader id>.json`, a
-reader of the unknown puzzle mods view.
+The **name the unknown** screen (puzzles menu) has a tab for each kind of unknown: **puzzles**
+(the custody of the unknown puzzle mods) and **TAILs** (the issuance of the TAIL mods of the TAIL
+scan that are not in the catalog nor in `tail_overrides.json`). In a tab:
+
+- the analysts' guess files of that kind, a row each: the analyst, its model, how many guesses
+  and how many sure, the custodies (or issuances) it guessed, the packs it answered, its last
+  guess, the file. An analyst writes its guess file itself, one per pack, in
+  `resources/puzzles/guesses/`: `<analyst id>_<pack>.json`, a copy of the pack's `answers.json`
+  with its `pack` field (which pack it answers), and checks it with `guess.py check <file>`
+  (a pack copied outside roto: the file one level above the pack's folder, never in it, so the
+  next model run on that folder finds no trace of it; a person moves it to `guesses/`);
+  there is no import. A guess still `null` (its custody, its issuance) is not answered yet and
+  not counted. The files of the import before it (`<model>_<puzzles|tails>_<day>.json`) and the
+  older ones (one per analyst, both kinds) are read too;
+- **create a pack of unknown puzzles** (or TAILs): only those no analyst guessed yet (on
+  by default; off: all of them) and create pack (`guess.py pack [--tails] [--new]`, in its own
+  process). What a job does is said on the panel of the buttons, beside them: creating, ready, or
+  failed with the line that says why (the whole output in `logs/debug.log`). Each tab has its own
+  job and its own messages: a pack of puzzles is never said on the TAILs tab. A pack is a folder of
+  `resources/puzzles/guesses/packs/`, named after what it holds and the day,
+  `<puzzles|tails>_<day>` (`_2`, `_3` for another one of the same kind that day):
+  `INSTRUCTIONS.md` has all an analyst needs (the steps, the rules, the values and the fields),
+  `answers.json` the guess file to copy and fill (every mod, its fields null), `schema.json` its
+  schema, then a sheet for every 10 puzzle mods (20 TAIL mods);
+- **known-unknown packs**: the packs of the tab, the newest first (a pack being created
+  shows once it is ready, then is selected), their status from the analysts' guess files (`not
+  analysed` in gray: no guess of it yet; `in progress` in yellow: guesses of some of its mods;
+  `analysed`: an analyst answered all of it), their analysts with how many of its mods each
+  answered (`opus-5-5-high 387/387`), read again when the view opens or comes back, every 10 s,
+  after a job and with `r`, so a guess file shows while the analyst writes it, and their prompt
+  for an analyst, an LLM (`Read <pack>/INSTRUCTIONS.md and follow it.`; `y` copies a cell).
+
+The unknown tails tab of the tails screen shows the analysts' guesses beside each TAIL mod:
+guessed name and guessed issuance (`?` when not sure, `/` between analysts that differ).
+Enter on an unknown TAIL opens its CATs with, above them, the table of all the guesses of its
+mod, one row per analyst (name, issuance, sure, date, pack, note): to compare them. Enter on a
+guess shows its whole note in a pop-up (↑↓ the next guess, enter or esc closes it).
+A TAIL guess is never applied: a person (or an AI, with `by`) writes what they decide in
+`tail_overrides.json`.
 
 ## How much to trust each answer
 

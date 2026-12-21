@@ -271,6 +271,7 @@ def main_menu_items() -> list:
         ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),
         ('colors', screen_colors, ScopeActions.activate_scope, None),
         ('tag colors', screen_tag_colors_test, ScopeActions.activate_scope, None),
+        ('no node colors', screen_no_node_colors_test, ScopeActions.activate_scope, None),
         ('lists test', screen_puzzle_lists, ScopeActions.activate_scope, None),
         ('wallet', screen_fingers, ScopeActions.activate_scope, None),
         ('dex', screen_dex, ScopeActions.activate_scope, None),
@@ -9023,8 +9024,19 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
     # on the right of the text: buttons, a text field, a banner
     right = UIgraph.Point(pos.x + 38, pos.y)
     y = right.y
-    buttons = [('delete', C["red"], C["white"]), ('ok', C["chia_green"], C["white"]),
-               ('quit', C["orange_ee"], C["background"]), ('cancel', C["yellow_bee"], C["background"])]
+    # the palette of the buttons: b shows the next one of COLORS.BUTTON_SCHEMES (EXPLORING: UI tests)
+    schemes = COLORS.BUTTON_SCHEMES
+    screenState.footer_text += "| buttons=b "
+    if keyboardState.key == 'b':
+        main_scope.data['button_scheme'] = (main_scope.data.get('button_scheme', 0) + 1) % len(schemes)
+    scheme_idx = main_scope.data.get('button_scheme', 0)
+    scheme_name, scheme = schemes[scheme_idx]
+    rgb = {**COLORS.RGB, **COLORS.NO_NODE_TRY, **COLORS.BUTTON_TRY}
+
+    def color(name):
+        return UIgraph.addCustomColor(rgb[name], screenState.cursesColors)
+
+    buttons = [(name, color(scheme[name][0]), color(scheme[name][1])) for name in ('delete', 'ok', 'quit', 'cancel')]
     x = right.x
     button_scopes = []
     for name, C_button, C_label in buttons:
@@ -9040,9 +9052,16 @@ def colors_view_elements(win, screenState, keyboardState, main_scope, pos, width
     y += 4
     put_text(win, UIgraph.Point(right.x, y), "deletes: red, cancel green / loses nothing: orange, cancel yellow",
              screenState.colorPairs["menu_title"])
+    put_text(win, UIgraph.Point(right.x, y + 1), f"buttons {scheme_idx + 1}/{len(schemes)}: {scheme_name} (b: next)",
+             screenState.colorPairs["down"], True)
+    delete_bg, delete_fg = scheme['delete']
+    P_no_node = UIgraph.addCustomColorTuple((rgb[delete_fg], rgb[delete_bg]), screenState.cursesColors)
+    put_text(win, UIgraph.Point(right.x, y + 2), "  no active full node founded  ", P_no_node, True)
+    put_text(win, UIgraph.Point(right.x + 33, y + 2), "the no node screen in the red of delete",
+             screenState.colorPairs["menu_title"])
 
     # a text field with its selection frame (rule 9): ▀ under it, ▌ on its right
-    y += 2
+    y += 4
     if y + 2 <= bottom:
         label = "search: "
         field_w = min(24, width - 38 - len(label) - 2)
@@ -9263,6 +9282,75 @@ def screen_tag_colors_test(stdscr, keyboardState, screenState, fullNodeState: Fu
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [f" {n} " for n in tab_names], tab, width)
 
 
+NO_NODE_TEXT = "no active full node founded"  # as the main loop (UItiller) writes them
+DINKY_TEXT = ["What am I, some dinky puppy terminal?", "I can't even get these punch cards to fit in!"]
+
+
+def screen_no_node_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """EXPLORING: UI tests (internal/ui-tests.md): the colors of the two screens without a view (UItiller
+    main loop), the one without a node and the one of a too small terminal, in a scheme of
+    COLORS.NO_NODE_SCHEMES; the button 'next colors' (or n) shows the next one, the rows under them all"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+
+    title = 'no node colors'
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    P_text = screenState.colorPairs["body"]
+    P_white = screenState.colorPairs["down"]
+    data = main_scope.data
+    pairs = data.setdefault('no_node_pairs', {})
+    schemes = COLORS.NO_NODE_SCHEMES
+    rgb = {**COLORS.RGB, **COLORS.NO_NODE_TRY}
+    screenState.footer_text += "| next colors=n "
+
+    def pair(background, text):
+        if (text, background) not in pairs:
+            pairs[(text, background)] = UIgraph.addCustomColorTuple_FAST((rgb[text], rgb[background]),
+                                                                         screenState.cursesColors)
+        return pairs[(text, background)]
+
+    button = ELEMENTS.create_button(win, screenState, main_scope, 'next colors', pos,
+                                    custom_scope_function=ScopeActions.press_enter, button_type='execution')
+    if button.data.pop('pressed_enter', False) or keyboardState.key == 'n':
+        data['no_node_scheme'] = (data.get('no_node_scheme', 0) + 1) % len(schemes)
+    idx = data.get('no_node_scheme', 0)
+    name, background, text = schemes[idx]
+    P = pair(background, text)
+    put_text(win, UIgraph.Point(1 + len(title) + 4 + 2, 2),
+             f"{idx + 1}/{len(schemes)}: {name} | {text} on {background}", P_text, True)
+
+    # the two screens side by side, the dinky one as wide as its text; the schemes under them
+    width = main_win_size.x - 2
+    bottom = main_win_size.y - 2  # the footer line stays free
+    top = pos.y + 4
+    dinky_w = max(len(t) for t in DINKY_TEXT) + 4
+    node_w = width - dinky_w - 2
+    preview_h = bottom - top - 1 - (len(schemes) + 2)
+    if preview_h < 6 or node_w < len(NO_NODE_TEXT) + 4:
+        put_text(win, UIgraph.Point(1, top), "make the window bigger to see the screens", P_text, True)
+        return
+    put_text(win, UIgraph.Point(1, top), "no node", P_white, True)
+    put_text(win, UIgraph.Point(1 + node_w + 2, top), "too small terminal", P_white, True)
+    node = win.derwin(preview_h, node_w, top + 1, 1)
+    node.bkgd(' ', curses.color_pair(P))
+    ELEMENTS.create_blinking_text(node, UIgraph.Point(node_w // 2 - len(NO_NODE_TEXT) // 2, preview_h // 2),
+                                  NO_NODE_TEXT, P, bold=True)
+    dinky_h = min(preview_h, 8)
+    dinky = win.derwin(dinky_h, dinky_w, top + 1, 1 + node_w + 2)
+    dinky.bkgd(' ', curses.color_pair(P))
+    for i, line in enumerate(DINKY_TEXT):
+        ELEMENTS.create_text_aligned(dinky, UIgraph.Point(0, dinky_h // 2 - 1 + i), line, P,
+                                     bold=True, align_h=1, align_v=0)
+
+    y = top + 1 + preview_h + 1
+    name_w = max(len(n) for n, _, _ in schemes) + 2
+    for i, (n, bg, fg) in enumerate(schemes):
+        put_text(win, UIgraph.Point(1, y + i), n, P_white if i == idx else P_text, i == idx)
+        put_text(win, UIgraph.Point(1 + name_w, y + i), f"  {NO_NODE_TEXT}  ", pair(bg, fg), True)
+
+
 def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """EXPLORING: UI tests (internal/ui-tests.md): the color of a transaction block by its fullness, one tab a
     palette (ELEMENTS.BLOCK_FULLNESS_PALETTES): the steps, a made up band, the last blocks of the chain and
@@ -9423,15 +9511,49 @@ def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
 
 def puzzles_menu_items() -> list:
     return [('all puzzles', screen_puzzles_all), ('unknown puzzle mods', screen_puzzles_unknown_mods),
-            ('reader manager', screen_reader_manager), ('classification', screen_puzzle_classification),
+            ('name the unknown', screen_name_the_unknown), ('classification', screen_puzzle_classification),
             ('tails', screen_tails), ('CATs', screen_cats)]
 
 
 # the tails menu: the TAIL kinds found by the TAIL scan (SCAN.tail_kinds, the TAILS tab of the
 # services screen), the ones whose mod is in the catalog and the unknown ones
-TAILS_LEGEND = ['TAIL', 'issuance', 'CATs', 'CAT2', 'CAT1', 'revocable', 'runs', 'first run', 'last run', 'mod hash']
+# the TAIL runs columns, in the keys banner (?) of every table that shows them
+TAIL_RUNS_HELP = TYPES.HelpTable('TAIL runs', [
+    ('TAIL runs', 'the spends that ran the TAIL: the CAT layer runs it at an eve spend, or when a spend asks '
+                  'to change the supply; mints + melts, unless a TAIL approved a run that changes nothing '
+                  '(none on chain so far)'),
+    ('mints', 'the runs that add to the supply: an eve spend (coins enter the CAT from outside), or a CAT '
+              'coin that adds to it'),
+    ('melts', 'the runs that take from the supply: a CAT coin melted back to XCH')])
+TAILS_LEGEND = ['TAIL', 'issuance', 'CATs', 'CAT2', 'CAT1', 'revocable', 'TAIL runs', 'mints', 'melts',
+                'first run', 'last run', 'mod hash']
+UNKNOWN_TAILS_GUESSED = 2  # where the unknown tails tab puts its columns of the analysts' guesses
+UNKNOWN_TAILS_GUESSED_LEGEND = ['guessed name', 'guessed issuance']
+TAILS_GUESSED_HELP = TYPES.HelpTable('unknown tails', [
+    ('guessed name', "the name the analysts (LLMs) gave the TAIL mod (name the unknown, TAILs): ? when not "
+                     "sure, / between two analysts that differ; a guess, never applied"),
+    ('guessed issuance', 'who can mint and melt, as the analysts guess it'),
+    ('TAIL', "unknown until a person writes a name in tail_overrides.json: then ~name")])
 TAILS_RELOAD = 30  # s between two reads of the TAIL DB
 TAILS_PAGES = ['known tails', 'unknown tails']  # the tabs: the mod in the catalog, or not
+
+
+def guessed_cells(guesses: list) -> list:
+    """The guessed name and issuance of a TAIL mod: the analysts' guesses [(analyst, guess)]
+    (SCAN.guessed_tails), each value once, ? after one not sure, / between them"""
+    cells = []
+    for field in ('name', 'issuance'):
+        values = []
+        for _, g in guesses:
+            v = g.get(field)
+            if not v:
+                continue
+            v = (PUZ.value_label('issuance', v) or v) if field == 'issuance' else v
+            v += '' if g.get('sure') else '?'
+            if v not in values:
+                values.append(v)
+        cells.append(' / '.join(values) or '-')
+    return cells
 
 
 def tail_kind_row(k: dict) -> list:
@@ -9439,7 +9561,7 @@ def tail_kind_row(k: dict) -> list:
     mod_hash = SCAN.tail_mod(k['fingerprint'])[0]
     return [k['label'], PUZ.value_label('issuance', k['issuance']) or '-', f"{k['cat1'] + k['cat2']:,}",
             f"{k['cat2']:,}", f"{k['cat1']:,}", f"{k['revocable']:,}" if k['revocable'] else '-', f"{k['runs']:,}",
-            f"{k['first']:,}" if k['first'] else '-', f"{k['last']:,}" if k['last'] else '-', mod_hash]
+            f"{k['mints']:,}", f"{k['melts']:,}", f"{k['first']:,}" if k['first'] else '-', f"{k['last']:,}" if k['last'] else '-', mod_hash]
 
 
 def screen_tails(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -9452,6 +9574,7 @@ def screen_tails(stdscr, keyboardState, screenState, fullNodeState: FullNodeStat
     data = main_scope.data
     title = 'tails'
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    screenState.help_notes.append(TAIL_RUNS_HELP)
     page = TAILS_PAGES[main_scope.cursor_x % len(TAILS_PAGES)]
     known = page == 'known tails'
     if screenState.activeScope is main_scope:
@@ -9469,6 +9592,7 @@ def screen_tails(stdscr, keyboardState, screenState, fullNodeState: FullNodeStat
                     return
                 conn = SCAN.tail_connect()
                 try:
+                    data['guessed'] = SCAN.guessed_tails()
                     data['tails'] = SCAN.tail_kinds(conn)
                 finally:
                     conn.close()
@@ -9498,24 +9622,285 @@ def screen_tails(stdscr, keyboardState, screenState, fullNodeState: FullNodeStat
         x = ELEMENTS.create_tag(win, screenState, x, 1, text, 'value')
     pos += UIgraph.Point(0, 1)
     table_pos = pos + UIgraph.Point(0, 2)
-    rows = [tail_kind_row(k) for k in shown] or \
-        [["no TAIL yet: run the TAIL scan in services, TAILS" if not kinds else f"no {page[:-1]}"]
-         + [''] * (len(TAILS_LEGEND) - 1)]
+    legend, widths = list(TAILS_LEGEND), [30, None, None, None, None, None, None, None, None, None, None, 64]
+    rows = [tail_kind_row(k) for k in shown]
+    if not known:  # the analysts' guesses beside the TAIL, which stays unknown
+        screenState.help_notes.append(TAILS_GUESSED_HELP)
+        guessed = data.get('guessed') or {}
+        at = UNKNOWN_TAILS_GUESSED
+        legend[at:at] = UNKNOWN_TAILS_GUESSED_LEGEND
+        widths[at:at] = [30, None]
+        for row, k in zip(rows, shown):
+            row[at:at] = guessed_cells(guessed.get(SCAN.tail_mod(k['fingerprint'])[0], []))
+    rows = rows or [["no TAIL yet: run the TAIL scan in services, TAILS" if not kinds else f"no {page[:-1]}"]
+                    + [''] * (len(legend) - 1)]
     keys = [k['fingerprint'] for k in shown] or ['-']
     ELEMENTS.create_tab(win, screenState, main_scope, f"tails_{page.split()[0]}", rows, keys,
                         fresh_table_colors(rows), False, table_pos,
                         UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - table_pos.y - 2, 5)),
-                        keyboardState, scopeAction_nothing, True, False, list(TAILS_LEGEND),
-                        [30, None, None, None, None, None, None, None, None, 64], no_cache=True)
+                        keyboardState, scopeAction_open_tail_cats, True, False, legend, widths, no_cache=True)
+    data['tail_label_of'] = {k['fingerprint']: k['label'] for k in shown}
+    tab_scope = screenState.scopes.get(f"{main_scope.id}_tails_{page.split()[0]}")
+    if shown and screenState.activeScope is tab_scope:
+        screenState.footer_text += "| its CATs=enter "
     # the tabs, after the table: the ▀ under the selected one is its top border (rule 2)
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos, [f" {p.upper()} " for p in TAILS_PAGES],
                                main_scope.cursor_x, main_win_size.x - 4)
 
 
-KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'asset id', 'check', 'denom']
-KNOWN_CATS_WIDTHS = [8, 13, 10, 8, 13, 12, None]  # at 80 columns
-KNOWN_CATS_WIDTHS_WIDE = [12, 24, 12, 10, 64, 24, None]  # from 166 columns: the whole asset id
-KNOWN_CATS_WIDE_FROM = 166
+def scopeAction_open_tail_cats(scope: Scope, screenState: ScreenState, fingerprint: str = None):
+    """enter on a TAIL kind of the tails view: the CATs that use it (not on the row of an empty table)"""
+    if fingerprint is None or fingerprint == '-':
+        return scope
+    new_scope = Scope(f"tail_cats_{fingerprint}", screen_tail_cats, screenState)
+    new_scope.parent_scope = scope
+    new_scope.data.update(fingerprint=fingerprint,
+                          label=scope.parent_scope.data.get('tail_label_of', {}).get(fingerprint)
+                          or SCAN.tail_label(fingerprint))
+    new_scope.exec = None
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+TAIL_CATS_LEGEND = ['ticker', 'name', 'asset id', 'CAT', 'price XCH', '24h XCH', 'CAT trades', 'traded with',
+                    'revocable', 'TAIL runs', 'mints', 'melts', 'first run', 'last run']
+TAIL_CATS_WIDTHS = [16, 22, 64, None, None, None, None, 16, None, None, None, None, None, None]
+
+
+def tail_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None):
+    """The rows of the CATs of one TAIL kind that match the search (ticker, name, asset id), the
+    last run first, with their name from the name sources ('-' without one) and their price.
+    Returns (rows, keys, named): named, the CAT has a name"""
+    groups = ELEMENTS.parse_filter(search)
+    prices = prices or {}
+    rows, keys, named = [], [], []
+    for c in tail_cats:
+        cat = cats.get(c['asset_id']) or {}
+        price = prices.get(c['asset_id']) or {}
+        row = [cat.get('ticker') or '-', cat.get('name') or '-', c['asset_id'], c['versions'],
+               price_text(price.get('price')), volume_text(price.get('volume')), *cat_trades_cells(price, cats),
+               'yes' if c['revocable'] else '-', f"{c['runs']:,}", f"{c['mints']:,}", f"{c['melts']:,}",
+               f"{c['first']:,}", f"{c['last']:,}"]
+        if groups and not ELEMENTS.filter_match(groups, row + [f"0x{c['asset_id']}"]):
+            continue
+        rows.append(row)
+        keys.append(c['asset_id'])
+        named.append(bool(cat))
+    return rows, keys, named
+
+
+TAIL_GUESSES_LEGEND = ['analyst', 'guessed name', 'guessed issuance', 'sure', 'date', 'pack', 'note']
+TAIL_GUESSES_WIDTHS = [22, 30, 16, 4, 10, 18]  # the note after them takes the room left
+
+
+def widths_with_rest(widths: list, table_width: int) -> list:
+    """Fixed widths, then a last column as wide as the room they leave: no column moves when the
+    rows change (the room left would widen the fixed ones up to their longest text), and the
+    last text is not dropped (a text wider than 2/3 of the table would be), cut at the edge"""
+    sep = ELEMENTS.TABLE_COLUMN_SEPARATOR
+    used = sum(widths) + sep * (len(widths) + 2) + 2
+    return list(widths) + [max(table_width - used, 20)]
+
+
+def tail_guesses_widths(table_width: int) -> list:
+    """The widths of the guesses table: the note takes the room left (enter shows it whole)"""
+    return widths_with_rest(TAIL_GUESSES_WIDTHS, table_width)
+TAIL_GUESSES_HELP = TYPES.HelpTable('the guesses', [
+    ('the guesses', "an unknown TAIL (its mod not in the catalog): what each analyst (an LLM) guessed of its "
+                    "mod, the newest first; of two guesses of one analyst, the newer. A guess is never applied: "
+                    "a person writes the name in tail_overrides.json"),
+    ('pack', 'the known-unknown pack the guess was answered in (name the unknown, TAILs)'),
+    ('enter', 'on a guess: its whole note in a pop-up; ↑↓ the note of the next guess, enter or esc closes it')])
+
+
+def tail_guess_rows(guesses: list) -> list:
+    """The rows of the guesses table of an unknown TAIL: the analysts' guesses [(analyst, guess)]
+    of its mod (SCAN.guessed_tails), the newest first"""
+    return [[analyst, g.get('name') or '-', PUZ.value_label('issuance', g.get('issuance')) or g.get('issuance') or '-',
+             'yes' if g.get('sure') else 'no',
+             (g.get('date') or '-')[:10], g.get('review') or '-', ' '.join((g.get('note') or '-').split())]
+            for analyst, g in guesses]
+
+
+def scopeAction_tail_note(scope: Scope, screenState: ScreenState, name: str = None):
+    """enter on a guess of an unknown TAIL (TAIL CATs): its whole note in a pop-up, or the pop-up
+    closed (not on the row of an empty table)"""
+    data = scope.parent_scope.data
+    data['note_open'] = not data.get('note_open') and bool(data.get('guesses'))
+    return scope
+
+
+TAIL_NOTE_MAX_WIDTH = 100
+
+
+def tail_note_popup(win, screenState: ScreenState, analyst: str, guess: dict):
+    """The pop-up of a guess of an unknown TAIL, over the screen: a banner with the analyst, its
+    guessed name and issuance, then its whole note, wrapped (cut at the bottom of the screen)"""
+    win_h, win_w = win.getmaxyx()
+    banner_w = min(win_w - 4, TAIL_NOTE_MAX_WIDTH)
+    text_w = banner_w - 8
+    lines = textwrap.wrap(' '.join((guess.get('note') or '-').split()), text_w) or ['-']
+    lines = lines[:max(win_h - 12, 1)]
+    # 1 above, the title, 1, the note, 1, the key, 1, the shadow of the banner
+    banner_h = len(lines) + 7
+    banner = win.subwin(banner_h, banner_w, win.getbegyx()[0] + max((win_h - banner_h) // 2, 0),
+                        win.getbegyx()[1] + (win_w - banner_w) // 2)
+    P_banner = screenState.colorPairs["copy_banner"]
+    for i in range(banner_h - 1):
+        ELEMENTS.create_text(banner, UIgraph.Point(0, i), ' ' * banner_w, P_banner, True)
+    issuance = PUZ.value_label('issuance', guess.get('issuance')) or guess.get('issuance') or '-'
+    title = fit_text(f"{analyst}: {guess.get('name') or '-'}, {issuance}{'' if guess.get('sure') else ', not sure'}",
+                     text_w)
+    ELEMENTS.create_text(banner, UIgraph.Point(4, 1), title, P_banner, bold=True)
+    for i, line in enumerate(lines):
+        ELEMENTS.create_text(banner, UIgraph.Point(4, 3 + i), line, P_banner)
+    ELEMENTS.create_text_aligned(banner, UIgraph.Point(0, banner_h - 3), "enter or esc closes", P_banner,
+                                 align_h=1)
+
+
+def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The CATs of one TAIL kind (opened from the tails view): their name when the name sources
+    have one, their price, runs, mints and melts, the last run first; a search; enter opens the
+    price screen of the CAT. An unknown TAIL (its mod not in the catalog) has above them the
+    table of the analysts' guesses of its mod"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update()
+    data = main_scope.data
+    fingerprint = data['fingerprint']
+    mod_hash = SCAN.tail_mod(fingerprint)[0]
+    unknown = mod_hash not in CONF.KNOWN_PUZZLES
+    title = 'TAIL CATs'
+    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    P_text = screenState.colorPairs["body"]
+    screenState.help_notes.append(TAIL_RUNS_HELP)
+    screenState.help_notes.append(CAT_TRADES_HELP)
+
+    if 'cats' not in data:
+        data['cats'] = CATNAME.load_cat_names()
+    # the CATs of the TAIL and their prices: in a thread, again every CATS_RELOAD s
+    if not data.get('loading') and time.time() - data.get('loaded_at', 0) > CATS_RELOAD:
+        data['loading'] = True
+
+        def load():
+            try:
+                tail_cats = []
+                if os.path.exists(CONF.DB_TAILS):
+                    conn = SCAN.tail_connect()
+                    try:
+                        tail_cats = SCAN.tail_cats(conn, fingerprint)
+                    finally:
+                        conn.close()
+                prices = PRICE.cat_prices()
+                guesses = SCAN.guessed_tails().get(mod_hash, []) if unknown else []
+                with screenState.lock:
+                    data.update(tail_cats=tail_cats, prices=prices, guesses=guesses, error=None)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"TAIL CATS load error: {e}")
+                data['error'] = f"the CATs not read: {e}"
+            finally:
+                data['loaded_at'] = time.time()
+                data['loading'] = False
+
+        thread = threading.Thread(target=load, daemon=True, name='the CATs of the TAIL')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    tail_cats = data.get('tail_cats')
+    cats = data['cats']
+    pos += UIgraph.Point(0, 1)
+    width = main_win_size.x - 2
+
+    # an unknown TAIL: the analysts' guesses of its mod, a table with its label on the row over it
+    if unknown:
+        screenState.help_notes.append(TAIL_GUESSES_HELP)
+        guess_rows = tail_guess_rows(data.get('guesses') or [])
+        if not guess_rows:  # an empty table says why in its first row (rule 20)
+            guess_rows = [["loading..." if tail_cats is None else
+                           "no analyst guessed this TAIL yet: name the unknown, TAILs"]
+                          + [''] * (len(TAIL_GUESSES_LEGEND) - 1)]
+        table_labels(win, screenState, pos, width, None, None, 'the guesses')
+        height = max(min(len(guess_rows) + 4, 10), 5)
+        ELEMENTS.create_tab(win, screenState, main_scope, 'tail_guesses', guess_rows,
+                            [str(n) for n in range(len(guess_rows))], fresh_table_colors(guess_rows), False,
+                            pos + UIgraph.Point(0, 1), UIgraph.Point(width, height), keyboardState,
+                            scopeAction_tail_note, True, False, list(TAIL_GUESSES_LEGEND),
+                            tail_guesses_widths(width), no_cache=True)
+        pos += UIgraph.Point(0, height + 3)
+
+    prompt_length = min(60, main_win_size.x - 4)
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'cat_search', pos,
+                                          "search: ", prompt_length, P_text, True, False,
+                                          custom_scope_function=scopeAction_search_to_table('tail_cats'),
+                                          search=True)
+    search = search_scope.data.get('prompt', '')
+    rows, keys, named = tail_cat_rows(tail_cats or [], cats, search, data.get('prices'))
+
+    # the TAIL and the counts in tags beside the title (rule 1)
+    tags = [(data['label'], 'type')]
+    if tail_cats is not None:
+        tags += [(f"{len(tail_cats):,} CATs", 'value'),
+                 (f"{sum(1 for c in tail_cats if c['asset_id'] in cats):,} with a name", 'value')]
+    if search:
+        tags.append((f"{len(rows):,} found", 'value'))
+    x = 1 + len(title) + 4
+    for text, kind in tags:
+        if x + len(text) + 2 > main_win_size.x - 2:
+            break
+        x = ELEMENTS.create_tag(win, screenState, x, 1, text, kind)
+    data['tail_cats_rows'] = len(rows)
+    if screenState.activeScope is search_scope and rows:
+        screenState.footer_text += "| results=enter "
+
+    pos += UIgraph.Point(0, 3)
+    table_labels(win, screenState, pos, width, None, None, 'the CATs of this TAIL')
+    pos += UIgraph.Point(0, 1)
+    colors = fresh_table_colors(rows)
+    for i, ok in enumerate(named):  # the CATs without a name in gray
+        if not ok:
+            colors[i] = [screenState.colors["gray"]] * len(TAIL_CATS_LEGEND)
+    if not rows:  # an empty table says why in its first row (rule 20)
+        empty = data.get('error') or ("loading..." if tail_cats is None else "no CAT found" if tail_cats
+                                      else "no CAT of this TAIL in the TAIL scan")
+        rows, keys = [[empty] + [''] * (len(TAIL_CATS_LEGEND) - 1)], ['-']
+        colors = fresh_table_colors(rows)
+    full_name = f"{main_scope.id}_tail_cats"
+    if full_name in screenState.scopes:
+        # the columns are sized on the rows: again when the search or the rows change them
+        tab_scope = screenState.scopes[full_name]
+        if tab_scope.data.get('rows_search') != (search, len(rows)):
+            tab_scope.data['rows_search'] = (search, len(rows))
+            tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            tab_scope.cursor = 0
+        if screenState.activeScope is tab_scope and keys != ['-']:
+            screenState.footer_text += "| price graph=enter "
+    data['cat_of'] = {k: cats[k] for k in keys if k in cats}  # the name of a CAT, for its price screen
+    ELEMENTS.create_tab(win, screenState, main_scope, 'tail_cats', rows, keys, colors, False, pos,
+                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                        keyboardState, scopeAction_open_cat_price, True, False, list(TAIL_CATS_LEGEND),
+                        column_widths=list(TAIL_CATS_WIDTHS), no_cache=True)
+
+    # the whole note of the guess selected, over the screen: enter on a guess opens it, ↑↓ go to
+    # the next guess, enter again or esc (out of the table) closes it
+    guesses_scope = screenState.scopes.get(f"{main_scope.id}_tail_guesses")
+    guesses = data.get('guesses') or []
+    if guesses_scope is None or screenState.activeScope is not guesses_scope:
+        data['note_open'] = False
+    elif data.get('note_open') and guesses:
+        analyst, guess = guesses[min(guesses_scope.cursor, len(guesses) - 1)]
+        tail_note_popup(win, screenState, analyst, guess)
+        screenState.footer_text += "| other guess=↑↓ | close=enter esc "
+    elif guesses:
+        screenState.footer_text += "| whole note=enter "
+
+
+KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'CAT trades', 'traded with', 'asset id', 'check',
+                     'denom']
+KNOWN_CATS_WIDTHS = [8, 13, 10, 8, 10, 11, 13, 12, None]  # at 80 columns
+KNOWN_CATS_WIDTHS_WIDE = [12, 24, 12, 10, 10, 16, 64, 24, None]  # from 196 columns: the whole asset id
+KNOWN_CATS_WIDE_FROM = 196
 PRICES_RELOAD = 60  # s between two reads of the prices in the known CATs view (the live scanner adds trades)
 
 
@@ -9534,6 +9919,23 @@ def volume_text(value) -> str:
     if not value:
         return '-'
     return f"{value:,.0f}" if value >= 100 else f"{value:,.2f}" if value >= 1 else CANDLE.format_price(value, 2)
+
+
+def cat_trades_cells(price: dict, cats: dict) -> list:
+    """The columns CAT trades and traded with of a CAT (PRICE.cat_prices): its trades against
+    other CATs, all time, and the CAT it traded with the most (its ticker, or the start of its
+    asset id), '+N' the others"""
+    partners = list((price or {}).get('partners') or {})
+    if not partners:
+        return ['-', '-']
+    top = (cats.get(partners[0]) or {}).get('ticker') or partners[0][:8]
+    return [f"{price['cat_trades']:,}", top + (f" +{len(partners) - 1}" if len(partners) > 1 else '')]
+
+
+CAT_TRADES_HELP = TYPES.HelpTable('CAT trades', [
+    ('CAT trades', 'the trades against another CAT, not XCH, all time: a CAT that trades only against '
+                   'other CATs has no price in XCH'),
+    ('traded with', 'the CAT it traded with the most (its ticker, or the start of its asset id), +N the others')])
 
 
 TRADING_PAIR_RELOAD = 60  # s between reads of the distinct pairs and their known CAT names
@@ -9767,27 +10169,36 @@ def known_cat_rows(cats: dict, search: str, prices: dict = None):
             check += ', shared ticker'
         price = prices.get(asset_id) or {}
         rows.append([c['ticker'] or '-', c['name'] or '-', price_text(price.get('price')),
-                     volume_text(price.get('volume')), asset_id, check, str(c['denom']) if c['denom'] else '-'])
+                     volume_text(price.get('volume')), *cat_trades_cells(price, cats), asset_id, check,
+                     str(c['denom']) if c['denom'] else '-'])
         keys.append(asset_id)
         checked.append(c['checked'] and not c['shared_ticker'])
     return rows, keys, checked
 
 
 CATS_PAGES = ['known', 'unknown']  # the tabs of the CATs screen: with a name, without one
-UNKNOWN_CATS_LEGEND = ['asset id', 'CAT', 'TAIL', 'issuance', 'revocable', 'runs', 'first run', 'last run']
+UNKNOWN_CATS_LEGEND = ['asset id', 'CAT', 'TAIL', 'issuance', 'price XCH', '24h XCH', 'CAT trades', 'traded with',
+                       'revocable', 'TAIL runs', 'mints', 'melts', 'first run', 'last run']
+UNKNOWN_CATS_WIDTHS = [64, None, 30, None, None, None, None, 16, None, None, None, None, None, None]
 CATS_RELOAD = 30  # s between two reads of the CATs of the TAIL scan
 
 
-def unknown_cat_rows(tail_cats: list, cats: dict, search: str):
+def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None):
     """The rows of the unknown CATs (found by the TAIL scan, no name in the name sources) that
-    match the search (asset id, TAIL, issuance), the last run first. Returns (rows, keys)"""
+    match the search (asset id, TAIL, issuance), the last run first, with the last price in XCH
+    and the XCH traded in the last 24 h (PRICE.cat_prices: the price scan reads the trades of
+    every CAT, named or not). Returns (rows, keys)"""
     groups = ELEMENTS.parse_filter(search)
+    prices = prices or {}
     rows, keys = [], []
     for c in tail_cats:
         if c['asset_id'] in cats:
             continue
+        price = prices.get(c['asset_id']) or {}
         row = [c['asset_id'], c['versions'], c['tail'], PUZ.value_label('issuance', c['issuance']) or '-',
-               'yes' if c['revocable'] else '-', f"{c['runs']:,}", f"{c['first']:,}", f"{c['last']:,}"]
+               price_text(price.get('price')), volume_text(price.get('volume')), *cat_trades_cells(price, cats),
+               'yes' if c['revocable'] else '-', f"{c['runs']:,}", f"{c['mints']:,}", f"{c['melts']:,}",
+               f"{c['first']:,}", f"{c['last']:,}"]
         if groups and not ELEMENTS.filter_match(groups, row + [f"0x{c['asset_id']}"]):
             continue
         rows.append(row)
@@ -9804,7 +10215,7 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     """The CATs, a tab each: KNOWN, the CATs with a name in the name sources (CATNAME: Dexie and
     Spacescan today; checked: both sources give it the same ticker, the others in gray), enter
     opens the price screen; UNKNOWN, the CATs the TAIL scan found that have no name (their TAIL,
-    runs). One search prompt for both"""
+    price, runs), enter opens the price screen too. One search prompt for both"""
 
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
@@ -9817,6 +10228,9 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     data = main_scope.data
     page = CATS_PAGES[main_scope.cursor_x % len(CATS_PAGES)]
     data['cats_table'] = f"{page}_cats"
+    screenState.help_notes.append(CAT_TRADES_HELP)
+    if page == 'unknown':
+        screenState.help_notes.append(TAIL_RUNS_HELP)
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
 
@@ -9907,13 +10321,16 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
         tags = [f"{len(cats):,} CATs", f"{sum(c['checked'] for c in cats.values()):,} checked"] + \
             [f"{source} {n:,}" for source, n in by_source.items()]
     else:
-        rows, keys = unknown_cat_rows(tail_cats or [], cats, search)
+        prices = data.get('prices') or {}
+        rows, keys = unknown_cat_rows(tail_cats or [], cats, search, prices)
         checked = [True] * len(rows)
-        legend, widths, action = list(UNKNOWN_CATS_LEGEND), [64, None, 30, None, None, None, None, None], scopeAction_nothing
+        legend, widths, action = list(UNKNOWN_CATS_LEGEND), list(UNKNOWN_CATS_WIDTHS), scopeAction_open_cat_price
         empty = "no CAT found" if tail_cats else "no CAT yet: run the TAIL scan in services, TAILS" \
             if tail_cats is not None else "loading..."
-        tags = [f"{sum(c['asset_id'] not in cats for c in tail_cats):,} CATs without a name",
-                f"of {len(tail_cats):,} found by the TAIL scan"] if tail_cats else []
+        unnamed = [c['asset_id'] for c in tail_cats or [] if c['asset_id'] not in cats]
+        tags = [f"{len(unnamed):,} CATs without a name", f"of {len(tail_cats):,} found by the TAIL scan",
+                f"{sum(1 for a in unnamed if (prices.get(a) or {}).get('price') is not None):,} with a price"] \
+            if tail_cats else []
     if search:
         tags.append(f"{len(rows):,} found")
     x = 1 + len(title) + 4
@@ -9944,7 +10361,7 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
             tab_scope.data['rows_search'] = (search, len(rows))
             tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
             tab_scope.cursor = 0
-        if screenState.activeScope is tab_scope and page == 'known':
+        if screenState.activeScope is tab_scope:
             screenState.footer_text += "| price graph=enter "
     # the CAT of a row, for its price screen
     data['cat_of'] = {k: cats[k] for k in keys if k in cats}
@@ -9957,7 +10374,7 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
 
 
 def scopeAction_open_cat_price(scope: Scope, screenState: ScreenState, asset_id: str = None):
-    """enter on a known CAT: its price screen (not on the row of an empty table)"""
+    """enter on a CAT (known or unknown): its price screen (not on the row of an empty table)"""
     if asset_id is None or asset_id == '-':
         return scope
     cat = scope.parent_scope.data.get('cat_of', {}).get(asset_id) or {}
@@ -10196,13 +10613,14 @@ def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNod
 
 # --- the services screen (EXPLORING: services, internal/services.md) ---------------------------------
 # Every job that runs beside the screens, in one screen with a tab each: the overview of all of them,
-# the chain scanners (puzzles, prices, TAILs), the puzzle index, the catalog, Splash.
+# the chain scanners (puzzles, prices, TAILs, new CATs and their names), the puzzle index, the catalog, Splash.
 
 def services_tabs() -> list:
     """The tabs of the services screen: (title, section). A new job with a screen is a new tab"""
     return [('OVERVIEW', services_overview_section), ('CATALOG', catalog_section),
             ('PUZZLES', puzzle_scanner_section), ('PUZZLE INDEX', puzzle_index_section),
-            ('TAILS', tail_scanner_section), ('SPLASH', splash_section), ('PRICES', price_scanner_section)]
+            ('TAILS', tail_scanner_section), ('CATS', cat_names_section), ('SPLASH', splash_section),
+            ('PRICES', price_scanner_section)]
 
 
 def tab_from_arrows(main_scope: Scope, data: dict, n_tabs: int) -> int:
@@ -10374,8 +10792,9 @@ TAIL_TAB_MEANING = [
     "the TAIL kinds table: the TAILs by kind (their mod in the catalog) and issuance, who can mint and "
     "melt; an unknown kind is a TAIL mod that is not in the catalog yet",
 ]
-TAIL_KINDS_LEGEND = ['TAIL kind', 'issuance', 'CAT2', 'CAT1', 'revocable', 'runs', 'first run', 'last run']
-TAIL_KINDS_WIDTHS = [26, 20, None, None, None, None, None, None]  # the numbers: as wide as they are
+TAIL_KINDS_LEGEND = ['TAIL kind', 'issuance', 'CAT2', 'CAT1', 'revocable', 'TAIL runs', 'mints', 'melts',
+                     'first run', 'last run']
+TAIL_KINDS_WIDTHS = [26, 20, None, None, None, None, None, None, None, None]  # the numbers: as wide as they are
 
 
 def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
@@ -10384,6 +10803,7 @@ def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scop
     SCAN.TAIL_LIVE_SCANNER): how much of the chain is read, the full scan (start, stop, resume),
     the live scanner (a table of properties), the TAILs by kind"""
     screenState.help_notes.extend(TAIL_TAB_MEANING)
+    screenState.help_notes.append(TAIL_RUNS_HELP)
 
     # coverage, counts, kinds, full scan state: DB queries, in a thread every few seconds
     if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
@@ -10472,7 +10892,8 @@ def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scop
     table_h = main_win_size.y - pos.y - 2
     if kinds and table_h >= 5:
         rows = [[k['label'], PUZ.value_label('issuance', k['issuance']), f"{k['cat2']:,}", f"{k['cat1']:,}",
-                 f"{k['revocable']:,}", f"{k['runs']:,}", f"{k['first']:,}", f"{k['last']:,}"] for k in kinds]
+                 f"{k['revocable']:,}", f"{k['runs']:,}", f"{k['mints']:,}", f"{k['melts']:,}", f"{k['first']:,}",
+                 f"{k['last']:,}"] for k in kinds]
         ELEMENTS.create_table(win, screenState, main_scope, 'tail_kinds',
                               ELEMENTS.TableSource(rows, [k['fingerprint'] for k in kinds], fresh_table_colors(rows)),
                               ELEMENTS.TableLook(list(TAIL_KINDS_LEGEND), widths=list(TAIL_KINDS_WIDTHS)),
@@ -10486,6 +10907,121 @@ def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scop
     if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'tail_scan_banner', lines, 'scan everything'):
         start_scan_job(screenState, data, 'starting the TAIL scan', SCAN.TAIL_FULL_SCAN.start,
                        True, CONF.PUZZLE_SCAN_WORKERS)
+
+
+# the meaning of the CATS tab, in the keys banner (?)
+CAT_NAMES_TAB_MEANING = [
+    "the new CATs: the TAIL scan finds every CAT in the block that mints it (its eve spend runs its TAIL); "
+    "their names come from the token lists (Dexie, Spacescan), asked again after an hour; "
+    "check names asks them now",
+]
+NEW_CATS_LEGEND = ['first run', 'asset id', 'name', 'TAIL', 'issuance', 'TAIL runs', 'mints', 'melts']
+NEW_CATS_WIDTHS = [None, 64, 30, 30, None, None, None, None]
+CAT_NAMES_RELOAD = 10  # s between two reads of the TAIL DB and the names DB
+
+
+def cat_names_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+                      pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The CATS tab of the services screen: the CATs the TAIL scan found (SCAN.tail_cats), how
+    many have a name and how many are new, the name sources (CATNAME: when each was asked, the
+    last error), check names (CATNAME.UPDATER, forced), the newest CATs first"""
+    screenState.help_notes.extend(CAT_NAMES_TAB_MEANING)
+    screenState.help_notes.append(TAIL_RUNS_HELP)
+    if not data.get('asked'):
+        data['asked'] = True
+        CATNAME.UPDATER.start()  # asks only the sources not asked for an hour
+
+    # the CATs, the names, the heights of a day and a week ago: DB queries, in a thread
+    if not data.get('loading') and (time.time() - data.get('time', 0) > CAT_NAMES_RELOAD
+                                    or data.get('generation') != CATNAME.UPDATER.generation):
+        data['loading'] = True
+        data['generation'] = CATNAME.UPDATER.generation
+
+        def load():
+            try:
+                tail_cats = []
+                if os.path.exists(CONF.DB_TAILS):
+                    conn = SCAN.tail_connect()
+                    try:
+                        tail_cats = SCAN.tail_cats(conn)
+                    finally:
+                        conn.close()
+                conn = CATNAME.connect()
+                try:
+                    updated = CATNAME.last_update(conn)
+                finally:
+                    conn.close()
+                names = CATNAME.load_cat_names()
+                data['state'] = dict(tail_cats=tail_cats, names=names, updated=updated,
+                                     newest=sorted(tail_cats, key=lambda c: -c['first']),
+                                     display=CATNAME.display_names(names),
+                                     day=SCAN.height_since(SCAN.DAY), week=SCAN.height_since(7 * SCAN.DAY))
+                data['error'] = None
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"CATS TAB error: {e}")
+                UTILS.logging_traceback('CATS TAB')
+                data['error'] = f"not read: {e}"
+            finally:
+                data['time'] = time.time()
+                data['loading'] = False
+
+        thread = threading.Thread(target=load, daemon=True, name='the CATs and their names')
+        thread.start()
+        with screenState.lock:
+            screenState.running_threads.append(thread)
+
+    state = data.get('state')
+    rows = [['error', data['error']]] if data.get('error') else []
+    if state is None:
+        tab_properties(win, screenState, keyboardState, main_scope, 'cat_names_state',
+                       rows + [['CATs', 'loading...']], pos, main_win_size)
+        return
+    tail_cats, names = state['tail_cats'], state['names']
+    named = sum(c['asset_id'] in names for c in tail_cats)
+    full = SCAN.TAIL_FULL_SCAN.state()
+    rows.append(['CATs on chain', f"{len(tail_cats):,} found by the TAIL scan" +
+                 (" (its full scan is running: not all of them yet)" if full['running'] else '')])
+    rows.append(['names', f"{named:,} with a name, {len(tail_cats) - named:,} without one"])
+    for label, since in (('new, last day', state['day']), ('new, last week', state['week'])):
+        if since is not None:
+            new = [c for c in tail_cats if c['first'] >= since]
+            rows.append([label, f"{len(new):,} CATs, {sum(c['asset_id'] in names for c in new):,} with a name"])
+    by_source = {}
+    for c in names.values():
+        for source in c['sources']:
+            by_source[source] = by_source.get(source, 0) + 1
+    errors = dict(CATNAME.UPDATER.errors)
+    for source in CATNAME.SOURCES:
+        asked = state['updated'].get(source)
+        text = f"{by_source.get(source, 0):,} CATs, asked {ago_text(asked)}" if asked else 'never asked'
+        if source in errors:
+            text += f" | last ask failed: {errors[source]}"
+        rows.append([source, text])
+    rows.append(['name check', CATNAME.UPDATER.job or 'idle: the sources are asked again after an hour'])
+    rows.append(['live TAIL scan', SCAN.TAIL_LIVE_SCANNER.status])
+    pos = tab_properties(win, screenState, keyboardState, main_scope, 'cat_names_state', rows, pos, main_win_size)
+
+    # the button: not drawn while the names are checked (the check is in the table)
+    if not CATNAME.UPDATER.job:
+        check_button = ELEMENTS.create_button(win, screenState, main_scope, 'check names', pos,
+                                              custom_scope_function=ScopeActions.press_enter, button_type='execution')
+        if check_button.data.pop('pressed_enter', False):
+            CATNAME.UPDATER.start(force=True)
+        pos += UIgraph.Point(0, 4)
+
+    # the newest CATs first
+    table_h = main_win_size.y - pos.y - 2
+    if table_h >= 5:
+        display, newest = state['display'], state['newest']
+        rows = [[f"{c['first']:,}", c['asset_id'], display.get(c['asset_id']) or '-', c['tail'],
+                 PUZ.value_label('issuance', c['issuance']) or '-', f"{c['runs']:,}", f"{c['mints']:,}",
+                 f"{c['melts']:,}"] for c in newest] \
+            or [['no CAT yet: run the TAIL scan (the TAILS tab)'] + [''] * (len(NEW_CATS_LEGEND) - 1)]
+        keys = [c['asset_id'] for c in newest] or ['-']
+        ELEMENTS.create_table(win, screenState, main_scope, 'new_cats',
+                              ELEMENTS.TableSource(rows, keys, fresh_table_colors(rows)),
+                              ELEMENTS.TableLook(list(NEW_CATS_LEGEND), widths=list(NEW_CATS_WIDTHS)),
+                              pos, UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, None)
 
 
 def fit_parts(parts: list, width: int) -> str:
@@ -10880,7 +11416,7 @@ UNKNOWN_MODS_ALL = 'curried values'  # the button that shows the mods with value
 # the mods table: what was measured, then (past the right edge, for the search) what each way
 # of recognizing a mod says (SCAN.unknown_mod_views); the table over it shows it for the mod selected
 UNKNOWN_MODS_LEGEND = ['puzzle mod', 'layered puzzles', 'spends', 'bytes', 'first seen', 'last spend', 'mod hash',
-                       'closest', 'also close', 'code guess', 'recognizer', 'rule', 'spend output', 'readers']
+                       'closest', 'also close', 'code guess', 'recognizer', 'rule', 'spend output', 'analysts']
 # the whole hash: the columns after it start past the right edge on a wide screen
 UNKNOWN_MODS_WIDTHS = [None, None, None, None, None, None, 64, 40, 60, 30, None, 60, None, 40]
 UNKNOWN_MODS_FOCUS_ROWS = 9  # the rows of the table of the selected mod: its height does not change
@@ -10910,13 +11446,13 @@ def custody_cell(custody) -> str:
 
 
 def reader_guess_cell(g: dict) -> str:
-    """a reader's custody, with ? when it was not sure"""
+    """an analyst's custody, with ? when it was not sure"""
     return custody_cell(g.get('custody')) + ('' if g.get('sure') else '?')
 
 
 def unknown_mod_view_texts(view) -> list:
     """What the strategies say about a mod, as texts for the search: the code guess, the
-    recognizer's custody, rule and reasons, the behaviour hint, the readers' custodies and notes"""
+    recognizer's custody, rule and reasons, the behaviour hint, the analysts' custodies and notes"""
     if not view:
         return []
     texts = [CONF.KNOWN_PUZZLES.get(view['code_guess'], {}).get('name', '')] if view['code_guess'] else []
@@ -10952,7 +11488,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     """The puzzle mods in the trees of the puzzles DB that are not in the catalog. At the top the
     time window (the mods spent in it), curried values (the mods with values curried in too) and the
     search. In the middle, what each strategy says about the mod selected below
-    (SCAN.unknown_mod_views: code guess, recognizer, behaviour, the readers' guesses). Below, the
+    (SCAN.unknown_mod_views: code guess, recognizer, behaviour, the analysts' guesses). Below, the
     mods, one row each, the most spent first: what was measured, then past the right edge what
     the strategies say, for the search. Enter opens one; r reads the index again"""
     active_scope: Scope = screenState.activeScope
@@ -11005,7 +11541,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     explainer_pos = UIgraph.Point(x + len(UNKNOWN_MODS_ALL) + 4 + 3 + 2, pos.y + 1)
     pos += UIgraph.Point(0, 4)  # an empty row between the buttons and the search
     # the second row: the search, in every column of the mods (also the ones past the right
-    # edge: what the strategies say) and in the readers' notes and the recognizer's reasons
+    # edge: what the strategies say) and in the analysts' notes and the recognizer's reasons
     prompt_length = min(60, max(20, main_win_size.x - 30))
     search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'unknown_mods_search', pos,
                                           "search: ", prompt_length, P_text, True, False,
@@ -11054,7 +11590,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
                 continue
             view = (views or {}).get(m['mod_hash'])
             row = unknown_mod_row(m, view)
-            # the search finds the readers' notes and the recognizer's reasons too
+            # the search finds the analysts' notes and the recognizer's reasons too
             if groups and not ELEMENTS.filter_match(groups, row + unknown_mod_view_texts(view)):
                 continue
             found.append((row, m['mod_hash'], m['spends']))
@@ -11108,8 +11644,8 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     ELEMENTS.create_tab(win, screenState, main_scope, 'unknown_mods_focus', focus_rows,
                         [str(n) for n in range(len(focus_rows))], fresh_table_colors(focus_rows), False, pos,
                         UIgraph.Point(main_win_size.x - 2, focus_height), keyboardState,
-                        scopeAction_nothing, True, False, UNKNOWN_MOD_STRATEGIES_LEGEND, [None, None, None],
-                        no_cache=True)
+                        scopeAction_nothing, True, False, UNKNOWN_MOD_STRATEGIES_LEGEND,
+                        unknown_mod_strategies_widths(main_win_size.x - 2), no_cache=True)
     table_labels(win, screenState, labels_pos, main_win_size.x - 2, None, None,
                  f"the guesses about {PUZ.label_name(selected)}" if selected else None)
     pos += UIgraph.Point(0, focus_height + 1)
@@ -11156,7 +11692,7 @@ UNKNOWN_MOD_STRATEGY_HOW = [
      "rules on signatures, announcements, coins, keys, layer", "a custody and the rule that decided"],
     ['spend output', "what its spends output on chain, run again", "kind of conditions: signed, open, by announcement...",
      "a hint and the custodies it fits; never contract"],
-    ['readers', "a sheet: layers, matches, curried values, spends, code", "an agent or a person reads the code",
+    ['analysts', "a sheet: layers, matches, curried values, spends, code", "an agent or a person reads the code",
      "a custody, sure or not, branches, a note"],
 ]
 UNKNOWN_MOD_STRATEGY_HOW_LEGEND = ['strategy', 'what it reads', 'how it decides', 'what it guesses']
@@ -11165,14 +11701,26 @@ UNKNOWN_MOD_STRATEGY_HOW_LEGEND = ['strategy', 'what it reads', 'how it decides'
 # the keys banner (?) of the unknown puzzle mods view and of the STRATEGIES page: what each
 # strategy reads, a legend (ui-rules 3)
 UNKNOWN_MOD_STRATEGIES_LEGEND = ['strategy', 'guess', 'why']
-READER_ROW_PREFIX = 'reader '  # before a reader's id in the rows of the strategies: opus -> reader opus
+# fixed, so the columns do not move from a mod to the next: strategy holds 'analyst ' and an
+# analyst id (up to 64 characters, about 30 so far), guess a catalog puzzle name (up to about 90,
+# 9 in 10 under 62) or a custody; a longer text is cut. why takes the room left
+UNKNOWN_MOD_STRATEGIES_WIDTHS = [38, 30]
+UNKNOWN_MOD_STRATEGIES_WIDTHS_NARROW = [24, 16]  # under UNKNOWN_MOD_STRATEGIES_WIDE_FROM: room for why
+UNKNOWN_MOD_STRATEGIES_WIDE_FROM = 140
+
+
+def unknown_mod_strategies_widths(table_width: int) -> list:
+    """The widths of a table of the strategies (UNKNOWN_MOD_STRATEGIES_LEGEND): fixed, why the room left"""
+    return widths_with_rest(UNKNOWN_MOD_STRATEGIES_WIDTHS if table_width >= UNKNOWN_MOD_STRATEGIES_WIDE_FROM
+                            else UNKNOWN_MOD_STRATEGIES_WIDTHS_NARROW, table_width)
+READER_ROW_PREFIX = 'analyst '  # before an analyst's id in the rows of the strategies: opus -> analyst opus
 UNKNOWN_MOD_STRATEGIES_HELP = TYPES.HelpTable('the strategies', [
     ('code guess', "its code against the catalog's: the catalog puzzle it is a build of, no custody"),
     ('recognizer', "rules on what its code can do (signatures, announcements, coins, keys, layer): a "
                    "custody; └ why: what made its rule fire"),
     ('spend output', "what its spends output on chain, run again: a hint and the custodies it fits"),
-    ('readers', "an agent or a person read its code (a reader pack): a custody, sure or not, a note"),
-    ('?', "after a reader's guess: it was not sure"),
+    ('analysts', "an agent or a person read its code (an analyst pack): a custody, sure or not, a note"),
+    ('?', "after an analyst's guess: it was not sure"),
 ])
 UNKNOWN_MODS_NOTES = [
     "time window: the mods spent in it (their last spend)",
@@ -11182,7 +11730,7 @@ UNKNOWN_MODS_NOTES = [
 
 def unknown_mod_strategy_detail_rows(detail: dict) -> list:
     """The STRATEGIES page of a puzzle mod: [strategy, guess, why], a row per strategy
-    (SCAN.unknown_mod_views), the readers last (? when not sure)"""
+    (SCAN.unknown_mod_views), the analysts last (? when not sure)"""
     view = detail.get('views')
     if not view:
         return [['-', '-', 'the strategies were not read']]
@@ -11210,7 +11758,7 @@ def unknown_mod_strategy_detail_rows(detail: dict) -> list:
             says.append('a secret gates it')
         rows.append([READER_ROW_PREFIX + reader, reader_guess_cell(g), ' | '.join(says)])
     if not view['readers']:
-        rows.append(['readers', '-', 'no reader answered'])
+        rows.append(['analysts', '-', 'no analyst answered'])
     return rows
 
 
@@ -11361,13 +11909,13 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
                 put_text(win, table_pos + UIgraph.Point(0, 1), "no catalog puzzle has code in common with it", P_text)
 
         case 'strategies':
-            # EXPLORING: classification: what each way of recognizing it says, the readers last
+            # EXPLORING: classification: what each way of recognizing it says, the analysts last
             screenState.help_notes.append(UNKNOWN_MOD_STRATEGIES_HELP)
             rows = unknown_mod_strategy_detail_rows(detail)
             ELEMENTS.create_tab(win, screenState, main_scope, 'mod_strategies', rows, [str(n) for n in range(len(rows))],
                                 fresh_table_colors(rows), False, table_pos, sized(rows), keyboardState,
                                 scopeAction_nothing, True, False, UNKNOWN_MOD_STRATEGIES_LEGEND,
-                                column_widths=[None, None, None])
+                                column_widths=unknown_mod_strategies_widths(sized(rows).x))
             # under it, how each strategy works, in the room left
             how_pos = table_pos + UIgraph.Point(0, sized(rows).y + 1)
             how_height = min(len(UNKNOWN_MOD_STRATEGY_HOW) + 4, main_win_size.y - how_pos.y - 2)
@@ -11393,151 +11941,227 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
         pos += UIgraph.Point(len(text) + 2, 0)
 
 
-# EXPLORING: classification (internal/classification.md, "Guesses"): the reader manager screen
-READER_PACK_COUNTS = ['10', '20', '50', '100']  # the mods of a new pack
-READER_PACK_NEW = 'not guessed yet'  # only the mods no reader guessed yet (guess.py pack --new)
-READERS_LEGEND = ['reader', 'model', 'guesses', 'sure', 'custodies', 'packs imported', 'last guess', 'file']
-READER_PACKS_LEGEND = ['pack', 'made', 'mods', 'spent since', 'answers', 'imported', 'readers']
-READER_PACK_TITLE = 'a pack for an LLM'
-# what to give a reader (an LLM) with a pack: the rules are in resources/puzzles/AGENTS.md
-READER_PACK_PROMPT = ("Read resources/puzzles/AGENTS.md, \"Guessing the custody of unknown puzzle mods\", then "
-                      "{sheet}. Copy {answers} to answers_{part}.<your reader id>.json in the same folder and "
-                      "fill it, following resources/puzzles/guesses/todo/schema.json. Read alone: do not open "
-                      "resources/puzzles/guesses/*.json nor src/RECOGNIZEtiller.py.")
-READERS_HELP = TYPES.HelpTable('the reader manager', [
-    ('readers', 'the files of resources/puzzles/guesses: a reader each, its guesses'),
-    ('sure', 'the guesses the reader was sure of'),
-    ('pack', 'unknown mods for a reader, one sheet, with an answers file to fill'),
-    ('time window', 'only the mods spent in it'),
-    (READER_PACK_NEW, 'only the mods no reader guessed yet'),
-    ('prompt', 'what to give the reader (an LLM) with the pack; y copies it'),
-    ('import answers', "the answers of the pack selected into its reader's file (guess.py submit checks them)")])
+# EXPLORING: classification (internal/classification.md, "Guesses"): the name the unknown screen
+# the tabs: (title, the kind of guess: the custody of unknown puzzle mods, or the issuance of
+# unknown TAIL mods, what its analysts' column of values is)
+NAME_UNKNOWN_TABS = [('puzzles', 'mods', 'custodies', 'custody'), ('TAILs', 'tails', 'issuances', 'issuance')]
+READER_PACK_NEW = 'not guessed yet'  # only the mods no analyst guessed yet (guess.py pack --new)
+READERS_LEGEND = ['analyst', 'model', 'guesses', 'sure', '{values}', 'packs', 'last guess', 'file']
+READERS_WIDTHS = [None, None, None, None, 60, 40, None, None]
+READER_PACKS_LEGEND = ['pack', 'status', 'made', 'size', 'sheets', 'analysts', 'prompt']
+READER_PACK_PROMPT = "Read {instructions} and follow it."
+# the prompt is fixed (not dropped as a text wider than 2/3 of the table) and small: the room
+# the other columns leave widens it up to its whole text
+READER_PACKS_WIDTHS = [None] * (len(READER_PACKS_LEGEND) - 1) + [30]
 
 
-def reader_pack_rows(pack: dict) -> list:
-    """The properties of a pack, for the table under the packs: its folder, the prompt (one a
-    sheet, for the old packs of several), its answers files"""
-    rows = [['folder', str(pack['folder'])]]
-    parts = sorted(pack['sheets'], key=int)
-    for part in parts:
-        rows.append(['prompt' if len(parts) == 1 else f"prompt, sheet {part}", READER_PACK_PROMPT.format(
-            sheet=pack['folder'] / f"sheet_{part}.md", answers=pack['folder'] / f"answers_{part}.json", part=part)])
-    for a in pack['answers']:
-        rows.append([f"answers of {a['reader'] or '?'}",
-                     f"{a['file'].name}: {'imported' if a['imported'] else 'not imported yet'}"])
+def pack_analysts(pack: dict) -> str:
+    """The analysts of a pack (SCAN.analyst_packs), the most answers first: how many of its mods
+    each answered, of its size"""
+    return ', '.join(f"{a['analyst']} {a['answered']:,}/{pack['mods']:,}" for a in pack['answers']) or '-'
+# the status of a pack, from the analysts' guess files of it: (status, the color of its text:
+# None the text of the table; ui-rules 15: gray not available yet, yellow something to look at)
+PACK_NOT_ANALYSED = ('not analysed', 'gray')  # no guess of its mods yet
+PACK_IN_PROGRESS = ('in progress', 'yellow_bee')  # guesses of some of its mods: no analyst answered all
+PACK_ANALYSED = ('analysed', None)  # an analyst answered all of it
+
+
+def pack_status(pack: dict) -> tuple:
+    """The status of a known-unknown pack (SCAN.analyst_packs): PACK_NOT_ANALYSED,
+    PACK_IN_PROGRESS or PACK_ANALYSED"""
     if not pack['answers']:
-        rows.append(['answers', 'none yet: the reader writes answers_1.<its id>.json next to the sheet'])
-    return rows
+        return PACK_NOT_ANALYSED
+    return PACK_ANALYSED if any(a['answered'] >= pack['mods'] for a in pack['answers']) else PACK_IN_PROGRESS
 
 
-def screen_reader_manager(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The reader manager: the readers (an LLM or a person) and their guesses at the top; under
-    it, a pack for an LLM: the unknown puzzle mods of a time window in one sheet, with the prompt
-    to give it, and the import of its answers (resources/puzzles/guess.py pack and submit, in their
-    own process). The packs of resources/puzzles/guesses/todo, the newest first; under them the
-    pack selected; under it the output of the last job. r reads the readers and packs again"""
+READERS_HELP = TYPES.HelpTable('name the unknown', [
+    ('puzzles, TAILs', 'the tabs: guess the custody of unknown puzzle mods, or the issuance of unknown TAIL mods'),
+    ('analysts', 'an LLM or a person: the guess files in resources/puzzles/guesses, one per analyst and pack, '
+                 '<analyst id>_<pack>.json, written by the analyst'),
+    ('sure', 'the guesses the analyst was sure of'),
+    ('pack', 'a folder of resources/puzzles/guesses/packs for an analyst: INSTRUCTIONS.md (all it needs), '
+             'the sheets of unknowns, answers.json (the guess file to copy and fill)'),
+    (READER_PACK_NEW, 'only the unknowns no analyst guessed yet; off: all of them'),
+    ('known-unknown packs', 'the packs of the tab: still unknown, the answers are only guesses'),
+    ('status', f"{PACK_NOT_ANALYSED[0]} (gray): no guess of it yet; {PACK_IN_PROGRESS[0]} (yellow): guesses of "
+               f"some of its mods; {PACK_ANALYSED[0]}: an analyst answered all of it"),
+    ('analysts', "of a pack: how many of its mods each analyst answered, read again every 10 s: an analyst's "
+                 "file shows while it writes it"),
+    ('prompt', 'what to give the analyst (an LLM) with the pack: y, then the prompt cell, copies it'),
+    ('guess.py check', 'the analyst checks its guess file with it before it says it is done')])
+
+
+NAME_UNKNOWN_RELOAD = 10  # s between two reads of the analysts and the packs of name the unknown
+
+
+def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """Name the unknown: a tab each for the unknown puzzle mods (their custody) and the unknown
+    TAIL mods (their issuance). In a tab: the analysts' guess files of it; create a pack of the
+    unknowns for an LLM (a folder with INSTRUCTIONS.md, its prompt is to read it); the
+    known-unknown packs of the tab, the newest first, with how much of each the analysts
+    answered: an analyst writes its guess file itself (<analyst id>_<pack>.json), nothing to
+    import. The message of a job is on the panel of the buttons (ui-rules 20). guess.py pack
+    runs in its own process. The analysts and the packs are read again when the view opens, every NAME_UNKNOWN_RELOAD s, after a job and with r"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update_2d()
     data = main_scope.data
+    tab = tab_from_arrows(main_scope, data, len(NAME_UNKNOWN_TABS))
+    main_scope.update_2d()  # the buttons of a row side by side (rule 4)
+    data['cursor_x'] = main_scope.cursor_x
+    tab_title, kind, values_title, field = NAME_UNKNOWN_TABS[tab]
+    noun = 'TAILs' if kind == 'tails' else 'puzzles'
 
-    title = 'reader manager'
+    title = 'name the unknown'
     win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
-    P_text = screenState.colorPairs["body"]
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| switch page=←→ "
     screenState.help_notes.append(READERS_HELP)
-    job = data.get('job')
+    jobs = data.setdefault('jobs', {})  # the job of each tab (kind): its messages only on its panels
+    job = jobs.get(kind)
     running = job is not None and not job['done']
     width = main_win_size.x - 2
 
-    # the readers and the packs, in a thread, again after a job and with r (rule 6)
-    if (keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT
-            and data.get('packs') is not None):
-        data.pop('packs')
-    if job and job['done'] and not job.get('reloaded'):
-        job['reloaded'] = True
-        data.pop('packs', None)
-    if 'packs' not in data:
-        data['packs'] = None
+    # the analysts and the packs, in a thread (rule 6): when the view opens or is back, every
+    # NAME_UNKNOWN_RELOAD s (an analyst writes its answers file in a pack while the view is open),
+    # after a job and with r. The old ones stay shown while they are read
+    reload = view_entered(data) or time.time() - data.get('packs_time', 0) > NAME_UNKNOWN_RELOAD
+    if keyboardState.key == 'r' and screenState.activeScope.mode != TYPES.ScopeMode.INSERT:
+        reload = True
+    for done_job in jobs.values():  # the packs again after the job of either tab
+        if done_job['done'] and not done_job.get('reloaded'):
+            done_job['reloaded'] = True
+            reload = True
+    if reload and data.get('packs_loading'):
+        data['packs_again'] = True  # asked while a read runs: one more after it
+    elif reload or data.get('packs_again'):
+        data['packs_loading'], data['packs_again'] = True, False
 
         def load():
             try:
-                data['readers'] = SCAN.reader_files()
-                data['packs'] = SCAN.reader_packs()
+                readers, packs = SCAN.analyst_files(), SCAN.analyst_packs()
+                with screenState.lock:
+                    data.update(readers=readers, packs=packs)
             except Exception as e:
-                logging(debug_logger, "DEBUG", f"READER MANAGER: {e}")
-                data['packs'] = []
-        thread = threading.Thread(target=load, daemon=True, name='the readers and their packs')
+                logging(debug_logger, "DEBUG", f"NAME THE UNKNOWN: {e}")
+                data.setdefault('packs', [])
+            finally:
+                data['packs_time'] = time.time()
+                data['packs_loading'] = False
+        thread = threading.Thread(target=load, daemon=True, name='the analysts and their packs')
         thread.start()
         with screenState.lock:
             screenState.running_threads.append(thread)
-    packs, readers = data['packs'], data.get('readers') or []
+    all_packs = data.get('packs')
+    packs = [p for p in all_packs or [] if p['kind'] == kind]
+    readers = [r for r in data.get('readers') or [] if r['kind'] == kind and r['guesses']]
 
-    # the counts in tags beside the title (rule 1)
-    if packs is not None:
+    # the counts of the tab in tags beside the title (rule 1)
+    if all_packs is not None:
         x = 1 + len(title) + 4
-        for text in (f"{len(readers):,} readers", f"{sum(r['guesses'] for r in readers):,} guesses",
-                     f"{len(packs):,} packs"):
+        n_guesses = sum(r['guesses'] for r in readers)
+        n_analysts = len({r['analyst'] for r in readers})
+        for text in (f"{n_analysts:,} analyst{'' if n_analysts == 1 else 's'}",
+                     f"{n_guesses:,} guess{'' if n_guesses == 1 else 'es'}",
+                     f"{len(packs):,} pack{'' if len(packs) == 1 else 's'}"):
             if x + len(text) + 2 > width:
                 break
             x = ELEMENTS.create_tag(win, screenState, x, 1, text, 'value')
 
-    # the readers
-    rows = [[r['reader'], r['model'] or '-', f"{r['guesses']:,}", f"{r['sure']:,}",
-             ', '.join(f"{PUZ.value_label('custody', c) or c} {n}" for c, n in
-                       sorted(r['custodies'].items(), key=lambda cn: -cn[1])),
-             ', '.join(r['reviews']) or '-', r['last'] or '-', str(r['file'])] for r in readers] \
-        or [['no reader yet' if packs is not None else 'loading...'] + [''] * (len(READERS_LEGEND) - 1)]
+    # the analysts of the tab, under the tab titles (rule 2)
+    pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
+    pos = pos_tabs + UIgraph.Point(0, 2)
+    rows = [[r['analyst'], r['model'] or '-', f"{r['guesses']:,}", f"{r['sure']:,}",
+             ', '.join(f"{PUZ.value_label(field, c) or c} {n}" for c, n in
+                       sorted(r['values'].items(), key=lambda cn: -cn[1])),
+             ', '.join(r['reviews']) or '-', r['last'] or '-', r['file'].name] for r in readers] \
+        or [[f"no guess of {noun} yet" if all_packs is not None else 'loading...']
+            + [''] * (len(READERS_LEGEND) - 1)]
+    legend = [values_title if c == '{values}' else c for c in READERS_LEGEND]
     height = max(min(len(rows) + 4, 9), 5)
-    ELEMENTS.create_tab(win, screenState, main_scope, 'readers', rows, [r[0] for r in rows], fresh_table_colors(rows),
-                        False, pos, UIgraph.Point(width, height), keyboardState, scopeAction_nothing, True, False,
-                        READERS_LEGEND, [None, None, None, None, 60, 40, None, None], no_cache=True)
+    ELEMENTS.create_tab(win, screenState, main_scope, f"readers_{kind}", rows, [r[-1] or r[0] for r in rows],
+                        fresh_table_colors(rows), False, pos, UIgraph.Point(width, height), keyboardState,
+                        scopeAction_nothing, True, False, legend, list(READERS_WIDTHS), no_cache=True)
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t[0] for t in NAME_UNKNOWN_TABS], tab, width)
     pos += UIgraph.Point(0, height + 1)
 
-    def start_job(what: str, runs: list):
-        """runs: the argument lists of guess.py, one after the other"""
-        job = dict(what=what, lines=[], done=False, code=None)
-        data['job'] = job
+    def start_job(what: str, runs: list, new_pack: str = None):
+        """runs: the argument lists of guess.py, one after the other. new_pack: the pack it makes,
+        kept out of the table until it is ready, then selected"""
+        job = dict(what=what, lines=[], done=False, code=None, new_pack=new_pack)
+        jobs[kind] = job
 
         def work():
             try:
                 for args in runs:
                     job['lines'].append(f"guess.py {' '.join(str(a) for a in args)}")
                     job['code'] = SCAN.run_guess_script(args, job['lines'])
+                    if job['code'] != 0:
+                        break
             except Exception as e:
                 job['lines'].append(f"error: {e}")
                 job['code'] = -1
+            if job['code'] != 0:  # the whole output only in the log: the panel shows its last line
+                logging(debug_logger, "DEBUG", f"NAME THE UNKNOWN: {what} failed:\n" + '\n'.join(job['lines']))
             job['done'] = True
-        thread = threading.Thread(target=work, daemon=True, name='reader pack job')
+        thread = threading.Thread(target=work, daemon=True, name='name the unknown job')
         thread.start()
         with screenState.lock:
             screenState.running_threads.append(thread)
 
-    # a pack for an LLM: its title, then its buttons on a panel (rule 22): the time window, how
-    # many mods, only the new ones, make pack
-    table_labels(win, screenState, pos, width, None, None, READER_PACK_TITLE)
-    pos += UIgraph.Point(0, 1)
+    def job_message():
+        """the message of the last job of this tab, None without one"""
+        job = jobs.get(kind)
+        if not job:
+            return None
+        if not job['done']:
+            return f"{job['what']}..."
+        # the line that says what went wrong (an error), else the last one; the folders of its paths cut
+        lines = [line for line in job['lines'] if line.strip()]
+        last = next((line for line in lines if line.startswith('error')), lines[-1] if lines else '')
+        last = re.sub(r'\S*/', '', last.strip())
+        if job['code'] == 0:
+            return job.get('done_text') or f"{job['what']}: done{': ' + last if last else ''}"
+        return f"{job['what']}: failed ({job['code']}){': ' + last if last else ''}"
+
     C_panel = screenState.colors["dark_green"]
     panel_buttons = dict(C_background=C_panel, C_button=screenState.colors["chia_green"],
                          C_text=screenState.colors["white"], C_selection=screenState.colors["gray"])
-    windows = list(SCAN.TIME_WINDOWS)
-    items = [('time window', len('time window') + 2 + 3 + 7), ('mods', len('mods') + 2 + 3 + 7),
-             (READER_PACK_NEW, len(READER_PACK_NEW) + 9), ('make pack', len('make pack') + 7 + 3)]
-    places = flow_places([w for _, w in items], pos + UIgraph.Point(2, 0), pos.x + width - 2)
-    place = dict(zip([name for name, _ in items], places))
-    panel_rows = (places[-1].y - pos.y) // 3 + 1
-    panel_width = max(p.x + w for p, (_, w) in zip(places, items)) + 2 - pos.x
     P_panel = UIgraph.addCustomColorTuple((screenState.colors["chia_green"], C_panel), screenState.cursesColors)
-    for i in range(panel_rows * 3):
-        put_text(win, pos + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
-    draw_window = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'time window', windows,
-                                                                place['time window'], only_init, value_width=3,
-                                                                C_background=C_panel)
-    window = windows[draw_window(True).cursor % len(windows)]
-    draw_count = lambda only_init: ELEMENTS.create_button_menu(win, screenState, main_scope, 'mods', READER_PACK_COUNTS,
-                                                               place['mods'], only_init, value_width=3,
-                                                               C_background=C_panel)
-    count = READER_PACK_COUNTS[draw_count(True).cursor % len(READER_PACK_COUNTS)]
+    P_message = UIgraph.addCustomColorTuple((screenState.colors["white"], C_panel), screenState.cursesColors)
+
+    def panel(at: UIgraph.Point, items: list, message: str = None) -> dict:
+        """A group of buttons on a panel (rule 22), its message on it (the job its buttons start, not
+        a table): beside the buttons when it fits, else on a row of the panel under them. Draws the
+        panel; returns the places of the buttons by name and, as 'next', the point under it"""
+        places = flow_places([w for _, w in items], at + UIgraph.Point(2, 0), at.x + width - 2)
+        height = (places[-1].y - at.y) // 3 * 3 + 3
+        right = max(p.x + w for p, (_, w) in zip(places, items))
+        message_at = None
+        if message:
+            beside = places[-1].x + items[-1][1] + 3
+            if beside + min(len(message), 30) <= at.x + width - 2:
+                message_at = UIgraph.Point(beside, places[-1].y + 1)
+            else:
+                message_at = UIgraph.Point(at.x + 2, at.y + height)
+                height += 2
+            message = fit_text(message, at.x + width - 2 - message_at.x)
+            right = max(right, message_at.x + len(message))
+        panel_width = min(right + 2, at.x + width) - at.x
+        for i in range(height):
+            put_text(win, at + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
+        if message_at:
+            put_text(win, message_at, message, P_message, True)
+        return dict(zip([name for name, _ in items], places), next=at + UIgraph.Point(0, height + 1))
+
+    # the packs: their buttons on a panel (rule 22), only the new ones and create pack; the message
+    # of the tab's job on it, beside them (not a table)
+    table_id = f"reader_packs_{kind}"
+    tab_scope = screenState.scopes.get(f"{main_scope.id}_{table_id}")
+    table_labels(win, screenState, pos, width, None, None, f"create a pack of unknown {noun}")
+    pos += UIgraph.Point(0, 1)
+    items = [(name, len(name) + 9) for name in (READER_PACK_NEW, 'create pack')]  # as drawn
+    place = panel(pos, items, job_message())
     new_button = ELEMENTS.create_button(win, screenState, main_scope, READER_PACK_NEW, place[READER_PACK_NEW],
                                         custom_scope_function=ScopeActions.press_enter, button_type='boolean',
                                         **panel_buttons)
@@ -11545,65 +12169,46 @@ def screen_reader_manager(stdscr, keyboardState, screenState, fullNodeState: Ful
         data['only_new'] = not data.get('only_new', True)
     only_new = bool(data.get('only_new', True))
     new_button.bool = only_new
-    make_button = ELEMENTS.create_button(win, screenState, main_scope, 'make pack', place['make pack'],
-                                         custom_scope_function=ScopeActions.press_enter, button_type='execution',
-                                         **panel_buttons)
-    if make_button.data.pop('pressed_enter', False) and not running:
-        name = SCAN.next_pack_name(datetime.now().date().isoformat())
-        seconds = SCAN.TIME_WINDOWS[window]
-        since = SCAN.height_since(seconds) if seconds else None  # a binary search: fast
-        start_job(f"making {name}", [['pack', '--count', count, '--parts', '1', '--name', name]
-                                     + (['--new'] if only_new else [])
-                                     + (['--since-height', since] if since is not None else [])])
-    pos += UIgraph.Point(0, panel_rows * 3 + 1)
-    # the import: of the pack selected, not of the new pack, outside the panel (rule 22)
-    import_button = ELEMENTS.create_button(win, screenState, main_scope, 'import answers', pos,
-                                           custom_scope_function=ScopeActions.press_enter, button_type='execution')
-    pos += UIgraph.Point(0, 4)
+    create_button = ELEMENTS.create_button(win, screenState, main_scope, 'create pack', place['create pack'],
+                                           custom_scope_function=ScopeActions.press_enter, button_type='execution',
+                                           **panel_buttons)
+    if create_button.data.pop('pressed_enter', False) and not running:
+        name = SCAN.next_pack_name(datetime.now().date().isoformat(), kind)
+        start_job(f"creating {name}", [['pack', '--name', name] + (['--tails'] if kind == 'tails' else [])
+                                       + (['--new'] if only_new else [])], new_pack=name)
+        jobs[kind]['done_text'] = f"{name} is ready: give its prompt to an analyst"
+    pos = place['next']
 
-    # the packs, the newest first
-    tab_scope = screenState.scopes.get(f"{main_scope.id}_reader_packs")
-    selected = None
-    rows = [[p['name'], p['made'], f"{p['mods']:,}", f"{p['since']:,}" if p.get('since') else 'all time',
-             f"{len(p['answers']):,}", f"{sum(a['imported'] for a in p['answers']):,}",
-             ', '.join(a['reader'] or '?' for a in p['answers']) or '-'] for p in packs or []]
-    keys = [p['name'] for p in packs or []]
-    if packs:
-        selected = packs[tab_scope.cursor % len(packs)] if tab_scope is not None else packs[0]
-    else:
-        rows = [['no pack yet: make pack writes one in resources/puzzles/guesses/todo' if packs is not None
-                 else 'loading...'] + [''] * (len(READER_PACKS_LEGEND) - 1)]
+    # the known-unknown packs of the tab, the newest first: the pack a job makes only once it is
+    # ready, then selected. The analysts write their guess files themselves: a pack shows how much
+    # of it each one answered (read again every NAME_UNKNOWN_RELOAD s)
+    job = jobs.get(kind)
+    if job and job.get('new_pack') and not job['done']:
+        packs = [p for p in packs if p['name'] != job['new_pack']]  # still being written
+    elif job and job.get('new_pack') and all_packs is not None and tab_scope is not None:
+        names = [p['name'] for p in packs]
+        if job['new_pack'] in names:
+            tab_scope.cursor = names.index(job['new_pack'])
+            job['new_pack'] = None
+    rows = [[p['name'], pack_status(p)[0], p['made'], f"{p['mods']:,}", f"{len(p['sheets']):,}", pack_analysts(p),
+             READER_PACK_PROMPT.format(instructions=p['instructions']) if p.get('instructions') else '-']
+            for p in packs]
+    keys = [p['name'] for p in packs]
+    colors = fresh_table_colors(rows)
+    for row_colors, p in zip(colors, packs):
+        color = pack_status(p)[1]
+        row_colors[1] = screenState.colors[color] if color else None
+    if not packs:
+        rows = [[f"no pack of {noun} yet: create pack writes one in resources/puzzles/guesses/packs"
+                 if all_packs is not None else 'loading...'] + [''] * (len(READER_PACKS_LEGEND) - 1)]
         keys = ['-']
+        colors = fresh_table_colors(rows)
     height = max(min(len(rows) + 4, 10), 5)
-    ELEMENTS.create_tab(win, screenState, main_scope, 'reader_packs', rows, keys, fresh_table_colors(rows), False,
+    table_labels(win, screenState, pos, width, None, None, 'known-unknown packs')
+    pos += UIgraph.Point(0, 1)
+    ELEMENTS.create_tab(win, screenState, main_scope, table_id, rows, keys, colors, False,
                         pos, UIgraph.Point(width, height), keyboardState, scopeAction_nothing, True, False,
-                        READER_PACKS_LEGEND, [None] * len(READER_PACKS_LEGEND), no_cache=True)
-    pos += UIgraph.Point(0, height + 1)
-    if selected:
-        # the pack selected: its prompt (y copies it) and its answers
-        pos = tab_properties(win, screenState, keyboardState, main_scope, 'reader_pack', reader_pack_rows(selected),
-                             pos, main_win_size)
-    if import_button.data.pop('pressed_enter', False) and not running and selected:
-        files = [a['file'] for a in selected['answers']]
-        if files:
-            start_job(f"importing the answers of {selected['name']}", [['submit', f] for f in files])
-        else:
-            data['job'] = dict(what=f"importing the answers of {selected['name']}", done=True, code=0,
-                               lines=["nothing to import: no answers file in the pack yet"], reloaded=True)
-
-    # the output of the last job (a table, a line a row: ui-rules 20)
-    job = data.get('job')
-    if job and main_win_size.y - pos.y - 2 >= 5:
-        state = 'running...' if not job['done'] else 'done' if job['code'] == 0 else f"failed ({job['code']})"
-        lines = [[line] for line in job['lines']] or [['started...']]
-        ELEMENTS.create_tab(win, screenState, main_scope, 'reader_pack_job', lines,
-                            [str(n) for n in range(len(lines))], fresh_table_colors(lines), False, pos,
-                            UIgraph.Point(width, main_win_size.y - pos.y - 2), keyboardState, scopeAction_nothing,
-                            True, False, [f"{job['what']}: {state}"], [None], no_cache=True)
-
-    # the lists last: an open one goes over the rest
-    draw_count(False)
-    draw_window(False)
+                        READER_PACKS_LEGEND, READER_PACKS_WIDTHS, no_cache=True)
 
 
 # the classification screen: read only, what the catalog and the recognition are made of, a tab
@@ -11626,7 +12231,7 @@ CLASSIFICATION_FLOW = [
      'the screens', 'when a puzzle is shown (not saved)'],
     ['overrides', '6. human or LLM overrides', "the overrides: a person sets checked, status verified",
      'a person or an LLM (never checked)', 'by hand'],
-    ['', '6.1 hints', "where the layers say little: spend output, code guess, recognizer, readers",
+    ['', '6.1 hints', "where the layers say little: spend output, code guess, recognizer, analysts",
      'behaviour.py, the tree index, guess.py', 'never saved: a guess to help a person'],
 ]
 CLASSIFICATION_FIELDS_LIST = {'family': 'family', 'puzzle type': 'puzzle_type', 'custody': 'custody',
@@ -13783,7 +14388,8 @@ SERVICE_JOB_LABELS = [('live_scan', 'live puzzle scanner'), ('mempool_record', '
                       ('price_live_scan', 'price live scanner'), ('tail_live_scan', 'TAIL live scanner'),
                       ('chia_log_archive', 'chia log archive'), ('splash', 'Splash'), ('daemon', 'daemon link'),
                       ('maintenance', 'maintenance'), ('tree_index', 'puzzle index'),
-                      ('sb_refingerprint', 'spend bundle fingerprints'), ('catalog', 'catalog check'),
+                      ('sb_refingerprint', 'spend bundle fingerprints'), ('puzzle_cache', 'puzzle cache'),
+                      ('catalog', 'catalog check'),
                       ('splash_offers', 'Splash offers')]
 SERVICE_STATUS_FRESH = 30  # s: an older status file is a service that is gone
 SERVICES_OVERVIEW_LEGEND = ['job', 'runs in', 'status']
@@ -14023,7 +14629,8 @@ def puzzle_index_section(win, screenState: ScreenState, keyboardState, main_scop
     if data.get('error'):
         rows.insert(0, ['error', data['error'], '-', '-'])
     rows += [['the service: index', jobs.get('tree_index', 'not running'), '-', '-'],
-             ['the service: bundles', jobs.get('sb_refingerprint', 'not running'), '-', '-']]
+             ['the service: bundles', jobs.get('sb_refingerprint', 'not running'), '-', '-'],
+             ['the service: puzzle cache', jobs.get('puzzle_cache', 'not running'), '-', '-']]
     height = min(main_win_size.y - pos.y - 2, len(rows) + 4)
     if height >= 5:
         ELEMENTS.create_table(win, screenState, main_scope, "puzzle_index",
@@ -14237,7 +14844,7 @@ SCREEN_LEVELS.update({
     screen_address_watchlist: 'ready', screen_coin_watchlist: 'ready',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
     screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
-    screen_tabs: 'dev', screen_tag_colors_test: 'dev', screen_puzzle_lists: 'dev',
+    screen_tabs: 'dev', screen_tag_colors_test: 'dev', screen_no_node_colors_test: 'dev', screen_puzzle_lists: 'dev',
 })
 MENU_ITEMS.update({
     screen_full_node: full_node_menu_items, screen_spend_bundles_menu: spend_bundles_menu_items,
