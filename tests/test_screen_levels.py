@@ -17,7 +17,7 @@ def test_without_a_flag_only_the_ready_screens_and_their_menus(monkeypatch):
     puzzles = [(name, screen, None, None) for name, screen in SCREENS.puzzles_menu_items()]
     assert _shown(puzzles) == ['all puzzles', 'unknown puzzle mods', 'name the unknown', 'classification', 'tails']
     cats = [(name, screen, None, None) for name, screen in SCREENS.cats_menu_items()]
-    assert _shown(cats) == ['all CATs']  # the CAT watchlist: preview until it is reviewed
+    assert _shown(cats) == ['all CATs', 'watchlist']
     assert SCREENS.screen_visible(SCREENS.screen_puzzle_detail) and SCREENS.screen_visible(SCREENS.screen_cat_price)
     assert not SCREENS.screen_visible(SCREENS.screen_storage)  # a menu with nothing ready
     assert SCREENS.screen_visible(SCREENS.screen_transaction)  # the spend bundle, from the mempool

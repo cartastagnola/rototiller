@@ -15001,3 +15001,4 @@ MENU_ITEMS.update({
     screen_storage: storage_menu_items, screen_puzzles: puzzles_menu_items,
     screen_cats_menu: cats_menu_items,
 })
+    screen_cat_watchlist: 'ready',
