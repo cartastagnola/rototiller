@@ -326,13 +326,22 @@ def make_menu_scopes(active_scope: Scope, menu_items: list, screenState: ScreenS
             new_scope.keyboard_exec = exec_key
 
 
+def submenu(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, items: list):
+    """A menu under the main menu, drawn like it. items: (name, screen), or (name, screen, scope
+    action, keyboard handler) like main_menu_items"""
+    screenState.scope_exec_args = [screenState]
+    menu_items = [item if len(item) == 4 else (*item, ScopeActions.activate_scope, None) for item in items]
+    make_menu_scopes(screenState.activeScope, menu_items, screenState)
+    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+
+
 def screen_not_in_version(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
     """What the main loop shows in place of a screen not shown in this run (a link to it)"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update_2d()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "not in this version")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "not in this version")
     state_row(win, screenState, keyboardState, main_scope, "not_in_version_state",
               [['view', "not ready yet, esc goes back"]], pos, main_win_size)
 
@@ -362,7 +371,7 @@ def screen_splash_install(stdscr, keyboardState, screenState: ScreenState,
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "install Splash")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "install Splash")
     data = main_scope.data
     width = main_win_size.x - 4
     if data.get("splash_install_error") and "r" in keyboardState.keys:
@@ -433,7 +442,7 @@ def screen_splash_uninstall(stdscr, keyboardState, screenState: ScreenState,
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "uninstall Splash")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "uninstall Splash")
     data = main_scope.data
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
@@ -502,12 +511,93 @@ def _splash_offer_rows(offers):
     return rows, keys
 
 
-def _start_screen_thread(screenState, name, target):
-    thread = threading.Thread(target=target, name=name, daemon=True)
+def _start_screen_thread(screenState, name, target, *args, kwargs=None, track=True):
+    """Run target(*args, **kwargs) in a daemon thread (ui rule 6). track: add it to
+    screenState.running_threads, so the header shows its name while it runs"""
+    thread = threading.Thread(target=target, args=args, kwargs=kwargs, name=name, daemon=True)
     thread.start()
-    with screenState.lock:
-        screenState.running_threads.append(thread)
+    if track:
+        with screenState.lock:
+            screenState.running_threads.append(thread)
     return thread
+
+
+def open_child_screen(parent: Scope, screenState: ScreenState, scope_name: str, screen, /, **data) -> Scope:
+    """Open screen in a new scope under parent (esc comes back to it), data in its scope's data
+    (positional only: a key of data can be called name, like the arguments)"""
+    new_scope = Scope(scope_name, screen, screenState)
+    new_scope.parent_scope = parent
+    new_scope.data.update(data)
+    screenState.activeScope = new_scope
+    return new_scope
+
+
+# the keys of the coverage of the scanner tabs of the services screen (start_scan_job reads it again)
+COVERAGE_KEYS = ('coverage_loading', 'coverage_time', 'coverage_error')
+
+
+def reload_in_thread(screenState, data: dict, name: str, fn, every: float, keys: tuple, error: str = "{e}",
+                     due: bool = False, keep: dict = None, clock=time.time) -> bool:
+    """Read a screen's data in a thread (ui rule 6) when the last read is older than every s, or
+    due (read now: the filters changed), one read at a time. fn() returns a dict that goes into data.
+    keys = (loading key, time key, error key or None) of data: the error key gets error (with {e})
+    when fn fails, None when it works. keep: values put in data after an error when it has none yet
+    (a list read for the first time: the screen stops saying "loading"). An error that repeats is logged
+    once, until a read works or the error changes. Returns True when it starts"""
+    loading_key, time_key, error_key = keys
+    logged_key = f'{loading_key}_logged'  # the error in the log
+    if data.get(loading_key) or not (due or clock() - data.get(time_key, float('-inf')) > every):
+        return False
+    data[loading_key] = True
+
+    def run():
+        try:
+            values = fn()
+            with screenState.lock:
+                data.update(values or {})
+                data.pop(logged_key, None)
+                if error_key:
+                    data[error_key] = None
+        except Exception as e:
+            if data.get(logged_key) != repr(e):
+                logging(debug_logger, "DEBUG", f"{name} ERROR {e}")
+                UTILS.logging_traceback(name)
+            with screenState.lock:
+                data[logged_key] = repr(e)
+                if error_key:
+                    data[error_key] = error.format(e=e)
+                for key, value in (keep or {}).items():
+                    if data.get(key) is None:
+                        data[key] = value
+        finally:
+            with screenState.lock:
+                data[time_key] = clock()
+                data[loading_key] = False
+
+    _start_screen_thread(screenState, name, run)
+    return True
+
+
+def _start_data_job(screenState, data: dict, job: str, fn, keys: tuple, label: str, error: str = "{job} error: {e}"):
+    """Run fn() in a thread, a job of a screen, one at a time (ui rule 6). keys = (job key, message key,
+    reload key) of data: data[job key] holds the job while it runs, then data[message key] is what fn
+    returns (None: no message) or the error, and data[reload key] = 0 makes the screen read its data again"""
+    job_key, message_key, reload_key = keys
+    data[job_key] = job
+    data[message_key] = None
+
+    def run():
+        try:
+            data[message_key] = fn()
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"{label} ERROR {job}: {e}")
+            UTILS.logging_traceback(label)
+            data[message_key] = error.format(job=job, e=e)
+        finally:
+            data[reload_key] = 0
+            data[job_key] = None
+
+    _start_screen_thread(screenState, job, run)
 
 
 def screen_splash_live(stdscr, keyboardState, screenState: ScreenState,
@@ -517,7 +607,7 @@ def screen_splash_live(stdscr, keyboardState, screenState: ScreenState,
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "live Splash offers")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "live Splash offers")
     data = main_scope.data
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
@@ -560,22 +650,10 @@ def screen_splash_live(stdscr, keyboardState, screenState: ScreenState,
         pos += UIgraph.Point(0, 1)
     pos += UIgraph.Point(0, 2)
 
-    now = time.monotonic()
-    if not data.get("splash_live_loading") and now - data.get("splash_live_refresh", 0) >= 1:
-        data["splash_live_loading"] = True
-
-        def refresh_live():
-            try:
-                data["splash_live_offers"] = WDB.load_splash_offers(limit=100)
-                data["splash_live_count"] = WDB.splash_offer_count()
-                data["splash_live_error"] = None
-            except Exception as e:
-                data["splash_live_error"] = str(e)
-            finally:
-                data["splash_live_refresh"] = time.monotonic()
-                data["splash_live_loading"] = False
-
-        _start_screen_thread(screenState, "load Splash offers", refresh_live)
+    reload_in_thread(screenState, data, "load Splash offers",
+                     lambda: {'splash_live_offers': WDB.load_splash_offers(limit=100),
+                              'splash_live_count': WDB.splash_offer_count()},
+                     1, ('splash_live_loading', 'splash_live_refresh', 'splash_live_error'), clock=time.monotonic)
 
     if data.get("splash_live_error"):
         ELEMENTS.create_text(win, pos, f"database error: {data['splash_live_error']}"[:main_win_size.x - 3],
@@ -675,7 +753,7 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update_2d()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "Splash offers")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "Splash offers")
     data = main_scope.data
     screenState.help_notes.append(f"status, checked by the service at each block: {SPLASH_STATUS_NOTE}")
     screenState.help_notes.append("asset: type a ticker, a name or an asset id and choose with enter: the offers that "
@@ -697,18 +775,8 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
 
     # the assets of the saved offers (XCH and the CATs), for the asset selector: loaded in a thread,
     # again every 5 minutes (new offers)
-    if not data.get('splash_assets_loading') and time.monotonic() - data.get('splash_assets_at', -1e9) > 300:
-        data['splash_assets_loading'] = True
-
-        def load_assets():
-            try:
-                data['splash_assets'] = WDB.splash_offer_assets()
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"SPLASH ASSETS ERROR {e}")
-            finally:
-                data['splash_assets_at'] = time.monotonic()
-                data['splash_assets_loading'] = False
-        _start_screen_thread(screenState, "Splash offer assets", load_assets)
+    reload_in_thread(screenState, data, "Splash offer assets", lambda: {'splash_assets': WDB.splash_offer_assets()},
+                     300, ('splash_assets_loading', 'splash_assets_at', None), clock=time.monotonic)
 
     # the status list, the asset selector and the filter (rule 4): and, or, not, exact text, the date
     # words; side by side, the next row when the window is narrow (rule 7), the text fields on the
@@ -761,44 +829,35 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
         if data.get(f"{tab_name}_rows"):
             screenState.footer_text += "| results=enter "
 
-    now = time.monotonic()
     query = (search, status, asset)
-    if (not data.get("splash_saved_loading")
-            and (data.get("splash_saved_query") != query
-                 or now - data.get("splash_saved_refresh", 0) >= 2)):
-        data["splash_saved_loading"] = True
 
-        def refresh_saved():
+    def refresh_saved():
+        text, after, before = WDB.split_splash_dates(search)
+        text, sides = WDB.split_splash_sides(text)
+        if asset:
+            sides.append(('uses', [asset]))
+        offers = WDB.load_splash_offers(
+            ELEMENTS.parse_filter(text), after, before, limit=200,
+            status=None if status == 'all' else status, aliases=data['splash_aliases'], sides=sides)
+        # the fee of the bundle that takes or ended each, from the spend bundle DB
+        hashes = [o['bundle_hash'] for o in offers if o['bundle_hash']]
+        fees = {}
+        if hashes and Path(CONF.DB_SB).exists():
+            sb = sqlite3.connect(f"file:{CONF.DB_SB}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
             try:
-                text, after, before = WDB.split_splash_dates(search)
-                text, sides = WDB.split_splash_sides(text)
-                if asset:
-                    sides.append(('uses', [asset]))
-                offers = WDB.load_splash_offers(
-                    ELEMENTS.parse_filter(text), after, before, limit=200,
-                    status=None if status == 'all' else status, aliases=data['splash_aliases'], sides=sides)
-                # the fee of the bundle that takes or ended each, from the spend bundle DB
-                hashes = [o['bundle_hash'] for o in offers if o['bundle_hash']]
-                fees = {}
-                if hashes and Path(CONF.DB_SB).exists():
-                    sb = sqlite3.connect(f"file:{CONF.DB_SB}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
-                    try:
-                        fees = WDB.splash_bundle_fees(sb, hashes)
-                    finally:
-                        sb.close()
-                for o in offers:
-                    o['fee'] = fees.get(o['bundle_hash'])
-                    o['bundle_saved'] = o['bundle_hash'] in fees
-                data["splash_saved_offers"] = offers
-                data["splash_saved_error"] = None
-            except Exception as e:
-                data["splash_saved_error"] = str(e)
+                fees = WDB.splash_bundle_fees(sb, hashes)
             finally:
-                data["splash_saved_query"] = query
-                data["splash_saved_refresh"] = time.monotonic()
-                data["splash_saved_loading"] = False
+                sb.close()
+        for o in offers:
+            o['fee'] = fees.get(o['bundle_hash'])
+            o['bundle_saved'] = o['bundle_hash'] in fees
+        return {'splash_saved_offers': offers}
 
-        _start_screen_thread(screenState, "filter Splash offers", refresh_saved)
+    # a new search: filter again now (a search typed meanwhile differs again when this one ends)
+    if reload_in_thread(screenState, data, "filter Splash offers", refresh_saved, 2,
+                        ('splash_saved_loading', 'splash_saved_refresh', 'splash_saved_error'),
+                        due=data.get("splash_saved_query") != query, clock=time.monotonic):
+        data["splash_saved_query"] = query
 
     offers = [] if data.get("splash_saved_error") else data.get("splash_saved_offers", [])
     data[f"{tab_name}_rows"] = len(offers)
@@ -2366,15 +2425,13 @@ def screen_sb_watch_later(stdscr, keyboardState, screenState, fullNodeState: Ful
     thread_db_lock = main_scope.data['thread_db_lock']
 
     if 'thread_db' not in main_scope.data:
-        main_scope.data['thread_db'] = threading.Thread(target=load_watch_later, args=(thread_db_lock,), daemon=True)
-        main_scope.data['thread_db'].start()
+        main_scope.data['thread_db'] = _start_screen_thread(screenState, None, load_watch_later, thread_db_lock,
+                                                            track=False)
     thread_db = main_scope.data['thread_db']
 
     if not thread_db.is_alive():
         sleep = 10  # seconds
-        main_scope.data['thread_db'] = threading.Thread(target=load_watch_later, args=(thread_db_lock, sleep), daemon=True)
-        main_scope.data['thread_db'].start()
-        screenState.running_threads.append(main_scope.data['thread_db'])
+        main_scope.data['thread_db'] = _start_screen_thread(screenState, None, load_watch_later, thread_db_lock, sleep)
 
 
     with thread_db_lock:
@@ -2696,13 +2753,9 @@ def scopeAction_open_pattern_bundles(scope: Scope, screenState: ScreenState, pat
     """enter on a pattern: open the spend_bundles view filtered to that pattern"""
     if pattern is None:
         return scope
-    new_scope = Scope(f"{scope.parent_scope.name}_pattern_{pattern}", screen_spend_bundles_all, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['filters'] = [('pattern', pattern)]
-    new_scope.data['select_table'] = True  # the table selected, not the prompt: enter goes into it
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    # select_table: the table selected, not the prompt: enter goes into it
+    return open_child_screen(scope, screenState, f"{scope.parent_scope.name}_pattern_{pattern}",
+                             screen_spend_bundles_all, filters=[('pattern', pattern)], select_table=True)
 
 
 def _draw_filter_panel(win, stdscr, screenState: ScreenState, keyboardState, main_scope: Scope,
@@ -2830,7 +2883,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         else:
             screenState.footer_text += "| clear filters=c "
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     width = main_win_size.x - 3
@@ -3005,11 +3058,7 @@ def spend_bundles_menu_items() -> list:
 
 def screen_spend_bundles_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The spend bundles submenu: patterns, all spend bundles, watch later"""
-    active_scope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = spend_bundles_menu_items()
-    make_menu_scopes(active_scope, menu_items, screenState)
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+    submenu(stdscr, keyboardState, screenState, fullNodeState, spend_bundles_menu_items())
 
 
 def watchlist_menu_items() -> list:
@@ -3021,11 +3070,7 @@ def watchlist_menu_items() -> list:
 
 def screen_watchlist_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The watchlist submenu: the saved addresses, the saved coins"""
-    active_scope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = watchlist_menu_items()
-    make_menu_scopes(active_scope, menu_items, screenState)
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+    submenu(stdscr, keyboardState, screenState, fullNodeState, watchlist_menu_items())
 
 
 def heatmaps_menu_items() -> list:
@@ -3038,11 +3083,7 @@ def heatmaps_menu_items() -> list:
 def screen_heatmaps_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The heat maps submenu: the forks of the node (reorgs), the errors and the warnings of the
     chia log"""
-    active_scope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = heatmaps_menu_items()
-    make_menu_scopes(active_scope, menu_items, screenState)
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+    submenu(stdscr, keyboardState, screenState, fullNodeState, heatmaps_menu_items())
 
 
 def full_node_menu_items() -> list:
@@ -3059,9 +3100,7 @@ def full_node_menu_items() -> list:
 
 
 def screen_full_node(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    menu_items = full_node_menu_items()
-    make_menu_scopes(screenState.activeScope, menu_items, screenState)
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+    submenu(stdscr, keyboardState, screenState, fullNodeState, full_node_menu_items())
 
 
 class AddressLoaders():
@@ -3189,11 +3228,7 @@ def load_address_facts(address_loaders: AddressLoaders, launcher_id: bytes = Non
 
 
 def start_facts_load(screenState: ScreenState, address_loaders: AddressLoaders, launcher_id: bytes = None):
-    thread = threading.Thread(target=load_address_facts, args=(address_loaders, launcher_id), daemon=True)
-    thread.start()
-    thread.setName("address details")
-    with screenState.lock:
-        screenState.running_threads.append(thread)
+    _start_screen_thread(screenState, "address details", load_address_facts, address_loaders, launcher_id)
 
 
 HINTS_SQL = ("SELECT DISTINCT h.hint FROM coin_record cr JOIN hints h ON h.coin_id = cr.coin_name "
@@ -3241,11 +3276,7 @@ def load_hint_addresses(screenState: ScreenState, main_scope: Scope, puzzle_hash
 
 
 def start_hint_addresses_load(screenState: ScreenState, main_scope: Scope, puzzle_hash: bytes):
-    thread = threading.Thread(target=load_hint_addresses, args=(screenState, main_scope, puzzle_hash), daemon=True)
-    thread.start()
-    thread.setName("hint addresses")
-    with screenState.lock:
-        screenState.running_threads.append(thread)
+    _start_screen_thread(screenState, "hint addresses", load_hint_addresses, screenState, main_scope, puzzle_hash)
 
 
 def open_singleton(scope: Scope, screenState: ScreenState, launcher_id: bytes):
@@ -3438,10 +3469,9 @@ def follow_cache_build(screenState: ScreenState, main_scope: Scope, address_load
         due = not updater.owner and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_OTHER
     if due:
         data['cache_state'], data['cache_reload_at'] = state, now
-        thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders),
-                                  kwargs={'uncurry_puzzle': uncurry}, daemon=True, name="reload address tables")
+        thread = _start_screen_thread(screenState, "reload address tables", load_the_loaders, screenState,
+                                      address_loaders, kwargs={'uncurry_puzzle': uncurry}, track=False)
         data['cache_reload_thread'] = thread
-        thread.start()
     return state
 
 
@@ -3503,11 +3533,7 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
                 cache_conn.close()
 
         timo.clocking('init lock')
-        main_info_thread = threading.Thread(target=main_info_puzzle, daemon=True)
-        main_info_thread.start()
-        main_info_thread.setName('puzzle info')
-        with screenState.lock:
-            screenState.running_threads.append(main_info_thread)
+        _start_screen_thread(screenState, 'puzzle info', main_info_puzzle)
 
         logging(debug_logger, "DEBUG", "LOAD the loader param")
         # start a thread the build the cache or update if alredy there
@@ -3707,32 +3733,16 @@ def scopeAction_address_loader(scope: Scope, screenState: ScreenState, search_va
         return scope
 
     new_name = f"{scope.parent_scope.name}_{search_value}"
-    new_scope = Scope(new_name, screen_address_viewer, screenState)
-    new_scope.parent_scope = scope  # parent_scope
     search_value = UTILS.string_to_bytes32(search_value)
 
     logging(debug_logger, "DEBUG", f'LOAD type {type(search_value)}')
     address_loaders: AddressLoaders = AddressLoaders()
     address_loaders.puzzle_hash = search_value
-    new_scope.exec = None
-
-    start_height = uint32(0)
-    end_height = uint32((2**32) - 1)
-    remove_spent_coins = False
-    remove_self_transactions = False
 
     # load_the_loaders(address_loaders)  # DEBUG
-    loaders_thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders,),
-                                      kwargs={'update_cache': True, 'follow': follow}, daemon=True)
-    loaders_thread.start()
-    loaders_thread.setName("loading address")
-    with screenState.lock:
-        screenState.running_threads.append(loaders_thread)
-
-    new_scope.data['address_loaders'] = address_loaders
-    screenState.activeScope = new_scope
-
-    return new_scope
+    _start_screen_thread(screenState, "loading address", load_the_loaders, screenState, address_loaders,
+                         kwargs={'update_cache': True, 'follow': follow})
+    return open_child_screen(scope, screenState, new_name, screen_address_viewer, address_loaders=address_loaders)
 
 
 HINTED_TAB_TYPES = {'CAT': PUZ.TOKEN_ASSETS, 'NFT': ('NFT',)}  # the rest goes in OTHER
@@ -3809,11 +3819,7 @@ def hinted_class(address_loaders: AddressLoaders, puzzle_hash: bytes, hinted) ->
 
 
 def start_hinted_groups_load(screenState: ScreenState, address_loaders: AddressLoaders):
-    thread = threading.Thread(target=load_hinted_groups, args=(address_loaders,), daemon=True)
-    thread.start()
-    thread.setName("hinted groups")
-    with screenState.lock:
-        screenState.running_threads.append(thread)
+    _start_screen_thread(screenState, "hinted groups", load_hinted_groups, address_loaders)
 
 
 def short_hex(value: bytes, side: int = 6) -> str:
@@ -3828,27 +3834,17 @@ def scopeAction_hinted_address(scope: Scope, screenState: ScreenState, key):
         return scope
     row = scope.main_scope.data.get('hinted_rows', {}).get(key)
 
-    new_scope = Scope(f"{scope.parent_scope.name}_{key}", screen_address_viewer, screenState)
-    new_scope.parent_scope = scope
-    new_scope.exec = None
     address_loaders = AddressLoaders()
     address_loaders.puzzle_hash = UTILS.string_to_bytes32(key)
-    new_scope.data['address_loaders'] = address_loaders
-    new_scope.data['hinted_from'] = row
     if row is not None and row['puzzle_type'] is not None:
         # its PUZZLE tab knows the puzzle only from a spent coin: an NFT held now has none
         with address_loaders.lock:
             address_loaders.layered_puzzle_type = PUZ.value_label('puzzle_type', row['puzzle_type'])
 
-    thread = threading.Thread(target=load_the_loaders, args=(screenState, address_loaders),
-                              kwargs={'update_cache': True, 'follow': False}, daemon=True)
-    thread.start()
-    thread.setName("loading hinted address")
-    with screenState.lock:
-        screenState.running_threads.append(thread)
-
-    screenState.activeScope = new_scope
-    return new_scope
+    _start_screen_thread(screenState, "loading hinted address", load_the_loaders, screenState, address_loaders,
+                         kwargs={'update_cache': True, 'follow': False})
+    return open_child_screen(scope, screenState, f"{scope.parent_scope.name}_{key}", screen_address_viewer,
+                             address_loaders=address_loaders, hinted_from=row)
 
 
 def watchlist_names() -> dict:
@@ -4282,30 +4278,17 @@ def screen_cache_db(stdscr, keyboardState: KeyboardState, screenState: ScreenSta
 
     # load the stats in background, the counts can take some seconds on a big cache
     # reload them when they are older than 30 sec
-    now = datetime.now().timestamp()
-    if (not data.get('cache_stats_loading') and not data.get('cache_job')
-            and now - data.get('cache_stats_time', 0) > 30):
-        data['cache_stats_loading'] = True
+    def load_cache_stats():
+        cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+        try:
+            return {'cache_stats': WDB.retrive_cache_db_stats(cache_conn, CONF.DB_CACHED_BLOCKCHAIN)}
+        finally:
+            cache_conn.close()
 
-        def load_cache_stats():
-            cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
-            try:
-                data['cache_stats'] = WDB.retrive_cache_db_stats(cache_conn, CONF.DB_CACHED_BLOCKCHAIN)
-                data['cache_stats_error'] = None
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"cache stats ERROR {e}")
-                UTILS.logging_traceback("CACHE STATS")
-                data['cache_stats_error'] = f"cache stats error: {e}"
-            finally:
-                cache_conn.close()
-                data['cache_stats_time'] = datetime.now().timestamp()
-                data['cache_stats_loading'] = False
-
-        stats_thread = threading.Thread(target=load_cache_stats, daemon=True)
-        stats_thread.start()
-        stats_thread.setName("loading cache stats")
-        with screenState.lock:
-            screenState.running_threads.append(stats_thread)
+    if not data.get('cache_job'):
+        reload_in_thread(screenState, data, "loading cache stats", load_cache_stats, 30,
+                         ('cache_stats_loading', 'cache_stats_time', 'cache_stats_error'),
+                         error="cache stats error: {e}")
 
     stats = data.get('cache_stats')
     # the state, a table of one row (rule 20)
@@ -4405,26 +4388,10 @@ def screen_cache_db(stdscr, keyboardState: KeyboardState, screenState: ScreenSta
 def start_cache_job(screenState: ScreenState, data: dict, job: str, done_message: str, fn, *args):
     """Run a change of the cache DB (clear, delete an address) in a thread, one at a time.
     The cacheDB screen shows the job while it runs, then reloads the stats"""
-    data['cache_job'] = job
-    data['cache_job_message'] = None
-
     def run():
-        try:
-            fn(*args)
-            data['cache_job_message'] = done_message
-        except Exception as e:
-            logging(debug_logger, "DEBUG", f"cache job ERROR {job}: {e}")
-            UTILS.logging_traceback("CACHE JOB")
-            data['cache_job_message'] = f"{job} error: {e}"
-        finally:
-            data['cache_stats_time'] = 0  # reload the stats
-            data['cache_job'] = None
-
-    job_thread = threading.Thread(target=run, daemon=True)
-    job_thread.start()
-    job_thread.setName(job)
-    with screenState.lock:
-        screenState.running_threads.append(job_thread)
+        fn(*args)
+        return done_message
+    _start_data_job(screenState, data, job, run, ('cache_job', 'cache_job_message', 'cache_stats_time'), "CACHE JOB")
 
 
 def storage_menu_items() -> list:
@@ -4439,11 +4406,7 @@ def storage_menu_items() -> list:
 def screen_storage(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
     """The storage menu: the disk use of every DB and folder, the cache blockchain DB, the spend
     bundles DB, the Splash offers DB"""
-    active_scope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = storage_menu_items()
-    make_menu_scopes(active_scope, menu_items, screenState)
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
+    submenu(stdscr, keyboardState, screenState, fullNodeState, storage_menu_items())
 
 
 def _maintenance_parts() -> tuple:
@@ -4463,44 +4426,16 @@ def _maintenance_line() -> str:
 
 def _storage_job(screenState: ScreenState, data: dict, job: str, fn, *args):
     """A slow change of the storage screens (a delete, a compacting) in a thread, one at a time
-    (rule 6): data['storage_job'] while it runs, then data['storage_message'] and a reload"""
-    data['storage_job'] = job
-    data['storage_message'] = None
-
-    def run():
-        try:
-            data['storage_message'] = fn(*args)
-        except Exception as e:
-            logging(debug_logger, "DEBUG", f"STORAGE {job} ERROR {e}")
-            UTILS.logging_traceback("STORAGE")
-            data['storage_message'] = f"{job}: error: {e}"
-        finally:
-            data['storage_loaded_at'] = 0  # reload
-            data['storage_job'] = None
-
-    _start_screen_thread(screenState, job, run)
+    (rule 6): data['storage_job'] while it runs, then data['storage_message'] (what fn returns) and a reload"""
+    _start_data_job(screenState, data, job, lambda: fn(*args), ('storage_job', 'storage_message', 'storage_loaded_at'),
+                    "STORAGE", error="{job}: error: {e}")
 
 
 def _storage_load(screenState: ScreenState, data: dict, name: str, fn, every: float = 60):
     """Load data['storage'] with fn in a thread, again after a job or every few seconds"""
-    if data.get('storage_loading') or data.get('storage_job'):
-        return
-    if time.time() - data.get('storage_loaded_at', 0) < every:
-        return
-    data['storage_loading'] = True
-
-    def run():
-        try:
-            data['storage'] = fn()
-            data['storage_error'] = None
-        except Exception as e:
-            UTILS.logging_traceback("STORAGE LOAD")
-            data['storage_error'] = f"{name}: error: {e}"
-        finally:
-            data['storage_loaded_at'] = time.time()
-            data['storage_loading'] = False
-
-    _start_screen_thread(screenState, name, run)
+    if not data.get('storage_job'):
+        reload_in_thread(screenState, data, name, lambda: {'storage': fn()}, every,
+                         ('storage_loading', 'storage_loaded_at', 'storage_error'), error=name + ": error: {e}")
 
 
 def _compact(path):
@@ -4515,7 +4450,7 @@ def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeSta
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update_2d()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "disk use")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "disk use")
     data = main_scope.data
     screenState.help_notes.append("reclaimable: the space of a DB file that holds no data (free pages and the empty "
                                   "space inside the pages); compacting (c) gives it back to the disk")
@@ -4719,7 +4654,7 @@ def screen_storage_spend_bundles(stdscr, keyboardState, screenState: ScreenState
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update_2d()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "spend bundles DB")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "spend bundles DB")
     data = main_scope.data
     screenState.help_notes.append("the mempool recorder saves every bundle it sees: pending, then confirmed, or never "
                                   "confirmed (conflict, replaced, expired); trimmed: only what the views need is kept")
@@ -4795,7 +4730,7 @@ def screen_storage_splash_offers(stdscr, keyboardState, screenState: ScreenState
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
     main_scope.update_2d()
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, "Splash offers DB")
+    win, main_win_size, pos = screen_win(stdscr, screenState, "Splash offers DB")
     data = main_scope.data
     screenState.help_notes.append(f"the service reads every new offer and checks it at each block: {SPLASH_STATUS_NOTE}")
     screenState.help_notes.append("keep: what the daily maintenance of the service deletes; delete the ended offers: "
@@ -4998,14 +4933,8 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
     def update_address_loaders():
         # update only the current address_loader without triggering the cache update
         logging(debug_logger, "DEBUG", f"reoloading the chunk for {address_loaders.puzzle_hash}")
-        loaders_thread = threading.Thread(target=load_the_loaders,
-                                          args=(screenState, address_loaders,),
-                                          kwargs={'uncurry_puzzle': False},
-                                          daemon=True)
-        loaders_thread.start()
-        loaders_thread.setName("re-loading loaders")
-        with screenState.lock:
-            screenState.running_threads.append(loaders_thread)
+        _start_screen_thread(screenState, "re-loading loaders", load_the_loaders, screenState,
+                             address_loaders, kwargs={'uncurry_puzzle': False})
 
     #logging(debug_logger, "DEBUG", f"FUN ID {id(update_address_loaders)}")
 
@@ -5080,35 +5009,20 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
             if 's' in keyboardState.keys:
                 with address_loaders.lock:
                     address_loaders.remove_spent_coins = not address_loaders.remove_spent_coins
-                loaders_thread = threading.Thread(target=load_the_loaders,
-                                                  args=(screenState, address_loaders, inbound_first, True, False),
-                                                  daemon=True)
-                loaders_thread.start()
-                loaders_thread.setName("re-loading address")
-                with screenState.lock:
-                    screenState.running_threads.append(loaders_thread)
+                _start_screen_thread(screenState, "re-loading address", load_the_loaders,
+                                     screenState, address_loaders, inbound_first, True, False)
 
             if 't' in keyboardState.keys:
                 with address_loaders.lock:
                     address_loaders.remove_self_transactions = not address_loaders.remove_self_transactions
-                loaders_thread = threading.Thread(target=load_the_loaders,
-                                                  args=(screenState, address_loaders, inbound_first, True, False),
-                                                  daemon=True)
-                loaders_thread.start()
-                loaders_thread.setName("re-loading address")
-                with screenState.lock:
-                    screenState.running_threads.append(loaders_thread)
+                _start_screen_thread(screenState, "re-loading address", load_the_loaders,
+                                     screenState, address_loaders, inbound_first, True, False)
 
             if 'i' in keyboardState.keys and tab_sel == 'OUTBOUND':
                 with address_loaders.lock:
                     address_loaders.show_phantom_coin_outputs = not address_loaders.show_phantom_coin_outputs
-                loaders_thread = threading.Thread(target=load_the_loaders,
-                                                  args=(screenState, address_loaders, inbound_first, True, False),
-                                                  daemon=True)
-                loaders_thread.start()
-                loaders_thread.setName("re-loading address")
-                with screenState.lock:
-                    screenState.running_threads.append(loaders_thread)
+                _start_screen_thread(screenState, "re-loading address", load_the_loaders, screenState,
+                                     address_loaders, inbound_first, True, False)
 
 
         return custom_keyboard_execution
@@ -5717,6 +5631,8 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     def query_db():
         with screenState.lock:
             main_scope.data['coin_loading'] = True
+            main_scope.data['coin_error'] = None
+        cache_conn, db_conn = None, None
         try:
             cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
             db_conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
@@ -5800,22 +5716,22 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
                 with screenState.lock:
                     main_scope.data['coin_puzzle_record'] = (puzzle_record, unrolled_solution)
 
-            with screenState.lock:
-                main_scope.data['coin_loading'] = False
-
         except Exception as e:
             logging(debug_logger, "DEBUG", f"coin cache load failed: {e}")
             UTILS.logging_traceback("COIN_CACHE")
             with screenState.lock:
                 main_scope.data['coin_cache'] = None
+                main_scope.data['coin_error'] = str(e)
         finally:
-            cache_conn.close()
-            db_conn.close()
+            with screenState.lock:
+                main_scope.data['coin_loading'] = False
+            for conn in (cache_conn, db_conn):
+                if conn is not None:
+                    conn.close()
 
     # --- cache logic ---
     def load_coin_cache():
-        t = threading.Thread(target=query_db, daemon=True)
-        t.start()
+        _start_screen_thread(screenState, None, query_db, track=False)
 
     # invalidate cache if coin changed
     if main_scope.data.get('coin_cache_name') != coin_name_hex:
@@ -5872,9 +5788,11 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
 
     if coin_record is None:
         if main_scope.data.get('coin_loading', False):
-            ELEMENTS.create_text(coin_win, pos, f"Loading coin data... {main_scope.data['coin_loading']}", P_error, bold=False)
+            ELEMENTS.create_text(coin_win, pos, "Loading coin data...", P_error, bold=False)
+        elif main_scope.data.get('coin_error'):
+            ELEMENTS.create_text(coin_win, pos, f"Coin not read: {main_scope.data['coin_error']}", P_error, bold=False)
         else:
-            ELEMENTS.create_text(coin_win, pos, f"Coin record not found {main_scope.data['coin_loading']}", P_error, bold=False)
+            ELEMENTS.create_text(coin_win, pos, "Coin record not found", P_error, bold=False)
         return
 
     # --- the COIN tab: the coin, its memo and hint, the data of its puzzle ---
@@ -6231,11 +6149,8 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
                 return
             if is_coin_id:
                 coin_name = f"0x{bytes(search_value).hex()}"
-                new_scope = Scope(f"coin_{coin_name}", screen_coin_record, screenState)
-                new_scope.parent_scope = main_scope
-                new_scope.data['coin_name'] = coin_name
-                new_scope.exec = None
-                screenState.activeScope = new_scope
+                open_child_screen(main_scope, screenState, f"coin_{coin_name}", screen_coin_record,
+                                  coin_name=coin_name)
                 return
             else:
                 invalid_data_err.pop('add', None)
@@ -6286,14 +6201,8 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
         main_scope.data['address_loaders'] = address_loaders
 
         #load_the_loaders(address_loaders)  # DEBUG
-        loaders_thread: threading.Thread = threading.Thread(target=load_the_loaders,
-                                                            args=(screenState, address_loaders,),
-                                                            kwargs={'update_cache': True},
-                                                            daemon=True)
-        loaders_thread.start()
-        loaders_thread.setName("loading address")
-        with screenState.lock:
-            screenState.running_threads.append(loaders_thread)
+        _start_screen_thread(screenState, "loading address", load_the_loaders, screenState, address_loaders,
+                             kwargs={'update_cache': True})
 
 
         # load the preview in background, it can be slow for big puzzle hashes
@@ -6336,11 +6245,7 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
         with address_loaders.lock:
             preview_args = (address_loaders.puzzle_hash, address_loaders.start_height, address_loaders.end_height,
                             address_loaders.remove_spent_coins, address_loaders.remove_self_transactions)
-        preview_thread = threading.Thread(target=load_preview, args=preview_args, daemon=True)
-        preview_thread.start()
-        preview_thread.setName("loading preview")
-        with screenState.lock:
-            screenState.running_threads.append(preview_thread)
+        _start_screen_thread(screenState, "loading preview", load_preview, *preview_args)
 
 
 
@@ -6633,10 +6538,8 @@ def selected_block_tab_rows(main_scope: Scope, screenState: ScreenState, block: 
     if thread is None or not thread.is_alive():
         now = time.time()
         if any(not is_fresh(b, now) for b in main_scope.data['block_tab_rows_wanted']):
-            thread = threading.Thread(target=read_rows, daemon=True, name='block tab rows')
-            thread.start()
+            thread = _start_screen_thread(screenState, 'block tab rows', read_rows)
             main_scope.data['block_tab_rows_thread'] = thread
-            screenState.running_threads.append(thread)
 
     cached = cache.get(key)
     return cached['rows'] if cached else None
@@ -6670,12 +6573,8 @@ def open_spend_bundle(scope: Scope, screenState: ScreenState, tx_id: str = None)
 def open_block_puzzle_coins(scope: Scope, screenState: ScreenState, name: str, height: int, coins: list):
     """Enter on a row of the PUZZLE TYPES tab of a block that is several puzzles with one name:
     the list of its coins, to choose the puzzle to open. coins: (coin id, amount, fingerprint)"""
-    new_scope = Scope(f"{scope.main_scope.name}_puzzle_coins", screen_block_puzzle_coins, screenState)
-    new_scope.parent_scope = scope
-    new_scope.exec = None
-    new_scope.data.update(name=name, height=height, coins=coins)
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"{scope.main_scope.name}_puzzle_coins", screen_block_puzzle_coins,
+                             name=name, height=height, coins=coins)
 
 
 BLOCK_PUZZLE_COINS_LEGEND = ['puzzle', 'amount', 'coin id', 'layers']
@@ -6860,10 +6759,7 @@ def open_block_colors(main_scope: Scope, screenState: ScreenState, keyboardState
     if len(presses) < BLOCK_COLORS_PRESSES:
         return False
     main_scope.data['block_colors_presses'] = []
-    new_scope = Scope(f"{main_scope.name}_block_colors", screen_block_colors_test, screenState)
-    new_scope.parent_scope = screenState.activeScope
-    new_scope.exec = None
-    screenState.activeScope = new_scope
+    open_child_screen(screenState.activeScope, screenState, f"{main_scope.name}_block_colors", screen_block_colors_test)
     return True
 
 
@@ -7416,11 +7312,7 @@ def start_vdf_chains_load(main_scope: Scope, screenState: ScreenState, blocks_lo
             conn.close()
             data['vdf_loading'] = False
 
-    load_thread = threading.Thread(target=load, daemon=True)
-    load_thread.start()
-    load_thread.name = "loading vdf chains"
-    with screenState.lock:
-        screenState.running_threads.append(load_thread)
+    _start_screen_thread(screenState, "loading vdf chains", load)
 
 
 VDF_SEARCH_NAMES = {'overflow': "overflow block", 'long_slot': "slot of 2+ sub-slots"}
@@ -7466,11 +7358,7 @@ def start_vdf_search(data: dict, screenState: ScreenState, blocks_loader: WDB.Da
             conn.close()
             data['vdf_search'] = None
 
-    search_thread = threading.Thread(target=search, daemon=True)
-    search_thread.start()
-    search_thread.name = "vdf search"
-    with screenState.lock:
-        screenState.running_threads.append(search_thread)
+    _start_screen_thread(screenState, "vdf search", search)
 
 
 def vdf_sub_slots_around(points: dict, center_height: int, peak_height: int):
@@ -8779,10 +8667,8 @@ def next_transaction_block_info(main_scope: Scope, screenState: ScreenState, ful
                 data['tx_block_times'] = None
                 logging(debug_logger, "DEBUG", f"MEMPOOL tx block times error: {e}")
 
-        thread = threading.Thread(target=load_times, daemon=True, name='tx block times')
-        thread.start()
+        thread = _start_screen_thread(screenState, 'tx block times', load_times)
         data['tx_block_times_thread'] = thread
-        screenState.running_threads.append(thread)
 
     times = data.get('tx_block_times')
     if times is None:
@@ -8804,21 +8690,10 @@ def scopeAction_open_puzzle(scope: Scope, screenState: ScreenState, layered_puzz
     if layered_puzzle_fingerprint is None:
         return scope
 
-    new_scope = Scope(f"puzzle_{layered_puzzle_fingerprint}", screen_puzzle_detail, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['layered_puzzle_fingerprint'] = layered_puzzle_fingerprint
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"puzzle_{layered_puzzle_fingerprint}", screen_puzzle_detail,
+                             layered_puzzle_fingerprint=layered_puzzle_fingerprint)
 
 
-def puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, items: list):
-    """A menu of puzzle views, like the main menu: items is a list of (name, screen)"""
-    activeScope: Scope = screenState.activeScope
-    screenState.scope_exec_args = [screenState]
-    menu_items = [(name, handler, ScopeActions.activate_scope, None) for name, handler in items]
-    make_menu_scopes(activeScope, menu_items, screenState)
-    factory_menu(menu_items, stdscr, keyboardState, screenState, fullNodeState, figlet=False)
 
 
 CANDLE_TEST_INFO_MIN = 14  # the columns the tabs leave to the value of the selection (its short form)
@@ -8833,7 +8708,7 @@ def screen_candle_test(stdscr, keyboardState, screenState, fullNodeState: FullNo
     screenState.scope_exec_args = [screenState]
     main_scope.update()
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'candle test')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'candle test')
     P_text = screenState.colorPairs["body"]
     sets = CANDLE.SAMPLE_SETS
     tab = main_scope.cursor_x % len(sets)
@@ -8886,7 +8761,7 @@ def screen_glitch_test(stdscr, keyboardState, screenState, fullNodeState: FullNo
     view = GLITCH_TEST_VIEWS[data.get('view', 0)]
 
     if view == 'table':
-        win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'glitch test')
+        win, main_win_size, pos = screen_win(stdscr, screenState, 'glitch test')
         pairs = [screenState.colorPairs[name] for name in ('body', 'xch', 'title', 'error')]
         put_text(win, pos, "─" * (main_win_size.x - 2), pairs[0])
         for i in range(max(main_win_size.y - pos.y - 3, 0)):
@@ -8926,7 +8801,7 @@ def screen_colors(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
     screenState.scope_exec_args = [screenState]
     main_scope.update()
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'colors')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'colors')
     P_text = screenState.colorPairs["body"]
     P_white = screenState.colorPairs["down"]
     tab = main_scope.cursor_x % len(COLORS_VIEW_TABS)
@@ -9211,7 +9086,7 @@ def screen_tag_colors_test(stdscr, keyboardState, screenState, fullNodeState: Fu
     screenState.scope_exec_args = [screenState]
     main_scope.update()
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'tag colors')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'tag colors')
     P_text = screenState.colorPairs["body"]
     if keyboardState.key == 'g':
         main_scope.data['tag_group'] = (main_scope.data.get('tag_group', 0) + 1) % len(COLORS.TAG_SCHEME_GROUPS)
@@ -9297,7 +9172,7 @@ def screen_no_node_colors_test(stdscr, keyboardState, screenState, fullNodeState
     main_scope.update()
 
     title = 'no node colors'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     P_white = screenState.colorPairs["down"]
     data = main_scope.data
@@ -9361,7 +9236,7 @@ def screen_block_colors_test(stdscr, keyboardState, screenState, fullNodeState: 
     screenState.scope_exec_args = [screenState]
     main_scope.update()
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'block colors')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'block colors')
     P_text = screenState.colorPairs["body"]
     P_white = screenState.colorPairs["down"]
     tab = main_scope.cursor_x % len(ELEMENTS.BLOCK_FULLNESS_PALETTES)
@@ -9500,14 +9375,14 @@ def screen_menu_test(stdscr, keyboardState, screenState, fullNodeState: FullNode
     """TEST ONLY (EXPLORING: UI tests, internal/ui-tests.md): a menu with 25 items, to see a long
     menu scroll and to try the numbers (menu_number_jump): 1 waits for a second digit (12), 3
     moves at once (no item 30)"""
-    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
-                   [(f"sub menu {i}", screen_puzzles) for i in range(25)])
+    submenu(stdscr, keyboardState, screenState, fullNodeState,
+            [(f"sub menu {i}", screen_puzzles) for i in range(25)])
 
 
 def screen_puzzles(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The puzzles menu: all the puzzles seen, how they are classified (the scanners are in
     the services screen)"""
-    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState, puzzles_menu_items())
+    submenu(stdscr, keyboardState, screenState, fullNodeState, puzzles_menu_items())
 
 
 def puzzles_menu_items() -> list:
@@ -9518,7 +9393,7 @@ def puzzles_menu_items() -> list:
 
 def screen_cats_menu(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The CATs menu: every CAT (named or not), the CAT watchlist"""
-    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState, cats_menu_items())
+    submenu(stdscr, keyboardState, screenState, fullNodeState, cats_menu_items())
 
 
 def cats_menu_items() -> list:
@@ -9583,7 +9458,7 @@ def screen_tails(stdscr, keyboardState, screenState, fullNodeState: FullNodeStat
     main_scope.update()
     data = main_scope.data
     title = 'tails'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     screenState.help_notes.append(TAIL_RUNS_HELP)
     page = TAILS_PAGES[main_scope.cursor_x % len(TAILS_PAGES)]
     known = page == 'known tails'
@@ -9592,31 +9467,17 @@ def screen_tails(stdscr, keyboardState, screenState, fullNodeState: FullNodeStat
     P_text = screenState.colorPairs["body"]
 
     # the kinds: from the TAIL DB, in a thread (the loading line of the header), again every TAILS_RELOAD s
-    if not data.get('tails_loading') and time.time() - data.get('tails_time', 0) > TAILS_RELOAD:
-        data['tails_loading'] = True
+    def load_tails():
+        if not os.path.exists(CONF.DB_TAILS):
+            return {'tails': []}
+        conn = SCAN.tail_connect()
+        try:
+            return {'guessed': SCAN.guessed_tails(), 'tails': SCAN.tail_kinds(conn)}
+        finally:
+            conn.close()
 
-        def load_tails():
-            try:
-                if not os.path.exists(CONF.DB_TAILS):
-                    data['tails'] = []
-                    return
-                conn = SCAN.tail_connect()
-                try:
-                    data['guessed'] = SCAN.guessed_tails()
-                    data['tails'] = SCAN.tail_kinds(conn)
-                finally:
-                    conn.close()
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"TAILS kinds error: {e}")
-                data['tails_error'] = f"the TAILs not read: {e}"
-            finally:
-                data['tails_time'] = time.time()
-                data['tails_loading'] = False
-
-        thread = threading.Thread(target=load_tails, daemon=True, name='the TAIL kinds')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    reload_in_thread(screenState, data, 'the TAIL kinds', load_tails, TAILS_RELOAD,
+                     ('tails_loading', 'tails_time', 'tails_error'), error="the TAILs not read: {e}")
 
     kinds = data.get('tails')
     if kinds is None:
@@ -9662,14 +9523,9 @@ def scopeAction_open_tail_cats(scope: Scope, screenState: ScreenState, fingerpri
     """enter on a TAIL kind of the tails view: the CATs that use it (not on the row of an empty table)"""
     if fingerprint is None or fingerprint == '-':
         return scope
-    new_scope = Scope(f"tail_cats_{fingerprint}", screen_tail_cats, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data.update(fingerprint=fingerprint,
-                          label=scope.parent_scope.data.get('tail_label_of', {}).get(fingerprint)
-                          or SCAN.tail_label(fingerprint))
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    label = scope.parent_scope.data.get('tail_label_of', {}).get(fingerprint) or SCAN.tail_label(fingerprint)
+    return open_child_screen(scope, screenState, f"tail_cats_{fingerprint}", screen_tail_cats,
+                             fingerprint=fingerprint, label=label)
 
 
 TAIL_CATS_LEGEND = ['ticker', 'name', 'asset id', 'CAT', 'price XCH', '24h XCH', 'CAT trades', 'traded with',
@@ -9701,6 +9557,18 @@ def tail_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None)
 
 TAIL_GUESSES_LEGEND = ['analyst', 'guessed name', 'guessed issuance', 'sure', 'date', 'pack', 'note']
 TAIL_GUESSES_WIDTHS = [22, 30, 16, 4, 10, 18]  # the note after them takes the room left
+
+
+def widths_between(narrow: list, wide: list, wide_from: int, width: int) -> list:
+    """The column widths at this screen width: the narrow ones at 80 columns, the wide ones from
+    wide_from on, in between in proportion; a None (the column fits its text) stays None"""
+    t = min(max((width - 80) / (wide_from - 80), 0), 1)
+    return [None if a is None else round(a + (b - a) * t) for a, b in zip(narrow, wide)]
+
+
+def tabs_width(texts) -> int:
+    """The columns of the tab titles (create_text_double_space adds a space on each side)"""
+    return sum(len(text) + 2 for text in texts)
 
 
 def widths_with_rest(widths: list, table_width: int) -> list:
@@ -9782,7 +9650,7 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
     mod_hash = SCAN.tail_mod(fingerprint)[0]
     unknown = mod_hash not in CONF.KNOWN_PUZZLES
     title = 'TAIL CATs'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     screenState.help_notes.append(TAIL_RUNS_HELP)
     screenState.help_notes.append(CAT_TRADES_HELP)
@@ -9790,33 +9658,20 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
     if 'cats' not in data:
         data['cats'] = CATNAME.load_cat_names()
     # the CATs of the TAIL and their prices: in a thread, again every CATS_RELOAD s
-    if not data.get('loading') and time.time() - data.get('loaded_at', 0) > CATS_RELOAD:
-        data['loading'] = True
-
-        def load():
+    def load():
+        tail_cats = []
+        if os.path.exists(CONF.DB_TAILS):
+            conn = SCAN.tail_connect()
             try:
-                tail_cats = []
-                if os.path.exists(CONF.DB_TAILS):
-                    conn = SCAN.tail_connect()
-                    try:
-                        tail_cats = SCAN.tail_cats(conn, fingerprint)
-                    finally:
-                        conn.close()
-                prices = PRICE.cat_prices()
-                guesses = SCAN.guessed_tails().get(mod_hash, []) if unknown else []
-                with screenState.lock:
-                    data.update(tail_cats=tail_cats, prices=prices, guesses=guesses, error=None)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"TAIL CATS load error: {e}")
-                data['error'] = f"the CATs not read: {e}"
+                tail_cats = SCAN.tail_cats(conn, fingerprint)
             finally:
-                data['loaded_at'] = time.time()
-                data['loading'] = False
+                conn.close()
+        prices = PRICE.cat_prices()
+        guesses = SCAN.guessed_tails().get(mod_hash, []) if unknown else []
+        return dict(tail_cats=tail_cats, prices=prices, guesses=guesses)
 
-        thread = threading.Thread(target=load, daemon=True, name='the CATs of the TAIL')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    reload_in_thread(screenState, data, 'the CATs of the TAIL', load, CATS_RELOAD, ('loading', 'loaded_at', 'error'),
+                     error="the CATs not read: {e}")
 
     tail_cats = data.get('tail_cats')
     cats = data['cats']
@@ -9914,13 +9769,6 @@ KNOWN_CATS_WIDE_FROM = 196
 PRICES_RELOAD = 60  # s between two reads of the prices in the known CATs view (the live scanner adds trades)
 
 
-def known_cats_widths(width: int) -> list:
-    """The column widths at this screen width: from the 80 columns ones to the wide ones"""
-    t = min(max((width - 80) / (KNOWN_CATS_WIDE_FROM - 80), 0), 1)
-    return [None if a is None else round(a + (b - a) * t)
-            for a, b in zip(KNOWN_CATS_WIDTHS, KNOWN_CATS_WIDTHS_WIDE)]
-
-
 def price_text(value) -> str:
     return CANDLE.format_price(value) if value else '-'
 
@@ -9967,13 +9815,6 @@ TRADING_LEGEND = ['pair', 'names', 'trades', 'last trade', 'ids', 'asset ids']
 TRADING_WIDTHS = [16, 14, 13, 10, 8, None]  # at 80 columns (the asset ids are for the copy)
 TRADING_WIDTHS_WIDE = [24, 40, 13, 10, 17, None]  # from TRADING_WIDE_FROM columns
 TRADING_WIDE_FROM = 166
-
-
-def trading_widths(width: int) -> list:
-    """The column widths of the pair table at this screen width, from the 80 columns ones to the
-    wide ones"""
-    t = min(max((width - 80) / (TRADING_WIDE_FROM - 80), 0), 1)
-    return [None if a is None else round(a + (b - a) * t) for a, b in zip(TRADING_WIDTHS, TRADING_WIDTHS_WIDE)]
 
 
 def trading_ticker(asset: str, cats: dict) -> str:
@@ -10028,13 +9869,8 @@ def scopeAction_open_trading_pair(scope: Scope, screenState: ScreenState, pair: 
     if info is None:
         return scope
     base, quote = pair
-    new_scope = Scope(f"trading_pair_{base}_{quote}", screen_trading_pair, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data.update(base=base, quote=quote, base_label=info['base_label'],
-                          quote_label=info['quote_label'])
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"trading_pair_{base}_{quote}", screen_trading_pair,
+                             base=base, quote=quote, base_label=info['base_label'], quote_label=info['quote_label'])
 
 
 def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -10048,32 +9884,16 @@ def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeStat
     # opening the view checks for new CAT names (CATNAME.UPDATER); new ones: the pairs read again
     if view_entered(data):
         CATNAME.UPDATER.start()
-    names_changed = data.get('names_generation') != CATNAME.UPDATER.generation
-    if not data.get('pairs_loading') and (names_changed or time.time() - data.get('pairs_time', 0) > TRADING_PAIR_RELOAD):
-        data['pairs_loading'] = True
-        data['names_generation'] = CATNAME.UPDATER.generation
+    generation = CATNAME.UPDATER.generation
 
-        def load_pairs():
-            try:
-                stats = PRICE.load_pair_stats()
-                cats = CATNAME.load_cat_names()
-                with screenState.lock:
-                    data.update(trading_pairs=sorted(stats), trading_stats=stats, trading_cats=cats,
-                                pairs_error=None)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"TRADING pairs load error: {e}")
-                with screenState.lock:
-                    data['pairs_error'] = str(e)
-                UTILS.logging_traceback("TRADING PAIRS")
-            finally:
-                with screenState.lock:
-                    data['pairs_time'] = time.time()
-                    data['pairs_loading'] = False
+    def load_pairs():
+        stats = PRICE.load_pair_stats()
+        return dict(trading_pairs=sorted(stats), trading_stats=stats, trading_cats=CATNAME.load_cat_names())
 
-        thread = threading.Thread(target=load_pairs, daemon=True, name='trading pairs')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    # new CAT names: read again now
+    if reload_in_thread(screenState, data, 'trading pairs', load_pairs, TRADING_PAIR_RELOAD,
+                        ('pairs_loading', 'pairs_time', 'pairs_error'), due=data.get('names_generation') != generation):
+        data['names_generation'] = generation
 
     with screenState.lock:
         pairs = list(data.get('trading_pairs', []))
@@ -10082,7 +9902,7 @@ def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeStat
         loading = data.get('pairs_loading', False)
         error = data.get('pairs_error')
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'trading')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'trading')
     P_text = screenState.colorPairs["body"]
     status = (f"{len(pairs):,} pairs" if pairs else "reading pairs..." if loading
               else "pair list unavailable" if error else "no pairs found")
@@ -10147,7 +9967,8 @@ def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeStat
     ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, fresh_table_colors(rows), False, pos,
                         UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                         keyboardState, scopeAction_open_trading_pair, False, False, list(TRADING_LEGEND),
-                        column_widths=trading_widths(main_win_size.x), no_cache=True)
+                        column_widths=widths_between(TRADING_WIDTHS, TRADING_WIDTHS_WIDE, TRADING_WIDE_FROM,
+                                                     main_win_size.x), no_cache=True)
 
 
 def known_cat_rows(cats: dict, search: str, prices: dict = None):
@@ -10233,7 +10054,7 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     main_scope.update()
 
     title = 'CATs'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     data = main_scope.data
     page = CATS_PAGES[main_scope.cursor_x % len(CATS_PAGES)]
@@ -10253,53 +10074,26 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
         data['cats'] = CATNAME.load_cat_names()
 
     # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
-    if not data.get('prices_loading') and time.time() - data.get('prices_time', 0) > PRICES_RELOAD:
-        data['prices_loading'] = True
-
-        def load_prices():
-            try:
-                data['prices'] = PRICE.cat_prices()
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"KNOWN CATS prices error: {e}")
-            finally:
-                data['prices_time'] = time.time()
-                data['prices_loading'] = False
-
-        prices_thread = threading.Thread(target=load_prices, daemon=True, name='CAT prices')
-        prices_thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(prices_thread)
+    reload_in_thread(screenState, data, 'CAT prices', lambda: {'prices': PRICE.cat_prices()}, PRICES_RELOAD,
+                     ('prices_loading', 'prices_time', None))
 
     cats = data['cats']
     job = CATNAME.UPDATER.job
     errors = dict(CATNAME.UPDATER.errors)
 
     # the CATs of the TAIL scan (the unknown tab): in a thread, again every CATS_RELOAD s
-    if page == 'unknown' and not data.get('tail_cats_loading') and \
-            time.time() - data.get('tail_cats_time', 0) > CATS_RELOAD:
-        data['tail_cats_loading'] = True
+    def load_tail_cats():
+        if not os.path.exists(CONF.DB_TAILS):
+            return {'tail_cats': []}
+        conn = SCAN.tail_connect()
+        try:
+            return {'tail_cats': SCAN.tail_cats(conn)}
+        finally:
+            conn.close()
 
-        def load_tail_cats():
-            try:
-                if os.path.exists(CONF.DB_TAILS):
-                    conn = SCAN.tail_connect()
-                    try:
-                        data['tail_cats'] = SCAN.tail_cats(conn)
-                    finally:
-                        conn.close()
-                else:
-                    data['tail_cats'] = []
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"CATS tail cats error: {e}")
-                data['tail_cats'] = data.get('tail_cats') or []
-            finally:
-                data['tail_cats_time'] = time.time()
-                data['tail_cats_loading'] = False
-
-        thread = threading.Thread(target=load_tail_cats, daemon=True, name='the CATs of the TAIL scan')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    if page == 'unknown':
+        reload_in_thread(screenState, data, 'the CATs of the TAIL scan', load_tail_cats, CATS_RELOAD,
+                         ('tail_cats_loading', 'tail_cats_time', None), keep={'tail_cats': []})
 
     cats = data['cats']
     tail_cats = data.get('tail_cats')
@@ -10321,7 +10115,8 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     search = search_scope.data.get('prompt', '')
     if page == 'known':
         rows, keys, checked = known_cat_rows(cats, search, data.get('prices'))
-        legend, widths, action = list(KNOWN_CATS_LEGEND), known_cats_widths(main_win_size.x), scopeAction_open_cat_price
+        widths = widths_between(KNOWN_CATS_WIDTHS, KNOWN_CATS_WIDTHS_WIDE, KNOWN_CATS_WIDE_FROM, main_win_size.x)
+        legend, action = list(KNOWN_CATS_LEGEND), scopeAction_open_cat_price
         empty = "no CAT found" if cats else (job or "no names yet")
         # the counts in tags beside the title (rule 1)
         by_source = {}
@@ -10445,28 +10240,14 @@ def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: Scre
     main_scope.update()
 
     title = 'CAT watchlist'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     data = main_scope.data
     if data.get('cats_generation') != CATNAME.UPDATER.generation or 'cats' not in data:
         data['cats_generation'] = CATNAME.UPDATER.generation
         data['cats'] = CATNAME.load_cat_names()
     # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
-    if not data.get('prices_loading') and time.time() - data.get('prices_time', 0) > PRICES_RELOAD:
-        data['prices_loading'] = True
-
-        def load_prices():
-            try:
-                data['prices'] = PRICE.cat_prices()
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"CAT watchlist prices error: {e}")
-            finally:
-                data['prices_time'] = time.time()
-                data['prices_loading'] = False
-
-        prices_thread = threading.Thread(target=load_prices, daemon=True, name='CAT prices')
-        prices_thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(prices_thread)
+    reload_in_thread(screenState, data, 'CAT prices', lambda: {'prices': PRICE.cat_prices()}, PRICES_RELOAD,
+                     ('prices_loading', 'prices_time', None))
 
     cats = data['cats']
     path = CONF.USER_CAT_WATCHLIST
@@ -10524,12 +10305,8 @@ def scopeAction_open_cat_price(scope: Scope, screenState: ScreenState, asset_id:
     if asset_id is None or asset_id == '-':
         return scope
     cat = scope.parent_scope.data.get('cat_of', {}).get(asset_id) or {}
-    new_scope = Scope(f"cat_price_{asset_id}", screen_cat_price, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data.update(asset=asset_id, ticker=cat.get('ticker'), name=cat.get('name'))
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"cat_price_{asset_id}", screen_cat_price,
+                             asset=asset_id, ticker=cat.get('ticker'), name=cat.get('name'))
 
 
 # the tabs of the CAT price screen: (title, venue of the trades shown; None: all)
@@ -10581,34 +10358,19 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
     ticker = data.get('ticker') or asset[:8]
 
     title = f"{ticker} price"
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
 
     # the trades and the pools: from the price DB, in a thread, again every CAT_PRICE_RELOAD seconds
-    if not data.get('loading') and time.time() - data.get('loaded_at', 0) > CAT_PRICE_RELOAD:
-        data['loading'] = True
+    def load():
+        trades = PRICE.load_trades(asset)
+        CANDLE.mark_off_scale(trades, PRICE.MIN_PRICE_XCH)  # on all the venues: the most trades around
+        pools = PRICE.pool_prices(asset)
+        by_venue = {venue: [t for t in trades if venue is None or t.venue == venue] for _, venue in CAT_PRICE_VENUES}
+        return dict(trades=trades, by_venue=by_venue, pools=pools)
 
-        def load():
-            try:
-                trades = PRICE.load_trades(asset)
-                CANDLE.mark_off_scale(trades, PRICE.MIN_PRICE_XCH)  # on all the venues: the most trades around
-                pools = PRICE.pool_prices(asset)
-                by_venue = {venue: [t for t in trades if venue is None or t.venue == venue]
-                            for _, venue in CAT_PRICE_VENUES}
-                with screenState.lock:
-                    data.update(trades=trades, by_venue=by_venue, pools=pools, error=None)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"CAT PRICE load error: {e}")
-                UTILS.logging_traceback('CAT PRICE')
-                data['error'] = f"trades not read: {e}"
-            finally:
-                data['loaded_at'] = time.time()
-                data['loading'] = False
-
-        thread = threading.Thread(target=load, daemon=True, name='CAT price')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    reload_in_thread(screenState, data, 'CAT price', load, CAT_PRICE_RELOAD, ('loading', 'loaded_at', 'error'),
+                     error="trades not read: {e}")
 
     if 'by_venue' not in data:
         put_text(win, pos, data.get('error') or "reading the trades...", P_text, True)
@@ -10698,36 +10460,20 @@ def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNod
     base_label, quote_label = data['base_label'], data['quote_label']
     min_quote = PRICE.MIN_PRICE_XCH if quote == PRICE.XCH else 0.0
 
-    if not data.get('trades_loading') and time.time() - data.get('trades_time', 0) > CAT_PRICE_RELOAD:
-        data['trades_loading'] = True
+    def load():
+        trades = PRICE.load_trades(base, quote)
+        CANDLE.mark_off_scale(trades, min_quote)
+        return {'trades': trades}
 
-        def load():
-            try:
-                trades = PRICE.load_trades(base, quote)
-                CANDLE.mark_off_scale(trades, min_quote)
-                with screenState.lock:
-                    data.update(trades=trades, trades_error=None)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"TRADING pair load error: {e}")
-                with screenState.lock:
-                    data['trades_error'] = str(e)
-                UTILS.logging_traceback("TRADING PAIR")
-            finally:
-                with screenState.lock:
-                    data['trades_time'] = time.time()
-                    data['trades_loading'] = False
-
-        thread = threading.Thread(target=load, daemon=True, name='trading pair')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    reload_in_thread(screenState, data, 'trading pair', load, CAT_PRICE_RELOAD,
+                     ('trades_loading', 'trades_time', 'trades_error'))
 
     with screenState.lock:
         trades = list(data.get('trades', []))
         loading = data.get('trades_loading', False)
         error = data.get('trades_error')
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'trading')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'trading')
     P_text = screenState.colorPairs["body"]
     pair_name = f"{base_label} / {quote_label}"
     last = next((trade for trade in reversed(trades) if trade.quote_amount >= min_quote), None)
@@ -10798,7 +10544,7 @@ def screen_services(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     main_scope.update_2d()  # the buttons of a row side by side (rule 4)
     data['cursor_x'] = main_scope.cursor_x
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, 'services')
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'services')
     title, section = tabs[tab]
     pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
     section(win, screenState, keyboardState, main_scope, data.setdefault(title, {}), pos_tabs + UIgraph.Point(0, 2),
@@ -10826,38 +10572,20 @@ def price_scanner_section(win, screenState: ScreenState, keyboardState, main_sco
     screenState.help_notes.extend(PRICE_TAB_MEANING)
 
     # coverage, counts, full scan state: DB queries, in a thread every few seconds
-    if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
-        data['coverage_loading'] = True
+    def load_coverage():
+        tip = SCAN.chain_tip()
+        conn = PRICE.connect()
+        try:
+            cov = PRICE.coverage(conn, tip)
+            cov['counts'] = PRICE.db_counts(conn)
+            cov['singletons'] = PRICE.singleton_counts(conn)
+        finally:
+            conn.close()
+        cov['full'] = PRICE.FULL_SCAN.state()
+        return {'coverage': cov}
 
-        def load_coverage():
-            try:
-                node_conn = SCAN.node_connection()
-                try:
-                    tip = SCAN.chain_tip(node_conn)
-                finally:
-                    node_conn.close()
-                conn = PRICE.connect()
-                try:
-                    cov = PRICE.coverage(conn, tip)
-                    cov['counts'] = PRICE.db_counts(conn)
-                    cov['singletons'] = PRICE.singleton_counts(conn)
-                finally:
-                    conn.close()
-                cov['full'] = PRICE.FULL_SCAN.state()
-                data['coverage'] = cov
-                data['coverage_error'] = None
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"PRICE SCANNER coverage error: {e}")
-                UTILS.logging_traceback('PRICE SCANNER')
-                data['coverage_error'] = f"coverage not read: {e}"
-            finally:
-                data['coverage_time'] = time.time()
-                data['coverage_loading'] = False
-
-        coverage_thread = threading.Thread(target=load_coverage, daemon=True, name='price coverage')
-        coverage_thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(coverage_thread)
+    reload_in_thread(screenState, data, 'price coverage', load_coverage, 5, COVERAGE_KEYS,
+                     error="coverage not read: {e}")
 
     cov = data.get('coverage')
     rows = [['error', data['coverage_error']]] if data.get('coverage_error') else []
@@ -10952,38 +10680,20 @@ def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scop
     screenState.help_notes.append(TAIL_RUNS_HELP)
 
     # coverage, counts, kinds, full scan state: DB queries, in a thread every few seconds
-    if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
-        data['coverage_loading'] = True
+    def load_coverage():
+        tip = SCAN.chain_tip()
+        conn = SCAN.tail_connect()
+        try:
+            cov = SCAN.tail_coverage(conn, tip)
+            cov['counts'] = SCAN.tail_counts(conn)
+            cov['kinds'] = SCAN.tail_kinds(conn)
+        finally:
+            conn.close()
+        cov['full'] = SCAN.TAIL_FULL_SCAN.state()
+        return {'coverage': cov}
 
-        def load_coverage():
-            try:
-                node_conn = SCAN.node_connection()
-                try:
-                    tip = SCAN.chain_tip(node_conn)
-                finally:
-                    node_conn.close()
-                conn = SCAN.tail_connect()
-                try:
-                    cov = SCAN.tail_coverage(conn, tip)
-                    cov['counts'] = SCAN.tail_counts(conn)
-                    cov['kinds'] = SCAN.tail_kinds(conn)
-                finally:
-                    conn.close()
-                cov['full'] = SCAN.TAIL_FULL_SCAN.state()
-                data['coverage'] = cov
-                data['coverage_error'] = None
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"TAIL SCANNER coverage error: {e}")
-                UTILS.logging_traceback('TAIL SCANNER')
-                data['coverage_error'] = f"coverage not read: {e}"
-            finally:
-                data['coverage_time'] = time.time()
-                data['coverage_loading'] = False
-
-        coverage_thread = threading.Thread(target=load_coverage, daemon=True, name='TAIL coverage')
-        coverage_thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(coverage_thread)
+    reload_in_thread(screenState, data, 'TAIL coverage', load_coverage, 5, COVERAGE_KEYS,
+                     error="coverage not read: {e}")
 
     cov = data.get('coverage')
     rows = [['error', data['coverage_error']]] if data.get('coverage_error') else []
@@ -11078,43 +10788,31 @@ def cat_names_section(win, screenState: ScreenState, keyboardState, main_scope: 
         CATNAME.UPDATER.start()  # asks only the sources not asked for an hour
 
     # the CATs, the names, the heights of a day and a week ago: DB queries, in a thread
-    if not data.get('loading') and (time.time() - data.get('time', 0) > CAT_NAMES_RELOAD
-                                    or data.get('generation') != CATNAME.UPDATER.generation):
-        data['loading'] = True
-        data['generation'] = CATNAME.UPDATER.generation
+    generation = CATNAME.UPDATER.generation
 
-        def load():
+    def load():
+        tail_cats = []
+        if os.path.exists(CONF.DB_TAILS):
+            conn = SCAN.tail_connect()
             try:
-                tail_cats = []
-                if os.path.exists(CONF.DB_TAILS):
-                    conn = SCAN.tail_connect()
-                    try:
-                        tail_cats = SCAN.tail_cats(conn)
-                    finally:
-                        conn.close()
-                conn = CATNAME.connect()
-                try:
-                    updated = CATNAME.last_update(conn)
-                finally:
-                    conn.close()
-                names = CATNAME.load_cat_names()
-                data['state'] = dict(tail_cats=tail_cats, names=names, updated=updated,
-                                     newest=sorted(tail_cats, key=lambda c: -c['first']),
-                                     display=CATNAME.display_names(names),
-                                     day=SCAN.height_since(SCAN.DAY), week=SCAN.height_since(7 * SCAN.DAY))
-                data['error'] = None
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"CATS TAB error: {e}")
-                UTILS.logging_traceback('CATS TAB')
-                data['error'] = f"not read: {e}"
+                tail_cats = SCAN.tail_cats(conn)
             finally:
-                data['time'] = time.time()
-                data['loading'] = False
+                conn.close()
+        conn = CATNAME.connect()
+        try:
+            updated = CATNAME.last_update(conn)
+        finally:
+            conn.close()
+        names = CATNAME.load_cat_names()
+        return {'state': dict(tail_cats=tail_cats, names=names, updated=updated,
+                              newest=sorted(tail_cats, key=lambda c: -c['first']),
+                              display=CATNAME.display_names(names),
+                              day=SCAN.height_since(SCAN.DAY), week=SCAN.height_since(7 * SCAN.DAY))}
 
-        thread = threading.Thread(target=load, daemon=True, name='the CATs and their names')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    # new CAT names: read again now
+    if reload_in_thread(screenState, data, 'the CATs and their names', load, CAT_NAMES_RELOAD,
+                        ('loading', 'time', 'error'), error="not read: {e}", due=data.get('generation') != generation):
+        data['generation'] = generation
 
     state = data.get('state')
     rows = [['error', data['error']]] if data.get('error') else []
@@ -11181,30 +10879,15 @@ def fit_parts(parts: list, width: int) -> str:
 
 
 def start_scan_job(screenState: ScreenState, data: dict, job: str, fn, *args):
-    """Run fn (start or stop a full scan of a tab: prices, TAILs) in a thread; the chain scanners
-    view shows the job while it runs"""
-    data['scan_job'] = job
-    data['scan_job_message'] = None
-
+    """Run fn (start or stop a full scan: prices, TAILs, puzzles) in a thread; the scanner view shows
+    the job while it runs, then reads the coverage again"""
     def run():
-        try:
-            fn(*args)
-        except Exception as e:
-            logging(debug_logger, "DEBUG", f"SCAN job ERROR {job}: {e}")
-            UTILS.logging_traceback("SCAN JOB")
-            data['scan_job_message'] = f"{job} error: {e}"
-        finally:
-            data['coverage_time'] = 0  # read the coverage again
-            data['scan_job'] = None
-
-    job_thread = threading.Thread(target=run, daemon=True, name=job)
-    job_thread.start()
-    with screenState.lock:
-        screenState.running_threads.append(job_thread)
+        fn(*args)  # no message when it works
+    _start_data_job(screenState, data, job, run, ('scan_job', 'scan_job_message', 'coverage_time'), "SCAN JOB")
 
 
-def puzzle_screen_win(stdscr, screenState: ScreenState, title: str):
-    """The window of a puzzle view with its title; returns (win, main_win_size, pos under the title)"""
+def screen_win(stdscr, screenState: ScreenState, title: str):
+    """The window of a view with its title; returns (win, main_win_size, pos under the title)"""
     win = createFullSubWin(stdscr, screenState, screenState.screen_size.y, screenState.screen_size.x)
     win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
     main_win_size = UIgraph.Point(win.getmaxyx()[1], win.getmaxyx()[0])
@@ -11228,32 +10911,14 @@ def puzzle_scanner_section(win, screenState: ScreenState, keyboardState, main_sc
                                   "scanner started, the live scanner every new block")
 
     # coverage and full scan state: DB queries, in a thread every few seconds
-    if not data.get('coverage_loading') and time.time() - data.get('coverage_time', 0) > 5:
-        data['coverage_loading'] = True
+    def load_coverage():
+        tip = SCAN.CHAIN_SCANNER.tip
+        if tip is None:
+            tip = SCAN.chain_tip()
+        return {'coverage': SCAN.coverage(SCAN.CATALOG, tip)}
 
-        def load_coverage():
-            try:
-                tip = SCAN.CHAIN_SCANNER.tip
-                if tip is None:
-                    node_conn = SCAN.node_connection()
-                    try:
-                        tip = SCAN.chain_tip(node_conn)
-                    finally:
-                        node_conn.close()
-                data['coverage'] = SCAN.coverage(SCAN.CATALOG, tip)
-                data['coverage_error'] = None
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"PUZZLE SCANNER coverage error: {e}")
-                UTILS.logging_traceback('PUZZLE SCANNER')
-                data['coverage_error'] = f"coverage not read: {e}"
-            finally:
-                data['coverage_time'] = time.time()
-                data['coverage_loading'] = False
-
-        coverage_thread = threading.Thread(target=load_coverage, daemon=True, name='puzzle coverage')
-        coverage_thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(coverage_thread)
+    reload_in_thread(screenState, data, 'puzzle coverage', load_coverage, 5, COVERAGE_KEYS,
+                     error="coverage not read: {e}")
 
     cov = data.get('coverage')
     rows = [['error', data['coverage_error']]] if data.get('coverage_error') else []
@@ -11291,7 +10956,7 @@ def puzzle_scanner_section(win, screenState: ScreenState, keyboardState, main_sc
                                                  custom_scope_function=ScopeActions.press_enter, button_type='execution')
             if stop_button.data.get('pressed_enter'):
                 stop_button.data['pressed_enter'] = False
-                start_puzzle_scan_job(screenState, data, 'stopping the full scan', SCAN.FULL_SCAN.stop, SCAN.CATALOG)
+                start_scan_job(screenState, data, 'stopping the full scan', SCAN.FULL_SCAN.stop, SCAN.CATALOG)
         else:
             scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
                                                  custom_scope_function=ScopeActions.press_enter, button_type='execution')
@@ -11307,38 +10972,16 @@ def puzzle_scanner_section(win, screenState: ScreenState, keyboardState, main_sc
                                                        button_type='execution')
                 if resume_button.data.get('pressed_enter'):
                     resume_button.data['pressed_enter'] = False
-                    start_puzzle_scan_job(screenState, data, 'starting the full scan', SCAN.FULL_SCAN.start,
-                                          SCAN.CATALOG, False, CONF.PUZZLE_SCAN_WORKERS)
+                    start_scan_job(screenState, data, 'starting the full scan', SCAN.FULL_SCAN.start,
+                                   SCAN.CATALOG, False, CONF.PUZZLE_SCAN_WORKERS)
 
     lines = ["Scan the whole chain again?",
              f"The counts of {cov['puzzles']:,} puzzles ({cov['spends']:,} spends) are deleted and counted again from "
              f"height 0 to {tip:,}, with {CONF.PUZZLE_SCAN_WORKERS} worker processes: it takes one or two hours.",
              "The names and the catalog files are kept; the live scan goes on from the tip meanwhile."]
     if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'scan_everything_banner', lines, 'scan everything'):
-        start_puzzle_scan_job(screenState, data, 'starting the full scan', SCAN.FULL_SCAN.start,
-                              SCAN.CATALOG, True, CONF.PUZZLE_SCAN_WORKERS)
-
-
-def start_puzzle_scan_job(screenState: ScreenState, data: dict, job: str, fn, *args):
-    """Run fn (start or stop the full scan) in a thread; the scanner view shows the job while it runs"""
-    data['scan_job'] = job
-    data['scan_job_message'] = None
-
-    def run():
-        try:
-            fn(*args)
-        except Exception as e:
-            logging(debug_logger, "DEBUG", f"PUZZLE SCAN job ERROR {job}: {e}")
-            UTILS.logging_traceback("PUZZLE SCAN JOB")
-            data['scan_job_message'] = f"{job} error: {e}"
-        finally:
-            data['coverage_time'] = 0  # read the coverage again
-            data['scan_job'] = None
-
-    job_thread = threading.Thread(target=run, daemon=True, name=job)
-    job_thread.start()
-    with screenState.lock:
-        screenState.running_threads.append(job_thread)
+        start_scan_job(screenState, data, 'starting the full scan', SCAN.FULL_SCAN.start,
+                       SCAN.CATALOG, True, CONF.PUZZLE_SCAN_WORKERS)
 
 
 # the filters of the all puzzles view: (field, label). A list field keeps an id; a text field
@@ -11440,7 +11083,7 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
             screenState.footer_text += "| clear filters=c "
 
     title = 'all puzzles'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     # the counts go next to the title, on its text row
     status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
@@ -11579,12 +11222,8 @@ def scopeAction_open_unknown_mod(scope: Scope, screenState: ScreenState, mod_has
     """enter on a row of the unknown puzzle mods view: the puzzle mod detail"""
     if mod_hash is None:
         return scope
-    new_scope = Scope(f"puzzle_mod_{mod_hash}", screen_unknown_mod_detail, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['mod_hash'] = mod_hash
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"puzzle_mod_{mod_hash}", screen_unknown_mod_detail,
+                             mod_hash=mod_hash)
 
 
 def custody_cell(custody) -> str:
@@ -11644,7 +11283,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     data = main_scope.data
 
     title = 'unknown puzzle mods'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     status_pos = UIgraph.Point(1 + len(title) + 2 + 3, 2)
@@ -11663,10 +11302,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"UNKNOWN PUZZLE MODS: {e}")
                 data['mods'] = {'error': str(e), 'mods': []}
-        thread = threading.Thread(target=load, daemon=True, name='unknown puzzle mods')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, 'unknown puzzle mods', load)
 
     # the filters on the first row: the time window (the mods spent in it), curried values
     menus = []
@@ -11711,10 +11347,7 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"UNKNOWN PUZZLE MODS views: {e}")
                 data['views'] = {}
-        thread = threading.Thread(target=load_views, daemon=True, name='the guesses of the unknown mods')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, 'the guesses of the unknown mods', load_views)
     views = data.get('views')
     # the first height of the time window, once per window (block_times of the puzzles DB)
     since_cache = data.setdefault('window_since', {})
@@ -11922,7 +11555,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
     mod_hash = data['mod_hash']
 
     title = 'puzzle mod'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     P_title = screenState.colorPairs["xch"]
@@ -11942,10 +11575,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"PUZZLE MOD detail: {e}")
                 data['detail'] = {'error': str(e)}
-        thread = threading.Thread(target=load, daemon=True, name='puzzle mod')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, 'puzzle mod', load)
     detail = data['detail']
 
     ##### what the puzzle mod is, on the title row (rule 1)
@@ -12159,7 +11789,7 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
     noun = 'TAILs' if kind == 'tails' else 'puzzles'
 
     title = 'name the unknown'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
     screenState.help_notes.append(READERS_HELP)
@@ -12194,10 +11824,7 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
             finally:
                 data['packs_time'] = time.time()
                 data['packs_loading'] = False
-        thread = threading.Thread(target=load, daemon=True, name='the analysts and their packs')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, 'the analysts and their packs', load)
     all_packs = data.get('packs')
     packs = [p for p in all_packs or [] if p['kind'] == kind]
     readers = [r for r in data.get('readers') or [] if r['kind'] == kind and r['guesses']]
@@ -12250,10 +11877,7 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
             if job['code'] != 0:  # the whole output only in the log: the panel shows its last line
                 logging(debug_logger, "DEBUG", f"NAME THE UNKNOWN: {what} failed:\n" + '\n'.join(job['lines']))
             job['done'] = True
-        thread = threading.Thread(target=work, daemon=True, name='name the unknown job')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, 'name the unknown job', work)
 
     def job_message():
         """the message of the last job of this tab, None without one"""
@@ -12408,7 +12032,7 @@ def screen_puzzle_classification(stdscr, keyboardState, screenState, fullNodeSta
     main_scope.update()
 
     title = 'classification'
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
     entries, _ = SCAN.CATALOG.snapshot()
     ELEMENTS.create_tag(win, screenState, 1 + len(title) + 4, 1, f"{len(CONF.KNOWN_PUZZLES):,} catalog puzzles", 'value')
     ELEMENTS.create_tag(win, screenState, 1 + len(title) + 4 + len(f"{len(CONF.KNOWN_PUZZLES):,} catalog puzzles") + 4,
@@ -12466,9 +12090,9 @@ def screen_puzzle_lists(stdscr, keyboardState, screenState, fullNodeState: FullN
     """The lists that classify the puzzles, one view each, to edit them. EXPLORING: UI tests
     (internal/ui-tests.md): in the main menu as 'lists test', the puzzles menu has the read-only
     classification screen"""
-    puzzle_submenu(stdscr, keyboardState, screenState, fullNodeState,
-                   [(name, lambda *args, field=field, **kwargs: screen_puzzle_list(field, *args, **kwargs))
-                    for name, field in PUZZLE_LISTS.items()])
+    submenu(stdscr, keyboardState, screenState, fullNodeState,
+            [(name, lambda *args, field=field, **kwargs: screen_puzzle_list(field, *args, **kwargs))
+             for name, field in PUZZLE_LISTS.items()])
 
 
 LIST_EDIT_ACTIONS = ('save', 'cancel')
@@ -12510,7 +12134,7 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
     data = main_scope.data
     title = next(name for name, f in PUZZLE_LISTS.items() if f == field)
 
-    win, main_win_size, pos = puzzle_screen_win(stdscr, screenState, title)
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
 
     entries_by_id = PUZ.field_entries(field)
     values = PUZ.field_values(field)  # projects: also the ones only named by the sources
@@ -12879,7 +12503,7 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
     pos_tab_title = pos
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
-    tabs_width = sum(len(f" {name.upper()} ") + 2 for name in PUZZLE_DETAIL_PAGES)
+    tabs_w = tabs_width(f" {name.upper()} " for name in PUZZLE_DETAIL_PAGES)
     menu_draws = []
     match page:
         case 'structure':
@@ -12888,7 +12512,7 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
             puzzle_detail_tree(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
         case 'spends':
             puzzle_detail_spends(win, screenState, keyboardState, main_scope, entry, c, pos, main_win_size,
-                                 pos.x + tabs_width + HEAT_TOP_GAP)
+                                 pos.x + tabs_w + HEAT_TOP_GAP)
         case 'example spend':
             puzzle_detail_example(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
         case 'edit':
@@ -13004,9 +12628,7 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"PUZZLE DETAIL spends not read: {e}")
                 data['spends_error'] = str(e)
-        thread = threading.Thread(target=load, daemon=True)
-        thread.start()
-        screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, None, load)
 
     if graph_h >= 4:
         # the half line under the tabs goes on to the right end of the graph, which starts right under it
@@ -13091,9 +12713,7 @@ def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope:
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"PUZZLE DETAIL tree: {e}")
                 data['tree_view'] = {'failed': str(e)}
-        thread = threading.Thread(target=load, daemon=True)
-        thread.start()
-        screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, None, load)
     view = data['tree_view']
     if view is None:
         put_text(win, pos + UIgraph.Point(0, 1), "building the tree...", P_text, bold=True)
@@ -13159,9 +12779,7 @@ def puzzle_detail_example(win, screenState: ScreenState, keyboardState, main_sco
             except Exception as e:
                 logging(debug_logger, "DEBUG", f"PUZZLE DETAIL example spend: {e}")
                 data['example_spend'] = {'error': str(e)}
-        thread = threading.Thread(target=load, daemon=True)
-        thread.start()
-        screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, None, load)
     spend = data['example_spend']
     if spend is None:
         put_text(win, pos + UIgraph.Point(0, 1), "asking the node for the example spend...", P_text, bold=True)
@@ -13370,9 +12988,7 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
                     logging(debug_logger, "DEBUG", f"PUZZLE DETAIL chain lookup of {h} failed: {e}")
                     chain_lookup[h] = ''
         if chain_lookup:
-            lookup_thread = threading.Thread(target=lookup_hashes, daemon=True)
-            lookup_thread.start()
-            screenState.running_threads.append(lookup_thread)
+            _start_screen_thread(screenState, None, lookup_hashes)
     chain_lookup = main_scope.data['chain_lookup']
 
     # columns: field, type, meaning, value
@@ -13460,9 +13076,6 @@ def reorg_tab_text(name: str, forks) -> str:
     return f" {name.upper()}{count} "
 
 
-def reorg_tabs_width(forks) -> int:
-    """The columns of the tab titles (create_text_double_space adds a space on each side)"""
-    return sum(len(reorg_tab_text(name, forks)) + 2 for name in REORG_VIEWS)
 REORG_REFRESH = 30  # sec between two scans of the last blocks
 REORG_SCALE = '6h'  # column scale when a heat map opens: a month of forks in ~120 columns
 REORG_TABLE_LEGEND = ['time', 'ago', 'fork at height', 'depth', 'orphaned blocks', 'orphaned tip']
@@ -13560,13 +13173,8 @@ def scopeAction_open_heatmap_selector(scope: Scope, screenState: ScreenState, ce
     """enter on a cell (or a selection of cells) of a heat map: its HeatmapSelector screen. scope is
     the heat map scope (data['cell']: the time of the selection)"""
     t0, t1 = scope.data['cell']
-    new_scope = Scope(f"{cell.name}_selector_{int(t0)}_{int(t1)}", screen_heatmap_selector, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['cell'] = (t0, t1)
-    new_scope.data['view'] = cell
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"{cell.name}_selector_{int(t0)}_{int(t1)}", screen_heatmap_selector,
+                             cell=(t0, t1), view=cell)
 
 
 def screen_heatmap_selector(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -13610,11 +13218,7 @@ def screen_heatmap_selector(stdscr, keyboardState, screenState, fullNodeState: F
             finally:
                 data['loading'] = False
 
-        thread = threading.Thread(target=load, daemon=True)
-        thread.start()
-        thread.setName(f"reading the {cell.name} of a cell")
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+        _start_screen_thread(screenState, f"reading the {cell.name} of a cell", load)
 
     # what the cell holds: a table of one row (rule 20)
     items = [['time', f"{ELEMENTS.heatmap_time_text(t0, t1 - t0)} → {ELEMENTS.heatmap_time_text(t1, t1 - t0)}"]]
@@ -13674,12 +13278,7 @@ def scopeAction_open_reorg_log(scope: Scope, screenState: ScreenState, tip_hash:
     fork = next((f for f in WDB.REORG_SCANNER.forks if f.tip_hash.hex() == tip_hash), None)
     if fork is None:
         return scope
-    new_scope = Scope(f"reorg_live_log_{tip_hash}", screen_live_log, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['reorg_fork'] = fork
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"reorg_live_log_{tip_hash}", screen_live_log, reorg_fork=fork)
 
 
 def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -13710,11 +13309,7 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
     # the first scan reads the whole node DB, the next ones only the last blocks
     scanner = WDB.REORG_SCANNER
     if not scanner.lock.locked() and time.time() - scanner.last_scan > REORG_REFRESH:
-        scan_thread = threading.Thread(target=scanner.refresh, daemon=True)
-        scan_thread.start()
-        scan_thread.setName("scanning reorgs")
-        with screenState.lock:
-            screenState.running_threads.append(scan_thread)
+        _start_screen_thread(screenState, "scanning reorgs", scanner.refresh)
 
     # the state of the scan: a table of one row (rule 20), the explanation in the keys banner
     screenState.help_notes.append("a fork of depth 1 can also be a block that lost the race and was never the peak")
@@ -13758,7 +13353,8 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
             win, screenState, keyboardState, main_scope, tab_name, pos,
             UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2),
             reorg_time_series(main_scope), views[view], style, scopeAction_open_reorg_selector,
-            value_method=value_method, top_left=pos.x + reorg_tabs_width(forks) + HEAT_TOP_GAP)
+            value_method=value_method,
+            top_left=pos.x + tabs_width(reorg_tab_text(name, forks) for name in REORG_VIEWS) + HEAT_TOP_GAP)
     else:
         forks.sort(key=lambda f: (f.depth, f.tip_height), reverse=True)
         rows, keys = reorg_table_rows(forks, now)
@@ -13874,12 +13470,8 @@ def heatmap_source_job(screenState: ScreenState, source: 'CHIALOG.LogEvents'):
         return
     job = source.refresh if source.loaded else source.load
     source.last_refresh = time.time()  # do not start it again in the next frames
-    thread = threading.Thread(target=job, daemon=True)
-    thread.start()
-    thread.setName(f"reading {source.name} log")
-    if not source.loaded:
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    # only the first load shows in the header: a refresh is quick
+    _start_screen_thread(screenState, f"reading {source.name} log", job, track=not source.loaded)
 
 
 def scopeAction_open_event_selector(scope: Scope, screenState: ScreenState, *args):
@@ -13891,11 +13483,6 @@ def scopeAction_open_event_selector(scope: Scope, screenState: ScreenState, *arg
 
 def log_tab_text(name: str) -> str:
     return f" {name.upper()} "
-
-
-def log_tabs_width() -> int:
-    """The columns of the tab titles (create_text_double_space adds a space on each side)"""
-    return sum(len(log_tab_text(name)) + 2 for name, *_ in LOG_HEATMAP_FILTERS)
 
 
 def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -13955,7 +13542,7 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
             win, screenState, keyboardState, main_scope, f"log_heatmap_{tab_name}", pos,
             UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2),
             series, view, style, scopeAction_open_event_selector,
-            top_left=pos.x + log_tabs_width() + HEAT_TOP_GAP)
+            top_left=pos.x + tabs_width(log_tab_text(name) for name, *_ in LOG_HEATMAP_FILTERS) + HEAT_TOP_GAP)
     elif not source.error:
         text = source.status if source.status.startswith('reading') else "reading the log"
         put_text(win, pos + UIgraph.Point(0, 1), text + "...", P_text, bold=True)
@@ -13989,16 +13576,13 @@ def scopeAction_open_log_line(scope: Scope, screenState: ScreenState, key=None):
     tab_name = selector_scope.data['view'].name
     groups = selector_scope.data['payload'][0]
     step = t1 - t0
-    new_scope = Scope(f"log_line_live_log_{key[0]}_{key[1]}", screen_live_log, screenState)
-    new_scope.parent_scope = scope
-    new_scope.data['log_line'] = {
+    log_line = {
         'at': tuple(key),  # (LogLoader.piece_key, line in the piece)
         'marks': [g['at'] for g in groups],
         'label': f"{tab_name} {ELEMENTS.heatmap_time_text(t0, step)} → {ELEMENTS.heatmap_time_text(t1, step)}",
         'tab': tab_name}
-    new_scope.exec = None
-    screenState.activeScope = new_scope
-    return new_scope
+    return open_child_screen(scope, screenState, f"log_line_live_log_{key[0]}_{key[1]}", screen_live_log,
+                             log_line=log_line)
 
 
 EVENT_SELECTORS = {}  # tab name -> HeatmapSelector, the event selector of a tab of the log heat map
@@ -14197,11 +13781,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                     UTILS.logging_traceback("LOG LINE")
                     data['line_search'] = f"reading the chia log: {e}"
 
-            thread = threading.Thread(target=search, daemon=True)
-            thread.start()
-            thread.setName("finding a line in the chia log")
-            with screenState.lock:
-                screenState.running_threads.append(thread)
+            _start_screen_thread(screenState, "finding a line in the chia log", search)
         done = data.get('line_search') == 'done'
         found = data.get('line_found') if done else None
         loader = data.get('loader') if found else None
@@ -14226,11 +13806,7 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                     UTILS.logging_traceback("REORG LOG")
                     data['reorg_search'] = f"reading the chia log: {e}"
 
-            thread = threading.Thread(target=search, daemon=True)
-            thread.start()
-            thread.setName("finding a reorg in the chia log")
-            with screenState.lock:
-                screenState.running_threads.append(thread)
+            _start_screen_thread(screenState, "finding a reorg in the chia log", search)
         done = data.get('reorg_search') == 'done'
         found = data.get('reorg_found') if done else None
         loader = data.get('loader') if found else None
@@ -14756,20 +14332,8 @@ def puzzle_index_section(win, screenState: ScreenState, keyboardState, main_scop
     or new unknown mods: the fingerprints of the puzzles and of the saved spend bundles, the trees and
     the code matches, and what the service is doing with them. The service makes them again by
     itself (tree_index, sb_refingerprint)"""
-    if not data.get('loading') and time.time() - data.get('read_at', 0) > PUZZLE_INDEX_RELOAD:
-        data['loading'] = True
-
-        def load():
-            try:
-                data['rows'], data['error'] = puzzle_index_rows(), None
-            except Exception as e:
-                data['error'] = f"not read: {e}"
-            finally:
-                data['read_at'], data['loading'] = time.time(), False
-        thread = threading.Thread(target=load, daemon=True, name='puzzle index')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    reload_in_thread(screenState, data, 'puzzle index', lambda: {'rows': puzzle_index_rows()}, PUZZLE_INDEX_RELOAD,
+                     ('loading', 'read_at', 'error'), error="not read: {e}")
     jobs = (read_service_status() or {}).get('jobs', {})
     rows = list(data.get('rows') or [['puzzle index', 'reading...', '-', '-']])
     if data.get('error'):
@@ -14811,10 +14375,7 @@ def start_catalog_check(screenState: ScreenState, data: dict, upstream: bool):
             data['check_message'] = f"the check failed: {e}"
         finally:
             data['checking'] = False
-    thread = threading.Thread(target=run, daemon=True, name='catalog check')
-    thread.start()
-    with screenState.lock:
-        screenState.running_threads.append(thread)
+    _start_screen_thread(screenState, 'catalog check', run)
 
 
 def catalog_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
@@ -14926,11 +14487,7 @@ def catalog_section(win, screenState: ScreenState, keyboardState, main_scope: Sc
 def scopeAction_open_screen(name: str, screen):
     """The action of a button that opens another screen (esc comes back to the button)"""
     def open_screen(scope: Scope, screenState: ScreenState, *args):
-        new_scope = Scope(name, screen, screenState)
-        new_scope.parent_scope = scope
-        new_scope.exec = None
-        screenState.activeScope = new_scope
-        return new_scope
+        return open_child_screen(scope, screenState, name, screen)
     return open_screen
 
 
@@ -14940,20 +14497,13 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
     saved offers (a table of properties), the buttons to its views (live offers, saved offers) or
     to install it on a row, and uninstall alone at the bottom of the tab (another subject)"""
     manager = SERVICES.SPLASH_MANAGER
-    if time.time() - data.get('read_at', 0) > SERVICES_RELOAD and not data.get('loading'):
-        data['loading'] = True
+    def load():
+        try:
+            return {'offers': WDB.splash_offer_count()}
+        except Exception:
+            return {'offers': None}  # no count, no error: the row shows -
 
-        def load():
-            try:
-                data['offers'] = WDB.splash_offer_count()
-            except Exception:
-                data['offers'] = None
-            finally:
-                data['read_at'], data['loading'] = time.time(), False
-        thread = threading.Thread(target=load, daemon=True, name='splash offers')
-        thread.start()
-        with screenState.lock:
-            screenState.running_threads.append(thread)
+    reload_in_thread(screenState, data, 'splash offers', load, SERVICES_RELOAD, ('loading', 'read_at', None))
     binary, managed = manager.find_binary(), manager.managed_binary()
     state = (read_service_status() or {}).get('jobs', {}).get('splash', 'no service running: roto starts it when it opens')
     offers = data.get('offers')

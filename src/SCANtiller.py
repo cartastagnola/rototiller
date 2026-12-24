@@ -286,7 +286,14 @@ def saved_spend_bundle(bundle_hash):
     return bundle, state
 
 
-def chain_tip(node_conn) -> int:
+def chain_tip(node_conn=None) -> int:
+    """The height of the peak of the node DB; without node_conn, on a connection opened for it"""
+    if node_conn is None:
+        node_conn = node_connection()
+        try:
+            return chain_tip(node_conn)
+        finally:
+            node_conn.close()
     return node_conn.execute("SELECT MAX(height) FROM full_blocks WHERE in_main_chain = 1").fetchone()[0]
 
 
@@ -2027,11 +2034,7 @@ class FullScanJob:
         if UTILS.OwnerLock(REFINGERPRINT_JOB).held():  # it would write the fingerprints being changed
             self.message = "full scan not started: the fingerprints are being computed again, try in a minute"
             return
-        node_conn = node_connection()
-        try:
-            tip = chain_tip(node_conn)
-        finally:
-            node_conn.close()
+        tip = chain_tip()
         if fresh:
             catalog.reset(tip + 1)
             end = tip + 1
@@ -3748,11 +3751,7 @@ class TailFullScanJob:
     def start(self, fresh: bool, workers: int):
         """Start the full scan process, up to the tip; fresh: delete what the DB has and scan
         everything again (after a change of how the spends are read)"""
-        node_conn = node_connection()
-        try:
-            tip = chain_tip(node_conn)
-        finally:
-            node_conn.close()
+        tip = chain_tip()
         conn = tail_connect(self.db_path)
         try:
             if fresh:
@@ -3820,11 +3819,7 @@ class TailLiveScanner:
         if not self.owner_lock.take():
             self.status = f'scanned by {self.owner_lock.owner_status()}'
             return
-        node_conn = node_connection()
-        try:
-            tip = chain_tip(node_conn)
-        finally:
-            node_conn.close()
+        tip = chain_tip()
         generation = self.generation
         conn = tail_connect(self.db_path)
         try:
