@@ -86,6 +86,14 @@ def test_the_node_hashes_are_the_tree_hashes_of_every_subtree():
         assert SCAN.program_node_hashes(bytes(program)) == _subtree_hashes(program, set())
 
 
+ACTION_LAYER = 'ac' * 32
+
+
+def _action_layer_solution(programs, selectors):
+    """the solution of a singleton with an action layer that runs the programs at these paths"""
+    return bytes(Program.to([[], 1, [programs, [(s, []) for s in selectors], [[] for _ in selectors]]]))
+
+
 def _rules():
     """a rule on the layer and the program, one on another program, one on a layer only"""
     return [('swap', [{LAYER}], [{bytes(ACTION.get_tree_hash())}]),
@@ -129,6 +137,70 @@ def test_the_operations_of_a_bundle_are_those_of_its_spends(tmp_path, monkeypatc
     WDB.delete_spend_bundles(conn, 'never_confirmed_old', keep_days=1)
     assert conn.execute("SELECT COUNT(*) FROM bundle_solution_actions;").fetchone()[0] == 0
     assert WDB.solution_action_stats(conn) == {}  # the kept counts too
+
+
+def test_an_action_layer_spend_says_how_many_times_it_runs_each_action(monkeypatch):
+    monkeypatch.setattr(SCAN, 'action_layers', lambda: frozenset({ACTION_LAYER}))
+    rules, layers = _rules(), f'{ACTION_LAYER}|{LAYER}'
+    # (lineage amount (puzzles selectors_and_proofs solutions . finalizer)): the paths 2 and 5 are the two programs
+    three = _action_layer_solution([ACTION, OTHER], [2, 5, 2, 2])
+    assert SCAN.spend_action_times(layers, three, rules) == {'swap': 3, 'add': 1}
+    assert SCAN.spend_action_times(layers, _action_layer_solution([ACTION.curry(7)], [2, 2]), rules) == {'swap': 2}
+    assert SCAN.spend_action_times(LAYER, three, rules) == {'swap': 1, 'add': 1}  # not an action layer: no list
+    assert SCAN.spend_action_times(layers, bytes(Program.to([[], [ACTION]])), rules) == {'swap': 1}  # another shape
+    assert SCAN.spend_action_times(layers, None, rules) == {} and SCAN.spend_action_times(None, None, rules) == {}
+    # as the DB keeps them, and as the screens show them
+    assert WDB.sb_actions_text({'swap': 3, 'add': 1}) == 'add swap:3' and WDB.sb_actions_text({}) is None
+    assert WDB.sb_actions_of_text('add swap:3') == {'swap': 3, 'add': 1} and WDB.sb_actions_of_text(None) == {}
+    monkeypatch.setattr(SCAN, 'solution_action_parts', lambda: {'swap': ('Pool', 'swap'), 'add': ('Pool', 'add liquidity')})
+    assert SCAN.solution_actions_text({'swap': 3, 'add': 1}) == 'add liquidity, swap x3'
+    assert SCAN.solution_actions_text({}) == ''
+
+
+def test_each_spend_keeps_its_solution_actions_and_the_bundle_their_sum(tmp_path, monkeypatch):
+    monkeypatch.setattr(SCAN, '_solution_action_rules', (PUZ.catalog_generation(), _rules()))
+    monkeypatch.setattr(SCAN, 'action_layers', lambda: frozenset({ACTION_LAYER}))
+    pool = f'{ACTION_LAYER}|{LAYER}'
+    conn, (bid, other) = _db(tmp_path, [
+        ('confirmed', [(STD, QUOTED), (pool, _action_layer_solution([ACTION], [2])),
+                       (pool, _action_layer_solution([ACTION, OTHER], [5, 2, 2, 2]))]),
+        ('expired', [(LAYER, bytes(Program.to([ACTION])))])])
+
+    def spends():
+        return [r[0] for r in conn.execute("SELECT solution_actions FROM coin_spends ORDER BY spend_bundle_id, spend_index;")]
+
+    def times():
+        return {a: (g['bundles'], g['times']) for a, g in WDB.solution_action_stats(conn).items()}
+
+    SCAN.classify_saved_bundles(conn)
+    assert spends() == [None, 'swap', 'add swap:3', 'swap']
+    assert conn.execute("SELECT solution_action, times FROM bundle_solution_actions WHERE spend_bundle_id = ? "
+                        "ORDER BY 1;", (bid,)).fetchall() == [('add', 1), ('swap', 4)]
+    assert times() == {'swap': (2, 5), 'add': (1, 1)}
+    # the rules change: a spend that has no action any more loses the stored one
+    monkeypatch.setattr(SCAN, '_solution_action_rules', (PUZ.catalog_generation(), _rules()[1:]))
+    monkeypatch.setattr(SCAN, 'solution_action_rules_stamp', lambda: 'other rules')
+    SCAN.classify_saved_bundles(conn)
+    assert spends() == [None, None, 'add', None] and times() == {'add': (1, 1)}
+
+
+def test_a_db_made_before_the_actions_per_spend_gets_the_columns(tmp_path, monkeypatch):
+    monkeypatch.setattr(SCAN, '_solution_action_rules', (PUZ.catalog_generation(), _rules()))
+    conn, _ = _db(tmp_path, [('confirmed', [(LAYER, bytes(Program.to([ACTION])))])])
+    SCAN.classify_saved_bundles(conn)
+    for trigger in WDB._STATS_TRIGGERS:  # as version 3 of the statistics left it
+        conn.execute(f"DROP TRIGGER IF EXISTS {trigger};")
+    conn.execute("ALTER TABLE coin_spends DROP COLUMN solution_actions;")
+    conn.execute("ALTER TABLE bundle_solution_actions DROP COLUMN times;")
+    conn.execute("DROP TABLE solution_action_stats;")
+    conn.execute("UPDATE sb_meta SET value = '3' WHERE key = 'pattern_stats';")
+    conn.execute("UPDATE sb_meta SET value = 'old' WHERE key = 'solution_action_rules';")
+    conn.commit()
+    WDB.create_spend_bundle_db(conn)
+    assert WDB.solution_action_stats(conn)['swap']['times'] == 1  # before the bundles are classified again
+    assert SCAN.classify_saved_bundles(conn) == 1
+    assert conn.execute("SELECT solution_actions FROM coin_spends;").fetchall() == [('swap',)]
+    assert WDB.solution_action_stats(conn)['swap']['times'] == 1
 
 
 def test_the_override_file_of_the_solution_actions():

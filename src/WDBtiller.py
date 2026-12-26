@@ -1619,7 +1619,7 @@ def create_spend_bundle_db(conn):
             "CREATE TABLE IF NOT EXISTS coin_spends("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
             "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
-            "spend_index INT NOT NULL, "  # the order of the spends: it changes the bundle hash
+            "spend_index INT NOT NULL, "  # the place of the spend in the bundle, from 0: the order changes the bundle hash
             "coin_id BLOB NOT NULL, "
             "parent_id BLOB NOT NULL, "
             "puzzle_hash BLOB NOT NULL, "
@@ -1669,6 +1669,7 @@ def create_spend_bundle_db(conn):
             "CREATE TABLE IF NOT EXISTS bundle_solution_actions("
             "spend_bundle_id INT NOT NULL REFERENCES spend_bundles(id), "
             "solution_action TEXT NOT NULL, "  # a solution action id of catalog/overrides/spend_bundle_overrides.json
+            "times INT NOT NULL DEFAULT 1, "  # how many times the bundle runs it, over all its spends
             "UNIQUE (solution_action, spend_bundle_id));")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_bsa_bundle ON bundle_solution_actions(spend_bundle_id);")
         conn.execute("CREATE TABLE IF NOT EXISTS sb_meta(key TEXT PRIMARY KEY, value TEXT);")
@@ -1679,6 +1680,11 @@ def create_spend_bundle_db(conn):
                                    ('classified', 'INT NOT NULL DEFAULT 0')):  # 1: the 3 above are up to date
             if column not in columns:
                 conn.execute(f"ALTER TABLE spend_bundles ADD COLUMN {column} {definition};")
+        # what each spend does (SCAN.spend_action_times), as text (sb_actions_text); NULL: no solution action
+        if 'solution_actions' not in [c[1] for c in conn.execute("PRAGMA table_info(coin_spends);")]:
+            conn.execute("ALTER TABLE coin_spends ADD COLUMN solution_actions TEXT;")
+        if 'times' not in [c[1] for c in conn.execute("PRAGMA table_info(bundle_solution_actions);")]:
+            conn.execute("ALTER TABLE bundle_solution_actions ADD COLUMN times INT NOT NULL DEFAULT 1;")
         # the name the user gives a bundle when it goes in a group (watch later)
         if 'name' not in [c[1] for c in conn.execute("PRAGMA table_info(spend_bundle_groups);")]:
             conn.execute("ALTER TABLE spend_bundle_groups ADD COLUMN name TEXT;")
@@ -1719,14 +1725,14 @@ def create_spend_bundle_db(conn):
 #   row is marked dirty and the next read looks them up again (one pattern, on its index). Also
 #   the label of the pattern (SCAN.pattern_label) and the stamp of the catalog it was made with
 #   (SCAN.pattern_labels_stamp): made again when the catalog files change.
-# - solution_action_stats: the same per solution action, kept by triggers on bundle_solution_actions
+# - solution_action_stats: the same per solution action, and how many times it ran, kept by triggers on bundle_solution_actions
 #   (a bundle gets or loses a solution action) and on spend_bundles (its status, fee, first seen
 #   change; it is deleted).
 # - the medians, of a pattern group (pattern_group_medians: the patterns with one label are one
 #   row of the view) and of a solution action, are not sums: they are computed again, on the index,
 #   only when the bundles with a fee changed by more than MEDIAN_STALE since (1%: the median of
 #   a big group hardly moves; a group under 100 bundles: at every change).
-PATTERN_STATS_VERSION = '3'  # a change of the tables or the triggers: they are built again
+PATTERN_STATS_VERSION = '4'  # a change of the tables or the triggers: they are built again
 MEDIAN_STALE = 0.01
 _STATS_TRIGGERS = ('pattern_stats_insert', 'pattern_stats_delete', 'pattern_stats_update', 'pattern_stats_pattern_delete',
                    'sa_stats_insert', 'sa_stats_delete', 'sa_stats_bundle_delete', 'sa_stats_bundle_update')
@@ -1758,17 +1764,19 @@ def _stats_sql() -> list:
                 f"WHERE pattern_id = OLD.pattern_id;")
 
     # a solution action of a bundle: its bundle is b (a row of spend_bundles), the action a.solution_action
-    sa_add = (f"INSERT INTO solution_action_stats (solution_action, bundles, never_confirmed, with_fee, first_seen, "
-              f"last_seen) SELECT NEW.solution_action, 1, b.status IN ({never}), b.fee IS NOT NULL, b.first_seen, "
+    sa_add = (f"INSERT INTO solution_action_stats (solution_action, bundles, times, never_confirmed, with_fee, first_seen, "
+              f"last_seen) SELECT NEW.solution_action, 1, NEW.times, b.status IN ({never}), b.fee IS NOT NULL, b.first_seen, "
               f"b.first_seen FROM spend_bundles b WHERE b.id = NEW.spend_bundle_id "
               f"ON CONFLICT (solution_action) DO UPDATE SET bundles = bundles + 1, "
-              f"never_confirmed = never_confirmed + excluded.never_confirmed, with_fee = with_fee + excluded.with_fee, "
+              f"times = times + excluded.times, never_confirmed = never_confirmed + excluded.never_confirmed, with_fee = with_fee + excluded.with_fee, "
               f"first_seen = min(coalesce(first_seen, excluded.first_seen), excluded.first_seen), "
               f"last_seen = max(coalesce(last_seen, excluded.last_seen), excluded.last_seen);")
 
     def sa_remove(b, where):
         # b: the values of the bundle (OLD); where: the rows to change
         return (f"UPDATE solution_action_stats SET bundles = bundles - 1, "
+                f"times = times - (SELECT a.times FROM bundle_solution_actions a WHERE a.spend_bundle_id = {b}.id "
+                f"AND a.solution_action = solution_action_stats.solution_action), "
                 f"never_confirmed = never_confirmed - ({b}.status IN ({never})), "
                 f"with_fee = with_fee - ({b}.fee IS NOT NULL), "
                 f"dirty = dirty OR {b}.first_seen <= first_seen OR {b}.first_seen >= last_seen "
@@ -1792,6 +1800,7 @@ def _stats_sql() -> list:
         "CREATE TABLE solution_action_stats("
         "solution_action TEXT PRIMARY KEY, "
         "bundles INT NOT NULL, "
+        "times INT NOT NULL, "  # how many times they run it (a spend can run it more than once)
         "never_confirmed INT NOT NULL, "
         "with_fee INT NOT NULL, "
         "first_seen REAL, "
@@ -1812,7 +1821,7 @@ def _stats_sql() -> list:
         # delete of the bundle already took it off (sa_stats_bundle_delete)
         f"CREATE TRIGGER sa_stats_delete AFTER DELETE ON bundle_solution_actions "
         f"WHEN EXISTS (SELECT 1 FROM spend_bundles WHERE id = OLD.spend_bundle_id) BEGIN "
-        f"UPDATE solution_action_stats SET bundles = bundles - 1, "
+        f"UPDATE solution_action_stats SET bundles = bundles - 1, times = times - OLD.times, "
         f"never_confirmed = never_confirmed - (SELECT b.status IN ({never}) FROM spend_bundles b WHERE b.id = OLD.spend_bundle_id), "
         f"with_fee = with_fee - (SELECT b.fee IS NOT NULL FROM spend_bundles b WHERE b.id = OLD.spend_bundle_id), "
         f"dirty = dirty OR (SELECT b.first_seen <= first_seen OR b.first_seen >= last_seen FROM spend_bundles b "
@@ -1854,8 +1863,8 @@ def create_pattern_stats(conn):
         conn.execute(f"INSERT INTO pattern_stats (pattern_id, bundles, never_confirmed, with_fee, first_seen, last_seen) "
                      f"SELECT pattern_id, COUNT(*), SUM(status IN ({never})), COUNT(fee), MIN(first_seen), "
                      f"MAX(first_seen) FROM spend_bundles WHERE pattern_id IS NOT NULL GROUP BY pattern_id;")
-        conn.execute(f"INSERT INTO solution_action_stats (solution_action, bundles, never_confirmed, with_fee, "
-                     f"first_seen, last_seen) SELECT a.solution_action, COUNT(*), SUM(b.status IN ({never})), "
+        conn.execute(f"INSERT INTO solution_action_stats (solution_action, bundles, times, never_confirmed, with_fee, "
+                     f"first_seen, last_seen) SELECT a.solution_action, COUNT(*), SUM(a.times), SUM(b.status IN ({never})), "
                      f"COUNT(b.fee), MIN(b.first_seen), MAX(b.first_seen) FROM bundle_solution_actions a "
                      f"JOIN spend_bundles b ON b.id = a.spend_bundle_id GROUP BY a.solution_action;")
         conn.execute("INSERT OR REPLACE INTO sb_meta (key, value) VALUES ('pattern_stats', ?);", (PATTERN_STATS_VERSION,))
@@ -1917,14 +1926,14 @@ def pattern_group_medians(conn, groups: dict) -> dict:
 
 
 def solution_action_stats(conn) -> dict:
-    """solution action id -> bundles, never_confirmed, median_fee, first_seen, last_seen, from
+    """solution action id -> bundles, times, never_confirmed, median_fee, first_seen, last_seen, from
     solution_action_stats (the stale medians computed again)"""
     _fix_dirty(conn, 'solution_action_stats', 'solution_action',
                "SELECT b.first_seen FROM bundle_solution_actions a JOIN spend_bundles b ON b.id = a.spend_bundle_id "
                "WHERE a.solution_action = ?1")
     out, changed = {}, []
-    for action, n, never_confirmed, first, last, with_fee, median, at in conn.execute(
-            "SELECT solution_action, bundles, never_confirmed, first_seen, last_seen, with_fee, median_fee, "
+    for action, n, times, never_confirmed, first, last, with_fee, median, at in conn.execute(
+            "SELECT solution_action, bundles, times, never_confirmed, first_seen, last_seen, with_fee, median_fee, "
             "median_with_fee FROM solution_action_stats WHERE bundles > 0;").fetchall():
         if _median_stale(with_fee, at):
             median = None if not with_fee else conn.execute(
@@ -1932,7 +1941,7 @@ def solution_action_stats(conn) -> dict:
                 "WHERE a.solution_action = ? AND b.fee IS NOT NULL ORDER BY b.fee LIMIT 1 OFFSET ?;",
                 (action, with_fee // 2)).fetchone()[0]
             changed.append((median, with_fee, action))
-        out[action] = {'bundles': n, 'never_confirmed': never_confirmed, 'median_fee': median,
+        out[action] = {'bundles': n, 'times': times, 'never_confirmed': never_confirmed, 'median_fee': median,
                        'first_seen': first, 'last_seen': last}
     if changed:
         conn.executemany("UPDATE solution_action_stats SET median_fee = ?, median_with_fee = ? WHERE solution_action = ?;",
@@ -2229,14 +2238,34 @@ def bundle_pattern_keys(conn) -> dict:
     return dict(conn.execute("SELECT id, fingerprints FROM bundle_patterns;"))
 
 
-def save_bundle_classification(conn, rows: list):
-    """rows: (bundle id, pattern id, spends, [solution action ids]). Does not commit"""
+def sb_actions_text(times: dict) -> str:
+    """The solution actions of a spend as coin_spends keeps them: the ids, space separated, with
+    :n when the spend runs one n times ('forge_add_liquidity forge_swap:3'); None for no action"""
+    return ' '.join(action if n == 1 else f"{action}:{n}" for action, n in sorted(times.items())) or None
+
+
+def sb_actions_of_text(text: str) -> dict:
+    """solution action id -> how many times the spend runs it, from sb_actions_text"""
+    parts = [part.partition(':') for part in (text or '').split()]
+    return {action: int(n or 1) for action, _, n in parts}
+
+
+def save_bundle_classification(conn, rows: list, spend_actions: dict):
+    """rows: (bundle id, pattern id, spends, {solution action id: times}); spend_actions: spend id ->
+    {solution action id: times}, only the spends with one. A spend is written only when its actions
+    change: most have none. Does not commit"""
+    stored = dict(_in_chunks(conn, "SELECT id, solution_actions FROM coin_spends WHERE spend_bundle_id IN ({marks}) "
+                                   "AND solution_actions IS NOT NULL;", [r[0] for r in rows]))
+    texts = {spend_id: sb_actions_text(times) for spend_id, times in spend_actions.items()}
+    conn.executemany("UPDATE coin_spends SET solution_actions = ? WHERE id = ?;",
+                     [(texts.get(spend_id), spend_id) for spend_id in stored.keys() | texts.keys()
+                      if texts.get(spend_id) != stored.get(spend_id)])
     for bundle_id, pattern_id, spends, solution_actions in rows:
         conn.execute("UPDATE spend_bundles SET pattern_id = ?, spends = ?, solution_actions = ?, classified = 1 WHERE id = ?;",
-                     (pattern_id, spends, ' '.join(solution_actions) or None, bundle_id))
+                     (pattern_id, spends, ' '.join(sorted(solution_actions)) or None, bundle_id))
         conn.execute("DELETE FROM bundle_solution_actions WHERE spend_bundle_id = ?;", (bundle_id,))
-        conn.executemany("INSERT OR IGNORE INTO bundle_solution_actions (spend_bundle_id, solution_action) VALUES (?, ?);",
-                         [(bundle_id, solution_action) for solution_action in solution_actions])
+        conn.executemany("INSERT INTO bundle_solution_actions (spend_bundle_id, solution_action, times) VALUES (?, ?, ?);",
+                         [(bundle_id, solution_action, times) for solution_action, times in solution_actions.items()])
 
 
 def related_bundles(conn, spend_bundle_hash) -> list:

@@ -288,10 +288,12 @@ A single spend bundle view has nine tabs (`←→`):
 - **BUNDLE**: its properties: bundle hash/tx_id, where it is (mempool, block, saved copy), the
   saved status and height, first seen, fee, cost, the coins removed and added, watch later and
   its name;
-- **ADDED** and **REMOVED**: the coins it creates and the ones it spends;
+- **ADDED** and **REMOVED**: the coins it creates and the ones it spends; when a spend has a solution
+  action, REMOVED has a `solution actions` column beside the puzzle: what that spend does (`swap`,
+  `add liquidity, swap x3`: 3 swaps in one spend), `-` for the others;
 - **REMOVED ⇄ EPHEMERAL ⇄ ADDED**: one table in three sections: the coins spent that were there
   before the bundle (removed), the coins created and spent in it (ephemeral), the coins created
-  that stay (added); the `role` column says which. On its right, lines go from the selected coin
+  that stay (added); the `role` column says which, `solution actions` as in REMOVED. On its right, lines go from the selected coin
   to the coins connected to it, each kind in its color (the legend is on the title row):
   - creation (azure): its parent (the coin that created it) and the coins it creates, `◀` on the
     coin created;
@@ -307,8 +309,9 @@ A single spend bundle view has nine tabs (`←→`):
 - **ASSETS**: a row per asset (XCH, each CAT): the value of the coins spent (in) and created
   (out), the difference and what it is: the fee for XCH, melted (more in) or minted (more out)
   for a CAT;
-- **CONDITIONS**: every spend run with its solution, a section per spend (its puzzle and the start
-  of its coin id) with its conditions and their arguments; `Enter` opens the coin of the spend;
+- **CONDITIONS**: every spend run with its solution, a section per spend (its puzzle, the start
+  of its coin id and its solution actions) with its conditions and their arguments; `Enter` opens the
+  coin of the spend;
 - **ANNOUNCEMENTS**: under each spend, the coin and puzzle announcements it creates, with the
   spends of the bundle that assert each one (gray when none does) and its message; the ones
   asserted but created by no spend of the bundle in a last section;

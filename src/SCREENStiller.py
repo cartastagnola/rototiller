@@ -2567,6 +2567,7 @@ SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median 
 # what the bundle is first (its id, what it does), then when and where, then its numbers
 SB_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'solution actions', 'first seen', 'status', 'height', 'fee',
                      'spends', 'cost']
+SB_ACTIONS_WIDTH = 24  # the solution actions of a spend, in the coins tables of a bundle ('add liquidity, swap x3')
 SB_WATCH_LATER_LEGEND = ['name'] + SB_BUNDLES_LEGEND  # the name given when it was saved
 
 
@@ -2722,8 +2723,7 @@ def _sb_fee(fee) -> str:
 
 
 def sb_group_rows(groups_of_bundles: list, groups: list, field: str) -> tuple:
-    """The rows and keys of the PATTERNS (field 'pattern') or SOLUTION ACTIONS (field 'solution_action') tab,
-    the ones the filter takes"""
+    """The rows and keys of the patterns view (field 'pattern'), the ones the filter takes"""
     rows, keys = [], []
     for p in groups_of_bundles:
         if not ELEMENTS.filter_match(groups, p[field]):
@@ -7874,11 +7874,12 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
             rows = [[r['puzzle'] or 'not revealed', r['amount'], r['asset_id'] or '', r['created_by'] or '-',
                      'yes' if r['ephemeral'] else '', r['hint'] or '', r['coin_id'], r['parent'], r['puzzle_hash']]
                     for r in coin_rows]
+            table_legend, widths, rows = sb_with_actions(coin_rows, legend, widths, rows)
             keys = [r['coin_id'] for r in coin_rows]
-            colors = [[C_gray if not r['puzzle'] else None] + [None] * (len(legend) - 1) for r in coin_rows]
+            colors = [[C_gray if not r['puzzle'] else None] + [None] * (len(table_legend) - 1) for r in coin_rows]
             scope = ELEMENTS.create_table(win, screenState, main_scope, name,
                                           ELEMENTS.TableSource(rows, keys, colors),
-                                          ELEMENTS.TableLook(legend, list(widths)), table_pos, size,
+                                          ELEMENTS.TableLook(table_legend, list(widths)), table_pos, size,
                                           keyboardState, _open_tx_coin, no_cache=True)
             selected = keys[scope.cursor] if keys and 0 <= scope.cursor < len(keys) else None
             return scope, selected
@@ -7920,11 +7921,13 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                      if isinstance(spends, list) else [])):
                     if links:  # the arrow on the selected coin when a link points from the other one
                         groups.append((kind, [(sel, any(not arrow for _, arrow in links))] + links))
+            flow_rows = [[TYPES.TableSection(c)] + [''] * (len(flow_legend) - 1) if isinstance(c, str) else
+                         [c['puzzle'] or 'not revealed', c['role'], c['amount'], c['created_by'] or '-',
+                          c['coin_id'], c['parent'], c['puzzle_hash']] for c in coins]
+            flow_legend, flow_widths, rows = sb_with_actions(
+                coins, flow_legend, [24, 10, None, 24, hash_width, hash_width, hash_width], flow_rows)
             bold = {(i, c): curses.A_BOLD for _, ends in ([] if flow_all else groups) for i, _ in ends
                     for c in range(len(flow_legend))} if sel is not None else {}
-            rows = [[TYPES.TableSection(c)] + [''] * (len(flow_legend) - 1) if isinstance(c, str) else
-                    [c['puzzle'] or 'not revealed', c['role'], c['amount'], c['created_by'] or '-',
-                     c['coin_id'], c['parent'], c['puzzle_hash']] for c in coins]
             keys = [c['coin_id'] if isinstance(c, dict) else '' for c in coins]
             colors = [[C_gray if isinstance(c, dict) and not c['puzzle'] else None] + [None] * (len(flow_legend) - 1)
                       for c in coins]
@@ -7932,7 +7935,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
             table_h = min(len(rows) + 4, tab_size.y)
             flow_scope = ELEMENTS.create_table(
                 table_win, screenState, main_scope, "coins_flow", ELEMENTS.TableSource(rows, keys, colors),
-                ELEMENTS.TableLook(flow_legend, [24, 10, None, 24, hash_width, hash_width, hash_width], cell_attrs=bold),
+                ELEMENTS.TableLook(flow_legend, flow_widths, cell_attrs=bold),
                 UIgraph.Point(pos.x, 0), UIgraph.Point(width - gutter - gutter_left - 2, table_h), keyboardState,
                 _open_tx_coin, no_cache=True)
             if sel is not None:
@@ -8204,11 +8207,27 @@ def sb_related_rows(related: list) -> tuple:
     return rows, ['' if r['relation'] == 'this bundle' else f"0x{r['hash']}" for r in related]
 
 
+def sb_with_actions(coin_rows: list, legend: list, widths: list, rows: list) -> tuple:
+    """(legend, widths, rows) of a coins table of a bundle with the column of the solution actions after the
+    puzzle, when a spend of coin_rows (one per row; a str: a section title) has one; else as they are"""
+    if not any(isinstance(c, dict) and c.get('solution_actions') for c in coin_rows):
+        return legend, widths, rows
+    actions = ['' if isinstance(c, str) else c.get('solution_actions') or '-' for c in coin_rows]
+    return (legend[:1] + ['solution actions'] + legend[1:], widths[:1] + [SB_ACTIONS_WIDTH] + widths[1:],
+            [r[:1] + [a] + r[1:] for r, a in zip(rows, actions)])
+
+
 def sb_spend_labels(spends: list, coin_rows: list) -> list:
-    """The name of each spend of PUZ.bundle_conditions, for the tables: its puzzle and the start
-    of its coin id"""
-    puzzle_of = {r['coin_id']: r['puzzle'] for r in coin_rows if r['action'] == 'remove'}
-    return [f"{puzzle_of.get('0x' + sp['coin_id']) or 'unknown'} {sp['coin_id'][:8]}" for sp in spends]
+    """The name of each spend of PUZ.bundle_conditions, for the tables: its puzzle, the start of its
+    coin id and its solution actions ('Forge pool 137d629b · add liquidity, swap x3')"""
+    row_of = {r['coin_id']: r for r in coin_rows if r['action'] == 'remove'}
+    labels = []
+    for sp in spends:
+        row = row_of.get('0x' + sp['coin_id'], {})
+        actions = row.get('solution_actions')
+        labels.append(f"{row.get('puzzle') or 'unknown'} {sp['coin_id'][:8]}"
+                      + (f"{SCAN.PATTERN_ACTIONS_SEPARATOR}{actions}" if actions else ''))
+    return labels
 
 
 def sb_condition_rows(spends: list, label: list) -> tuple:
@@ -8321,6 +8340,7 @@ def coin_rows_of_bundle(tx) -> list:
     screen_transaction. Only facts from the bundle:
     - puzzle: the name of the spent puzzle; a created coin has it only when its puzzle hash is also
       spent in the bundle (same hash, same puzzle), else None (not revealed until it is spent);
+    - solution actions: what the spend of a removed coin does (SCAN.solution_actions_text), '' for none;
     - created by: the puzzle name of the parent when the parent is spent in this bundle;
     - ephemeral: created and spent in the same bundle;
     - asset id: from the CAT layer of a spent coin; a coin created by a CAT spend is a CAT of the
@@ -8334,6 +8354,7 @@ def coin_rows_of_bundle(tx) -> list:
     spends = {}  # coin id -> coin spend
     names_by_puzzle_hash = {}
     asset_by_puzzle_hash = {}
+    fingerprint_by_puzzle_hash = {}
     for c in tx.spend_bundle['coin_spends']:
         coin = c['coin']
         coin_id = norm(UTILS.calc_coin_id(coin['parent_coin_info'], coin['puzzle_hash'], uint64(coin['amount'])))
@@ -8343,6 +8364,7 @@ def coin_rows_of_bundle(tx) -> list:
             continue
         puzzle = PyProgram.fromhex(c['puzzle_reveal'].removeprefix('0x'))
         fingerprint = SCAN.classify_puzzle(puzzle)[0]
+        fingerprint_by_puzzle_hash[puzzle_hash] = fingerprint
         names_by_puzzle_hash[puzzle_hash] = SCAN.CATALOG.label(fingerprint)[0] or 'unknown'
         try:
             asset_by_puzzle_hash[puzzle_hash] = dict(PUZ.puzzle_data(puzzle)).get('asset_id')
@@ -8353,6 +8375,10 @@ def coin_rows_of_bundle(tx) -> list:
     def asset_of_spent(coin_id):
         spend = spends.get(coin_id)
         return asset_by_puzzle_hash.get(norm(spend['coin']['puzzle_hash'])) if spend else None
+
+    def actions_of_spent(coin_id, puzzle_hash):
+        solution = bytes.fromhex(spends[coin_id]['solution'].removeprefix('0x'))
+        return SCAN.solution_actions_text(SCAN.spend_action_times(fingerprint_by_puzzle_hash[puzzle_hash], solution))
 
     cats = CATNAME.load_cat_names() if any(asset_by_puzzle_hash.values()) else {}
     rows = []
@@ -8375,6 +8401,7 @@ def coin_rows_of_bundle(tx) -> list:
             rows.append({
                 'action': action,
                 'puzzle': names_by_puzzle_hash.get(puzzle_hash),
+                'solution_actions': actions_of_spent(coin_id, puzzle_hash) if action == 'remove' and coin_id in spends else '',
                 'amount': amount,
                 'mojos': int(c['amount']),
                 'ticker': ticker,

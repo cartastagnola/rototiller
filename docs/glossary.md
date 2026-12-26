@@ -212,10 +212,12 @@ Being explored (the TAIL scan): these words can still change.
   Its root is the puzzle whose spend path it is, its name what the path does: `Circuit announcer` +
   `price update`; after a pattern holding the root only the name is shown.
   Only for a puzzle with more than one spend path: a puzzle that always does the same thing (the
-  XKV8 mine, the Warp `locker`) is named in the layered overrides instead. The
-  solution actions of a bundle are those of its spends (`SCAN.classify_saved_bundles` stores them,
-  the SOLUTION ACTIONS tab of the spend bundles view shows them, and the patterns tab after the
-  pattern). Not "operation" (in CLVM an
+  XKV8 mine, the Warp `locker`) is named in the layered overrides instead. A
+  spend can run more than one, and the same one more than once (`add liquidity, swap x3`): under an
+  action layer its solution is a list of runs (`SCAN.spend_action_times`). The solution actions of a
+  bundle are those of its spends, with their times summed (`SCAN.classify_saved_bundles` stores
+  both); the patterns view shows them after the pattern, without the times, the bundle view shows
+  those of each spend. Not "operation" (in CLVM an
   operator). Being explored.
 - **solution puzzle**: a program a spend's solution reveals whole, found by its tree hash (a
   Forge action, given in the solution as a merkle leaf).

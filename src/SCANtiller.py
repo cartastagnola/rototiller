@@ -3049,7 +3049,7 @@ def solution_action_names() -> dict:
 
 
 def solution_action_full_name(root: str, name: str) -> str:
-    """A solution action named alone (the SOLUTION ACTIONS tab): its root and its name, 'Circuit
+    """A solution action named alone (the solution action filter): its root and its name, 'Circuit
     announcer price update'"""
     return f"{root} {name}" if root else name
 
@@ -3061,8 +3061,8 @@ def solution_action_parts() -> dict:
             for action_id, entry in CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}).items()}
 
 
-BUNDLE_CLASSIFY_VERSION = '3'  # a change of how a bundle is classified (2: the fee spend; 3: the solution
-# actions in the pattern key): all classified again
+BUNDLE_CLASSIFY_VERSION = '4'  # a change of how a bundle is classified (2: the fee spend; 3: the solution
+# actions in the pattern key; 4: the solution actions of each spend, with their times): all classified again
 
 
 def solution_action_rules_stamp() -> str:
@@ -3132,6 +3132,67 @@ def spend_solution_actions(fingerprint, solution, rules: list = None) -> list:
     return out
 
 
+_action_layers = (None, frozenset())  # (catalog generation, hashes)
+
+
+def action_layers() -> frozenset:
+    """The hashes of the versions of the action layer (action.clsp, action.rue of the slot machine and
+    its copies): the only layer whose spend runs a list of actions, the same one more than once too"""
+    global _action_layers
+    generation = PUZ.catalog_generation()
+    if _action_layers[0] != generation:
+        _action_layers = (generation, frozenset(h for h, e in CONF.KNOWN_PUZZLES.items() if e.get('short_name') == 'action'))
+    return _action_layers[1]
+
+
+def _path_steps(selector: int) -> str:
+    """A CLVM path (2, 5, 11...) as the steps of Program.at: from the lowest bit, 0 first, 1 rest"""
+    return ''.join('r' if bit == '1' else 'f' for bit in reversed(bin(selector)[3:]))
+
+
+def action_layer_runs(solution, rules: list) -> dict:
+    """solution action id -> how many times the action layer under a singleton runs it. Its solution is
+    (lineage_proof amount (puzzles selectors_and_proofs solutions . finalizer_solution)): each program is
+    revealed once, and there is a selector, its path in puzzles, for every run. A list of one, nearly
+    all of them, needs no hash: {} (each action runs once)"""
+    inner = PyProgram.from_bytes(bytes(solution)).at('rrf')
+    selectors = [int.from_bytes(s.first().as_atom(), 'big') for s in inner.at('rf').as_iter()]
+    if len(selectors) == 1:
+        return {}
+    puzzles, runs, actions_at = inner.first(), {}, {}
+    for selector in selectors:
+        if selector not in actions_at:
+            nodes = program_node_hashes(bytes(puzzles.at(_path_steps(selector))))
+            actions_at[selector] = [action_id for action_id, _, solution_groups in rules
+                                    if solution_groups and all(nodes & group for group in solution_groups)]
+        for action_id in actions_at[selector]:
+            runs[action_id] = runs.get(action_id, 0) + 1
+    return runs
+
+
+def spend_action_times(fingerprint, solution, rules: list = None) -> dict:
+    """solution action id -> how many times one spend runs it: 1, except under an action layer, where
+    its solution says it. When that solution does not read as expected: 1 for each"""
+    rules = solution_action_rules() if rules is None else rules
+    times = dict.fromkeys(spend_solution_actions(fingerprint, solution, rules), 1)
+    if times and solution is not None and action_layers().intersection(fingerprint.split('|')):
+        try:
+            runs = action_layer_runs(solution, [r for r in rules if r[0] in times])
+        except Exception as e:  # any program can be in a solution
+            logging(debug_logger, "DEBUG", f"SCAN no list of actions in an action layer solution: {e}")
+            return times
+        times.update(runs)
+    return times
+
+
+def solution_actions_text(times: dict) -> str:
+    """The solution actions of a spend beside its puzzle: their names without the root, x3 when it
+    runs one 3 times ('add liquidity, swap x3'); '' for none"""
+    parts = solution_action_parts()
+    named = sorted((parts[a][1] if a in parts else a, n) for a, n in times.items())
+    return ', '.join(name if n == 1 else f"{name} x{n}" for name, n in named)
+
+
 def classify_saved_bundles(conn, chunk: int = 5_000, progress=None) -> int:
     """Store what each saved bundle is (WDB: its pattern key, its spends, its solution actions) for the
     bundles not classified yet: the new ones, the ones that got their solutions back, all of them
@@ -3159,17 +3220,21 @@ def classify_saved_bundles(conn, chunk: int = 5_000, progress=None) -> int:
             candidates[fingerprint] = [r for r in rules if all(layers & g for g in r[1])]
         solutions = WDB.spend_solutions(conn, [spend_id for rows in spends.values() for spend_id, fp in rows
                                                if any(r[2] for r in candidates[fp])])
-        rows = []
+        rows, spend_actions = [], {}
         for bundle_id in bundle_ids:
             these = spends.get(bundle_id, [])
-            solution_actions = set()
+            solution_actions = {}  # of the bundle: the sum of its spends
             for spend_id, fingerprint in these:
                 if candidates[fingerprint]:
-                    solution_actions.update(spend_solution_actions(fingerprint, solutions.get(spend_id), candidates[fingerprint]))
+                    times = spend_action_times(fingerprint, solutions.get(spend_id), candidates[fingerprint])
+                    if times:
+                        spend_actions[spend_id] = times
+                    for action_id, n in times.items():
+                        solution_actions[action_id] = solution_actions.get(action_id, 0) + n
             pattern_id = WDB.bundle_pattern_id(conn, pattern_key(mark_fee_spend([fp for _, fp in these], fees.get(bundle_id)),
                                                                      solution_actions), pattern_ids)
-            rows.append((bundle_id, pattern_id, len(these), sorted(solution_actions)))
-        WDB.save_bundle_classification(conn, rows)
+            rows.append((bundle_id, pattern_id, len(these), solution_actions))
+        WDB.save_bundle_classification(conn, rows, spend_actions)
         conn.commit()
         done += len(bundle_ids)
         if progress is not None:

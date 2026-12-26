@@ -149,16 +149,16 @@ the spends but not their bundles: only the mempool says which spends went togeth
 | Table | Content |
 | --- | --- |
 | `spend_bundles` | Bundle hash (the tx id), first and last seen, status (`pending`, `confirmed`, `conflict`, `replaced`, `expired`), block height, fee, cost, aggregated signature, `replaced_by`, `trimmed`, `keep`; what the bundle is, once `classified`: `pattern_id`, `spends`, `solution_actions` (the solution action ids) |
-| `coin_spends` | One row per spend, in the bundle's order: coin id, parent, puzzle hash, amount, the puzzle as a tree of puzzle mods and args (`puzzle_tree`, or `puzzle_full` when the tree does not rebuild it), solution, layered puzzle fingerprint |
+| `coin_spends` | One row per spend: `spend_index` (its place in the bundle, from 0: the order changes the bundle hash), coin id, parent, puzzle hash, amount, the puzzle as a tree of puzzle mods and args (`puzzle_tree`, or `puzzle_full` when the tree does not rebuild it), solution, layered puzzle fingerprint, `solution_actions` (what the spend does: the solution action ids, `:n` after one it runs n times, `forge_add_liquidity forge_swap:3`; empty for most spends) |
 | `puzzle_mods` | The reusable part of the puzzles (what is left after uncurrying), stored once |
 | `created_coins` | The coins a full row creates (coin id, puzzle hash, amount) |
 | `spend_bundle_group_names` | Group names, for example `watch later` |
 | `spend_bundle_groups` | Group membership of bundles, with the `name` the user gave the bundle when adding it (e.g. to watch later) |
 | `bundle_patterns` | The patterns of the bundles, stored once: the fingerprints of a pattern and the solution action ids of its bundles (`SCAN.pattern_key`), not their labels, which can be renamed |
-| `bundle_solution_actions` | The solution actions of each bundle (a solution action id per row), for the SOLUTION ACTIONS tab |
+| `bundle_solution_actions` | The solution actions of each bundle, a row per action: its id and `times`, how many times the bundle runs it (the sum of its spends); for the `solution action` filter |
 | `pattern_stats` | The counts of each pattern for the patterns view (bundles, never confirmed, with a fee, first and last seen), kept by triggers on every write to `spend_bundles`, so opening the view reads one row per pattern instead of counting every bundle, whatever their number. A delete of the oldest or the newest bundle of a pattern marks its row `dirty`: the next read looks its first and last seen up again. Also the name of the pattern (`SCAN.pattern_label`) and the stamp of the catalog files it was made with (`SCAN.pattern_labels_stamp`): made again when they change. A deleted pattern takes its row with it |
 | `pattern_group_medians` | The median fee of each row of the patterns view (the patterns with one name), and how many bundles had a fee when it was computed: computed again, on the index on `(pattern_id, fee)`, when that changed by more than 1% (`WDB.MEDIAN_STALE`; under 100 bundles at every change) |
-| `solution_action_stats` | The same counts and median per solution action, kept by triggers on `bundle_solution_actions` and `spend_bundles` |
+| `solution_action_stats` | The same counts and median per solution action, and `times`, how many times the bundles ran it (no screen shows it yet), kept by triggers on `bundle_solution_actions` and `spend_bundles` |
 | `sb_meta` | `pattern_stats`: the version of the kept statistics and their triggers (another one: built again, once: a full count); `solution_action_rules`: the stamp of the rules (the override file) the bundles were classified with; `fingerprint_stamp`: the catalog and unroll the saved fingerprints come from; `recorder_stamp`: the one of the process that records; `refingerprint_run`: the one of an `sb_refingerprint` run not finished |
 | `sb_refingerprint_hashes` | While `sb_refingerprint` runs: the puzzle hashes it has worked out (so a stopped run goes on); empty after it |
 

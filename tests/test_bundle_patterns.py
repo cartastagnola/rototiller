@@ -475,12 +475,12 @@ def test_the_counts_kept_by_the_triggers_match_a_full_count(tmp_path):
             f"SELECT pattern_id, COUNT(*), SUM(status IN ({never})), MIN(first_seen), MAX(first_seen), COUNT(fee) "
             f"FROM spend_bundles WHERE pattern_id IS NOT NULL GROUP BY pattern_id;")}
         actions = {r[0]: r[1:] for r in conn.execute(
-            f"SELECT a.solution_action, COUNT(*), SUM(b.status IN ({never})), MIN(b.first_seen), MAX(b.first_seen) "
+            f"SELECT a.solution_action, COUNT(*), SUM(a.times), SUM(b.status IN ({never})), MIN(b.first_seen), MAX(b.first_seen) "
             f"FROM bundle_solution_actions a JOIN spend_bundles b ON b.id = a.spend_bundle_id GROUP BY a.solution_action;")}
         return patterns, actions
 
     def kept():
-        actions = {k: (g['bundles'], g['never_confirmed'], g['first_seen'], g['last_seen'])
+        actions = {k: (g['bundles'], g['times'], g['never_confirmed'], g['first_seen'], g['last_seen'])
                    for k, g in WDB.solution_action_stats(conn).items()}
         return {r[0]: r[1:6] for r in WDB.pattern_stats_rows(conn)}, actions
 
@@ -492,8 +492,8 @@ def test_the_counts_kept_by_the_triggers_match_a_full_count(tmp_path):
                            (n.to_bytes(32, 'big'), rng.random() * 1000, rng.choice(statuses),
                             rng.choice([None, rng.randrange(100)]), b'\0' * 96, rng.choice([None, 1, 2, 3]))).lastrowid
         for action in rng.sample(['swap', 'lock', 'mint'], rng.randrange(3)):
-            conn.execute("INSERT OR IGNORE INTO bundle_solution_actions (spend_bundle_id, solution_action) VALUES (?, ?);",
-                         (bid, action))
+            conn.execute("INSERT OR IGNORE INTO bundle_solution_actions (spend_bundle_id, solution_action, times) VALUES (?, ?, ?);",
+                         (bid, action, rng.randrange(1, 5)))
         ids = [r[0] for r in conn.execute("SELECT id FROM spend_bundles;")]
         op = rng.randrange(5)
         target = rng.choice(ids)
@@ -588,3 +588,18 @@ def test_a_deleted_pattern_takes_its_stored_name_with_it(tmp_path):
     assert WDB.delete_unused_bundle_patterns(conn) == 1
     assert offer not in WDB.bundle_pattern_keys(conn)
     assert conn.execute("SELECT COUNT(*) FROM pattern_stats WHERE pattern_id = ?;", (offer,)).fetchone()[0] == 0
+
+
+def test_the_solution_actions_of_a_spend_are_beside_its_puzzle():
+    import src.SCREENStiller as SCREENS
+    coins = ['removed', {'coin_id': '0xaa', 'action': 'remove', 'puzzle': 'Pool', 'solution_actions': 'add, swap x3'},
+             {'coin_id': '0xbb', 'action': 'remove', 'puzzle': None, 'solution_actions': ''}]
+    rows = [['removed', ''], ['Pool', '1'], ['not revealed', '2']]
+    legend, widths, shown = SCREENS.sb_with_actions(coins, ['puzzle', 'amount'], [24, None], rows)
+    assert legend == ['puzzle', 'solution actions', 'amount'] and widths == [24, SCREENS.SB_ACTIONS_WIDTH, None]
+    assert shown == [['removed', '', ''], ['Pool', 'add, swap x3', '1'], ['not revealed', '-', '2']]
+    # no spend with an action: no column
+    assert SCREENS.sb_with_actions(coins[2:], ['puzzle', 'amount'], [24, None], rows[2:]) == (
+        ['puzzle', 'amount'], [24, None], rows[2:])
+    spends = [{'coin_id': 'aa'}, {'coin_id': 'bb'}, {'coin_id': 'cc'}]
+    assert SCREENS.sb_spend_labels(spends, coins[1:]) == ['Pool aa · add, swap x3', 'unknown bb', 'unknown cc']

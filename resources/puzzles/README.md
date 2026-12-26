@@ -180,8 +180,8 @@ files on disk keep every field.
 
 Being explored. Roto reads it (`SCAN.solution_action_rules`, reloaded by `SCAN.CatalogFileWatcher`
 when the file changes) to classify the saved spend bundles (`SCAN.classify_saved_bundles`: a change of
-the rules classifies every bundle again), shown in the SOLUTION ACTIONS tab of the spend bundles view
-and after the pattern in the patterns tab (`pattern · actions`).
+the rules classifies every bundle again), shown after the pattern in the patterns view (`pattern · actions`) and
+beside the puzzle of each spend in the bundle view.
 
 ```json
 {
@@ -207,7 +207,7 @@ overrides says it, a solution action would repeat it. The key is its id:
 permanent, like the ids of the taxonomy (`taxonomy_overrides.json`). `root` is the puzzle or the app whose
 spend path it is (`Circuit announcer`), `name` what the path does (`price update`): after a pattern
 that holds its root the screens show the name alone (`Circuit announcer · price update`), elsewhere
-both (`Circuit announcer price update`, in the SOLUTION ACTIONS tab). A spend
+both (`Circuit announcer price update`, in the solution action filter). A spend
 performs a solution action when both lists match:
 
 - `layers`: every group has one hash among the layer hashes of the spend's layered puzzle
@@ -223,7 +223,8 @@ checks it on this file, with every hash in the catalog; roto uses the rules as w
 one more hash in the group. The rules use hashes only; `layer_names` and
 `solution_puzzle_names` are a readable copy, the code never reads them. A spend can perform
 more than one solution action, and the solution actions of a bundle are those of its spends, so a bundle
-that mixes two apps gets both. `by` and `checked` as in `puzzle_overrides.json`.
+that mixes two apps gets both. How many times a spend runs an action is read from the solution of its
+action layer, not from the rules (`SCAN.spend_action_times`). `by` and `checked` as in `puzzle_overrides.json`.
 
 `patterns` gives a pattern a name, for what its bundles do (`SCAN.pattern_names`):
 
