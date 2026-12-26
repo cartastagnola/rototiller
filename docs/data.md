@@ -229,7 +229,8 @@ gives it a state (`SERVICES.SplashOfferJob`, a thread, at each new block and at 
   and the `nonce` of its requested payments.
   An offer chia can not read (a partial offer, `partial1...`) is `unreadable`. The first time it
   reads every offer saved before: about 2 minutes for 17,000 offers;
-- **checked** on chain (`WDB.check_splash_offers`), only the ones not ended: when one of its coins
+- **checked** on chain (`WDB.check_splash_offers`), the ones not ended, and the ones that ended in
+  the last 32 blocks (`WDB.SPLASH_RECHECK_BLOCKS`: a reorg can undo it): when one of its coins
   was spent before its expiry (`closed_height`), `WDB.splash_close_kind` tells how: `cancelled`
   when a coin is still unspent or they were spent in different blocks (taking an offer spends
   them all in one bundle); when they were all spent in one block, `taken` if a spend of that block

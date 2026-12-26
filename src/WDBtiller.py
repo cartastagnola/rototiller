@@ -117,6 +117,7 @@ def get_connection(db_path):
 # the state of a saved offer: NULL (not read yet), then one of SPLASH_STATUSES. closed: one of its
 # coins was spent, taken or cancelled not found (an offer that asks nothing has no nonce)
 SPLASH_STATUSES = ('active', 'taking', 'taken', 'cancelled', 'closed', 'expired', 'unreadable')
+SPLASH_RECHECK_BLOCKS = 32  # an offer that ended in the last blocks is checked again: a reorg can undo it
 SPLASH_BUNDLE_LINK_BLOCKS = 32  # an ended offer gets its bundle up to this many blocks later (the recorder confirms it late)
 SPLASH_ENDED = ('taken', 'cancelled', 'closed', 'expired')
 SPLASH_OFFER_COLUMNS = (
@@ -451,16 +452,22 @@ def splash_close_kind(coins: list, spent: dict, nonce, block_solutions) -> str:
 
 
 def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> dict:
-    """The state of the read offers not ended yet (status NULL, active or taking), at the node's tip:
+    """The state of the read offers not ended yet (status NULL, active or taking), and of the ones that
+    ended in the last SPLASH_RECHECK_BLOCKS (a reorg can undo it), at the node's tip:
     - taken, cancelled (splash_close_kind with block_solutions, else closed): one of its coins was
       spent before it expired;
     - expired: the tip reached its expiry height or time, without a spend before;
     - active (or taking, as mark_splash_takings left it): else, also when its coins are not on chain yet.
     With sb_conn (the spend bundle DB), the ended ones get the bundle that ended them (link_splash_bundles).
-    Returns {status: count} of the offers checked"""
+    Returns {status: count} of the offers checked, without the ended ones that did not change"""
     tip_height, tip_time = node_tip(node_conn)
-    rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status FROM splash_offers "
-                        "WHERE offered IS NOT NULL AND (status IS NULL OR status IN ('active', 'taking'))").fetchall()
+    recheck_from = max(tip_height - SPLASH_RECHECK_BLOCKS, 0)
+    rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status, closed_height "
+                        "FROM splash_offers WHERE offered IS NOT NULL AND (status IS NULL "
+                        "OR status IN ('active', 'taking') "
+                        "OR (status IN ('taken', 'cancelled', 'closed') AND closed_height >= ?) "
+                        "OR (status = 'expired' AND ended_at >= ?))",
+                        (recheck_from, node_height_time(node_conn, recheck_from) or 0)).fetchall()
     if not rows:
         if sb_conn is not None:
             link_splash_bundles(conn, sb_conn, [], tip_height)
@@ -483,9 +490,11 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> 
             if spent_index and spent_index > 0:
                 spent[bytes(coin_id)] = spent_index
     times, counts, updates = {}, {}, []
-    for digest, expires_height, expires_time, nonce, current in rows:
+    for digest, expires_height, expires_time, nonce, current, was_closed in rows:
         heights = [spent[c] for c in coins.get(digest, []) if c in spent]
-        status, closed_height, ended_at = current or 'active', None, None
+        if was_closed is not None and heights and min(heights) == was_closed:
+            continue  # ended, still at that block (its solutions are not read again)
+        status, closed_height, ended_at = 'taking' if current == 'taking' else 'active', None, None
         if heights:
             closed_height = min(heights)
             closed_time = node_height_time(node_conn, closed_height, times)
@@ -501,10 +510,13 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> 
             status, ended_at = 'expired', expires_time
         if status not in ('taken', 'cancelled', 'closed'):
             closed_height = None
+        if status == current == 'expired':
+            continue
         counts[status] = counts.get(status, 0) + 1
         updates.append((status, closed_height, ended_at, tip_height, digest))
-    conn.executemany("UPDATE splash_offers SET status = ?, closed_height = ?, ended_at = ?, checked_height = ? "
-                     "WHERE offer_digest = ?", updates)
+    # the bundle of a taking offer was pending: link_splash_bundles gives an ended one its confirmed bundle
+    conn.executemany("UPDATE splash_offers SET status = ?1, closed_height = ?2, ended_at = ?3, checked_height = ?4, "
+                     "bundle_hash = CASE WHEN ?1 = 'taking' THEN bundle_hash END WHERE offer_digest = ?5", updates)
     conn.commit()
     if sb_conn is not None:
         link_splash_bundles(conn, sb_conn, [(u[4], u[1]) for u in updates if u[1] is not None], tip_height)
@@ -6753,8 +6765,9 @@ def daily_maintenance(folder=None, report=print) -> list:
         report(text)
 
     sb_policy = sb_keep()
-    if sb_policy != 'everything':
-        conn = sqlite3.connect(CONF.DB_SB, timeout=CONF.SQL_TIMEOUT)
+    sb_path = Path(CONF.DB_SB) if folder is None else Path(folder) / Path(CONF.DB_SB).name
+    if sb_policy != 'everything' and sb_path.exists():
+        conn = sqlite3.connect(sb_path, timeout=CONF.SQL_TIMEOUT)
         try:
             days = sb_keep_days()
             n = delete_spend_bundles(conn, sb_policy, keep_days=days)

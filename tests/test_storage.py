@@ -135,22 +135,32 @@ def test_daily_maintenance_deletes_by_age_only_when_turned_on(sb_db, tmp_path, m
     monkeypatch.setattr(CONF, 'DB_SB', str(path))
     settings = {}
     monkeypatch.setattr(CONF, 'load_setting', lambda name, default=None: settings.get(name, default))
-    lines = WDB.daily_maintenance(folder=tmp_path / 'none', report=lambda t: None)
+    lines = WDB.daily_maintenance(folder=path.parent, report=lambda t: None)
     assert lines == [] and len(_left(conn)) == 7  # off by default: nothing deleted
     assert WDB.load_maintenance()['last_result'] == 'nothing to do'
 
     settings[CONF.SB_DELETE_OLD] = True  # the old switch: the never confirmed after a month
-    lines = WDB.daily_maintenance(folder=tmp_path / 'none', report=lambda t: None)
+    lines = WDB.daily_maintenance(folder=path.parent, report=lambda t: None)
     assert lines == ["spend bundles: 2 deleted (delete the never confirmed after 1 month)"]
     assert ids['old_watched'] in _left(conn) and ids['old_expired'] not in _left(conn)
 
     settings[CONF.SB_KEEP] = 'everything'  # the policy wins over the old switch
     assert WDB.sb_keep() == 'everything'
     settings.update({CONF.SB_KEEP: 'old', CONF.SB_KEEP_AFTER: 365})
-    lines = WDB.daily_maintenance(folder=tmp_path / 'none', report=lambda t: None)
+    lines = WDB.daily_maintenance(folder=path.parent, report=lambda t: None)
     assert lines == ["spend bundles: 0 deleted (delete every bundle after 1 year)"]
     settings[CONF.SB_KEEP_AFTER] = 12  # not a time of the list: the default, a month
     assert WDB.sb_keep_days() == CONF.SB_KEEP_DAYS
+
+
+def test_daily_maintenance_of_a_folder_leaves_the_real_spend_bundles(sb_db, tmp_path, monkeypatch):
+    path, conn, _ = sb_db
+    monkeypatch.setattr(CONF, 'MAINTENANCE_FILE', tmp_path / 'maintenance.json')
+    monkeypatch.setattr(CONF, 'DB_SB', str(path))
+    monkeypatch.setattr(CONF, 'load_setting', lambda name, default=None: {CONF.SB_KEEP: 'old'}.get(name, default))
+    before = _left(conn)
+    assert WDB.daily_maintenance(folder=tmp_path / 'copy', report=lambda t: None) == []
+    assert _left(conn) == before
 
 
 def test_daily_maintenance_compacts_only_the_wasteful_dbs_and_never_the_cache(tmp_path, monkeypatch):

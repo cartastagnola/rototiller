@@ -54,6 +54,19 @@ def test_rows_are_merged_and_can_swap_fingerprints(tmp_path, monkeypatch):
     assert SCAN.refingerprint(conn, write=True, log=lambda text: None) == dict(rows=2, changed=0, merged=0)
 
 
+def test_merged_rows_without_a_height_keep_none(tmp_path, monkeypatch):
+    """puzzles seen only in the mempool"""
+    monkeypatch.setattr(CONF, 'DB_FOLDER', tmp_path)
+    std, whole = reveals()
+    conn = puzzles_db(tmp_path, [(1, 'a', 2, std, {5: 1}), (2, 'b', 1, std, {5: 1}),
+                                 (3, 'c', 2, whole, {5: 1}), (4, 'd', 1, whole, {7: 1})])
+    conn.execute("UPDATE puzzles SET first_height = NULL, last_height = NULL WHERE id < 4")
+    conn.commit()
+    SCAN.refingerprint(conn, write=True, log=lambda text: None)
+    assert conn.execute("SELECT id, seen_count, first_height, last_height, first_seen, last_seen FROM puzzles "
+                        "ORDER BY id").fetchall() == [(1, 3, None, None, None, None), (3, 3, 7, 7, None, None)]
+
+
 def test_it_waits_for_a_live_scanner_with_an_older_catalog(tmp_path, monkeypatch):
     monkeypatch.setattr(CONF, 'DB_FOLDER', tmp_path)
     conn = puzzles_db(tmp_path, [])

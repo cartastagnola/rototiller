@@ -302,6 +302,54 @@ def test_taking_in_the_mempool_then_taken_with_its_bundle(tmp_path, monkeypatch)
     assert status()['offer_b'] == ('cancelled', ('C' * 32).encode().hex())
 
 
+def _one_offer(tmp_path, monkeypatch, expires_height=None):
+    """An active offer (nonce n) on coin a, the node at height 100"""
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: {
+        'coins': [b'a' * 32], 'nonce': b'n' * 32, 'offered': [['xch', 'XCH', 1]], 'requested': [['xch', 'XCH', 2]],
+        'expires_height': expires_height, 'expires_time': None})
+    db = tmp_path / 'offers.db'
+    WDB.save_splash_offer('offer', db)
+    conn = WDB.splash_connection(db)
+    WDB.read_new_splash_offers(conn)
+    node = _node_db(tmp_path / 'node.db', [(b'a' * 32, 50, 0, 500), (b'z' * 32, 100, 0, 1000)])
+    row = lambda: conn.execute("SELECT status, closed_height, ended_at, bundle_hash FROM splash_offers").fetchone()
+    return conn, node, row
+
+
+def test_an_expired_offer_does_not_keep_the_pending_bundle(tmp_path, monkeypatch):
+    conn, node, row = _one_offer(tmp_path, monkeypatch, expires_height=101)
+    sb = _sb_db(tmp_path / 'sb.db', [(1, b'T' * 32, 'pending', None, [(b'a' * 32, b'..' + b'n' * 32)])])
+    WDB.check_splash_offers(conn, node, None, sb)
+    WDB.mark_splash_takings(conn, sb)
+    WDB.check_splash_offers(conn, node, None, sb)
+    assert row() == ('taking', None, None, b'T' * 32)
+    node.execute("INSERT INTO coin_record VALUES (?, 101, 0, 1010)", (b'y' * 32,))
+    assert WDB.check_splash_offers(conn, node, None, sb) == {'expired': 1}
+    assert row() == ('expired', None, 1010, None)
+    assert WDB.check_splash_offers(conn, node, None, sb) == {}
+
+
+def test_a_reorg_makes_a_taken_offer_active_again(tmp_path, monkeypatch):
+    conn, node, row = _one_offer(tmp_path, monkeypatch)
+    blocks = {100: [b'..' + b'n' * 32], 101: [b'cancel']}
+    node.execute("UPDATE coin_record SET spent_index = 100 WHERE coin_name = ?", (b'a' * 32,))
+    assert WDB.check_splash_offers(conn, node, blocks.get) == {'taken': 1}
+    assert WDB.check_splash_offers(conn, node, blocks.get) == {} and row()[:2] == ('taken', 100)
+    node.execute("UPDATE coin_record SET spent_index = 0 WHERE coin_name = ?", (b'a' * 32,))
+    assert WDB.check_splash_offers(conn, node, blocks.get) == {'active': 1}
+    assert row() == ('active', None, None, None)
+    # taken again, then a reorg gives the coin to a cancel in the next block
+    node.execute("UPDATE coin_record SET spent_index = 100 WHERE coin_name = ?", (b'a' * 32,))
+    WDB.check_splash_offers(conn, node, blocks.get)
+    node.execute("UPDATE coin_record SET spent_index = 101 WHERE coin_name = ?", (b'a' * 32,))
+    node.execute("INSERT INTO coin_record VALUES (?, 101, 0, 1010)", (b'y' * 32,))
+    assert WDB.check_splash_offers(conn, node, blocks.get) == {'cancelled': 1} and row()[:2] == ('cancelled', 101)
+    # an old end is not checked again
+    node.execute("INSERT INTO coin_record VALUES (?, 200, 0, 2000)", (b'x' * 32,))
+    node.execute("UPDATE coin_record SET spent_index = 0 WHERE coin_name = ?", (b'a' * 32,))
+    assert WDB.check_splash_offers(conn, node, blocks.get) == {}
+
+
 def test_side_words_find_a_pair_either_way_round(tmp_path, monkeypatch):
     sbx = 'ab' * 32
     sides = {'sell_sbx': ([['xch', 'XCH', 2 * 10**12]], [[sbx, 'CAT', 1000_000]]),

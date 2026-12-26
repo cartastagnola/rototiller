@@ -577,13 +577,19 @@ def refingerprint(conn, write: bool, log=print) -> dict:
             for pid, _, _, _ in members:
                 if pid == target[0]:
                     continue
+                # as UPSERT_PUZZLE: NULL only when both are (a puzzle seen only in the mempool)
                 conn.execute("""UPDATE puzzles SET
-                    seen_count = seen_count + (SELECT seen_count FROM puzzles WHERE id = :old),
-                    first_seen = min(coalesce(first_seen, 1e18), coalesce((SELECT first_seen FROM puzzles WHERE id = :old), 1e18)),
-                    last_seen = max(coalesce(last_seen, 0), coalesce((SELECT last_seen FROM puzzles WHERE id = :old), 0)),
-                    first_height = min(coalesce(first_height, 1e18), coalesce((SELECT first_height FROM puzzles WHERE id = :old), 1e18)),
-                    last_height = max(coalesce(last_height, 0), coalesce((SELECT last_height FROM puzzles WHERE id = :old), 0))
-                    WHERE id = :new""", {'old': pid, 'new': target[0]})
+                    seen_count = coalesce(puzzles.seen_count, 0) + coalesce(old.seen_count, 0),
+                    first_seen = min(coalesce(puzzles.first_seen, old.first_seen),
+                                     coalesce(old.first_seen, puzzles.first_seen)),
+                    last_seen = max(coalesce(puzzles.last_seen, old.last_seen),
+                                    coalesce(old.last_seen, puzzles.last_seen)),
+                    first_height = min(coalesce(puzzles.first_height, old.first_height),
+                                       coalesce(old.first_height, puzzles.first_height)),
+                    last_height = max(coalesce(puzzles.last_height, old.last_height),
+                                      coalesce(old.last_height, puzzles.last_height))
+                    FROM (SELECT * FROM puzzles WHERE id = :old) AS old
+                    WHERE puzzles.id = :new""", {'old': pid, 'new': target[0]})
                 conn.execute("""INSERT INTO puzzle_spends_blocks (puzzle_id, height, spends)
                     SELECT ?, height, spends FROM puzzle_spends_blocks WHERE puzzle_id = ?
                     ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends""", (target[0], pid))
