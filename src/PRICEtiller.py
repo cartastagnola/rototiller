@@ -1084,11 +1084,7 @@ class FullScanJob:
     def start(self, fresh: bool, workers: int):
         """Start the full scan process, up to the tip; fresh: delete what the DB has and scan
         everything again (after a change of how the blocks are read)"""
-        node_conn = SCAN.node_connection()
-        try:
-            tip = SCAN.chain_tip(node_conn)
-        finally:
-            node_conn.close()
+        tip = SCAN.chain_tip()
         conn = connect(self.db_path)
         try:
             if fresh:
@@ -1163,11 +1159,7 @@ class LiveScanner:
         if not self.owner_lock.take():
             self.status = f'scanned by {self.owner_lock.owner_status()}'
             return
-        node_conn = SCAN.node_connection()
-        try:
-            tip = SCAN.chain_tip(node_conn)
-        finally:
-            node_conn.close()
+        tip = SCAN.chain_tip()
         generation = self.generation
         conn = connect(self.db_path)
         try:

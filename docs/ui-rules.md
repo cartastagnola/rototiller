@@ -262,6 +262,11 @@ VACUUM) runs in a daemon thread, added to `screenState.running_threads`:
   data it changed;
 - the thread writes its state in `scope.data`, the screen only reads it.
 
+The helpers of `SCREENStiller.py`: `_start_screen_thread` starts a named thread and adds it to
+`running_threads`; `reload_in_thread` reads a screen's data again every few seconds (one read at a
+time, the error in a key of `data`); `_start_data_job` runs a job (`start_cache_job`,
+`_storage_job`, `start_scan_job`).
+
 Example: `screen_cache_db` (`start_cache_job`, stats loading).
 
 ## 7. Layout
