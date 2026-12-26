@@ -40,7 +40,7 @@ import sqlite3
 import time
 from pathlib import Path
 import threading
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, replace
 
 import zstd
@@ -2832,8 +2832,8 @@ def bundle_pattern(catalog: PuzzleCatalog, layered_puzzle_fingerprints: list, la
     the same puzzles; it groups them. A fee spend (mark_fee_spend) is named 'standard transaction /
     fee'. A pattern given a name (pattern_name: what the bundles do,
     'XKV8 miner') is shown by its name. counts: the real count in place of N, for one bundle
-    ('standard transaction x12'), not to group. labels: a cache of the labels by fingerprint, for
-    many bundles"""
+    ('standard transaction x12', 'pool reward claim x3': name_with_count), not to
+    group. labels: a cache of the labels by fingerprint, for many bundles"""
     spent = {}
     for fingerprint in layered_puzzle_fingerprints:
         if labels is not None and fingerprint in labels:
@@ -2848,10 +2848,21 @@ def bundle_pattern(catalog: PuzzleCatalog, layered_puzzle_fingerprints: list, la
         spent[name] = spent.get(name, 0) + 1
     name = pattern_name(layered_puzzle_fingerprints)
     if name:
-        return name
+        return name_with_count(name, layered_puzzle_fingerprints) if counts else name
     if not counts:
         return PATTERN_SEPARATOR.join(f"{name} {PATTERN_MANY}" if n > 1 else name for name, n in sorted(spent.items()))
     return PATTERN_SEPARATOR.join(name if n == 1 else f"{name} x{n}" for name, n in sorted(spent.items()))
+
+
+def name_with_count(name: str, layered_puzzle_fingerprints: list) -> str:
+    """A pattern name with the 'xN' (PATTERN_MANY) of its words as the real count of one bundle:
+    'pool reward claim xN + fee' -> 'pool reward claim x3 + fee'. The count is that of the puzzles
+    spent more than once (3 plot NFTs and 3 pool reward addresses: 3 claims); when they differ,
+    no number is right and the name keeps its xN"""
+    counts = {n for n in Counter(layered_puzzle_fingerprints).values() if n > 1}
+    if len(counts) != 1:
+        return name
+    return ' '.join(f'x{min(counts)}' if word == PATTERN_MANY else word for word in name.split(' '))
 
 
 def pattern_name(layered_puzzle_fingerprints: list) -> str:

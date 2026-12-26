@@ -205,7 +205,9 @@ Being explored (the TAIL scan): these words can still change.
   `catalog/overrides/spend_bundle_overrides.json` (`SCAN.pattern_names`). The screens show it in
   place of the pattern. It is given once, to the pattern without its fee spend: with one, the code
   adds ` + fee` (`XKV8 miner + fee`). A name given to the pattern with its fee spend is shown as
-  it is (none today).
+  it is (none today). A name can hold `xN` (`pool reward claim xN`: several claims in one bundle;
+  `CAT transaction xN`: several CAT coins spent);
+  the mempool table shows the real count (`pool reward claim x3`).
 - **solution action**: what one spend does when its solution chooses it among the things its
   puzzle can do (a Forge swap, a Circuit vault borrow), recognized from the hashes of its layers
   and of the solution puzzles its solution reveals (`catalog/overrides/spend_bundle_overrides.json`).

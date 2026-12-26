@@ -5305,7 +5305,7 @@
             "by": "claude-opus-5-6"
         },
         "pool_reward_claims": {
-            "name": "multiple pool reward claims",
+            "name": "pool reward claim xN",
             "pattern": "plot NFT pooling xN & pool reward address xN",
             "keys": [
                 [
@@ -5339,7 +5339,7 @@
             "by": "claude-opus-5-6"
         },
         "solo_reward_claims": {
-            "name": "multiple solo reward claims",
+            "name": "solo reward claim xN",
             "pattern": "plot NFT self-pooling/waiting room xN & pool reward address xN",
             "keys": [
                 [
@@ -5369,7 +5369,7 @@
             "by": "claude-opus-5-6"
         },
         "cat_transaction_coins": {
-            "name": "CAT transaction (multiple coins)",
+            "name": "CAT transaction xN",
             "pattern": "CAT2 standard transaction xN",
             "keys": [
                 [

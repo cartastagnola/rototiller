@@ -246,7 +246,9 @@ and in the mempool table. `keys` are the patterns it names as roto stores them (
 each layered puzzle fingerprint once, `1` when it is spent more than once, `#fee` after the fee
 spend, `SCAN.mark_fee_spend`), so a puzzle renamed keeps the name; a new build of a puzzle is one
 more key. A name is given once, to the pattern without its fee spend: for the same pattern with
-one the code adds ` + fee` (`CAT transaction`, `CAT transaction + fee`; `SCAN.pattern_name`). A key
+one the code adds ` + fee` (`CAT transaction`, `CAT transaction + fee`; `SCAN.pattern_name`). A name
+can hold `xN` (`pool reward claim xN`): the mempool table shows the bundle's real count in its place
+(`pool reward claim x3`; `SCAN.name_with_count`). A key
 with `#fee` names only the pattern with its fee spend, and the name is shown as it is (none
 today). The patterns tab shows the name followed by ` · ` and the bundles' solution actions
 (`Forge campaign + fee · post root`). `pattern` is a readable copy, the code never reads it. A name changes no

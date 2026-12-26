@@ -74,6 +74,18 @@ def test_a_name_is_given_once_and_the_code_adds_the_fee(monkeypatch):
     assert SCAN.bundle_pattern(c, ['cat', 'cat', fee]) == 'CAT standard transaction xN & standard transaction / fee'
 
 
+def test_a_name_with_xn_shows_the_real_count_of_one_bundle(monkeypatch):
+    c, fee = Catalog(), SCAN.WDB.SB_PLAIN_XCH_FINGERPRINT + SCAN.FEE_SPEND_MARK
+    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'patterns', {
+        'claims': {'name': 'claim xN', 'keys': [json.loads(SCAN.pattern_key(['cat', 'cat', 'offer', 'offer']))]}})
+    three = ['cat', 'offer'] * 3
+    assert SCAN.bundle_pattern(c, three) == 'claim xN'  # to group
+    assert SCAN.pattern_label(c, SCAN.pattern_key(three + [fee])) == 'claim xN + fee'
+    assert SCAN.bundle_pattern(c, three, counts=True) == 'claim x3'
+    assert SCAN.bundle_pattern(c, three + [fee], counts=True) == 'claim x3 + fee'
+    assert SCAN.bundle_pattern(c, three + ['cat'], counts=True) == 'claim xN'  # 4 and 3: no one number
+
+
 def test_the_solution_actions_of_a_bundle_follow_its_pattern(monkeypatch):
     c = Catalog()
     monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'solution_actions', {'swap': {'name': 'Forge swap'}, 'add': {}})
