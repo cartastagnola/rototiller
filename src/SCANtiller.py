@@ -2780,57 +2780,126 @@ PATTERN_UNKNOWN = 'unknown'
 
 
 PATTERN_MANY = 'xN'  # a puzzle spent more than once, in a pattern: the count varies (fee, change coins)
+FEE_SPEND_MARK = '#fee'  # after the fingerprint of a fee spend (mark_fee_spend), in a pattern key
+FEE_SPEND_NAME = ' / fee'  # after the name of a fee spend, in a pattern
+PATTERN_NAME_FEE = ' + fee'  # after the name of a pattern, for the same pattern with a fee spend (pattern_name)
+
+
+def mark_fee_spend(layered_puzzle_fingerprints: list, fee) -> list:
+    """The fingerprints of a bundle with its fee spend marked (FEE_SPEND_MARK): the one standard
+    transaction of a bundle that pays a fee and spends other puzzles too. The fee is what the bundle
+    spends and does not create again, so it comes from the whole bundle, not from one coin: with one
+    standard transaction beside other puzzles, that coin is nearly always the one paying it (97.8%
+    of the bundles stored whole, 2026-12-23; most of the others send its change to a new address)"""
+    plain = [i for i, fp in enumerate(layered_puzzle_fingerprints) if fp == WDB.SB_PLAIN_XCH_FINGERPRINT]
+    if not fee or len(plain) != 1 or len(layered_puzzle_fingerprints) < 2:
+        return list(layered_puzzle_fingerprints)
+    out = list(layered_puzzle_fingerprints)
+    out[plain[0]] += FEE_SPEND_MARK
+    return out
 
 
 def bundle_pattern(catalog: PuzzleCatalog, layered_puzzle_fingerprints: list, labels: dict = None,
                    counts: bool = False) -> str:
     """The pattern of a spend bundle: the names of the puzzles it spends (the catalog labels,
     'unknown' for a new one, without the (auto) trust tag), sorted, joined by ' & ', a name
-    spent more than once followed by 'xN', e.g. 'CAT standard transaction & standard
+    spent more than once followed by 'xN', e.g. 'CAT2 standard transaction & standard
     transaction xN': the count varies (fee and change coins), so bundles with one pattern spend
-    the same puzzles; it groups them, it is not yet the name of what they do. counts: the real
-    count in place of N, for one bundle ('standard transaction x12'), not to group. labels: a
-    cache of the labels by fingerprint, for many bundles"""
+    the same puzzles; it groups them. A fee spend (mark_fee_spend) is named 'standard transaction /
+    fee'. A pattern given a name (pattern_name: what the bundles do,
+    'XKV8 miner') is shown by its name. counts: the real count in place of N, for one bundle
+    ('standard transaction x12'), not to group. labels: a cache of the labels by fingerprint, for
+    many bundles"""
     spent = {}
     for fingerprint in layered_puzzle_fingerprints:
         if labels is not None and fingerprint in labels:
             name = labels[fingerprint]
         else:
-            name = PUZ.without_auto_tag((catalog.label(fingerprint)[0] if fingerprint else None) or PATTERN_UNKNOWN)
+            base = fingerprint.removesuffix(FEE_SPEND_MARK) if fingerprint else fingerprint
+            name = PUZ.without_auto_tag((catalog.label(base)[0] if base else None) or PATTERN_UNKNOWN)
+            if fingerprint and fingerprint.endswith(FEE_SPEND_MARK):
+                name += FEE_SPEND_NAME
             if labels is not None:
                 labels[fingerprint] = name
         spent[name] = spent.get(name, 0) + 1
-    return PATTERN_SEPARATOR.join(name if n == 1 else f"{name} x{n}" if counts else f"{name} {PATTERN_MANY}"
-                                  for name, n in sorted(spent.items()))
+    name = pattern_name(layered_puzzle_fingerprints)
+    if name:
+        return name
+    if not counts:
+        return PATTERN_SEPARATOR.join(f"{name} {PATTERN_MANY}" if n > 1 else name for name, n in sorted(spent.items()))
+    return PATTERN_SEPARATOR.join(name if n == 1 else f"{name} x{n}" for name, n in sorted(spent.items()))
 
 
-def pattern_key(layered_puzzle_fingerprints: list) -> str:
+def pattern_name(layered_puzzle_fingerprints: list) -> str:
+    """The name given to the pattern of these fingerprints (pattern_names), '' when it has none. A
+    name is given once, to the pattern without its fee spend: with one, the name is followed by
+    PATTERN_NAME_FEE ('CAT transaction' -> 'CAT transaction + fee'). A name given to the pattern
+    with its fee spend comes first, as it is (none today)"""
+    names = pattern_names()
+    name = names.get(pattern_key(layered_puzzle_fingerprints))
+    if name:
+        return name
+    others = [fp for fp in layered_puzzle_fingerprints if not (fp and fp.endswith(FEE_SPEND_MARK))]
+    if len(others) == len(layered_puzzle_fingerprints):
+        return ''
+    name = names.get(pattern_key(others))
+    return name + PATTERN_NAME_FEE if name else ''
+
+
+def pattern_names() -> dict:
+    """pattern key (pattern_key) -> the name a person or an AI gave the pattern (the 'patterns' of
+    catalog/overrides/spend_bundle_overrides.json, by their keys: a puzzle renamed keeps the name):
+    the key of 'XKV8 mine' -> 'XKV8 miner'"""
+    return {json.dumps(key): entry.get('name') or pattern_id
+            for pattern_id, entry in CONF.SPEND_BUNDLE_OVERRIDES.get('patterns', {}).items() for key in entry.get('keys', [])}
+
+
+def pattern_key(layered_puzzle_fingerprints: list, solution_actions=()) -> str:
     """What a pattern is made of, without the labels (they can be renamed): its fingerprints sorted,
-    each once with 1 when it is spent more than once, as json; stored once per bundle
+    each once with 1 when it is spent more than once, as json; with the solution action ids of the
+    bundle, {"spends": those, "solution_actions": the ids sorted}. Stored once per bundle
     (WDB.bundle_patterns). pattern_label gives the pattern"""
     counts = {}
     for fingerprint in layered_puzzle_fingerprints:
         counts[fingerprint or ''] = counts.get(fingerprint or '', 0) + 1
-    return json.dumps([[fingerprint, int(n > 1)] for fingerprint, n in sorted(counts.items())])
+    spends = [[fingerprint, int(n > 1)] for fingerprint, n in sorted(counts.items())]
+    if solution_actions:
+        return json.dumps({'spends': spends, 'solution_actions': sorted(set(solution_actions))})
+    return json.dumps(spends)
+
+
+PATTERN_ACTIONS_SEPARATOR = ' · '  # between a pattern and the solution actions of its bundles
 
 
 def pattern_label(catalog: PuzzleCatalog, key: str, labels: dict = None) -> str:
-    """The pattern (bundle_pattern) of a pattern key: a fingerprint spent more than once counts as two"""
+    """The pattern (bundle_pattern) of a pattern key, followed by the solution actions of its
+    bundles: an action alone when the pattern holds its root ('Forge campaign + fee · post root'),
+    else with its root ('… · Circuit oracle price update'). A fingerprint spent more than once
+    counts as two"""
+    data = json.loads(key)
+    spends, solution_actions = (data['spends'], data['solution_actions']) if isinstance(data, dict) else (data, [])
     fingerprints = []
-    for fingerprint, repeated in json.loads(key):
+    for fingerprint, repeated in spends:
         fingerprints += [fingerprint or None] * (2 if repeated else 1)
-    return bundle_pattern(catalog, fingerprints, labels)
+    label = bundle_pattern(catalog, fingerprints, labels)
+    if solution_actions:
+        parts = solution_action_parts()
+        label += PATTERN_ACTIONS_SEPARATOR + ', '.join(sorted(
+            name if root and root in label else solution_action_full_name(root, name)
+            for root, name in (parts.get(a, ('', a)) for a in solution_actions)))
+    return label
 
 
-PATTERN_LABELS_VERSION = '1'  # a change of how a pattern is named: the stored names are made again
+PATTERN_LABELS_VERSION = '2'  # a change of how a pattern is named: the stored names are made again
 
 
 def pattern_labels_stamp() -> str:
     """What the names of the patterns depend on: the catalog files (the puzzles, their names and
-    puzzle overrides, the families) and PATTERN_LABELS_VERSION. A stored name with another stamp is
+    puzzle overrides, the families, the pattern names) and PATTERN_LABELS_VERSION. A stored name with another stamp is
     made again. A few stat calls"""
     files = sorted(Path(CONF.KNOWN_PUZZLES_DIR).glob('*.json')) + [
-        Path(CONF.PUZZLE_OVERRIDES_PATH), Path(CONF.LAYERED_PUZZLE_OVERRIDES_PATH), Path(CONF.TAXONOMY_OVERRIDES_PATH)]
+        Path(CONF.PUZZLE_OVERRIDES_PATH), Path(CONF.LAYERED_PUZZLE_OVERRIDES_PATH), Path(CONF.TAXONOMY_OVERRIDES_PATH),
+        Path(CONF.SPEND_BUNDLE_OVERRIDES_PATH)]
     content = [PATTERN_LABELS_VERSION] + [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files if f.exists()]
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
 
@@ -2973,14 +3042,30 @@ def solution_action_rules() -> list:
 
 def solution_action_names() -> dict:
     """solution action id -> its name (the label of the screens)"""
-    return {action_id: entry.get('name') or action_id
+    return {action_id: solution_action_full_name(root, name) for action_id, (root, name) in solution_action_parts().items()}
+
+
+def solution_action_full_name(root: str, name: str) -> str:
+    """A solution action named alone (the SOLUTION ACTIONS tab): its root and its name, 'Circuit
+    announcer price update'"""
+    return f"{root} {name}" if root else name
+
+
+def solution_action_parts() -> dict:
+    """solution action id -> (root, name): the puzzle or the app whose spend path it is ('Circuit
+    announcer', may be '') and what the path does ('price update')"""
+    return {action_id: (entry.get('root') or '', entry.get('name') or action_id)
             for action_id, entry in CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}).items()}
 
 
+BUNDLE_CLASSIFY_VERSION = '3'  # a change of how a bundle is classified (2: the fee spend; 3: the solution
+# actions in the pattern key): all classified again
+
+
 def solution_action_rules_stamp() -> str:
-    """Changes when the rules (the override file) change: the bundles are then classified again
-    (classify_saved_bundles)"""
-    rules = json.dumps(CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}), sort_keys=True)
+    """Changes when the rules (the override file) or BUNDLE_CLASSIFY_VERSION change: the bundles are
+    then classified again (classify_saved_bundles)"""
+    rules = json.dumps(CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}), sort_keys=True) + BUNDLE_CLASSIFY_VERSION
     return hashlib.sha256(rules.encode()).hexdigest()
 
 
@@ -3065,6 +3150,7 @@ def classify_saved_bundles(conn, chunk: int = 5_000, progress=None) -> int:
                 conn.commit()
             return done
         spends = WDB.bundle_spends(conn, bundle_ids)
+        fees = WDB.bundle_fees(conn, bundle_ids)
         for fingerprint in {fp for rows in spends.values() for _, fp in rows} - set(candidates):
             layers = set(fingerprint.split('|')) if fingerprint else set()
             candidates[fingerprint] = [r for r in rules if all(layers & g for g in r[1])]
@@ -3077,7 +3163,8 @@ def classify_saved_bundles(conn, chunk: int = 5_000, progress=None) -> int:
             for spend_id, fingerprint in these:
                 if candidates[fingerprint]:
                     solution_actions.update(spend_solution_actions(fingerprint, solutions.get(spend_id), candidates[fingerprint]))
-            pattern_id = WDB.bundle_pattern_id(conn, pattern_key([fp for _, fp in these]), pattern_ids)
+            pattern_id = WDB.bundle_pattern_id(conn, pattern_key(mark_fee_spend([fp for _, fp in these], fees.get(bundle_id)),
+                                                                     solution_actions), pattern_ids)
             rows.append((bundle_id, pattern_id, len(these), sorted(solution_actions)))
         WDB.save_bundle_classification(conn, rows)
         conn.commit()
@@ -3596,7 +3683,7 @@ def tail_issuance(tail_fingerprint: str) -> str:
 
 def tail_label(tail_fingerprint: str, lineage: bool = False) -> str:
     """The name of a TAIL kind: the short name of its mod in the catalog, with its project in
-    front when it is an app's (tibet/liquidity_tail) and '+' when it is curried again; 'unknown'
+    front when it is an app's (TibetSwap/liquidity_tail) and '+' when it is curried again; 'unknown'
     and the start of the hash for a TAIL mod that is not in the catalog. lineage: also the part
     of the catalog name that tells apart lineages of the same short name (forge/forge_lp_cat_tail v16).
     A mod not in the catalog with a TAIL override (tail_overrides.json) has its name, '~' in front:

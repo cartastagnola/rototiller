@@ -1,6 +1,7 @@
 """The patterns of the spend bundles (SCAN.bundle_pattern): the puzzle names sorted, a repeated one
 with 'xN'; the pattern stored once per bundle (SCAN.pattern_key, classify_saved_bundles), the groups
 and the pages the spend bundles view reads from the DB"""
+import json
 import sqlite3
 
 import src.SCANtiller as SCAN
@@ -29,6 +30,67 @@ def test_a_pattern_is_sorted_and_counts_a_repeated_name_as_one_or_more():
     assert SCAN.bundle_pattern(c, ['std', 'std']) == 'standard transaction xN'
     assert SCAN.bundle_pattern(c, ['new', None]) == 'unknown xN'  # not in the catalog, no fingerprint
     assert SCAN.bundle_pattern(c, ['std'] * 12 + ['cat'], counts=True) == 'CAT standard transaction & standard transaction x12'
+
+
+def test_a_named_pattern_is_shown_by_its_name(monkeypatch):
+    c = Catalog()
+    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'patterns', {
+        'sends': {'name': 'CAT sends', 'keys': [json.loads(SCAN.pattern_key(['cat', 'std', 'std']))]}})
+    assert SCAN.bundle_pattern(c, ['cat', 'std', 'std']) == 'CAT sends'
+    assert SCAN.bundle_pattern(c, ['cat'] + ['std'] * 12, counts=True) == 'CAT sends'  # the mempool table too
+    assert SCAN.bundle_pattern(c, ['cat', 'std']) == 'CAT standard transaction & standard transaction'  # not xN
+    assert SCAN.bundle_pattern(c, ['cat', 'std2', 'std2']) == 'CAT standard transaction & standard transaction xN'  # another build
+    assert SCAN.pattern_label(c, SCAN.pattern_key(['cat', 'std', 'std'])) == 'CAT sends'
+
+
+def test_the_one_standard_transaction_of_a_bundle_with_a_fee_and_other_puzzles_is_its_fee_spend():
+    c, plain = Catalog(), SCAN.WDB.SB_PLAIN_XCH_FINGERPRINT
+    Catalog.names[plain] = 'standard transaction'
+    try:
+        marked = SCAN.mark_fee_spend(['cat', plain], 500)
+        assert SCAN.bundle_pattern(c, marked) == 'CAT standard transaction & standard transaction / fee'
+        assert SCAN.mark_fee_spend(['cat', plain], 0) == ['cat', plain]  # no fee
+        assert SCAN.mark_fee_spend(['cat', plain], None) == ['cat', plain]  # fee not known
+        assert SCAN.mark_fee_spend([plain], 500) == [plain]  # nothing else: a plain send
+        assert SCAN.mark_fee_spend(['cat', plain, plain], 500) == ['cat', plain, plain]  # which one pays it?
+        assert SCAN.pattern_label(c, SCAN.pattern_key(marked)) == SCAN.bundle_pattern(c, marked)
+        assert SCAN.pattern_key(marked) != SCAN.pattern_key(['cat', plain])
+    finally:
+        del Catalog.names[plain]
+
+
+def test_a_name_is_given_once_and_the_code_adds_the_fee(monkeypatch):
+    c, fee = Catalog(), SCAN.WDB.SB_PLAIN_XCH_FINGERPRINT + SCAN.FEE_SPEND_MARK
+    key = lambda fps: json.loads(SCAN.pattern_key(fps))
+    monkeypatch.setitem(Catalog.names, SCAN.WDB.SB_PLAIN_XCH_FINGERPRINT, 'standard transaction')
+    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'patterns', {
+        'cat': {'name': 'CAT transaction', 'keys': [key(['cat'])]},
+        'miner': {'name': 'miner', 'keys': [key(['offer', fee])]}})
+    assert SCAN.bundle_pattern(c, ['cat']) == 'CAT transaction'
+    assert SCAN.bundle_pattern(c, ['cat', fee]) == 'CAT transaction + fee'
+    assert SCAN.pattern_label(c, SCAN.pattern_key(['cat', fee])) == 'CAT transaction + fee'
+    assert SCAN.bundle_pattern(c, ['offer', fee]) == 'miner'  # named with its fee spend: as it is
+    assert SCAN.bundle_pattern(c, ['offer']) == 'settlement_payments'  # and only with it
+    assert SCAN.bundle_pattern(c, ['cat', 'cat', fee]) == 'CAT standard transaction xN & standard transaction / fee'
+
+
+def test_the_solution_actions_of_a_bundle_follow_its_pattern(monkeypatch):
+    c = Catalog()
+    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'solution_actions', {'swap': {'name': 'Forge swap'}, 'add': {}})
+    key = SCAN.pattern_key(['cat', 'std'], {'swap', 'add'})  # no root: the name alone
+    assert SCAN.pattern_label(c, key) == 'CAT standard transaction & standard transaction · Forge swap, add'
+    assert key == SCAN.pattern_key(['std', 'cat'], ['add', 'swap', 'swap'])  # the order, a repeat
+    assert key != SCAN.pattern_key(['cat', 'std'], {'swap'}) != SCAN.pattern_key(['cat', 'std'])
+    assert SCAN.pattern_key(['cat', 'std'], set()) == SCAN.pattern_key(['cat', 'std'])  # none: the old key
+
+
+def test_an_action_is_shown_without_its_root_when_the_pattern_holds_it(monkeypatch):
+    c = Catalog()
+    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'solution_actions', {
+        'swap': {'root': 'CAT standard', 'name': 'swap'}, 'bid': {'root': 'Circuit surplus auction', 'name': 'bid'}})
+    assert SCAN.pattern_label(c, SCAN.pattern_key(['cat', 'std'], {'swap', 'bid'})) == \
+        'CAT standard transaction & standard transaction · Circuit surplus auction bid, swap'
+    assert SCAN.solution_action_names() == {'swap': 'CAT standard swap', 'bid': 'Circuit surplus auction bid'}
 
 
 def test_the_labels_cache_asks_the_catalog_once_per_fingerprint():

@@ -8758,7 +8758,7 @@ def mempool_tx_row(tx, now: float) -> list:
     """Row of a mempool transaction (SCAN.MempoolTx), with the columns of MEMPOOL_TX_LEGEND"""
     return [
         f"0x{tx.tx_id}",  # whole: the table cuts it (ui rule 16), y copies it
-        SCAN.bundle_pattern(SCAN.CATALOG, tx.layered_puzzle_fingerprints, counts=True),
+        SCAN.bundle_pattern(SCAN.CATALOG, SCAN.mark_fee_spend(tx.layered_puzzle_fingerprints, tx.fee), counts=True),
         f"{tx.cost:,}",
         UTILS.human_amount(tx.fee),  # ui rule 18
         f"{tx.fee_per_cost:.2f}",

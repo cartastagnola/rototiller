@@ -72,7 +72,7 @@ name, the entry says so.
     transaction).
   - **held by a contract**: no key owns the coin; the contract's own rules spend it (a Forge
     reserve, a Circuit vault). Its solution says what the spend does (see **solution action**).
-- **project**: who wrote it: chia, tibet, warp, circuit, slot machine, solslot.
+- **project**: who wrote it: chia, TibetSwap, warp, Circuit DAO, slot machine, solslot.
   - **source**: one entry of `resources/puzzles/puzzle_sources.json`, a folder of a repo the
     builder reads (`cni`, `chia_blockchain`, `slot_machine_rue`), or the source of a hardcoded
     puzzle (`clvm`, `sdk`). A source is its own project unless a project of the
@@ -108,7 +108,8 @@ name, the entry says so.
     `issuances`, `projects` (with the sources each one groups) and `project_roles`. The code
     decides from the ids only (some of them it sets itself, like `CAT2`); a label can be
     renamed freely. Not "puzzle types": the puzzle types are one list of it.
-  - the solution actions (`spend_bundle_overrides.json`): see **solution action**.
+  - the solution actions and the pattern names (`spend_bundle_overrides.json`): see **solution
+    action** and **pattern name**.
 - **label** (of a layered puzzle): what the screens show for it: its name set by a person, or
   made from its classification, `cni/CAT2 offer (auto)` (see `docs/classification.md`, "The
   label"). Several puzzles can share a label.
@@ -161,7 +162,7 @@ Being explored (the TAIL scan): these words can still change.
   - **eve spend**: the first spend of a CAT's lineage, whose parent is no CAT (its lineage
     proof is `()`): it must run the TAIL. A mint is an eve spend; a melt is a TAIL run with
     `extra_delta` not 0.
-  - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `tibet/liquidity_tail`),
+  - **TAIL kind**: the TAILs that share their mod (`genesis_by_coin_id`, `TibetSwap/liquidity_tail`),
     a row of the TAILS tab and of puzzles → tails (its two tabs). An **unknown CAT** is a CAT the
     TAIL scan found that has no name in the name sources (CATs → all CATs, UNKNOWN). A **known tail** has its mod in the catalog,
     an **unknown tail** not. Not "TAIL family": family is the coin type.
@@ -186,17 +187,35 @@ Being explored (the TAIL scan): these words can still change.
 - **stamp**: the conditions a family layer adds to every spend.
 - **pattern** (of a spend bundle): the names of the puzzles it spends (their labels without the
   `(auto)` trust tag), sorted, joined by `&`, a name spent more than once with `xN` (the count
-  varies: fee and change coins), e.g. `CAT standard transaction & standard transaction xN`
+  varies: fee and change coins), e.g. `CAT2 standard transaction & standard transaction xN`
   (`SCAN.bundle_pattern`). The mempool table shows each bundle's real counts (`standard
   transaction x12`); the spend bundles view stores the pattern without them (`SCAN.pattern_key`)
   and shows the number of spends beside it. It groups the bundles that spend the same puzzles;
-  it is not the name of what they do. Being explored.
-- **solution action**: what one spend does (a Forge swap, a Circuit vault borrow, a Warp lock),
-  recognized from the hashes of its layers and of the solution puzzles its solution reveals
-  (`catalog/overrides/spend_bundle_overrides.json`). The solution puzzles can be empty: an app that has
-  one puzzle per action (Warp: `locker`, `unlocker`, ...) is recognized from the layers alone. The
+  it is not the name of what they do: that is its pattern name, when it has one. A fee spend is
+  `standard transaction / fee`. The spend bundles view adds ` · ` and the solution actions of the
+  bundles (`Forge campaign + fee · post root`), so one pattern is a group per set of actions; a
+  puzzle's name never carries its action. Being explored.
+- **fee spend**: the standard transaction that pays a bundle's fee. The fee is what the whole
+  bundle spends and does not create again (no coin receives it, the farmer of the block takes it),
+  so it is read from the bundle: a bundle with a fee, other puzzles and one standard transaction
+  has that one as its fee spend (`SCAN.mark_fee_spend`). With more standard transactions it is not
+  told which one pays.
+- **pattern name**: the name given to a pattern for what its bundles do (`XKV8 mine` is
+  `XKV8 miner`), in the `patterns` of
+  `catalog/overrides/spend_bundle_overrides.json` (`SCAN.pattern_names`). The screens show it in
+  place of the pattern. It is given once, to the pattern without its fee spend: with one, the code
+  adds ` + fee` (`XKV8 miner + fee`). A name given to the pattern with its fee spend is shown as
+  it is (none today).
+- **solution action**: what one spend does when its solution chooses it among the things its
+  puzzle can do (a Forge swap, a Circuit vault borrow), recognized from the hashes of its layers
+  and of the solution puzzles its solution reveals (`catalog/overrides/spend_bundle_overrides.json`).
+  Its root is the puzzle whose spend path it is, its name what the path does: `Circuit announcer` +
+  `price update`; after a pattern holding the root only the name is shown.
+  Only for a puzzle with more than one spend path: a puzzle that always does the same thing (the
+  XKV8 mine, the Warp `locker`) is named in the layered overrides instead. The
   solution actions of a bundle are those of its spends (`SCAN.classify_saved_bundles` stores them,
-  the SOLUTION ACTIONS tab of the spend bundles view shows them). Not "operation" (in CLVM an
+  the SOLUTION ACTIONS tab of the spend bundles view shows them, and the patterns tab after the
+  pattern). Not "operation" (in CLVM an
   operator). Being explored.
 - **solution puzzle**: a program a spend's solution reveals whole, found by its tree hash (a
   Forge action, given in the solution as a merkle leaf).

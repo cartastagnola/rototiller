@@ -1,7 +1,8 @@
 {
     "solution_actions": {
         "forge_swap": {
-            "name": "Forge swap",
+            "root": "Forge pool",
+            "name": "swap",
             "layers": [
                 [
                     "0b120963b9951a045c1f592248805876773e7bd72cac889731066df11df6c3dd",
@@ -41,7 +42,8 @@
             "by": "claude-opus-5-5"
         },
         "forge_add_liquidity": {
-            "name": "Forge add liquidity",
+            "root": "Forge pool",
+            "name": "add liquidity",
             "layers": [
                 [
                     "0b120963b9951a045c1f592248805876773e7bd72cac889731066df11df6c3dd",
@@ -87,7 +89,8 @@
             "by": "claude-opus-5-5"
         },
         "forge_remove_liquidity": {
-            "name": "Forge remove liquidity",
+            "root": "Forge pool",
+            "name": "remove liquidity",
             "layers": [
                 [
                     "0b120963b9951a045c1f592248805876773e7bd72cac889731066df11df6c3dd",
@@ -133,7 +136,8 @@
             "by": "claude-opus-5-5"
         },
         "forge_collect_fees": {
-            "name": "Forge collect fees",
+            "root": "Forge pool",
+            "name": "collect fees",
             "layers": [
                 [
                     "0b120963b9951a045c1f592248805876773e7bd72cac889731066df11df6c3dd",
@@ -172,170 +176,9 @@
             ],
             "by": "claude-opus-5-5"
         },
-        "forge_reserve_launch": {
-            "name": "Forge reserve launch",
-            "layers": [
-                [
-                    "434ed3bdbe403d5620ac00de7f86f9f35272cedd2e1bb847db76a520a418eac3",
-                    "78a617ef1fe29201453941a0199faef4318e24c5a057465476fd229c186d85f1",
-                    "d8e682da87fc1955b4275180dbe1e17d20a2c488855558f4366e582dce99503c",
-                    "bf1aa22d126766de5b7d170798551d09e81fe4b71246ced7b8d8462fab0a7f06",
-                    "4d60a57f8d98af422e4ae7af0c577f7d30853f6717b7f27e3905f5dbc4f91646",
-                    "c115d65b2dc62ff0a405b63c866b45a4e8a1faf6753cd159d56077bed990365b"
-                ]
-            ],
-            "layer_names": [
-                [
-                    "--forge-v14-puzzles-forge_reserve_launcher (2026-09-16)",
-                    "--forge-v15-puzzles-forge_reserve_launcher (2026-10-07)",
-                    "--forge-v16-puzzles-forge_reserve_launcher (2026-10-08)",
-                    "--forge-v18-puzzles-forge_reserve_launcher (2026-11-15)",
-                    "--forge-v19-puzzles-forge_reserve_launcher (2026-11-17)",
-                    "--forge-v20-puzzles-forge_reserve_launcher (2026-11-19)"
-                ]
-            ],
-            "by": "claude-opus-5-5"
-        },
-        "warp_lock": {
-            "name": "Warp lock",
-            "layers": [
-                [
-                    "1c09c8cf24b2452d3a5b8f8015d8ac10a766360b8685a5dbb41a582ef02b7ecc",
-                    "53cadf71ab3e0f40486e0062a0285d0abd49d62268e1c086de49332f345f59c2",
-                    "69475cd8d5c28407feea9146f932d3b9971256436c7b6ff906d6b4b80d22187e",
-                    "7465dab99a3ae49298c0249110840cd68069433cd7f5084878d8b8bea48c8ca6"
-                ]
-            ],
-            "layer_names": [
-                [
-                    "--warp-wrapped_cats-locker (2024-03-30)",
-                    "--warp-wrapped_cats-locker (2024-03-26)",
-                    "--warp-wrapped_cats-locker (2024-03-30)",
-                    "--warp-wrapped_cats-locker (2024-03-26)"
-                ]
-            ],
-            "by": "claude-opus-5-5"
-        },
-        "warp_unlock": {
-            "name": "Warp unlock",
-            "layers": [
-                [
-                    "0daf1969d492a6a14b62b0273dea82dff41aadb36dc82f78a88359eeea39c2cf",
-                    "35ea69a14355f3f071a55f8f3c38ce6cf376969f6026bfda51e238d61dbba3f9",
-                    "535d92d3bea5358d9a8bcb7055f12be92ac27b2bff05717d3c2fd6d05c7a5c91",
-                    "58fddb037939057d97ee0e9e733d42efed9945e3bbaaf6cd91e2a647db90b21d",
-                    "5906c2ea6b8bfd7fbf41a25569c3326ae13c600d522af5ce3add85324fe5aa0f",
-                    "61f627e64ae26d4f48cb09e53052556c86b0cf014dd05b542c4f0ef396fec2e0",
-                    "6d6a40d68856af1ab08050fa700357ef29d38c147eee3958b9ae7bd7fa3ef66c",
-                    "71dcf765877bd0634f046876a182d04ab0170121032a0d6a83b0573ca1d24d0c",
-                    "7490d565c045f7ffa6b8cdea9f89911e1af1eda01a7a83202e0a1b977f52dbd9",
-                    "91a3c333f293fa26da309b3839eeeb0f1d6db580725ff12e710eae213857cd44",
-                    "aaba0625fba7c89709b6c4f891ce354f824af0b9e6131265c8da6df08109fa6d",
-                    "b87d44eaa0dfd597430b16bc9a3c3ddcb5622ae9e8d878354d5e5b62272e20b0",
-                    "c139f6bd5cc2aac233da5954455b4f82d4fe781ad95129a3b546e5e03e87528f",
-                    "c6b2304c4501a7af96b992f337382d84404b6d7d155e086e192957934d27d140",
-                    "f04a76b0c987c9e4adf0331c5b37bc79267cb0874abd3b49c8e5cd54bd5107e4"
-                ]
-            ],
-            "layer_names": [
-                [
-                    "--warp-wrapped_cats-unlocker (2024-03-31)",
-                    "--warp-wrapped_cats-unlocker (2024-03-31)",
-                    "--warp-wrapped_cats-unlocker (2024-04-14)",
-                    "--warp-wrapped_cats-unlocker (2024-03-31)",
-                    "--warp-wrapped_cats-unlocker (2024-03-30)",
-                    "--warp-wrapped_cats-unlocker (2024-03-31)",
-                    "--warp-wrapped_cats-unlocker (2024-03-26)",
-                    "--warp-wrapped_cats-unlocker (2024-04-14)",
-                    "--warp-wrapped_cats-unlocker (2024-03-27)",
-                    "--warp-wrapped_cats-unlocker (2024-03-26)",
-                    "--warp-wrapped_cats-unlocker (2024-03-27)",
-                    "--warp-wrapped_cats-unlocker (2024-03-26)",
-                    "--warp-wrapped_cats-unlocker (2024-03-31)",
-                    "--warp-wrapped_cats-unlocker (2024-03-31)",
-                    "--warp-wrapped_cats-unlocker (2024-03-27)"
-                ]
-            ],
-            "by": "claude-opus-5-5"
-        },
-        "warp_burn_cat": {
-            "name": "Warp burn CAT",
-            "layers": [
-                [
-                    "0cf819c6449841f50cb24e81b611b6c4eb8e81c48b18c7b4ba9615627843d8ea",
-                    "1abf2169502bc36527453e80b3f0a88dd3b1a61d1f32e22663977953a75a9254",
-                    "2bde0c447a6c1c2eb514000fcd0e96d2f28bf9442d7785d12a4f33f3bada05b0",
-                    "3bb89000c7a57fe3047e6692875300712758fba62bb74b5373390d59d8c93ae3",
-                    "50cb6dad338c9ae095cd088228c4c281c4272a0ff66ace41f018308bcce2e77c",
-                    "53a3f4d2a20b8c30593ae41ecc93c921c4d388d718b160c0f411dac4a02a6a3d",
-                    "53b4da909649308ed11e77bc1ae0221143b6c56eeda5547d3d1d8481a307272d",
-                    "736fa43564a6b58c2575d3254e8b91f5527ddeb646c38c28f6fd8a2d9d7b0bcc",
-                    "9c0e98a4e758b6e4670b3a75d7858617c8b2ea9efe95701e6c8dc653810797c1",
-                    "9d545bec0f4a7a89adedaf41c742b6bf1ff64237353e31a6e2c64ef25a4eb41b",
-                    "cf5743483ed4d0f5536a11877f5b15629b04e6bf34943843c5cad97ce61f2505"
-                ]
-            ],
-            "layer_names": [
-                [
-                    "--warp-wrapped_assets-cat_burner (2024-01-21)",
-                    "--warp-wrapped_assets-cat_burner (2024-02-03)",
-                    "--warp-wrapped_assets-cat_burner (2024-02-03)",
-                    "--warp-wrapped_assets-cat_burner (2024-01-25)",
-                    "--warp-wrapped_assets-cat_burner (2024-01-22)",
-                    "--warp-wrapped_assets-cat_burner (2024-01-25)",
-                    "--warp-wrapped_assets-cat_burner (2024-01-21)",
-                    "--warp-wrapped_assets-cat_burner (2024-01-21)",
-                    "--warp-wrapped_assets-cat_burner (2024-02-03)",
-                    "--warp-wrapped_assets-cat_burner (2024-01-22)",
-                    "--warp-wrapped_assets-cat_burner (2024-02-03)"
-                ]
-            ],
-            "by": "claude-opus-5-5"
-        },
-        "warp_mint_cat": {
-            "name": "Warp mint wrapped CAT",
-            "layers": [
-                [
-                    "0613cb07f7e4007bee59718264f4fc217338eb1ebbd0d9474a853059bc3ab238",
-                    "29af7f59cbb9f504f384aabe68689e84c4e883e787729454eadca383186189d4",
-                    "47874a19813d8bcbde600bcf1b5011883c669e230d26bc0b2fd08611ff7ea7d0",
-                    "4b569c6e6c43c3051d48d313884f07983d317a8e0a5c9e14c4efd83e978cfeed",
-                    "6bc2a13b2920741fcc4aa332a03c294ac06b54b7e420aa824c8bda5e6c6bd81f",
-                    "734c00af734a727537619551ea2720f70b79f5b6843e618b44438fc71e66c44e",
-                    "87dda9a8bbee9ecbe3e345d9f40163bba3a641588131a608114214f9623daada",
-                    "92c9ed568ae8cdf7ba5343095cc3147fc67cebd687d6cf15ee800b9ff4ac1d93",
-                    "9c6c03fe54df8e07016c0e58316e11bce4bdb20d5754e0906b6a526438657c36",
-                    "9e1c1ca30ea296accdbd046b91b40f7907f86e33d41b57102211c48a3f9aa0f1",
-                    "d38e2ffba15a70a16ed4b3b10b1c79a16182ef04155c1c61f755eb0dd2968f3b",
-                    "dc7c3eca9929ca8920f55c2f6c71dee8b662d4c0a5c57e3804b4f392fb6b8cc1",
-                    "f2f83c5a0ebe3350fe1b529ace0fe93a501eb630d4a7dbfcd352906141204af7",
-                    "f58e5d3bfccb2f7b4b1a0ce97babd575595c2467a60c66513f74b5f61b9937df",
-                    "fdc3a999bf8436a4b20f71a6997ce6b604d44f8e7d32cadde0faf9f639a56c55"
-                ]
-            ],
-            "layer_names": [
-                [
-                    "--warp-wrapped_assets-cat_minter (2024-02-03)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-20)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-21)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-21)",
-                    "--warp-wrapped_assets-cat_minter (2024-02-03)",
-                    "--warp-wrapped_assets-cat_minter (2024-02-24)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-25)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-20)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-25)",
-                    "--warp-wrapped_assets-cat_minter (2024-02-24)",
-                    "--warp-wrapped_assets-cat_minter (2024-02-03)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-22)",
-                    "--warp-wrapped_assets-cat_minter (2024-01-22)",
-                    "--warp-wrapped_assets-cat_minter (2024-02-03)",
-                    "--warp-wrapped_assets-cat_minter (2024-02-03)"
-                ]
-            ],
-            "by": "claude-opus-5-5"
-        },
         "circuit_announcer_announce": {
-            "name": "Circuit announcer announce",
+            "root": "Circuit announcer",
+            "name": "announce",
             "layers": [
                 [
                     "02f8c86496fcb5c9a810dfb1aed46881eb174968e6c2ce43c834af4c1d28268e",
@@ -499,7 +342,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_announcer_mutate": {
-            "name": "Circuit announcer price update",
+            "root": "Circuit announcer",
+            "name": "price update",
             "layers": [
                 [
                     "02f8c86496fcb5c9a810dfb1aed46881eb174968e6c2ce43c834af4c1d28268e",
@@ -663,7 +507,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_announcer_register": {
-            "name": "Circuit announcer register",
+            "root": "Circuit announcer",
+            "name": "register",
             "layers": [
                 [
                     "02f8c86496fcb5c9a810dfb1aed46881eb174968e6c2ce43c834af4c1d28268e",
@@ -849,7 +694,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_announcer_govern": {
-            "name": "Circuit announcer govern",
+            "root": "Circuit announcer",
+            "name": "govern",
             "layers": [
                 [
                     "02f8c86496fcb5c9a810dfb1aed46881eb174968e6c2ce43c834af4c1d28268e",
@@ -1031,7 +877,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_announcer_configure": {
-            "name": "Circuit announcer configure",
+            "root": "Circuit announcer",
+            "name": "configure",
             "layers": [
                 [
                     "02f8c86496fcb5c9a810dfb1aed46881eb174968e6c2ce43c834af4c1d28268e",
@@ -1225,7 +1072,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_oracle_mutation": {
-            "name": "Circuit oracle price update",
+            "root": "Circuit oracle",
+            "name": "price update",
             "layers": [
                 [
                     "01527e61b31c15a18e6334a80959647c7f07fe1adf133555c348ca5dc6f6943a",
@@ -1491,7 +1339,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_statutes_update_price": {
-            "name": "Circuit statutes price update",
+            "root": "Circuit statutes",
+            "name": "price update",
             "layers": [
                 [
                     "191f7f142cf900e8d5c078298346297866bfd6225a1e6b155df143a2fc4f0fb6",
@@ -1641,7 +1490,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_statutes_mutation": {
-            "name": "Circuit statutes update",
+            "root": "Circuit statutes",
+            "name": "update",
             "layers": [
                 [
                     "191f7f142cf900e8d5c078298346297866bfd6225a1e6b155df143a2fc4f0fb6",
@@ -1823,7 +1673,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_governance_propose_bill": {
-            "name": "Circuit governance propose bill",
+            "root": "Circuit governance",
+            "name": "propose bill",
             "layers": [
                 [
                     "00ce51c414269a38269bce585ba51a0bbf4faf7eb22c12caca6b997a97f471cf",
@@ -2055,7 +1906,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_governance_implement_bill": {
-            "name": "Circuit governance enact bill",
+            "root": "Circuit governance",
+            "name": "enact bill",
             "layers": [
                 [
                     "00ce51c414269a38269bce585ba51a0bbf4faf7eb22c12caca6b997a97f471cf",
@@ -2271,7 +2123,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_deposit": {
-            "name": "Circuit vault deposit",
+            "root": "Circuit collateral vault",
+            "name": "deposit",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -2451,7 +2304,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_withdraw": {
-            "name": "Circuit vault withdraw",
+            "root": "Circuit collateral vault",
+            "name": "withdraw",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -2663,7 +2517,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_borrow": {
-            "name": "Circuit vault borrow",
+            "root": "Circuit collateral vault",
+            "name": "borrow",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -2903,7 +2758,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_repay": {
-            "name": "Circuit vault repay",
+            "root": "Circuit collateral vault",
+            "name": "repay",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -3155,7 +3011,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_transfer": {
-            "name": "Circuit vault transfer",
+            "root": "Circuit collateral vault",
+            "name": "transfer",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -3333,7 +3190,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_keeper_start_auction": {
-            "name": "Circuit vault liquidation start",
+            "root": "Circuit collateral vault",
+            "name": "liquidation start",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -3571,7 +3429,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_keeper_bid": {
-            "name": "Circuit vault liquidation bid",
+            "root": "Circuit collateral vault",
+            "name": "liquidation bid",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -3819,7 +3678,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_keeper_recover_bad_debt": {
-            "name": "Circuit vault recover bad debt",
+            "root": "Circuit collateral vault",
+            "name": "recover bad debt",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -4055,7 +3915,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_vault_keeper_transfer_sf_to_treasury": {
-            "name": "Circuit vault fees to treasury",
+            "root": "Circuit collateral vault",
+            "name": "fees to treasury",
             "layers": [
                 [
                     "04fac5d2cf1aa1b89a8b32f9bce9f64c8fb9279d7e8dd40e0f07b78ed19b00e6",
@@ -4303,7 +4164,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_recharge_launch": {
-            "name": "Circuit recharge auction launch",
+            "root": "Circuit recharge auction",
+            "name": "launch",
             "layers": [
                 [
                     "01c4c1fa46a26c2251fde6d1e86c79a0ae642031c94d22fd50dbd6398bdae69f",
@@ -4445,7 +4307,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_surplus_start_auction": {
-            "name": "Circuit surplus auction start",
+            "root": "Circuit surplus auction",
+            "name": "start",
             "layers": [
                 [
                     "03e9b3950f2600c175329d6aed5e8d4d587f469a588631f0e9fbe1b3cfaedbba",
@@ -4633,7 +4496,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_surplus_bid": {
-            "name": "Circuit surplus auction bid",
+            "root": "Circuit surplus auction",
+            "name": "bid",
             "layers": [
                 [
                     "03e9b3950f2600c175329d6aed5e8d4d587f469a588631f0e9fbe1b3cfaedbba",
@@ -4799,7 +4663,8 @@
             "by": "claude-opus-5-5"
         },
         "circuit_surplus_settle": {
-            "name": "Circuit surplus auction settle",
+            "root": "Circuit surplus auction",
+            "name": "settle",
             "layers": [
                 [
                     "03e9b3950f2600c175329d6aed5e8d4d587f469a588631f0e9fbe1b3cfaedbba",
@@ -4977,7 +4842,8 @@
             "by": "claude-opus-5-5"
         },
         "jdid_rekey": {
-            "name": "jdid rekey",
+            "root": "jdid",
+            "name": "rekey",
             "layers": [
                 [
                     "86361d36c86f3eb892a39b09539fda6d424628a4c7e25d6a4375efa5c4923fa1"
@@ -5001,7 +4867,8 @@
             "by": "claude-opus-5-5"
         },
         "jdid_recovery_initiate": {
-            "name": "jdid recovery initiate",
+            "root": "jdid",
+            "name": "recovery initiate",
             "layers": [
                 [
                     "86361d36c86f3eb892a39b09539fda6d424628a4c7e25d6a4375efa5c4923fa1"
@@ -5025,7 +4892,8 @@
             "by": "claude-opus-5-5"
         },
         "jdid_recovery_authorize": {
-            "name": "jdid recovery authorize",
+            "root": "jdid",
+            "name": "recovery authorize",
             "layers": [
                 [
                     "86361d36c86f3eb892a39b09539fda6d424628a4c7e25d6a4375efa5c4923fa1"
@@ -5049,7 +4917,8 @@
             "by": "claude-opus-5-5"
         },
         "jdid_recovery_complete": {
-            "name": "jdid recovery complete",
+            "root": "jdid",
+            "name": "recovery complete",
             "layers": [
                 [
                     "86361d36c86f3eb892a39b09539fda6d424628a4c7e25d6a4375efa5c4923fa1"
@@ -5068,6 +4937,619 @@
             "solution_puzzle_names": [
                 [
                     "--jdid-recovery_complete (2026-07-27)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_claim": {
+            "root": "Forge campaign",
+            "name": "claim",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "750ebca3f7353159d62e6a7d301d8f0a50f31ccbab06800a9757ee4a9d480726",
+                    "3b3d36a89a4c33a81a4a80a7bccc0be650c5f5d6c8830992049f1be7da2ec5d6",
+                    "4301ebeb8b4f0c957414e20e6b2a8aca28652e32a7189aab2fe3b373af3ccbde",
+                    "5904b2d28186de4fbfe52d0eff5a792588499eccdb2f56019300e0ef6fb38402",
+                    "831b4991ef1ecd3732a517f627effa089a12e01e036a756d109f7eccb0c3cacb",
+                    "910aab961eb8caee189b61a29c9c832579aa7b381dce1e8bf300f53b56aa4704",
+                    "f48ae62d5204802e6eecc4cd1213e4463f4ddd7cf79b332e54d76ac8be8956ca"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-claim (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-claim (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-claim (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-claim (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-claim (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-claim (2026-10-20)",
+                    "--forge_campaign-puzzles-flpcr-claim (2026-11-14)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_collect": {
+            "root": "Forge campaign",
+            "name": "collect fees",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "4827fba2fed14434ade86fea00ff50e1be87c30d4e356a5a4d0f337311de2292"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-collect (2026-10-18)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_create": {
+            "root": "Forge campaign",
+            "name": "create",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "534db5bc8601861bd130adc0d512dcb9c8156b2b0997cb010e63e5235a367dcd",
+                    "c5ab046bca9a3aaef88bfd705729811ef1021c0efeeee2b94d52957567b878b4",
+                    "5eb2f6a480cd624ba543bb1683637d33425f1b60fb85932267b464932d763917",
+                    "0ca90412646c724803dccc72acb1afc738c7c0be6c598439f5cb59f887de91b9",
+                    "d2b66d652d1f9f2e3974b9525c52f7d2882e8cbde8376666b31ec53383ec250a"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-create (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-create (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-create (2026-10-20)",
+                    "--forge_campaign-puzzles-flpcr-create (2026-11-09)",
+                    "--forge_campaign-puzzles-flpcr-create (2026-11-14)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_delegate": {
+            "root": "Forge campaign",
+            "name": "delegate",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "405c5fb71bd89da592e62fa250bda9cc4fb4706a907fca798a8d62dfd0ce99ce",
+                    "d4a5351f0225cb4a2100c55b9ddc6fbc8891eaf22d998fbeb13616ddbff330e8",
+                    "850f2cefc5be7d6036b77a37253f0201637c9f6c1801fd171aaecd3027f50428",
+                    "2602eb9d9cc0cbdccfdc12dc6625f1a57356688719b3508f0396f53467729edb"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-delegate (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-delegate (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-delegate (2026-10-20)",
+                    "--forge_campaign-puzzles-flpcr-delegate (2026-11-14)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_dispute": {
+            "root": "Forge campaign",
+            "name": "dispute",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "97d7baaf5d866071321f5048f7db3e51a252d0ac22163c9e6b18f5e3f2b5236d",
+                    "3716c72c54092e0d4c4bcd999d4b5eb742e6729f70a895cb4f24725242bcdf09",
+                    "c5de4f6b7a5426eb558b5e05667686d177042d1ad2f25baea2f525bbed15b014"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-dispute (2026-10-20)",
+                    "--forge_campaign-puzzles-flpcr-dispute (2026-11-09)",
+                    "--forge_campaign-puzzles-flpcr-dispute (2026-11-09)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_init": {
+            "root": "Forge campaign",
+            "name": "init",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "83280306f7fcb49229a4cf6c7c82d24bdcee74ccb3742a93024a6daa2e68fbb1",
+                    "0ae74b3b5964f63fb27c581ec4c747d936ee3fdde517e7cc16c189470a9ca64a",
+                    "35e27f0adc9f8936ca13f3665e93fdc45c9ee49465f6af2218a50719fba07f1c"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-init (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-init (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-init (2026-10-20)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_post_root": {
+            "root": "Forge campaign",
+            "name": "post root",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "620d84a8c3ac5f89e94af0482f143bb4e96110ae83bd5cfb3b5cb688f6f66b5e",
+                    "94afc3e5794b27cf8a26e46a02400aec8eefe3c1ab19dc9a914b9faf482b3930",
+                    "eaa49e6838c17f8d238fac08a26be560a696287008866369a429c7d65ad9d651",
+                    "68778cba8878ca278f30c62e0b913dce7236601cd0addcd1109a4fe5fc4a9c9f"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-post_root (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-post_root (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-post_root (2026-10-20)",
+                    "--forge_campaign-puzzles-flpcr-post_root (2026-11-14)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_reclaim": {
+            "root": "Forge campaign",
+            "name": "reclaim",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "cff40872111ffade08f9b720cdba9207a0aee40c5fec9318647262a440dd2da1",
+                    "6f9ffd3375380908607bbc94b19dc00c9cdc4de97b34929d18343500af1ffa1b",
+                    "934aa37100bbffc1032a9295bda30e182f8a39b006be54e644e22a4ec14c02e0",
+                    "c981669c2b52e3d073cdfaad0d5c03b05c556d75041e68217f0b4ae52733ca1b",
+                    "b8e4e9335443fdf4e2dd3cd7069c91810be1cec744172f24c51db3cb5b2d4245"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-reclaim (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-reclaim (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-reclaim (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-reclaim (2026-10-20)",
+                    "--forge_campaign-puzzles-flpcr-reclaim (2026-11-09)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_resolve": {
+            "root": "Forge campaign",
+            "name": "resolve dispute",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "a816e0862b837d11cd83aee42abaa36d30d2fb75e13130c3c3ddb4a0c71d3839"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-resolve (2026-10-20)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_rotate": {
+            "root": "Forge campaign",
+            "name": "rotate operator",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "41dea284abd653111d137659f951108c9a8a996f5fdcd71a6a190206bf8096e8",
+                    "5def6b468c0d6b5efabf946c3024cde68d64acd7bbf02f20051d624333d09fac",
+                    "18e8284c309d9800bb0bad9ceab1f423af7db2bd9ae1927b19e32ca893d61066"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-rotate (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-rotate (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-rotate (2026-10-20)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "forge_campaign_veto": {
+            "root": "Forge campaign",
+            "name": "veto",
+            "layers": [
+                [
+                    "7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-pinned_reserve_finalizer (2026-11-14)"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "582191a1d26a3ed309c118c2b94e83657b025a1ac6f45c6c6e14d41e351125ce",
+                    "de6a63a8d22a66a83a933438fb2fe1ad11424d61b09a022b241b656352eb2109",
+                    "5118a3bf2155fca153a29053dde4248e9366fb6e907f16dbd646d8e4203fca89"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--forge_campaign-puzzles-flpcr-veto (2026-10-18)",
+                    "--forge_campaign-puzzles-flpcr-veto (2026-10-19)",
+                    "--forge_campaign-puzzles-flpcr-veto (2026-10-20)"
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        }
+    },
+    "patterns": {
+        "xkv8_miner": {
+            "name": "XKV8 miner",
+            "pattern": "XKV8 mine",
+            "keys": [
+                [
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|6bf273ca68dabedb9017b67340dea5270fc7309bb3679c55750949bfcaea70b4",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "pool_reward_claim": {
+            "name": "pool reward claim",
+            "pattern": "plot NFT pooling & pool reward address",
+            "keys": [
+                [
+                    [
+                        "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494",
+                        0
+                    ],
+                    [
+                        "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "pool_reward_claims": {
+            "name": "multiple pool reward claims",
+            "pattern": "plot NFT pooling xN & pool reward address xN",
+            "keys": [
+                [
+                    [
+                        "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494",
+                        1
+                    ],
+                    [
+                        "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
+                        1
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "solo_reward_claim": {
+            "name": "solo reward claim",
+            "pattern": "plot NFT self-pooling/waiting room & pool reward address",
+            "keys": [
+                [
+                    [
+                        "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307",
+                        0
+                    ],
+                    [
+                        "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "solo_reward_claims": {
+            "name": "multiple solo reward claims",
+            "pattern": "plot NFT self-pooling/waiting room xN & pool reward address xN",
+            "keys": [
+                [
+                    [
+                        "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307",
+                        1
+                    ],
+                    [
+                        "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b",
+                        1
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "cat_transaction": {
+            "name": "CAT transaction",
+            "pattern": "CAT2 standard transaction",
+            "keys": [
+                [
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "cat_transaction_coins": {
+            "name": "CAT transaction (multiple coins)",
+            "pattern": "CAT2 standard transaction xN",
+            "keys": [
+                [
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        1
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "nft_transaction": {
+            "name": "NFT transaction",
+            "pattern": "NFT standard",
+            "keys": [
+                [
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "datalayer_store_update": {
+            "name": "DataLayer store update",
+            "pattern": "DataLayer store",
+            "keys": [
+                [
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "forge_campaign": {
+            "name": "Forge campaign",
+            "pattern": "forge_campaign/action & slot_machine/p2_delegated_by_singleton",
+            "keys": [
+                [
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|3f2358e5141470a084ab2f68126f6f07269f01a690994f364e67c9624bb6e05e",
+                        0
+                    ],
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b|+|7dffc07a066b52d8a0e25c3255e47c2794110fbea0f1ca5b7adc0931a0bc226d",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "nft_secure_the_mint": {
+            "name": "NFT secure the mint",
+            "pattern": "CAT2 offer settlement & CAT2 standard transaction xN & NFT offer settlement & secure_the_mint/NFT & secure_the_mint/secure_the_mint_launcher & singleton launcher",
+            "keys": [
+                [
+                    [
+                        "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c",
+                        0
+                    ],
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        0
+                    ],
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|4042eb1c74638cd02675fb95035981859890b6d266e87dec712148d137b77834",
+                        0
+                    ],
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
+                        0
+                    ]
+                ],
+                [
+                    [
+                        "0fcdee23d7f33cf08460f1be9c72e0ca2ea42e62ac7fcc4e017f94f7c01adc7c",
+                        0
+                    ],
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        1
+                    ],
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|4042eb1c74638cd02675fb95035981859890b6d266e87dec712148d137b77834",
+                        0
+                    ],
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "chia_gaming_channel_open": {
+            "name": "Chia gaming channel open",
+            "pattern": "XCH offer settlement xN & cni/XCH anyone & singleton launcher & standard transaction xN",
+            "keys": [
+                [
+                    [
+                        "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        1
+                    ],
+                    [
+                        "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        1
+                    ],
+                    [
+                        "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9",
+                        0
+                    ],
+                    [
+                        "quoted_conditions",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-5"
+        },
+        "nft_xch_offer": {
+            "name": "NFT-XCH offer",
+            "pattern": "NFT offer settlement & NFT standard & XCH offer settlement",
+            "keys": [
+                [
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        0
+                    ],
+                    [
+                        "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ]
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "cat_xch_offer": {
+            "name": "CAT-XCH offer",
+            "pattern": "CAT2 offer settlement & CAT2 standard transaction & XCH offer settlement & standard transaction xN",
+            "keys": [
+                [
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        0
+                    ],
+                    [
+                        "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7",
+                        0
+                    ],
+                    [
+                        "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52",
+                        1
+                    ]
                 ]
             ],
             "by": "claude-opus-5-5"

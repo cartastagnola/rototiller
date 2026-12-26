@@ -141,8 +141,8 @@ removes `checked`, a person sets it. The end-of-run list counts the entries with
 
 **When to set a `subtype`.** Two puzzles get the same label (same type, custody and project)
 but differ in one known layer, and a person calls them two things: a state (plot NFT `pool
-member` / `waiting room`), a version that is its own file (tibet `v1` / `v2r`, Forge `v14` /
-`v18`), a role (`finalizer` / `reserve finalizer`, `direct delegate` / `offer delegate`), a
+member` / `waiting room`), a version that is its own file (TibetSwap `v1` / `v2r`, Forge `up to v16` /
+`v18 and later`: name a range when a build is shared by several version folders), a role (`finalizer` / `reserve finalizer`, `direct delegate` / `offer delegate`), a
 rule (`1 of n` / `m of n`). Set it on the layer that differs, on its lineage entry (every build
 of its file), on both sides; short, lowercase, the words of the source's file or
 folder names, or what the puzzle is for when the file name says only how it works
@@ -180,13 +180,15 @@ files on disk keep every field.
 
 Being explored. Roto reads it (`SCAN.solution_action_rules`, reloaded by `SCAN.CatalogFileWatcher`
 when the file changes) to classify the saved spend bundles (`SCAN.classify_saved_bundles`: a change of
-the rules classifies every bundle again), shown in the SOLUTION ACTIONS tab of the spend bundles view.
+the rules classifies every bundle again), shown in the SOLUTION ACTIONS tab of the spend bundles view
+and after the pattern in the patterns tab (`pattern · actions`).
 
 ```json
 {
     "solution_actions": {
         "forge_swap": {
-            "name": "Forge swap",
+            "root": "Forge pool",
+            "name": "swap",
             "layers": [["0b12…", "0d20…", "45d9…", "88bd…"]],
             "layer_names": [["--forge-v14-puzzles-forge_multi_reserve_finalizer (2026-09-13)", "…"]],
             "solution_puzzles": [["01e8…", "…", "31f7…"]],
@@ -197,8 +199,15 @@ the rules classifies every bundle again), shown in the SOLUTION ACTIONS tab of t
 }
 ```
 
-A solution action is what one spend does (a Forge swap, a Warp lock). The key is its id:
-permanent, like the ids of the taxonomy (`taxonomy_overrides.json`); `name` is the label for the screens. A spend
+A solution action is what one spend does, when its solution chooses it: the puzzle can do
+several things (a Forge reserve swaps, adds or removes liquidity; a Circuit vault deposits,
+borrows, repays) and the solution says which. **Add one only for such a puzzle.** A puzzle with
+one spend path (the XKV8 mine, a launcher) always does the same thing: its name in the layered
+overrides says it, a solution action would repeat it. The key is its id:
+permanent, like the ids of the taxonomy (`taxonomy_overrides.json`). `root` is the puzzle or the app whose
+spend path it is (`Circuit announcer`), `name` what the path does (`price update`): after a pattern
+that holds its root the screens show the name alone (`Circuit announcer · price update`), elsewhere
+both (`Circuit announcer price update`, in the SOLUTION ACTIONS tab). A spend
 performs a solution action when both lists match:
 
 - `layers`: every group has one hash among the layer hashes of the spend's layered puzzle
@@ -207,8 +216,7 @@ performs a solution action when both lists match:
   spend's solution (a program the solution reveals: a Forge action is a merkle leaf given in the
   solution, so every Forge action spends the same reserve puzzle).
 
-A missing list matches every spend: `solution_puzzles` can be left out when the layers are
-enough (Warp has one puzzle per action, and its solutions reveal no Warp program). A solution puzzle is at least 32 bytes (`SCAN.SOLUTION_PUZZLE_MIN`): smaller catalog
+A missing list matches every spend. A solution puzzle is at least 32 bytes (`SCAN.SOLUTION_PUZZLE_MIN`): smaller catalog
 programs (`nil`, `identity`, `fail`, `p2_conditions`: 1 to 21 bytes) are common fragments of
 code, a node of almost every solution, and match by chance. `tests/test_solution_actions.py`
 checks it on this file, with every hash in the catalog; roto uses the rules as written. A group lists every build of a lineage, so a new build is
@@ -216,6 +224,32 @@ one more hash in the group. The rules use hashes only; `layer_names` and
 `solution_puzzle_names` are a readable copy, the code never reads them. A spend can perform
 more than one solution action, and the solution actions of a bundle are those of its spends, so a bundle
 that mixes two apps gets both. `by` and `checked` as in `puzzle_overrides.json`.
+
+`patterns` gives a pattern a name, for what its bundles do (`SCAN.pattern_names`):
+
+```json
+{
+    "patterns": {
+        "xkv8_miner": {
+            "name": "XKV8 miner",
+            "pattern": "XKV8 mine",
+            "keys": [[["37be…|6bf2…", 0]]],
+            "by": "claude-opus-5-6"
+        }
+    }
+}
+```
+
+The key is its id, `name` what the screens show in place of the pattern, in the spend bundles view
+and in the mempool table. `keys` are the patterns it names as roto stores them (`SCAN.pattern_key`:
+each layered puzzle fingerprint once, `1` when it is spent more than once, `#fee` after the fee
+spend, `SCAN.mark_fee_spend`), so a puzzle renamed keeps the name; a new build of a puzzle is one
+more key. A name is given once, to the pattern without its fee spend: for the same pattern with
+one the code adds ` + fee` (`CAT transaction`, `CAT transaction + fee`; `SCAN.pattern_name`). A key
+with `#fee` names only the pattern with its fee spend, and the name is shown as it is (none
+today). The patterns tab shows the name followed by ` · ` and the bundles' solution actions
+(`Forge campaign + fee · post root`). `pattern` is a readable copy, the code never reads it. A name changes no
+classification: the stored patterns are only named again. `by` and `checked` as above.
 
 ### `tail_overrides.json` entry
 
@@ -297,8 +331,8 @@ that holds it.
 
 A combination without a name is labelled from its classification (`PUZ.classification_label`,
 the rules in [How puzzles are classified](../../docs/classification.md), "The label"):
-`cni/CAT2 offer (auto)`, `circuit/atom_announcer (auto)`, `slot_machine/slot 2025-07-26 (auto)`,
-`cni/plot NFT contract · pool member (auto)`, `NFT offer + ?30b4e407 ?0964de17 (guess)`,
+`cni/XCH singleton · vault (auto)`, `Circuit DAO/oracle 2025-10-31 (auto)`, `slot_machine/slot 2025-07-26 (auto)`,
+`cni/vault keys · 1 of n (auto)`, `NFT offer + ?30b4e407 ?0964de17 (guess)`,
 `singleton + ~julia_did (guess)` (an unknown layer named by its code match: the code guesses,
 `SCAN.load_code_guesses` from the code index, at each load of the puzzles and when `tree_index`
 made the index again, `SCAN.follow_refingerprint`).

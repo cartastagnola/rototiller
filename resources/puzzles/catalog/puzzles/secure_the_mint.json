@@ -209,6 +209,23 @@
             }
         ]
     },
+    "4042eb1c74638cd02675fb95035981859890b6d266e87dec712148d137b77834": {
+        "file_name": null,
+        "name": "--secure_the_mint-secure_the_mint_offer_delegate_multi_asset",
+        "short_name": "secure_the_mint_offer_delegate_multi_asset",
+        "folders": [],
+        "puzzle_hash": "4042eb1c74638cd02675fb95035981859890b6d266e87dec712148d137b77834",
+        "bytecode": "0xff02ffff01ff02ff16ffff04ff02ffff04ffff02ff12ffff04ff02ffff04ff5fffff04ff0bff8080808080ffff04ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff1cffff04ff05ffff04ffff0101ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ffff0181f6ffff04ff80ffff04ff17ffff01ff8080808080ff2f808080ff8080808080ffff04ffff01ffff46ff3f33ffffff02ffff03ff0bffff01ff04ffff02ff1affff04ff02ffff04ff05ffff04ff13ff8080808080ffff02ff12ffff04ff02ffff04ff05ffff04ff1bff808080808080ff8080ff0180ff04ff14ffff04ffff0bff13ffff02ff1effff04ff02ffff04ffff04ff05ff2b80ff8080808080ff808080ffff02ffff03ff05ffff01ff04ff09ffff02ff16ffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080",
+        "bytecode_disassembled": "(a (q 2 22 (c 2 (c (a 18 (c 2 (c 95 (c 11 ())))) (c (c (c 8 (c 95 ())) (c (c 28 (c 5 (c (q . 1) (c (c 5 ()) ())))) (c (c (q . -10) (c () (c 23 (q ())))) 47))) ())))) (c (q (70 63 . 51) ((a (i 11 (q 4 (a 26 (c 2 (c 5 (c 19 ())))) (a 18 (c 2 (c 5 (c 27 ()))))) ()) 1) 4 20 (c (sha256 19 (a 30 (c 2 (c (c 5 43) ())))) ())) (a (i 5 (q 4 9 (a 22 (c 2 (c 13 (c 11 ()))))) (q . 11)) 1) 2 (i (l 5) (q 11 (q . 2) (a 30 (c 2 (c 9 ()))) (a 30 (c 2 (c 13 ())))) (q 11 (q . 1) 5)) 1) 1))",
+        "clvm": null,
+        "sources": [
+            {
+                "name": "--secure_the_mint-secure_the_mint_offer_delegate_multi_asset",
+                "source": "secure_the_mint",
+                "hardcoded": true
+            }
+        ]
+    },
     "0f7e512f0212141452a83f15d86b97ef2a95be064208fbdfcd09f5ee194f6308": {
         "file_name": "secure_the_mint_p2_delegated_puzzle.clsp",
         "name": "--secure_the_mint-secure_the_mint_p2_delegated_puzzle",

@@ -10,14 +10,18 @@ MIPS = PUZ.MIPS_PREFIX
 
 
 def classify(*layers, custody):
-    """The classification and label of a combination, with the custody its walk would give"""
+    """The classification and label of a combination, with the custody its walk would give, as
+    if no person had saved it (its entry in the layered overrides is hidden)"""
     fp = '|'.join(layers)
     PUZ._custody_cache[fp] = custody
+    saved = PUZ.CONF.KNOWN_LAYERED_PUZZLES.pop(fp, None)
     try:
         c = PUZ.classify_fingerprint(fp)
         return c, PUZ.classification_label(c, fp)
     finally:
         PUZ._custody_cache.pop(fp, None)
+        if saved is not None:
+            PUZ.CONF.KNOWN_LAYERED_PUZZLES[fp] = saved
 
 
 def test_the_asset_from_the_outer_layer():
@@ -32,7 +36,6 @@ def test_the_asset_from_the_outer_layer():
 
 def test_a_held_coin_has_the_type_of_its_asset():
     assert classify(PUZ.CAT_V1_MOD_HASH, STANDARD, custody=('KEY', 'walk'))[1] == 'cni/CAT1 key (auto)'
-    # (its label is the name a person saved: CAT standard transaction)
     assert classify(PUZ.CAT_V2_MOD_HASH, STANDARD, custody=('KEY', 'walk'))[0]['puzzle_type'] == ('CAT2', 'held')
     # a revocable CAT: its inner puzzle is only a hash (HIDDEN), someone still holds it
     c, label = classify(PUZ.CAT_V2_MOD_HASH, PUZ.REVOCATION_LAYER_MOD_HASH, custody=('HIDDEN', 'walk'))

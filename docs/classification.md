@@ -19,7 +19,7 @@ Six values, plus a name:
 | **puzzle type** | What is the coin? | NFT, DID, plot NFT, vault, liquidity pool, launcher; with none, its asset: XCH, CAT1, CAT2, rCAT (a singleton: singleton) |
 | **custody** | What does a spend need? | KEY (a signature), KEYS (several: m of n), SINGLETON (a singleton's approval), OFFER (whoever takes the offer), ANYONE, CONTRACT (its own rules) |
 | **held by** | Who owns it, when the layers show it? | VAULT (a coin of a vault); none when the layers do not say. Set by the code only |
-| **project** | Who wrote it? | chia, tibet, warp, circuit, forge, slot machine |
+| **project** | Who wrote it? | chia, TibetSwap, warp, Circuit DAO, forge, slot machine |
 | **name** | What does it do, in a few words? | "standard transaction", "pool reward", "XCH reserve" |
 
 An NFT held in a normal wallet is family SINGLETON, puzzle type NFT, custody KEY, project chia.
@@ -113,7 +113,7 @@ is: [Puzzle recognition](../resources/puzzles/README.md), "Unrolling a puzzle in
 ## Step 1: the catalog of known layers
 
 `catalog/puzzles/` (one file per project) holds every known program, compiled from its public source (Chia's
-puzzles, tibet, warp, circuit, ...). A few of them carry a hand-set field that says what that
+puzzles, TibetSwap, warp, Circuit DAO, ...). A few of them carry a hand-set field that says what that
 layer means:
 
 - the CAT and singleton layers have a **family**;

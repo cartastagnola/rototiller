@@ -2196,6 +2196,11 @@ def bundle_spends(conn, bundle_ids: list) -> dict:
     return out
 
 
+def bundle_fees(conn, bundle_ids: list) -> dict:
+    """bundle id -> its fee (None when not known)"""
+    return dict(_in_chunks(conn, "SELECT id, fee FROM spend_bundles WHERE id IN ({marks});", bundle_ids))
+
+
 def spend_solutions(conn, spend_ids: list) -> dict:
     """spend id -> its solution (None when trimmed and not kept)"""
     return dict(_in_chunks(conn, "SELECT id, solution FROM coin_spends WHERE id IN ({marks});", spend_ids))

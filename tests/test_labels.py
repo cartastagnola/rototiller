@@ -10,15 +10,20 @@ UNKNOWN = 'ab' * 32
 
 
 def label(*layers, custody=None):
-    """custody: (custody, origin), as the walk of an example would give it (the custody cache)"""
+    """The label the layers give, as if no person had saved the combination (its entry in the
+    layered overrides is hidden: the rules are tested, not the names saved).
+    custody: (custody, origin), as the walk of an example would give it (the custody cache)"""
     fp = '|'.join(layers)
     PUZ._custody_cache.pop(fp, None)
     if custody:
         PUZ._custody_cache[fp] = custody
+    saved = PUZ.CONF.KNOWN_LAYERED_PUZZLES.pop(fp, None)
     try:
         return PUZ.classification_label(PUZ.classify_fingerprint(fp), fp)
     finally:
         PUZ._custody_cache.pop(fp, None)
+        if saved is not None:
+            PUZ.CONF.KNOWN_LAYERED_PUZZLES[fp] = saved
 
 
 def test_project_of_the_naming_source_not_the_copies():

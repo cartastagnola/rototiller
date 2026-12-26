@@ -56,7 +56,7 @@
         "chia_gaming": {"label": "chia_gaming"},
         "chip_0037": {"label": "chip_0037"},
         "chip_0045": {"label": "chip_0045"},
-        "circuit": {"label": "circuit"},
+        "circuit": {"label": "Circuit DAO"},
         "dig_datalayer": {"label": "dig_datalayer"},
         "forge": {"label": "forge", "sources": ["forge", "forge_clsp"]},
         "pot_potato": {"label": "pot_potato"},
@@ -64,7 +64,7 @@
         "slot_machine": {"label": "slot_machine", "role": "framework", "sources": ["slot_machine", "slot_machine_rue"]},
         "solslot": {"label": "solslot"},
         "streaming": {"label": "streaming"},
-        "tibet": {"label": "tibet"},
+        "tibet": {"label": "TibetSwap"},
         "warp": {"label": "warp"}
     },
     "project_roles": {

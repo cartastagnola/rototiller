@@ -26,8 +26,8 @@
         "example_coin_id": "d1d87afeb7168d46940ea58ee5c8d2b27f3259b40cbaf80e60b42e3e66e16e08"
     },
     "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
-        "name": "CAT standard transaction",
-        "by": "unknown",
+        "name": "CAT2 standard transaction",
+        "by": "claude-opus-5-5",
         "sub_puzzle_hashes": [
             "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
             "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
@@ -36,11 +36,11 @@
             "--cni-cat_puzzles-cat_v2",
             "--cni-p2_delegated_puzzle_or_hidden_puzzle"
         ],
-        "example_coin_id": "864a9803feb1b703d0f81df94b3c794b3b976a462b670057f35f5d71f13d4f8f"
+        "example_coin_id": "b12ae970c109caf7894efcd5587c029a9dcdd5556a0e9edebb844ffbec3cae5c"
     },
     "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
-        "name": "NFT_V1",
-        "by": "unknown",
+        "name": "NFT standard",
+        "by": "claude-opus-5-5",
         "sub_puzzle_hashes": [
             "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
             "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
@@ -58,14 +58,409 @@
         "example_coin_id": "f441bfeaf7813ac3b867190a4b6e11840954a5e1ebe51c72fd0fbb7ba518e626"
     },
     "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9": {
-        "name": "Launcher",
-        "by": "unknown",
+        "name": "singleton launcher",
+        "by": "claude-opus-5-5",
         "sub_puzzle_hashes": [
             "eff07522495060c066f66f32acc2a77e3a3e737aca8baea4d1a64ea4cdc13da9"
         ],
         "sub_puzzle_names": [
             "--cni-singleton_launcher"
         ],
-        "example_coin_id": "8aa8e8a972aea85961b43ff0b4bbeb6b6f1215a9fdce7c8d87a932d2b6b354e9"
+        "example_coin_id": "c60c260d1a66609eefcca5119816ee1c7ac3617d354195d5ac6dde48368005b3"
+    },
+    "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b": {
+        "name": "pool reward address",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b"
+        ],
+        "sub_puzzle_names": [
+            "--cni-p2_singleton_or_delayed_puzhash"
+        ],
+        "example_coin_id": "d87a324d71f20e2edcf4d2e6bca6225181e8f449d970afb05d08b6ee24b8dc8b"
+    },
+    "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494": {
+        "name": "plot NFT pooling",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
+            "a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer",
+            "--cni-pool_puzzles-pool_member_innerpuz"
+        ],
+        "example_coin_id": "3b3c0ba2bf25220a3d4df7d3768a00836e21734052da006e48fb50abe1329e4a"
+    },
+    "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307": {
+        "name": "plot NFT self-pooling/waiting room",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd",
+            "a317541a765bf8375e1c6e7c13503d0d2cbf56cacad5182befe947e78e2c0307"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer",
+            "--cni-pool_puzzles-pool_waitingroom_innerpuz"
+        ],
+        "example_coin_id": "5a4b509c9a7362a5d53def5d12b6b82e8591c102a48e4af2bcb8b01ec9bd13ee"
+    },
+    "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445": {
+        "name": "NFT mint from DID",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7a32d2d9571d3436791c0ad3d7fcfdb9c43ace2b0f0ff13f98d29f0cc093f445"
+        ],
+        "sub_puzzle_names": [
+            "--cni-nft_puzzles-create_nft_launcher_from_did"
+        ],
+        "example_coin_id": "1de229a88884a44f12fa5fee4e7dba9ca62ab920786b20953ae74060513344d0"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7": {
+        "name": "CAT2 offer settlement",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "--cni-settlement_payments"
+        ],
+        "example_coin_id": "107926750ee261b9100010714bdae9d316238dab2e568d3fcec08ed7f19c8a8c"
+    },
+    "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
+        "name": "CAT1 standard transaction",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc",
+            "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v1",
+            "--cni-p2_delegated_puzzle_or_hidden_puzzle"
+        ],
+        "example_coin_id": "5768c7c4c20d1380e6fbf6ddeebe2fc963aef34e381b9225a5a34cf436dadac3"
+    },
+    "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7": {
+        "name": "XCH offer settlement",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7"
+        ],
+        "sub_puzzle_names": [
+            "--cni-settlement_payments"
+        ],
+        "example_coin_id": "8e98e29c81a72e36ec65f3d4eed8fb0c3c8b076f16ff56170c05ad0ec3cb6ab2"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
+        "name": "DID standard",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "33143d2bef64f14036742673afd158126b94284b4530a28c354fac202b0c910e",
+            "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "--cni-did_puzzles-did_innerpuz",
+            "--cni-p2_delegated_puzzle_or_hidden_puzzle"
+        ],
+        "example_coin_id": "5f49ced37e6c9cd900c8b8162d980f6f59ef3b37c3035e2c291764069dac483f"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726|025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f|cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7": {
+        "name": "NFT offer settlement",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
+            "c5abea79afaa001b5427dfa0c8cf42ca6f38f5841b78f9b3c252733eb2de2726",
+            "025dee0fb1e9fa110302a7e9bfb6e381ca09618e2778b0184fa5c6b275cfce1f",
+            "cfbfdeed5c4ca2de3d0bf520b9cb4bb7743a359bd2e6a188d19ce7dffc21d3e7"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "--cni-nft_puzzles-nft_state_layer",
+            "--cni-nft_puzzles-nft_ownership_layer",
+            "--cni-nft_puzzles-nft_ownership_transfer_program_one_way_claim_with_royalties",
+            "--cni-settlement_payments"
+        ],
+        "example_coin_id": "ef70d0c44202f26fe0afe3e7f63b0520581461066165c081a8f693ad3bdc936d"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|6f49720644ea9d41b96873beac0c3dc0e4d20ef688ae0d56d64d74af8add336d|aa334c2cd5a112871498357aec327922aabd3a08f49b06e3193652c614742925": {
+        "name": "TibetSwap pair",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "6f49720644ea9d41b96873beac0c3dc0e4d20ef688ae0d56d64d74af8add336d",
+            "aa334c2cd5a112871498357aec327922aabd3a08f49b06e3193652c614742925"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "--tibet-p2_merkle_tree_modified",
+            "--tibet-pair_inner_puzzle"
+        ],
+        "example_coin_id": "15e0ad3f8d21e06c1af193715e4837966888254845911d60baa7a31cbd472989"
+    },
+    "e889b0009716ec3ab166338a3785533b9c2c041f1c2e2346afe55bb1639c2904": {
+        "name": "TibetSwap XCH reserve",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "e889b0009716ec3ab166338a3785533b9c2c041f1c2e2346afe55bb1639c2904"
+        ],
+        "sub_puzzle_names": [
+            "--tibet-p2_singleton_flashloan"
+        ],
+        "example_coin_id": "62ba1aef2d2b42d0ba3e17b6a2afdea0df0be770ede27a33d5fd2e7a831b1d93"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|e889b0009716ec3ab166338a3785533b9c2c041f1c2e2346afe55bb1639c2904": {
+        "name": "TibetSwap CAT reserve",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "e889b0009716ec3ab166338a3785533b9c2c041f1c2e2346afe55bb1639c2904"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "--tibet-p2_singleton_flashloan"
+        ],
+        "example_coin_id": "5626cb82a8f131e40a958cb3099d380e172e85f6beabed84bf8f1f7924d49f58"
+    },
+    "+|199398e932cb4a49f1f33ed0b35fb540260c4580c83f81d982ef231303fd0113": {
+        "name": "Circuit announcer",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "+",
+            "199398e932cb4a49f1f33ed0b35fb540260c4580c83f81d982ef231303fd0113"
+        ],
+        "sub_puzzle_names": [
+            "(curried again)",
+            "--circuit-circuit_puzzles-atom_announcer"
+        ],
+        "example_coin_id": "63cf10b6c352fac3b045a868cabf05383fad4153824ce6c161be05a41abdf636"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|1627d6169ebe6fe403c5e98cc2e7663367eae8a832d4dad0b7099366f11859cd": {
+        "name": "Circuit TAIL runner",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "1627d6169ebe6fe403c5e98cc2e7663367eae8a832d4dad0b7099366f11859cd"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "--circuit-circuit_puzzles-run_tail"
+        ],
+        "example_coin_id": "ea28699261e8a0e2fa7eb3647029b62895714f9b97fe498552ee90d246a3c167"
+    },
+    "498301a07b476ab50df15787617d18606a7beccedefbcc413ef6323ebc975c55|+|756aa55252509ea538327f92913668d5db88974eb368d7123e629fc9050bccae": {
+        "name": "Circuit statutes",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "498301a07b476ab50df15787617d18606a7beccedefbcc413ef6323ebc975c55",
+            "+",
+            "756aa55252509ea538327f92913668d5db88974eb368d7123e629fc9050bccae"
+        ],
+        "sub_puzzle_names": [
+            "--circuit-circuit_puzzles-singleton_top_layer_isa",
+            "(curried again)",
+            "--circuit-circuit_puzzles-statutes"
+        ],
+        "example_coin_id": "07d7f2080a5c03fa9e6fa5f85d630eb4209a0c5d29945c88bed68079228db5b5"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|+|c02e2a8549c1128bd8c41732090eec162dd4172dafcd87382f13e222a85ab62c": {
+        "name": "Circuit oracle",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "+",
+            "c02e2a8549c1128bd8c41732090eec162dd4172dafcd87382f13e222a85ab62c"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "(curried again)",
+            "--circuit-circuit_puzzles-oracle"
+        ],
+        "example_coin_id": "bcd476868255dcb90093c0926a4a9b280fb20e8c7079df859758eed0c70f528f"
+    },
+    "+|5fc89001dd4f5601fce0d8abfdfaa02503534b461014f065dcef12760f062b78": {
+        "name": "Circuit collateral vault",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "+",
+            "5fc89001dd4f5601fce0d8abfdfaa02503534b461014f065dcef12760f062b78"
+        ],
+        "sub_puzzle_names": [
+            "(curried again)",
+            "--circuit-circuit_puzzles-collateral_vault"
+        ],
+        "example_coin_id": "aac0be3dac0c343d9e3916dcb41f7d2edeb3d28783c6a4bde7491beabda74a58"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|+|ccfb7eecd9da06f2e25262290a4caad0f5a0f2d52e86180a4f6e0ff61c4f7cab": {
+        "name": "Circuit treasury",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "+",
+            "ccfb7eecd9da06f2e25262290a4caad0f5a0f2d52e86180a4f6e0ff61c4f7cab"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "(curried again)",
+            "--circuit-circuit_puzzles-treasury"
+        ],
+        "example_coin_id": "505c751c925cd25d31a7d1eb7d3ee304b2c8b63dcc9b215167d50a37edb4fbb8"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|+|001521c2b8fff83342ca0e79e87e911d5d693ffafcd40b167acd855ea06a7120|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
+        "name": "Circuit savings vault",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "+",
+            "001521c2b8fff83342ca0e79e87e911d5d693ffafcd40b167acd855ea06a7120",
+            "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "(curried again)",
+            "--circuit-circuit_puzzles-savings_vault",
+            "--cni-p2_delegated_puzzle_or_hidden_puzzle"
+        ],
+        "example_coin_id": "8a3b2995df45cc22407041286f3b3e424498da9303d0e8fdc43bc37bdff99288"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|6bf273ca68dabedb9017b67340dea5270fc7309bb3679c55750949bfcaea70b4": {
+        "name": "XKV8 mine",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "6bf273ca68dabedb9017b67340dea5270fc7309bb3679c55750949bfcaea70b4"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "--xkv8-puzzle"
+        ],
+        "example_coin_id": "c22476b2fe7111631d2a50754ba877def1af15302d144f9874e8bd3ccdd52b42"
+    },
+    "cf5743483ed4d0f5536a11877f5b15629b04e6bf34943843c5cad97ce61f2505": {
+        "name": "Warp burn CAT",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "cf5743483ed4d0f5536a11877f5b15629b04e6bf34943843c5cad97ce61f2505"
+        ],
+        "sub_puzzle_names": [
+            "--warp-wrapped_assets-cat_burner"
+        ],
+        "example_coin_id": "c001c01b5e2a5cd87516d7be49b2e9a1305f876fb91b7c38c740a18a66ce622f"
+    },
+    "9e1c1ca30ea296accdbd046b91b40f7907f86e33d41b57102211c48a3f9aa0f1": {
+        "name": "Warp mint wrapped CAT",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "9e1c1ca30ea296accdbd046b91b40f7907f86e33d41b57102211c48a3f9aa0f1"
+        ],
+        "sub_puzzle_names": [
+            "--warp-wrapped_assets-cat_minter"
+        ],
+        "example_coin_id": "d1d002443fb42f3dca976b718c53653c7741220bcaa7f4b43ec0c2f02700ab05"
+    },
+    "69475cd8d5c28407feea9146f932d3b9971256436c7b6ff906d6b4b80d22187e": {
+        "name": "Warp lock",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "69475cd8d5c28407feea9146f932d3b9971256436c7b6ff906d6b4b80d22187e"
+        ],
+        "sub_puzzle_names": [
+            "--warp-wrapped_cats-locker"
+        ],
+        "example_coin_id": "4033edf854e39423305f95e2cc9c160e97eeb3994a5a144b6271d53242263a88"
+    },
+    "71dcf765877bd0634f046876a182d04ab0170121032a0d6a83b0573ca1d24d0c": {
+        "name": "Warp unlock",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "71dcf765877bd0634f046876a182d04ab0170121032a0d6a83b0573ca1d24d0c"
+        ],
+        "sub_puzzle_names": [
+            "--warp-wrapped_cats-unlocker"
+        ],
+        "example_coin_id": "b31988e0950bbc1603dbbd2c38fc86c28f494006d5b3d2cfd5a2ef32475cada4"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6": {
+        "name": "Forge LP mint",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "66811aedacdefe1228ecf5c9553e02627173b81db5f8d90ca44f61297bdfc4c6"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "--forge_clsp-v14-clsp-forge_lp_mint_inner"
+        ],
+        "example_coin_id": "9c661ca3467ddd78587bcf05881032719aea8448849616378ea85be597446a66"
+    },
+    "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a|8b5b948a4c0e713bcb0b28ddb85cc1609d799b40c6fb65b2372de96976ad277a": {
+        "name": "Forge LP melt",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a",
+            "8b5b948a4c0e713bcb0b28ddb85cc1609d799b40c6fb65b2372de96976ad277a"
+        ],
+        "sub_puzzle_names": [
+            "--cni-cat_puzzles-cat_v2",
+            "--forge_clsp-forge_lp_melt_inner_FORGE"
+        ],
+        "example_coin_id": "ed29292530776bf0e59315384774ee7748eec1ff8cc9f3a5657b22efc5faa52a"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b|+|45d95942c2cf03723f5429df769beb4f0f987edd4af7f90de398bd7e237bf057|1b831c9011ed79df8a0814fc892b83372fe821b23b659d53a81b82cd63327c23": {
+        "name": "Forge pool (up to v16)",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b",
+            "+",
+            "45d95942c2cf03723f5429df769beb4f0f987edd4af7f90de398bd7e237bf057",
+            "1b831c9011ed79df8a0814fc892b83372fe821b23b659d53a81b82cd63327c23"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "--slot_machine_rue-singleton-action",
+            "(curried again)",
+            "--forge-v14-puzzles-forge_multi_reserve_finalizer",
+            "--forge-v14-puzzles-forge_reserve_amount"
+        ],
+        "example_coin_id": "c242f0be8a05a79b3a66f3de2af6146e5707097ad0972e5fcae6c1221483107a"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b|+|88bdfedbaf885c7febeb30fcc692c968b635190a4a6a9d98796b5fe886b0d9c9|1b831c9011ed79df8a0814fc892b83372fe821b23b659d53a81b82cd63327c23": {
+        "name": "Forge pool (v18 and later)",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "afa03f2903f9e4a293523237799074b13ab2361f250df10de5df884b0b09a22b",
+            "+",
+            "88bdfedbaf885c7febeb30fcc692c968b635190a4a6a9d98796b5fe886b0d9c9",
+            "1b831c9011ed79df8a0814fc892b83372fe821b23b659d53a81b82cd63327c23"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "--slot_machine_rue-singleton-action",
+            "(curried again)",
+            "--forge-v18-puzzles-forge_multi_reserve_finalizer",
+            "--forge-v14-puzzles-forge_reserve_amount"
+        ],
+        "example_coin_id": "3ceb18c05bb041a21ba608e9ef3050d4426e18dfce644f2d4db9eacad2adc026"
+    },
+    "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
+        "name": "DataLayer store",
+        "by": "claude-opus-5-5",
+        "sub_puzzle_hashes": [
+            "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
+            "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
+            "e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52"
+        ],
+        "sub_puzzle_names": [
+            "--cni-singleton_top_layer_v1_1",
+            "--cni-nft_puzzles-nft_state_layer",
+            "--cni-p2_delegated_puzzle_or_hidden_puzzle"
+        ],
+        "example_coin_id": "29dbbc56dfdbbe49365912844d01add2be2d8406dc7091313b1ef0d3737e6717"
     }
 }

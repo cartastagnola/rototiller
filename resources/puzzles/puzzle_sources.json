@@ -89,6 +89,13 @@
             "puzzle_hash": "e016e18ebf275a5e0dfba0ba7d76c6969a727ef903de57a37386afef944fbe79",
             "bytecode": "ff02ffff01ff04ffff04ff02ffff04ff05ffff04ff0bff80808080ff8080ffff04ffff0133ff018080",
             "clvm": "(mod (puzzle_hash amount) (defconstant CREATE_COIN 51) (list (list CREATE_COIN puzzle_hash amount)))"
+        },
+        {
+            "name": "secure_the_mint_offer_delegate_multi_asset",
+            "source": "secure_the_mint",
+            "note": "Found on chain only (not in mintgarden-io/secure-the-mint, last commit cef268f): the inner puzzle of an NFT minted on demand by the secure_the_mint launcher, sold through an offer. An extension of secure_the_mint_offer_delegate.clsp of that repo, curried the same way (OFFER_MOD_HASH, PAYMENTS, TRADE_PRICES, plus EXTRA_CONDITIONS): ASSERT_MY_COIN_ID, CREATE_COIN to the offer settlement, -10 (owner cleared, trade prices), and one ASSERT_PUZZLE_ANNOUNCEMENT per payment group (a settlement puzzle hash and its payments, notarized with the coin id), so the price can be in any asset (a CAT's settlement in the samples); the repo version asks for XCH only. Attributed to MintGarden from the bundles (launcher in the same bundle, metadata on ipfs.mintgarden.io), not from code. ~1,200 bundles in Nov-Dec 2026",
+            "puzzle_hash": "4042eb1c74638cd02675fb95035981859890b6d266e87dec712148d137b77834",
+            "bytecode": "ff02ffff01ff02ff16ffff04ff02ffff04ffff02ff12ffff04ff02ffff04ff5fffff04ff0bff8080808080ffff04ffff04ffff04ff08ffff04ff5fff808080ffff04ffff04ff1cffff04ff05ffff04ffff0101ffff04ffff04ff05ff8080ff8080808080ffff04ffff04ffff0181f6ffff04ff80ffff04ff17ffff01ff8080808080ff2f808080ff8080808080ffff04ffff01ffff46ff3f33ffffff02ffff03ff0bffff01ff04ffff02ff1affff04ff02ffff04ff05ffff04ff13ff8080808080ffff02ff12ffff04ff02ffff04ff05ffff04ff1bff808080808080ff8080ff0180ff04ff14ffff04ffff0bff13ffff02ff1effff04ff02ffff04ffff04ff05ff2b80ff8080808080ff808080ffff02ffff03ff05ffff01ff04ff09ffff02ff16ffff04ff02ffff04ff0dffff04ff0bff808080808080ffff010b80ff0180ff02ffff03ffff07ff0580ffff01ff0bffff0102ffff02ff1effff04ff02ffff04ff09ff80808080ffff02ff1effff04ff02ffff04ff0dff8080808080ffff01ff0bffff0101ff058080ff0180ff018080"
         }
     ],
     "sources": [
@@ -238,7 +245,7 @@
         },
         {
             "name": "forge",
-            "note": "Forge (forge.awizard.dev): a weighted N-asset AMM, an action layer singleton built on CHIP-0050. One Rue project for every revision in contracts/vNN: V16 is the shipping one (the only one on mainnet), V15 and V14 are still live on testnet11. The hex is in compiled/ (dist_dir of Rue.toml). puzzles/upstream/ is slot-machine copied verbatim (already in slot_machine_rue, same puzzle hashes). The puzzles equal in more revisions get the name of the last one (forge_v16) One source for every version folder (contracts/v11 ... v19 and later): each file is its own lineage, the committed hex is in the version's compiled/ folder. Nothing is excluded (2026-11-24): the catalog keeps every puzzle, used or not, so the test puzzles of */puzzles/testing (passthrough_action, passthrough_observe, never on chain) are built too.",
+            "note": "Forge (forge.awizard.dev): a weighted N-asset AMM, an action layer singleton built on CHIP-0050. One Rue project for every revision in contracts/vNN; which revisions run on mainnet is read from the chain, not written here (they release new ones: check the repo). The hex is in compiled/ (dist_dir of Rue.toml). puzzles/upstream/ is slot-machine copied verbatim (already in slot_machine_rue, same puzzle hashes). A puzzle equal in more revisions is one build, named after one of its folders (forge_multi_reserve_finalizer of v18 is also the one of v19 and v20). One source for every version folder (contracts/v11 ... v19 and later): each file is its own lineage, the committed hex is in the version's compiled/ folder. Nothing is excluded (2026-11-24): the catalog keeps every puzzle, used or not, so the test puzzles of */puzzles/testing (passthrough_action, passthrough_observe, never on chain) are built too.",
             "repo": "forge",
             "url": "https://github.com/awizardxch/forge-puzzles.git",
             "subdir": "contracts",

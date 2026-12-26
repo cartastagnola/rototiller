@@ -261,8 +261,8 @@ Below it:
 The mempool is in the full node menu, and so is **spend bundles**, a submenu of every bundle the mempool
 recorder saved:
 
-- **patterns**: groups bundles by pattern (the puzzles they spend, see the glossary), with the
-  count, the share, how many never reached the chain, the median fee and when they were first and
+- **patterns**: groups bundles by pattern (the puzzles they spend, or the pattern's name, then
+  ` · ` and their solution actions when they have some; see the glossary), with the count, the share, how many never reached the chain, the median fee and when they were first and
   last seen; `Enter` on a pattern opens the **all spend bundles** view with that pattern filter
   already applied, its table selected: `Enter` goes into it.
 - **all spend bundles**: lists the newest 5,000 saved spend bundles that match, with their solution
