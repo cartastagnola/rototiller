@@ -1146,7 +1146,7 @@ def unknown_mod_views(mods: list, db=CONF.DB_PUZZLES) -> dict:
     views = {}
     try:
         stamp = mod_views_stamp(db)
-        views = cached_mod_views(stamp, [m['mod_hash'] for m in mods])
+        views = {h: v for h, v in cached_mod_views(stamp, [m['mod_hash'] for m in mods]).items() if v}
     except Exception as e:  # no cache: all computed here
         stamp = None
         logging(debug_logger, "DEBUG", f"PUZZLE CACHE views not read: {e!r}")
@@ -1268,7 +1268,8 @@ def save_classifications(items: list, stamp: str):
 
 
 def cached_mod_views(stamp: str, mod_hashes: list) -> dict:
-    """mod hash -> its view (compute_mod_views) the cache has with this stamp; {} without the file"""
+    """mod hash -> its view (compute_mod_views) the cache has with this stamp, an empty one for a mod
+    that is in the catalog by now (fill_puzzle_cache); {} without the file"""
     if not CONF.DB_PUZZLE_CACHE.exists():
         return {}
     wanted = set(mod_hashes)
@@ -1309,10 +1310,23 @@ def puzzle_cache_reason(entries: list, db=CONF.DB_PUZZLES) -> str:
     return f"{' and '.join(parts)} not in it" if parts else None
 
 
+def unknown_mods_in_catalog(db=CONF.DB_PUZZLES) -> list:
+    """The mods of the unknown_mods table that the catalog has by now (tree_index did not run since)"""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        return [h for (h,) in conn.execute("SELECT mod_hash FROM unknown_mods") if h in CONF.KNOWN_PUZZLES]
+    except sqlite3.OperationalError:  # no unknown_mods table yet
+        return []
+    finally:
+        conn.close()
+
+
 def fill_puzzle_cache(log=print, batch: int = 50):
     """The puzzle_cache job: the classifications of every puzzle of the puzzles DB and the views of
     every unknown mod that the cache has not with the stamps of now, computed and saved (by batch:
-    a run stopped keeps what it did); the rows of other stamps deleted"""
+    a run stopped keeps what it did); the rows of other stamps deleted. A mod of unknown_mods that is
+    in the catalog by now gets an empty view: else puzzle_cache_reason would miss it at every check,
+    until tree_index takes it out"""
     CATALOG.load()
     entries, _ = CATALOG.snapshot()
     stamp = puzzle_cache_stamp()
@@ -1333,6 +1347,7 @@ def fill_puzzle_cache(log=print, batch: int = 50):
     for i in range(0, len(todo_mods), batch):
         save_mod_views(compute_mod_views(todo_mods[i:i + batch]), views_stamp)
     log(f"puzzle_cache: unknown mods read in {time.time() - started:.1f} s")
+    save_mod_views({h: {} for h in unknown_mods_in_catalog()}, views_stamp)
     conn = puzzle_cache_connect()
     try:
         with conn:

@@ -242,3 +242,97 @@ def test_the_queue_gives_every_address_its_coins_first_then_turns_and_the_one_on
     updater.focus_on(C)
     run(updater, served := [])
     assert [ph for ph, _ in served][:3] == [C, C, C]  # its coins, details, memos
+
+
+def test_an_address_whose_build_failed_is_built_again_when_asked(node, monkeypatch):
+    node.block(1)
+    node.coin(1, 1, A, coin_id(200), 5)
+    updater = owner(W.CacheUpdater())
+    chunk = W.FetchMaker.coins_chunk
+
+    def locked(*args):
+        raise sqlite3.OperationalError('database is locked')
+    monkeypatch.setattr(W.FetchMaker, 'coins_chunk', staticmethod(locked))
+    updater.request(A)
+    run(updater)
+    assert updater.jobs[A].error == 'database is locked' and not updater.is_followed(A)
+
+    monkeypatch.setattr(W.FetchMaker, 'coins_chunk', staticmethod(chunk))
+    run(updater)
+    assert not updater.is_followed(A)  # not by itself
+    updater.request(A)
+    run(updater)
+    assert updater.is_followed(A) and rows_of(CONF.DB_CACHED_BLOCKCHAIN)[1][0] == 5
+
+
+def test_a_link_is_built_again_each_time_it_is_opened(node, tmp_path):
+    for h in (1, 2, 3):
+        node.block(h)
+    node.coin(1, 1, A, coin_id(200), 5)
+    updater = owner(W.CacheUpdater())
+    updater.request(A, follow=False)
+    run(updater)
+    assert not updater.is_followed(A)
+
+    node.spend(1, 2)  # as many coins as before, one spent
+    updater.request(A, follow=False)
+    run(updater)
+    assert rows_of(CONF.DB_CACHED_BLOCKCHAIN) == fresh_build(node, tmp_path)
+
+    node.coin(2, 3, A, coin_id(200), 7)
+    updater.request(A, follow=False)
+    run(updater)
+    assert rows_of(CONF.DB_CACHED_BLOCKCHAIN) == fresh_build(node, tmp_path)
+    assert not updater.is_followed(A)
+
+
+def test_a_request_written_while_the_others_are_read_is_kept(node, monkeypatch):
+    B = b'\xbb' * 32
+    updater = owner(W.CacheUpdater())
+    other = W.CacheUpdater()  # another process: not the owner
+    other.request(A)
+    connect = W.get_connection
+
+    class Racing:
+        """the other process asks for B just after the read"""
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, sql, *args):
+            result = self.conn.execute(sql, *args)
+            if sql.startswith("SELECT puzzle_hash, follow"):
+                rows = result.fetchall()
+                monkeypatch.setattr(W, 'get_connection', connect)
+                other.request(B)
+                return type('Rows', (), {'fetchall': lambda self: rows})()
+            return result
+
+        def __getattr__(self, name):
+            return getattr(self.conn, name)
+    monkeypatch.setattr(W, 'get_connection', lambda path: Racing(connect(path)))
+    updater.take_requests()
+    assert set(updater.jobs) == {A}
+    updater.take_requests()
+    assert set(updater.jobs) == {A, B}
+
+
+def test_the_queue_starts_again_after_an_error_of_its_start(node, monkeypatch):
+    class Stop(BaseException):
+        """ends the endless loop"""
+    updater = W.CacheUpdater()
+    become_owner, tries = updater.become_owner, []
+
+    def locked_once(watchlist):
+        tries.append(1)
+        if len(tries) == 1:
+            raise sqlite3.OperationalError('database is locked')
+        become_owner(watchlist)
+
+    def step():
+        raise Stop
+    monkeypatch.setattr(updater, 'become_owner', locked_once)
+    monkeypatch.setattr(updater, 'step', step)
+    monkeypatch.setattr(updater.wake, 'wait', lambda seconds: None)
+    with pytest.raises(Stop):
+        updater.start([A])
+    assert len(tries) == 2 and A in updater.jobs

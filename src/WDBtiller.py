@@ -4803,16 +4803,20 @@ class CacheUpdater:
         """The queue, forever (run it in a thread): one process at a time runs it (owner_lock), the
            others try again every few seconds, so the queue goes on when the owner quits. The owner
            loads the followed addresses, runs the one-time fixes, queues the watchlist addresses not
-           followed yet and the followed ones whose memos are not complete, then works chunk by chunk"""
+           followed yet and the followed ones whose memos are not complete, then works chunk by chunk.
+           An error (a locked DB) does not end the thread, it would keep the lock: it tries again"""
         watchlist = [bytes(p) for p in puzzle_hashes_to_build]
+        ready = False  # become_owner worked
         while True:
             if not self.owner:
                 if not self.owner_lock.take():
                     time.sleep(5)
                     continue
                 self.owner = True
-                self.become_owner(watchlist)
             try:
+                if not ready:
+                    self.become_owner(watchlist)
+                    ready = True
                 worked = self.step()
             except Exception:
                 UTILS.logging_traceback("CACHE QUEUE")
@@ -4852,8 +4856,9 @@ class CacheUpdater:
 
     def request(self, puzzle_hash, follow: bool = True):
         """Build an address (its coins, details, memos), followed after it (follow False: built,
-           not followed: a link). Nothing to do for a followed address. In the owner it joins the
-           queue; another process writes it in cached_build_requests for the owner"""
+           not followed: a link). Nothing to do for a followed address; one not followed whose last
+           build is over (a link, or an error) is built again. In the owner it joins the queue;
+           another process writes it in cached_build_requests for the owner"""
         puzzle_hash = bytes(puzzle_hash)
         if puzzle_hash in self.followed:
             return
@@ -4868,7 +4873,7 @@ class CacheUpdater:
             return
         with self.jobs_lock:
             job = self.jobs.get(puzzle_hash)
-            if job is None or job.stage == CacheStage.DONE and not job.follow and follow:
+            if job is None or job.stage == CacheStage.DONE:
                 self.jobs[puzzle_hash] = AddressJob(puzzle_hash, follow=follow)
             elif follow:
                 job.follow = True
@@ -4905,8 +4910,9 @@ class CacheUpdater:
         cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
         try:
             rows = cache_conn.execute("SELECT puzzle_hash, follow FROM cached_build_requests").fetchall()
-            if rows:
-                cache_conn.execute("DELETE FROM cached_build_requests")
+            if rows:  # only the ones read: another process can add one now
+                cache_conn.executemany("DELETE FROM cached_build_requests WHERE puzzle_hash = ?",
+                                       [(row[0],) for row in rows])
                 cache_conn.commit()
         finally:
             cache_conn.close()
@@ -4959,12 +4965,16 @@ class CacheUpdater:
                     job.built_height = self.node_peak(db_conn)[0]
                     job.total = db_conn.execute("SELECT COUNT(*) FROM coin_record WHERE puzzle_hash = ?",
                                                 (puzzle_hash,)).fetchone()[0]
-                    cached = cache_conn.execute(
-                        "SELECT COUNT(*) FROM cached_coin_record WHERE puzzle_hash = ? "
-                        f"AND record_type = {TYPES.CacheCoinRecordType.NORMAL}", (puzzle_hash,)).fetchone()[0]
+                    cached, cached_spent = cache_conn.execute(
+                        "SELECT COUNT(*), COALESCE(SUM(spent_index), 0) FROM cached_coin_record WHERE puzzle_hash = ? "
+                        f"AND record_type = {TYPES.CacheCoinRecordType.NORMAL}", (puzzle_hash,)).fetchone()
                     logging(debug_logger, "DEBUG", f"CACHE QUEUE {puzzle_hash.hex()}: {job.total:,} coins, "
                                                    f"{cached:,} cached")
-                    if cached >= job.total:  # a build stopped after its coins: their details are missing
+                    # a build stopped after its coins: their details are missing (not when a coin was
+                    # spent since then: the coins are read again)
+                    if cached >= job.total and cached_spent == db_conn.execute(
+                            "SELECT COALESCE(SUM(spent_index), 0) FROM coin_record WHERE puzzle_hash = ?",
+                            (puzzle_hash,)).fetchone()[0]:
                         job.cursor = None
                         self.next_stage(job, cache_conn)
                         return

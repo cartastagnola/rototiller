@@ -130,7 +130,8 @@ stopped build goes on where it was.
 
 One process runs the queue (`db/cache_queue.lock`); another roto writes the addresses it opens
 in `cached_build_requests` for it, and reloads its tables every 15 s. When the owner quits, the
-next process takes the queue.
+next process takes the queue. An address not followed (opened from a link, or its build failed) is
+built again each time it is opened.
 
 On every new block, the pass reads the coins created and spent in the new blocks for all the
 followed addresses at once (at most 100 blocks a pass, `cache_coins_details` per address), then
