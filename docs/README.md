@@ -34,6 +34,7 @@ screens ([UI rules](ui-rules.md), rule 23).
 rototiller                 entry point (python script, run from the repo root)
 src/                       application modules, all named <AREA>tiller.py
 resources/figlet_fonts/    ASCII-art fonts for titles (doom, future, small, ...)
+resources/datalayer/       the names of the DataLayer stores, with the source of each (store_sources.json; not read by the screens yet)
 resources/puzzles/         puzzle catalog (catalog/puzzles/), the overrides (catalog/overrides/), the generator and its tools
 ```
 

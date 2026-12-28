@@ -179,6 +179,18 @@ Being explored (the TAIL scan): these words can still change.
   a hidden puzzle hash: the issuer can spend it with the hidden puzzle (revoke it). The TAIL
   knows nothing of it: the same asset id can have plain and revocable coins.
 
+## DataLayer
+
+- **store** (DataLayer store): a singleton that keeps the root hash of a set of data; the data itself is
+  not on chain. Each change of the data is an update: a spend of the singleton.
+  - **store id**: the launcher id of the store's singleton, its id for life. The coins of the store and its
+    mirrors are hinted with it.
+  - **root hash**: the hash of all the data of the store after an update.
+  - **mirror**: a coin that says at which urls the data of a store can be downloaded. Anyone can make one
+    for any store, so it does not say who owns the store.
+  - **store source**: the page a store's name was read from, with the day
+    (`resources/datalayer/store_sources.json`). Not a catalog **source** (a folder of a repo).
+
 ## Spends
 
 - **solution fingerprint**: what one spend of a puzzle outputs: its conditions by kind.

@@ -1,0 +1,770 @@
+{
+  "about": "The DataLayer stores with a known name, by store id (the launcher id of the store's singleton, hex without 0x). Each entry: name (as its source writes it), role (what the store holds: organization, registry, files, data model version, timestamps), data_model (climate registries only: the CAD Trust data models that use it), sources (the urls the store id and the name were read from), read (the day they were read), by (who wrote the entry: a person or a model id). A name comes only from a page of the store's owner or of the organization it belongs to, or from the store's own data, never from a mirror's url alone: anyone can add a mirror to any store. Nothing in rototiller reads this file yet.",
+  "stores": {
+    "ab361e16c69bdd2748bf68da53b6defb12d508e16c872b749d254b48b34a7ee4": {
+      "name": "Bhutan Carbon Registry",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "079178a240e1a8c1028923e733d06232ad7c72a69d8aea8d7d99955d27cde9ae": {
+      "name": "Bhutan Carbon Registry",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "6a7ac81541754345679d49058019385a86f3d4b0ad1d6f87613ce432070cb701": {
+      "name": "Bhutan Carbon Registry",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "f6703707201cb5f29530f464b1f0007ebc287fb249943678ae56f5e24afeace8": {
+      "name": "Bhutan Carbon Registry",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "49a5c3ae4e84227e5ae99f3b348d596314e4afc93c752616dcd8a13d432b582a": {
+      "name": "BioCarbon Standard",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "8d4b34c495a8999931549c8fad3efa2a12749489a5b19cdb6add041143360592": {
+      "name": "BioCarbon Standard",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "1980cd4813dba36c2a331fe0f9e9b75a536d8d9414340365a6bc5d0c355f70b4": {
+      "name": "BioCarbon Standard",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "0dd3e44aa87cbb6d029843b39a12138b3ef8e0f0b820f201fb0b0442b54f1e86": {
+      "name": "BioCarbon Standard",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "03f99f6036a29f64029fd3b79df35238d176c42486e4862e75bafcad4e75b307": {
+      "name": "ByteStamp",
+      "role": "timestamps",
+      "sources": [
+        "https://www2.bytestamp.net/c/c/vbdgvB5567"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "b0f93cc2cdb550d7cc65f25aef86b0e7ec72cec280d16eeef9aa349716fbcac4": {
+      "name": "CAD Trust",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "b3d4e71d806e86ff1f8712b6854d65e2c178e873ee22b2f7d0da937dacbaa985": {
+      "name": "CAD Trust",
+      "role": "organization",
+      "data_model": [
+        "v1",
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations",
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "a59ae7463dc0329beef334db60f350b023c6e954f5c0763bfc274e7e7f995db0": {
+      "name": "CAD Trust",
+      "role": "files",
+      "data_model": [
+        "v1",
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations",
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "11da3cb80cd7196d436b780572e3d93d7fccd66a285bd0c34ef00b75502a788e": {
+      "name": "CAD Trust",
+      "role": "data model version",
+      "data_model": [
+        "v1",
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations",
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "c3c4d52cbabc2cd5267ccead8900426c3411320d19fce51f73b622ee82bca1ee": {
+      "name": "CAD Trust",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "94f1d3d224caa8326bd190b4fff041c37d18bbd2b14865e11f4ec7b8b8b8a2b6": {
+      "name": "Chile Carbon Registry",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "f3493c8eb1a0ddcb4ee64699c364914d8a74290d8e512a9cb1e21690f86595e3": {
+      "name": "Chile Carbon Registry",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "d2cb9e96235d43673a504d52e3c50faa42a07a45d7157feca0435c38896944df": {
+      "name": "Chile Carbon Registry",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "2ce53a4ff3d577de12de004d5480f4c3510c675dc238aae217c9c1270613e6bf": {
+      "name": "Chile Carbon Registry",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "6189d89bd63613098e5a09578cf4b5fb1f023703a2b4a057767c165c153d2b8e": {
+      "name": "COLCX",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "58de4fee8f540e638a12967495452d7506e634b71166ab9b42e6ea2f07d91934": {
+      "name": "COLCX",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "c88172b163b373a22cfe54f33d2691872b3fce7e844796470e5790ddb639314c": {
+      "name": "COLCX",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "8f1626bdaa0f1e9314bd48a53512dc7f8b3dbb7d38a2282aba54109c9dc97bdb": {
+      "name": "COLCX",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "a9d374baa8ced8b7a4add2a23f35f430fd7a3c99d1480d762e0b40572db4b024": {
+      "name": "EcoRegistry",
+      "role": "organization",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "c38cbd524c00d0356694389f235ee023e9f17d08dc519ed946e15f6af355c3c3": {
+      "name": "EcoRegistry",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "6ec15ea309b405a4dd521d39b1d4aea84e69c6a0003fb253a0172b7274e7388f": {
+      "name": "EcoRegistry",
+      "role": "files",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "0c2653c39612706c75199a8aee9edee21afbfc71743bf7f098b6881b4850dd72": {
+      "name": "EcoRegistry",
+      "role": "data model version",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "b7aac9698918185d912ceabeabf97b4734cc00982356369bd0f91ca62a2e6d6c": {
+      "name": "EcoRegistry",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "668d018b513bba1fdf919c1bce85cbcccf09f3acb82918fcbb4db2ee60e03c58": {
+      "name": "EcoRegistry",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "12d985d8e9dada699d611496f172daf6f0c5cf3ce035aae203b08adc92612ac1": {
+      "name": "EcoRegistry",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "e54600db76002894e302588cff1bec377819db94ab1f4483f4acac10fa4b6df9": {
+      "name": "EcoRegistry",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "6cde6a6e4e997952ca01500d830904a084267e2390008d2ae5ca46ed549373ef": {
+      "name": "Global carbon council",
+      "role": "organization",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "5530187d976d88e8c81f389d31720643039cb9e699f5ebb2fac2bb596aec1f0c": {
+      "name": "Global carbon council",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "0b2b9eb7c6381709ff9ca40973a5503d422204bdb0eb1c7e131d795dd3c7eba6": {
+      "name": "Global carbon council",
+      "role": "files",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "90fdb7b00e7a061735b8f3a8d1761802a86e9797a65a64594c353141c903a3cb": {
+      "name": "Global carbon council",
+      "role": "data model version",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "5fe508f320f32f51cc53c337d4d1bab5b7a87f8aaeb53fdbdaa87f57eef74b5b": {
+      "name": "Royal Kingdom of Bhutan",
+      "role": "organization",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "6e78a2b27b40d8df7238716790dc652c569ef3a03bb6bba077e15a480f46509e": {
+      "name": "Royal Kingdom of Bhutan",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "237694705edaf01be27b7a43fe50ad9ec0569055fc468daa601f3d66527e42bc": {
+      "name": "Royal Kingdom of Bhutan",
+      "role": "files",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "4da0a5faab68747bf20dead611497d6562a914909931a0bbb9a1d461bbc1e6c1": {
+      "name": "Royal Kingdom of Bhutan",
+      "role": "data model version",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "988a8aab9cf6c84d754a4475bec576a514c0e2dd61368739cb99e7ca5df8abd1": {
+      "name": "Switzerland National Registry",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "524b03907a04439e9ea2d89d7b853f56db0188bbfea610621d009bbdf708b3bb": {
+      "name": "Switzerland National Registry",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "93e010ccff8bd875d16e6c25f10fd8cbb5bb06ca8a896f27d6c733cfbd71f7e6": {
+      "name": "Switzerland National Registry",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "14a9b965f0245a7dbf4b90f04dacb1c2a4a928a00cfc781f4db09093342b4fac": {
+      "name": "Switzerland National Registry",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "aca536f31e0d9e9b25c311fa452763282e7ee21d2be684483a293923ca9ab012": {
+      "name": "Tero Carbon",
+      "role": "organization",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "5acddecdb95033c892ca2ac2ffcad0fb7dadf092ba663c24e99e8f1eb82b87d8": {
+      "name": "Tero Carbon",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "2f2abadbb8207995af5759eb6069cadb68222bed85d0993ceb62ec7e718ea02a": {
+      "name": "Tero Carbon",
+      "role": "files",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "a942c7d465472298cb4007eff92b5644001bb7a9f47f5f0103ad3ac29bbc80a7": {
+      "name": "Tero Carbon",
+      "role": "data model version",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "ebf352d129d31c7dbf5e1c5a79dfda0ca85ce469215b499519f03d09a3e24834": {
+      "name": "Tero Carbon",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "d042e8a799318c6d76bbe0e04e14329ea7104d947a3512bd67a2af0db813a5a2": {
+      "name": "Tero Carbon",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "7c9bff6c2addb664683a6da4bd42d279f912edba71bc56a5a6fef9fe3a406017": {
+      "name": "Tero Carbon",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "cbb3ecff363c0a17dc3f7e4a842602c9f4a5fa98d92234653716d90548d3133f": {
+      "name": "Tero Carbon",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "cdbce5323e46fdc0094c730ef4f2c4817c244c95a5fc54adf797528e2ef283b4": {
+      "name": "Thailand Carbon Credit Registry",
+      "role": "organization",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "d9b0fafe8fbcb0fb54f93110daf0b856dd1d2650ca3a8429bd4a2b98c8b1bec6": {
+      "name": "Thailand Carbon Credit Registry",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "8f7f654652a10a6ed6a532b4d64b1d4d9e1cc43cb9bb88a755ce27105598538b": {
+      "name": "Thailand Carbon Credit Registry",
+      "role": "files",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "5bcd7146b01f9dfdd057a7dcfd4a3d2f598bd51a565cbdcc99390a2da26e4f25": {
+      "name": "Thailand Carbon Credit Registry",
+      "role": "data model version",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "e3a5854f359a6dece0bd822a0f79342be4552da0d6ab21b89085599f3ca0fa45": {
+      "name": "Verra",
+      "role": "organization",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "05155629784efa8af331053379d32026d4c355a419a3fb8a7adfadb1203fcd47": {
+      "name": "Verra",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "ec7ce474db3aa950bc603370845e3de3725b688c27fa2e24506978d1489803ac": {
+      "name": "Verra",
+      "role": "files",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "17c260cb9d315ef3143ce2b2c3e26e35b1a00d70ef50dd814de6fd918409adda": {
+      "name": "Verra",
+      "role": "data model version",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "d53494c45e153e2939905bdb9afa978ee02510c80ba2bbaa3a29ea94c5d5ebc5": {
+      "name": "WB-CATS",
+      "role": "registry",
+      "data_model": [
+        "v1"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "404168e79cdf316be7d526b0422fffb5d241b43b372f013a49c2c969626afba6": {
+      "name": "WB-CATS",
+      "role": "organization",
+      "data_model": [
+        "v1",
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations",
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "8f0c0a3f7e43ad2d2ea272041b72f9e9f96242659364f437b354d6062e36c7c4": {
+      "name": "WB-CATS",
+      "role": "files",
+      "data_model": [
+        "v1",
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations",
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "1190b18f24895e070cde409075639c6e9ac3328ca2bec772cc280675b70257ae": {
+      "name": "WB-CATS",
+      "role": "data model version",
+      "data_model": [
+        "v1",
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v1/organizations",
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    },
+    "fb6f283c8b6a3e5983545cfd414bb4b45876ce46573154ff8d39a3c0daee36d8": {
+      "name": "WB-CATS",
+      "role": "registry",
+      "data_model": [
+        "v2"
+      ],
+      "sources": [
+        "https://observer.climateactiondata.org/api/v2/organizations"
+      ],
+      "read": "2026-12-28",
+      "by": "claude-opus-5-6"
+    }
+  }
+}
