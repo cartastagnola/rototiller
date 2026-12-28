@@ -4055,9 +4055,22 @@ class FetchMaker:
         conn = sqlite3.connect(path, uri=True, timeout=SQL_TIMEOUT)
         try:
             rows = conn.execute(query, (bytes(hint),)).fetchall()
+            groups = FetchMaker._group_hinted_rows(rows)
+            # none of its hinted coins is spent: another coin of the same puzzle hash shows its
+            # puzzle too (the mirrors of every DataLayer store share one)
+            for g in groups:
+                if g['spent_coin'] is None:
+                    spent = conn.execute("SELECT coin_name, spent_index FROM coin_record WHERE puzzle_hash = ? "
+                                         "AND spent_index > 0 LIMIT 1", (g['puzzle_hash'],)).fetchone()
+                    if spent is not None:
+                        g['spent_coin'] = (bytes(spent[0]), spent[1])
         finally:
             conn.close()
+        return groups
 
+    @staticmethod
+    def _group_hinted_rows(rows: list) -> list:
+        """The rows of get_hinted_groups, a dict per puzzle hash"""
         groups = {}
         for puzzle_hash, coin_name, coin_parent, confirmed_index, spent_index, amount in rows:
             puzzle_hash = bytes(puzzle_hash)

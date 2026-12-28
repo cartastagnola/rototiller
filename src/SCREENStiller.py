@@ -3751,8 +3751,9 @@ HINTED_TAB_TYPES = {'CAT': PUZ.TOKEN_ASSETS, 'NFT': ('NFT',)}  # the rest goes i
 def load_hinted_groups(address_loaders: AddressLoaders):
     """The puzzle hashes of the coins hinted to the address, then the puzzle of the ones not
     read yet, one RPC call each (WDB.classify_hinted_group), saved in the cache DB: also the ones
-    read from a coin's parent once a coin of theirs is spent (their own puzzle now). Run it in a
-    thread; a second call while one reads only reloads the groups"""
+    read from a coin's parent once a coin of theirs is spent (their own puzzle now). Only the ones
+    the tabs show (hinted_shown): a DataLayer store has a puzzle hash per update, thousands, all
+    spent but one. Run it in a thread; a second call while one reads only reloads the groups"""
     with address_loaders.lock:
         hint = address_loaders.puzzle_hash
     try:
@@ -3764,9 +3765,13 @@ def load_hinted_groups(address_loaders: AddressLoaders):
     try:
         known = WDB.load_hinted_puzzle_types(cache_conn)
         types = {g['puzzle_hash']: known[g['puzzle_hash']] for g in groups if g['puzzle_hash'] in known}
-        todo = hinted_to_read(groups, types)
-        for puzzle_hash, hinted in types.items():  # their labels here, not while drawing (ui-rules 6)
-            hinted_class(address_loaders, puzzle_hash, hinted)
+        with address_loaders.lock:
+            show_spent = address_loaders.hinted_show_spent
+        shown = hinted_shown(groups, show_spent)
+        todo = hinted_to_read(shown, types)
+        for g in shown:  # their labels here, not while drawing (ui-rules 6)
+            if g['puzzle_hash'] in types:
+                hinted_class(address_loaders, g['puzzle_hash'], types[g['puzzle_hash']])
         with address_loaders.lock:
             address_loaders.hinted_groups = groups
             address_loaders.hinted_types = types
@@ -3775,6 +3780,9 @@ def load_hinted_groups(address_loaders: AddressLoaders):
             address_loaders.hinted_progress = (0, len(todo))
         try:
             for n, g in enumerate(todo):
+                with address_loaders.lock:
+                    if show_spent and not address_loaders.hinted_show_spent:
+                        break  # s again: the rest is not shown
                 try:
                     result = WDB.classify_hinted_group(hint, g)
                 except Exception:
@@ -3794,6 +3802,11 @@ def load_hinted_groups(address_loaders: AddressLoaders):
         cache_conn.close()
 
 
+def hinted_shown(groups: list, show_spent: bool) -> list:
+    """The hinted groups the tabs show: the ones with unspent coins, with show_spent all of them"""
+    return [g for g in groups if show_spent or g['unspent'] > 0]
+
+
 def hinted_to_read(groups: list, types: dict) -> list:
     """The hinted groups to read from the node: the ones never read, and the ones read from a
     coin's parent that now have a spent coin (their own puzzle is on chain)"""
@@ -3806,8 +3819,14 @@ HINTED_LABELS_FRAME_BUDGET = 0.02  # s a frame may spend on the hinted labels a 
 
 def hinted_class(address_loaders: AddressLoaders, puzzle_hash: bytes, hinted) -> dict:
     """{puzzle_type, label} of a hinted puzzle hash with the catalog of now
-    (WDB.classify_hinted_reveal, about 3 ms the first time), kept in address_loaders.hinted_classes"""
+    (WDB.classify_hinted_reveal, about 3 ms), kept in address_loaders.hinted_classes: computed again
+    only when the catalog or the puzzle read changed. Thousands of them at every block kept the
+    interpreter busy, and the cache queue waits for it at each row it writes"""
     generation = PUZ.catalog_generation()
+    with address_loaders.lock:
+        cached = address_loaders.hinted_classes.get(puzzle_hash)
+    if cached is not None and cached[0] == generation and cached[1] == hinted:
+        return cached[2]
     try:
         c = WDB.classify_hinted_reveal(hinted)
     except Exception:
@@ -4792,9 +4811,7 @@ def hinted_rows_by_tab(address_loaders: AddressLoaders) -> dict:
         classes = dict(address_loaders.hinted_classes)
     rows = {'CAT': [], 'NFT': [], 'OTHER': []}
     generation, deadline = PUZ.catalog_generation(), time.perf_counter() + HINTED_LABELS_FRAME_BUDGET
-    for g in groups:
-        if not show_spent and g['unspent'] == 0:
-            continue
+    for g in hinted_shown(groups, show_spent):
         hinted = types.get(g['puzzle_hash'])
         c = {'puzzle_type': None, 'label': None}
         if hinted is not None:
@@ -4999,6 +5016,7 @@ def screen_address_viewer(stdscr, keyboardState: KeyboardState, screenState: Scr
                 if 's' in keyboardState.keys:
                     with address_loaders.lock:
                         address_loaders.hinted_show_spent = not address_loaders.hinted_show_spent
+                    start_hinted_groups_load(screenState, address_loaders)  # the ones shown now, not read yet
                 return
             if tab_sel not in COIN_TABS:
                 return

@@ -46,3 +46,58 @@ def test_a_puzzle_read_from_a_parent_is_read_again_once_a_coin_is_spent():
     groups = [group(b'new', False), group(b'own', True), group(b'parent', False), group(b'parent spent', True)]
     types = {b'own': own, b'parent': parent, b'parent spent': parent}
     assert [g['puzzle_hash'] for g in SCREENS.hinted_to_read(groups, types)] == [b'new', b'parent spent']
+
+
+def test_only_the_hinted_groups_shown_are_read_and_labelled(monkeypatch):
+    groups = [{'puzzle_hash': h, 'unspent': n, 'spent_coin': (b'c', 5)} for h, n in ((b'now', 1), (b'old', 0))]
+    read = []
+
+    class Conn:
+        def close(self):
+            pass
+    monkeypatch.setattr(WDB, 'get_connection', lambda path: Conn())
+    monkeypatch.setattr(WDB.FetchMaker, 'get_hinted_groups', lambda path, hint: groups)
+    monkeypatch.setattr(WDB, 'load_hinted_puzzle_types', lambda conn: {})
+    monkeypatch.setattr(WDB, 'save_hinted_puzzle_type', lambda *args: None)
+    monkeypatch.setattr(WDB, 'classify_hinted_group',
+                        lambda hint, g: read.append(g['puzzle_hash']) or WDB.HintedPuzzle(b'r', False, None, False))
+    monkeypatch.setattr(WDB, 'classify_hinted_reveal', lambda hinted: {'puzzle_type': None, 'label': 'x'})
+    loaders = SCREENS.AddressLoaders()
+    loaders.puzzle_hash = b'a' * 32
+    SCREENS.load_hinted_groups(loaders)
+    assert read == [b'now'] and loaders.hinted_progress is None
+    loaders.hinted_show_spent = True  # s
+    monkeypatch.setattr(WDB, 'load_hinted_puzzle_types', lambda conn: {b'now': WDB.HintedPuzzle(b'r', False, None, False)})
+    SCREENS.load_hinted_groups(loaders)
+    assert read == [b'now', b'old']
+
+
+def test_a_label_is_computed_again_only_when_the_catalog_or_the_puzzle_changed(monkeypatch):
+    calls = []
+    monkeypatch.setattr(WDB, 'classify_hinted_reveal',
+                        lambda hinted: calls.append(hinted) or {'puzzle_type': None, 'label': 'x'})
+    loaders = SCREENS.AddressLoaders()
+    hinted, changed = WDB.HintedPuzzle(b'r', True, None, False), WDB.HintedPuzzle(b'r', False, None, False)
+    for h in (hinted, hinted, changed):
+        SCREENS.hinted_class(loaders, b'p', h)
+    assert calls == [hinted, changed]
+    PUZ.bump_catalog_generation()
+    SCREENS.hinted_class(loaders, b'p', changed)
+    assert calls == [hinted, changed, changed]
+
+
+def test_a_spent_coin_not_hinted_here_shows_the_puzzle_of_its_puzzle_hash(tmp_path):
+    path = tmp_path / 'node.db'
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE coin_record (coin_name BLOB PRIMARY KEY, confirmed_index INT, spent_index INT, "
+                 "puzzle_hash BLOB, coin_parent BLOB, amount BLOB)")
+    conn.execute("CREATE TABLE hints (coin_id BLOB, hint BLOB)")
+    one = (1).to_bytes(8, 'big')
+    conn.executemany("INSERT INTO coin_record VALUES (?, ?, ?, ?, ?, ?)",
+                     [(b'mine', 10, 0, b'mirror', b'p1', one), (b'other', 5, 8, b'mirror', b'p2', one)])
+    conn.execute("INSERT INTO hints VALUES (?, ?)", (b'mine', b'store'))
+    conn.commit()
+    conn.close()
+    [group] = WDB.FetchMaker.get_hinted_groups(f"file:{path}?mode=ro", b'store')
+    assert group['spent_coin'] == (b'other', 8)
+    assert (group['coins'], group['unspent']) == (1, 1)  # the counts: only the coins hinted here

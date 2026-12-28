@@ -394,9 +394,11 @@ of the address, or of its newest coin's parent when none is spent. The details a
 are read again on every new block. A hinted tab has a row per
 puzzle hash the hinted coins use. Its puzzle is read once from the node and kept in the cache
 DB; its type and label (the **other** tab) are computed when shown, so they follow the catalog.
-A puzzle hash with no spent coin yet is read from a coin's parent: only its type is shown
-until a coin of it is spent, then its own puzzle is read (a CAT bought in an offer has an offer
-CAT as parent).
+Only the rows shown are read: the ones with no unspent coin when `s` (show spent) asks for them.
+They can be thousands: a DataLayer store has a new puzzle hash at each update.
+A puzzle hash with no spent coin yet (hinted here or not) is read from a coin's parent: only its
+type is shown until a coin of it is spent, then its own puzzle is read (a CAT bought in an offer
+has an offer CAT as parent).
 
 | Key | Action |
 | --- | --- |
