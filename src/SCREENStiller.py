@@ -261,12 +261,12 @@ def main_menu_items() -> list:
     # screens (internal/ui-tests.md)
     return [
         ('full node', screen_full_node, ScopeActions.activate_scope, None),
-        ('storage', screen_storage, ScopeActions.activate_scope, None),
-        ('trading', screen_trading, ScopeActions.activate_scope, None),
-        ('offers', screen_splash_saved, ScopeActions.activate_scope, None),  # the Splash offers, also from services, SPLASH
         ('puzzles', screen_puzzles, ScopeActions.activate_scope, None),
         ('CATs', screen_cats_menu, ScopeActions.activate_scope, None),
+        ('offers', screen_splash_saved, ScopeActions.activate_scope, None),  # the Splash offers, also from services, SPLASH
         ('services', screen_services, ScopeActions.activate_scope, None),
+        ('storage', screen_storage, ScopeActions.activate_scope, None),
+        ('trading', screen_trading, ScopeActions.activate_scope, None),
         ('menu test', screen_menu_test, ScopeActions.activate_scope, None),
         ('candle test', screen_candle_test, ScopeActions.activate_scope, None),
         ('glitch test', screen_glitch_test, ScopeActions.activate_scope, None),
@@ -14580,6 +14580,12 @@ SCREEN_LEVELS.update({
     screen_unknown_mod_detail: 'ready', screen_name_the_unknown: 'ready', screen_puzzle_classification: 'ready',
     screen_tails: 'ready', screen_tail_cats: 'ready', screen_cats: 'ready', screen_cat_price: 'ready',
     screen_cat_watchlist: 'ready',
+    screen_full_node_search: 'ready', screen_splash_saved: 'ready',
+    screen_disk_use: 'ready', screen_cache_db: 'ready', screen_storage_spend_bundles: 'ready',
+    screen_storage_splash_offers: 'ready',
+    screen_services: 'ready', screen_splash_live: 'ready', screen_splash_install: 'ready',
+    screen_splash_uninstall: 'ready',
+    screen_trading: 'dev', screen_trading_pair: 'dev',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
     screen_block_colors_test: 'dev', screen_fingers: 'dev', screen_dex: 'dev',
     screen_tabs: 'dev', screen_tag_colors_test: 'dev', screen_no_node_colors_test: 'dev', screen_puzzle_lists: 'dev',

@@ -5,10 +5,11 @@ node's own SQLite database (read-only), talks to the node over RPC, and listens 
 Chia daemon's websocket for new blocks.
 
 The project is pre-alpha. The main menu has the **full node** section (block explorer,
-mempool, search, address and coin watchlists, reorgs, log heat map, live log), **storage** (the disk use, the cache blockchain DB, the spend bundles DB, the Splash offers DB), **trading**
-(existing CAT/XCH and CAT/CAT pairs), **puzzles** (the puzzles seen on chain and their
-classification, the TAILs), **CATs** (every CAT, named or not, and the CAT watchlist) and **services** (every job beside the screens, a tab each: the
-chain scanners, the puzzle index, the catalog, Splash). Wallet,
+mempool, search, address and coin watchlists, reorgs, log heat map, live log), **puzzles** (the puzzles seen on chain and their
+classification, the TAILs), **CATs** (every CAT, named or not, and the CAT watchlist), **offers** (the
+saved Splash offers), **services** (every job beside the screens, a tab each: the chain scanners, the
+puzzle index, the catalog, Splash) and **storage** (the disk use, the cache blockchain DB, the spend
+bundles DB, the Splash offers DB). Trading, wallet,
 DEX and "tabs" screens exist in the code but are not shown: like the test screens they are `dev`
 screens ([UI rules](ui-rules.md), rule 23).
 

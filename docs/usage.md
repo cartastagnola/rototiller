@@ -32,13 +32,6 @@ intro
     │   │       └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors or warnings; a row: an event, with the lines without a time after it (a traceback)
     │   │           └── live log            enter on an event: the whole log on it, the events of the cell on white
     │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
-    ├── storage                             the space roto uses, and its maintenance (being explored)
-    │   ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB
-    │   ├── cache blockchain DB             addresses saved in the cache DB, their size; clear the whole cache
-    │   ├── spend bundles DB                the bundles by status, the keep policy, delete now, clear the whole DB
-    │   └── Splash offers DB                the saved offers by status, the keep policy, delete now, clear the whole DB
-    ├── trading                             search existing CAT/XCH and CAT/CAT pairs, open a candle graph
-    ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
     ├── puzzles
     │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
@@ -51,10 +44,16 @@ intro
     ├── CATs
     │   ├── all CATs                        KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name, their prices; both: their trades against other CATs; enter: the price screen; w: save to the CAT watchlist
     │   └── watchlist                       the saved CATs, their ticker and price; enter: the price screen
-    └── services                            every job beside the screens, a tab each (being explored):
-        │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, PRICES
-        ├── live offers, saved offers       from the SPLASH tab
-        └── install Splash, uninstall       from the SPLASH tab
+    ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
+    ├── services                            every job beside the screens, a tab each (being explored):
+    │   │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, PRICES
+    │   ├── live offers, saved offers       from the SPLASH tab
+    │   └── install Splash, uninstall       from the SPLASH tab
+    └── storage                             the space roto uses, and its maintenance (being explored)
+        ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB
+        ├── cache blockchain DB             addresses saved in the cache DB, their size; clear the whole cache
+        ├── spend bundles DB                the bundles by status, the keep policy, delete now, clear the whole DB
+        └── Splash offers DB                the saved offers by status, the keep policy, delete now, clear the whole DB
 ```
 
 **services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them; on a
@@ -120,12 +119,12 @@ numbers of its items) and candle test, to be removed, and
 (families, puzzle types, custodies, issuances, projects) to edit them (rule 11); the puzzles menu
 has them read only, in classification.
 
-The **wallet**, **dex** and **tabs** screens are unfinished: like the test screens, they are
+The **trading**, **wallet**, **dex** and **tabs** screens are unfinished: like the test screens, they are
 `dev` screens ([UI rules](ui-rules.md), rule 23).
 
 ## Trading
 
-The trading screen has a search prompt and, under it, the table of the pairs found in the price
+A `dev` screen for now ([UI rules](ui-rules.md), rule 23). It has a search prompt and, under it, the table of the pairs found in the price
 database, the most traded first: the pair (tickers, or the short id of a CAT without a name),
 the names, the trades, the last trade and the short ids (the copy, `y`, also has the whole asset
 ids). Press `/` to focus the `search:` prompt, then type a ticker, CAT name or asset id: the
@@ -189,7 +188,7 @@ text prompts switch to *insert* mode when selected.
 | `d`, `Delete`, `Backspace` | Delete (where supported) | Delete a character |
 | `0` or `Home` | Jump to the chain peak (block band) | — |
 | `/` or `ctrl-f` | Go to the filter or search prompt (screens with one, like CATs, trading or the live log) | `/` types `/` |
-| `0`–`9` | In a menu: go to the item with that number (`2` for trading); a menu of more than 10 items waits 0.2 s for a second digit (`12`) | Types the digit |
+| `0`–`9` | In a menu: go to the item with that number (`2` for CATs); a menu of more than 10 items waits 0.2 s for a second digit (`12`) | Types the digit |
 | `F` | Big (figlet) font in the menus, on or off | Types `F` |
 | `?` | The list of all the keys (any key closes it) | Types `?` |
 
