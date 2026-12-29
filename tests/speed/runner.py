@@ -1,0 +1,227 @@
+"""Measures the screens of roto: how long each takes to show its data and how much CPU it uses.
+
+python -m tests.speed.runner [NAME ...] [--json FILE] [--size 200x50] [--timeout S]
+
+Each scenario (scenarios.py) runs in a new roto, in a terminal of its own, on a copy of db/: the
+real databases are only read, for the copy. The locks of the service are held here, so the roto under
+test does what one does while the service runs. The node must be running."""
+import argparse
+import fcntl
+import json
+import os
+import pty
+import shutil
+import signal
+import sqlite3
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+# not in the repo: a folder synced with other computers (Syncthing) would send them the copy of db/. On the
+# disk of the repo (btrfs, xfs) the copy shares its blocks
+WORK = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'rototiller_screen_speed'
+
+
+def lock_names() -> list:
+    """The locks of the live jobs: the names in the code"""
+    import re
+    names = set()
+    for path in (ROOT / 'src').glob('*.py'):
+        text = path.read_text()
+        names |= set(re.findall(r"self\.owner_lock = UTILS\.OwnerLock\('(\w+)'\)", text))
+        names |= set(re.findall(r"^(?:LIVE_SCAN_LOCK|SERVICE_LOCK) = '(\w+)'", text, re.M))
+        names |= set(re.findall(r"^OWNER_LOCK = UTILS\.OwnerLock\('(\w+)'\)", text, re.M))
+    return sorted(names - {'cache_queue'})  # roto itself owns the cache of the addresses
+
+
+def copy_file(source: Path, target: Path):
+    subprocess.run(['cp', '--reflink=auto', str(source), str(target)], check=True)
+
+
+def snapshot(target: Path):
+    """A copy of db/ as it is now. An open read keeps the WAL of each database from starting again
+    while its two files are copied"""
+    target.mkdir(parents=True)
+    for source in sorted((ROOT / 'db').iterdir()):
+        if source.name.endswith(('.lock', '-wal', '-shm')) or 'compare' in source.name \
+                or source.name in ('DBiller_trees.db', 'dev_reload.json'):
+            continue
+        if source.is_dir():
+            subprocess.run(['cp', '-r', '--reflink=auto', str(source), str(target / source.name)], check=True)
+        elif source.suffix == '.db':
+            conn = sqlite3.connect(f'file:{source}?mode=ro', uri=True)
+            conn.execute('begin')
+            conn.execute('select count(*) from sqlite_master').fetchone()
+            copy_file(source, target / source.name)
+            wal = Path(f'{source}-wal')
+            if wal.exists():
+                copy_file(wal, target / wal.name)
+            conn.close()
+        else:
+            copy_file(source, target / source.name)
+
+
+class prepared:
+    """The folder the rotos under test run in, one after the other: the code and the resources of the
+    repo, one copy of db/ for all of them (it takes half a minute, most of it for the address cache).
+    It is removed at the end. A first roto, not measured, does the work the copy left to do"""
+    def __enter__(self) -> Path:
+        shutil.rmtree(WORK, ignore_errors=True)
+        snapshot(WORK / 'db')
+        for name in ('src', 'resources', 'tests', 'rototiller', 'config.yaml'):
+            if (ROOT / name).exists():
+                (WORK / name).symlink_to(ROOT / name)
+        (WORK / 'logs').mkdir()
+        run({'name': 'warm up', 'open': 'screen', 'args': {'screen': 'screen_main_menu'}}, WORK)
+        return WORK
+
+    def __exit__(self, *_):
+        shutil.rmtree(WORK, ignore_errors=True)
+
+
+class without:
+    """The databases a scenario starts without (`empty`), put back after it"""
+    def __init__(self, folder: Path, names):
+        self.db, self.aside, self.names = folder / 'db', folder / 'aside', list(names)
+        if any('cached_blockchain' in name for name in names):
+            self.names.append('address_watchlist.csv')  # its addresses would be built first
+
+    def __enter__(self):
+        self.aside.mkdir(exist_ok=True)
+        for name in self.names:
+            for path in self.db.glob(f'{name}*'):
+                path.rename(self.aside / path.name)
+
+    def __exit__(self, *_):
+        for name in self.names:
+            for path in self.db.glob(f'{name}*'):
+                path.unlink()
+        for path in self.aside.iterdir():
+            path.rename(self.db / path.name)
+
+
+def run(scenario: dict, folder: Path, size=(200, 50), timeout=90) -> dict:
+    """One scenario in a new roto: what the probe measured. folder: of `prepared`"""
+    with without(folder, scenario.get('empty', ())):
+        return run_probe(scenario, folder, size, timeout)
+
+
+def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
+    held = []
+    for name in lock_names():
+        lock = open(folder / 'db' / f'{name}.lock', 'w')
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock.write(f'{os.getpid()} speed test\n')
+        lock.flush()
+        held.append(lock)
+    (folder / 'scenario.json').write_text(json.dumps(scenario))
+    env = {k: v for k, v in os.environ.items() if not k.startswith('TMUX')}
+    env.update(TERM='xterm-256color', COLORTERM='truecolor', PYTHONPATH=str(folder))
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', size[1], size[0], 0, 0))
+    out = folder / 'result.json'
+    out.unlink(missing_ok=True)
+    process = subprocess.Popen([sys.executable, '-m', 'tests.speed.probe', 'scenario.json', str(out), str(timeout)],
+                               stdin=slave, stdout=slave, stderr=slave, cwd=folder, env=env, start_new_session=True)
+    os.close(slave)
+    said = bytearray()
+
+    def drain():  # the terminal: it reads what roto draws
+        try:
+            while True:
+                data = os.read(master, 65536)
+                if not data:
+                    break
+                said.extend(data)
+                del said[:-4000]
+        except OSError:
+            pass
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
+    try:
+        process.wait(timeout=120 + (timeout + 5) * (len(scenario.get('steps', [])) + 1))
+    except subprocess.TimeoutExpired:
+        pass
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # the group of this roto only
+        except ProcessLookupError:
+            pass
+        process.wait()
+        for lock in held:
+            lock.close()
+    if out.exists():
+        result = json.loads(out.read_text())
+    else:
+        result = {'name': scenario['name'], 'phases': [], 'error': said.decode('utf8', 'replace')[-1500:] or 'no result'}
+    reader.join(2)
+    os.close(master)
+    return result
+
+
+def over_limits(result: dict, limit: dict) -> list:
+    """What a scenario takes over its limits, as text"""
+    if result.get('error'):
+        return [f"error: {result['error'].strip().splitlines()[-1]}"]
+    out = []
+    for phase in result['phases']:
+        for key, most in limit.items():
+            value = phase.get(key)
+            if value is not None and value > most:
+                out.append(f"{phase['phase']}: {key} {value:.1f} > {most}")
+        if phase['timed_out']:
+            out.append(f"{phase['phase']}: never at rest")
+    return out
+
+
+HEADER = (f"{'screen':<28}{'step':<11}{'open':>8}{'most':>8}{'all':>8}{'longest':>9}{'frame':>8}{'draw':>6}{'other':>6}"
+          f"{'work':>8}  loading in the background")
+
+
+def lines(result: dict) -> list:
+    out = []
+    if result.get('error'):
+        out.append(f"{result['name']:<28}ERROR {result['error'].strip().splitlines()[-1][:120]}")
+    for phase in result['phases']:
+        threads = ', '.join(f"{name} {b:.1f}s" for name, (a, b) in
+                            sorted(phase['threads'].items(), key=lambda t: -t[1][1])[:4])
+        note = (' NEVER AT REST' if phase['timed_out'] else '') + \
+            (f" (still says {phase['unfinished']!r})" if phase['unfinished'] else '')
+        most = phase['most_s'] if phase['most_s'] is not None else 0
+        out.append(f"{result['name'] if phase['phase'] == 'open' else '':<28}{phase['phase']:<11}"
+                   f"{phase['first_ms'] or 0:>6.0f}ms{most:>7.2f}s{phase['all_s']:>7.2f}s"
+                   f"{phase['longest_frame_ms']:>7.0f}ms{phase['frame_ms'] or 0:>6.1f}ms"
+                   f"{phase['drawing_percent'] or 0:>5.0f}%{phase['others_percent'] or 0:>5.0f}%{phase['background_cpu_s']:>7.1f}s  {threads}{note}")
+    return out
+
+
+def main():
+    from tests.speed.scenarios import SCENARIOS
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('names', nargs='*', help='the scenarios (all): a name, or the start of one')
+    parser.add_argument('--json', help='save every measure in this file')
+    parser.add_argument('--size', default='200x50')
+    parser.add_argument('--timeout', type=float, default=90, help='s to wait for the data of a step')
+    a = parser.parse_args()
+    chosen = [s for s in SCENARIOS if not a.names or any(s['name'].startswith(n) for n in a.names)]
+    if not chosen:
+        parser.error('no such scenario: ' + ', '.join(s['name'] for s in SCENARIOS))
+    size = tuple(int(n) for n in a.size.split('x'))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # stopped: the copy is removed too
+    results = []
+    with prepared() as folder:
+        print(HEADER, flush=True)
+        for scenario in chosen:
+            results.append(run(scenario, folder, size, a.timeout))
+            print('\n'.join(lines(results[-1])), flush=True)
+            if a.json:
+                Path(a.json).write_text(json.dumps(results))
+
+
+if __name__ == '__main__':
+    main()
