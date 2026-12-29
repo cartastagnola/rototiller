@@ -14601,7 +14601,7 @@ SCREEN_LEVELS.update({
     screen_unknown_mod_detail: 'ready', screen_name_the_unknown: 'ready', screen_puzzle_classification: 'ready',
     screen_tails: 'ready', screen_tail_cats: 'ready', screen_cats: 'ready', screen_cat_price: 'ready',
     screen_cat_watchlist: 'ready',
-    screen_full_node_search: 'ready', screen_splash_saved: 'ready',
+    screen_full_node_search: 'ready', screen_address_viewer: 'ready', screen_splash_saved: 'ready',
     screen_disk_use: 'ready', screen_cache_db: 'ready', screen_storage_spend_bundles: 'ready',
     screen_storage_splash_offers: 'ready',
     screen_services: 'ready', screen_splash_live: 'ready', screen_splash_install: 'ready',
