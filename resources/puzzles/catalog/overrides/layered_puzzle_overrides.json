@@ -449,8 +449,8 @@
         "example_coin_id": "3ceb18c05bb041a21ba608e9ef3050d4426e18dfce644f2d4db9eacad2adc026"
     },
     "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f|a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2|e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52": {
-        "name": "DataLayer store",
-        "by": "claude-opus-5-5",
+        "name": "DataLayer store / NFT",
+        "by": "claude-opus-5-6",
         "sub_puzzle_hashes": [
             "7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f",
             "a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2",
@@ -462,5 +462,17 @@
             "--cni-p2_delegated_puzzle_or_hidden_puzzle"
         ],
         "example_coin_id": "29dbbc56dfdbbe49365912844d01add2be2d8406dc7091313b1ef0d3737e6717"
+    },
+    "b10ce2d0b18dcf8c21ddfaf55d9b9f0adcbf1e0beb55b1a8b9cad9bbff4e5f22": {
+        "name": "DataLayer mirror",
+        "puzzle_type": "DATALAYER_MIRROR",
+        "by": "claude-opus-5-6",
+        "sub_puzzle_hashes": [
+            "b10ce2d0b18dcf8c21ddfaf55d9b9f0adcbf1e0beb55b1a8b9cad9bbff4e5f22"
+        ],
+        "sub_puzzle_names": [
+            "--cni-p2_parent"
+        ],
+        "example_coin_id": "5f6da3febad3b55a419c94407baad2a5c21a5cc2468d651ba59cbcbb7840ffde"
     }
 }

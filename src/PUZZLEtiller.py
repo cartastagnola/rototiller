@@ -262,6 +262,11 @@ MIPS_PREFIX = [MIPS_INDEX_WRAPPER_MOD_HASH, MIPS_DELEGATED_PUZZLE_FEEDER_MOD_HAS
 # a plot NFT's pool contract: the pool rewards, claimed by the plot NFT singleton (or, after a
 # delay, by its owner)
 P2_SINGLETON_OR_DELAYED_MOD_HASH = 'adb656e0211e2ab4f42069a4c5efc80dc907e7062be08bf1628c8e5b6d94d25b'
+# a DataLayer store has the layers of an NFT with no owner layer: the singleton, the NFT state layer.
+# Its metadata updater tells it, as chia does (match_dl_singleton): ACS_MU, the owner writes any root
+STORE_LAYERS = ['7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f',  # singleton_top_layer_v1_1
+                'a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2']  # nft_state_layer
+STORE_METADATA_UPDATER_HASH = '57bfd1cb0adda3d94315053fda723f2028320faa8338225d99f629e3d46d43a9'
 CAT_ASSETS = {CAT_V1_MOD_HASH: 'CAT1', CAT_V2_MOD_HASH: 'CAT2'}  # the outer layer -> the asset
 TOKEN_ASSETS = ('CAT1', 'CAT2', 'REVOCABLE_CAT')  # the assets that are CATs
 HELD_SINGLETON = 'SINGLETON'  # the type of a held singleton with no purpose layer (it has no asset)
@@ -730,12 +735,34 @@ def layers_asset(layers: list, family: str) -> tuple:
     return None, 'singleton' if family == 'SINGLETON' else 'not known'
 
 
-def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = None, overrides: bool = True) -> dict:
+def store_or_nft(layered_puzzle_fingerprint: str) -> bool:
+    """Whether the layers can be a DataLayer store or an NFT: only the puzzle of the coin tells
+    (is_datalayer_store), not an example of the same layers"""
+    return layered_puzzle_fingerprint.startswith('|'.join(STORE_LAYERS) + '|')
+
+
+def is_datalayer_store(puzzle: PyProgram) -> bool:
+    """The DataLayer rule, for a puzzle with the layers of store_or_nft: the metadata updater of its
+    NFT state layer (mod hash, metadata, metadata updater hash, inner puzzle)"""
+    try:
+        state_args = puzzle.uncurry()[1].at('rf').uncurry()[1]
+        return state_args.at('rrf').as_atom().hex() == STORE_METADATA_UPDATER_HASH
+    except (ValueError, AttributeError):  # not curried as expected
+        return False
+
+
+def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = None, overrides: bool = True,
+                         example: bool = False) -> dict:
     """name, family, puzzle_type, custody, asset, held_by, project of a layer combination, each value with
     its origin: 'set' (layered_puzzle_overrides.json), 'layer N', 'walk', 'guessed', 'held', ...
     puzzle: a puzzle reveal with this fingerprint, for the custody (cached per fingerprint).
-    overrides=False: what the layers give, without the entry's overrides."""
+    overrides=False: what the layers give, without the entry's overrides.
+    example: the puzzle is not the coin's, only one with the same layers: the DataLayer rule is not used"""
     entry = (CONF.KNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint) or {}) if overrides else {}
+    is_store = False
+    if puzzle is not None and not example and store_or_nft(layered_puzzle_fingerprint):
+        is_store = is_datalayer_store(puzzle)
+        entry = {k: v for k, v in entry.items() if k != 'name'}  # the name is of the layers, for both
     out = {'name': entry.get('name')}
     if layered_puzzle_fingerprint == QUOTED_CONDITIONS_FINGERPRINT:
         out.update(family=('XCH', 'quoted conditions'), custody=('ANYONE', 'quoted conditions'),
@@ -788,7 +815,9 @@ def classify_fingerprint(layered_puzzle_fingerprint: str, puzzle: PyProgram = No
     # else for a held coin its asset (a singleton with no purpose: SINGLETON)
     start = 1 if family_layer else 0
     inner = layers[start:]
-    if 'puzzle_type' in entry:
+    if is_store:
+        out['puzzle_type'] = ('DATALAYER', 'DataLayer rule')
+    elif 'puzzle_type' in entry:
         out['puzzle_type'] = (entry['puzzle_type'], 'set')
     else:
         found = next(((f['puzzle_type'], f'layer {i + 1}') for i, f in enumerate(fields)
@@ -2559,6 +2588,8 @@ def singleton_state(puzzle: PyProgram, solution: PyProgram) -> dict:
 
     if inner_hash == NFT_STATE_LAYER_MOD_HASH and len(inner_args) == 4:
         # NFT state layer: (mod hash, metadata, metadata updater hash, inner puzzle)
+        if is_datalayer_store(puzzle):
+            return {'puzzle_type': 'DATALAYER'}
         metadata = nft_metadata(inner_args[1])
         state = {'puzzle_type': 'NFT', 'royalty_address': None, 'royalty_bps': None}
         owner_did = None

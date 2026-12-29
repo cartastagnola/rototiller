@@ -101,3 +101,7 @@ def test_a_spent_coin_not_hinted_here_shows_the_puzzle_of_its_puzzle_hash(tmp_pa
     [group] = WDB.FetchMaker.get_hinted_groups(f"file:{path}?mode=ro", b'store')
     assert group['spent_coin'] == (b'other', 8)
     assert (group['coins'], group['unspent']) == (1, 1)  # the counts: only the coins hinted here
+
+
+def test_a_datalayer_store_is_in_other_not_in_nft():
+    assert SCREENS.hinted_tab_of('DATALAYER') == SCREENS.hinted_tab_of('DATALAYER_MIRROR') == 'OTHER'

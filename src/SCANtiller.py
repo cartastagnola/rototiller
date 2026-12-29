@@ -179,19 +179,21 @@ def create_puzzles_db(conn):
     conn.commit()
 
 
-def catalog_classification(layered_puzzle_fingerprint: str, puzzle_reveal: bytes = None) -> dict:
-    """PUZ.classify_fingerprint of a layered puzzle fingerprint, with its label and status. puzzle_reveal: an example, for the
-    custody"""
+def catalog_classification(layered_puzzle_fingerprint: str, puzzle_reveal: bytes = None, example: bool = False) -> dict:
+    """PUZ.classify_fingerprint of a layered puzzle fingerprint, with its label and status. puzzle_reveal: the puzzle of
+    the coin, or (example) one with the same layers, for the custody"""
     if not puzzle_reveal and 'CATALOG' in globals():
+        example = True
         # the custody needs an example: the catalog's, so every caller gives the same label
         puzzle_reveal = CATALOG.example_reveal(layered_puzzle_fingerprint)
     puzzle = PUZ.hashed_program(puzzle_reveal) if puzzle_reveal else None  # its hashes are asked many times
-    c = PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle)
+    c = PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle, example=example)
     c['label'] = PUZ.classification_label(c, layered_puzzle_fingerprint)
     # the label from the layers only (PUZ.auto_label), when a person saved a name or overrides
     # for it; else it is the label
     c['auto_label'] = (PUZ.classification_label(PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle,
-                                                                         overrides=False), layered_puzzle_fingerprint)
+                                                                         overrides=False, example=example),
+                                               layered_puzzle_fingerprint)
                        if CONF.KNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint) else c['label'])
     c['status'] = PUZ.layered_puzzle_status(layered_puzzle_fingerprint)
     # how many puzzles deep (PUZ.puzzle_depth): from the example, None without one. A puzzle
@@ -202,11 +204,19 @@ def catalog_classification(layered_puzzle_fingerprint: str, puzzle_reveal: bytes
     return c
 
 
-def catalog_label(layered_puzzle_fingerprint: str, puzzle_reveal: bytes = None):
+def catalog_label(layered_puzzle_fingerprint: str, puzzle_reveal: bytes = None, example: bool = False):
     """Return (label, family, status): the name in resources/puzzles/catalog, or a label made
     from the classification; the family; KNOWN when every layer is known or it is named"""
-    c = catalog_classification(layered_puzzle_fingerprint, puzzle_reveal)
+    c = catalog_classification(layered_puzzle_fingerprint, puzzle_reveal, example)
     return c['label'], c['family'][0] or '', c['status']
+
+
+def spend_label(catalog, layered_puzzle_fingerprint: str, puzzle_reveal: bytes) -> str:
+    """The label of the puzzle of one coin: the catalog's, one per layered puzzle fingerprint, but from
+    its own puzzle when the layers can be a DataLayer store or an NFT (PUZ.store_or_nft)"""
+    if PUZ.store_or_nft(layered_puzzle_fingerprint):
+        return catalog_label(layered_puzzle_fingerprint, puzzle_reveal)[0] or 'unknown'
+    return catalog.label(layered_puzzle_fingerprint)[0] or 'unknown'
 
 
 def classify_puzzle(puzzle: PyProgram):
@@ -832,7 +842,7 @@ def tree_view(puzzle_reveal: bytes) -> dict:
                 label = ''
                 if example:
                     fingerprint = '|'.join(PUZ.flat(PUZ.parse_tree_fingerprint(example[0])))
-                    label = catalog_classification(fingerprint, example[1])['label'] or ''
+                    label = catalog_classification(fingerprint, example[1], example=True)['label'] or ''
                 out['nearest'] = (PUZ.tree_text(PUZ.parse_tree_fingerprint(row[0])), label, row[1])
         finally:
             conn.close()
@@ -1393,7 +1403,7 @@ def unknown_mod_detail(mod_hash: str, db=CONF.DB_PUZZLES) -> dict:
             for tree_fp, layered_fp, seen, last_height, roles in unknown_mod_uses(conn).get(mod_hash, []):
                 reveal = conn.execute("SELECT example_puzzle_reveal FROM trees WHERE tree_fingerprint = ?",
                                       (tree_fp,)).fetchone()[0]
-                c = catalog_classification(layered_fp, reveal)
+                c = catalog_classification(layered_fp, reveal, example=True)
                 out['uses'].append(dict(layered_puzzle_fingerprint=layered_fp, tree_fingerprint=tree_fp,
                                         collapsed=PUZ.tree_text(PUZ.collapse_curried_mods(
                                             PUZ.parse_tree_fingerprint(tree_fp), compiled)),
@@ -1493,7 +1503,7 @@ def save_known_puzzle(layered_puzzle_fingerprint: str, sub_puzzle_hashes: list, 
     The file is read from disk and only this entry changes, the edits made by hand stay.
     Raise ValueError if the file is not valid json."""
     changes = overrides if overrides is not None else {'family': family}
-    derived = PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle, overrides=False)
+    derived = PUZ.classify_fingerprint(layered_puzzle_fingerprint, puzzle, overrides=False, example=True)
 
     def edit(layered: dict):
         entry = dict(layered.get(layered_puzzle_fingerprint, {}))
@@ -1547,10 +1557,10 @@ class PuzzleEntry:
 
     def label(self):
         """Return (label, family, status)"""
-        return catalog_label(self.layered_puzzle_fingerprint, self.example_puzzle_reveal)
+        return catalog_label(self.layered_puzzle_fingerprint, self.example_puzzle_reveal, example=True)
 
     def classification(self):
-        return catalog_classification(self.layered_puzzle_fingerprint, self.example_puzzle_reveal)
+        return catalog_classification(self.layered_puzzle_fingerprint, self.example_puzzle_reveal, example=True)
 
     def sub_puzzle_names(self):
         return [sub_puzzle_name(h) for h in self.sub_puzzle_hashes]
@@ -2741,16 +2751,19 @@ def block_spends_by_puzzle(catalog: PuzzleCatalog, header_hash: str, height: int
     if costs is not None:
         byte_cost_left = max((block_cost or 0) - sum(a + b for a, b in costs.values()), 0)
 
-    layered_puzzle_fingerprints = {}  # the same puzzle is often spent many times in a block
+    layered_puzzle_fingerprints = {}  # by puzzle hash, as the labels: the same puzzle is often spent many times in a block
+    labels = {}
     kinds = {}
     coin_puzzles = {}
     coin_solutions = {}
     for spend in spends:
         coin = spend['coin']
         puzzle_hash = strip_0x(coin['puzzle_hash'])
-        if puzzle_hash not in layered_puzzle_fingerprints:
-            layered_puzzle_fingerprints[puzzle_hash] = classify_puzzle(PyProgram.fromhex(strip_0x(spend['puzzle_reveal'])))[0]
-        name = catalog.label(layered_puzzle_fingerprints[puzzle_hash])[0] or 'unknown'
+        if puzzle_hash not in labels:
+            puzzle = PyProgram.fromhex(strip_0x(spend['puzzle_reveal']))
+            fingerprint = layered_puzzle_fingerprints[puzzle_hash] = classify_puzzle(puzzle)[0]
+            labels[puzzle_hash] = spend_label(catalog, fingerprint, bytes(puzzle))
+        name = labels[puzzle_hash]
 
         coin_id = UTILS.calc_coin_id(coin['parent_coin_info'], coin['puzzle_hash'], coin['amount']).hex()
         coin_puzzles[coin_id] = name

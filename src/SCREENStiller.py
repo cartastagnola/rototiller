@@ -3915,7 +3915,7 @@ def details_rows(address_loaders: AddressLoaders) -> tuple:
         state = facts.get('state') or {}
         puzzle_type = state.get('puzzle_type')
         launcher_id = facts['launcher_id']
-        label = f"{puzzle_type} id" if puzzle_type else 'launcher id'
+        label = 'store id' if puzzle_type == 'DATALAYER' else f"{puzzle_type} id" if puzzle_type else 'launcher id'
         rows.append((label, UTILS.launcher_to_singleton_id(launcher_id, puzzle_type), None))
         if lineage is None:
             rows.append(('lineage', facts.get('error') or 'reading...', None))
@@ -3935,7 +3935,7 @@ def details_rows(address_loaders: AddressLoaders) -> tuple:
                              ('block', current['spent_index'], 'block_coins_removed', current_hex)))
             else:
                 rows.append(('current coin', current_hex, ('coin', current_hex)))
-                if current.get('hint'):
+                if current.get('hint') and puzzle_type != 'DATALAYER':  # a store's hint is its own id
                     rows.append(('held by', *address(current['hint'])))
             spends = sum(1 for c in lineage[1:] if c['spent_index'] > 0)
             rows.append(('spends', f"{spends:,}", None))
@@ -8383,7 +8383,7 @@ def coin_rows_of_bundle(tx) -> list:
         puzzle = PyProgram.fromhex(c['puzzle_reveal'].removeprefix('0x'))
         fingerprint = SCAN.classify_puzzle(puzzle)[0]
         fingerprint_by_puzzle_hash[puzzle_hash] = fingerprint
-        names_by_puzzle_hash[puzzle_hash] = SCAN.CATALOG.label(fingerprint)[0] or 'unknown'
+        names_by_puzzle_hash[puzzle_hash] = SCAN.spend_label(SCAN.CATALOG, fingerprint, bytes(puzzle))
         try:
             asset_by_puzzle_hash[puzzle_hash] = dict(PUZ.puzzle_data(puzzle)).get('asset_id')
         except Exception as e:  # a puzzle that does not uncurry as expected: no asset id
@@ -14266,6 +14266,9 @@ def state_row(win, screenState: ScreenState, keyboardState, main_scope: Scope, n
         widths = [max(len(p), len(str(v))) for p, v in items]
         floors = [max(len(p), 12) for p, _ in items]
         room = main_win_size.x - 2 - TABLE_COLUMN_PAD * (len(items) + 1)
+        # no column ends wider than the room: from there, a character at a time (the 1,187 addresses
+        # of `hinted to` of the DataLayer mirrors took 70 ms a frame from their whole length)
+        widths = [min(w, max(room, floor)) for w, floor in zip(widths, floors)]
         while sum(widths) > room:
             i = max(range(len(widths)), key=lambda k: widths[k] - floors[k])
             if widths[i] <= floors[i]:

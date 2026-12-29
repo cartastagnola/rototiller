@@ -1,6 +1,7 @@
 """The values the code sets from the mod hashes of the layers (docs/classification.md): the
 asset, the type of a held coin, the vault rule and held_by"""
 import src.PUZZLEtiller as PUZ
+import src.SCANtiller as SCAN
 
 STANDARD = 'e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52'
 SINGLETON = '7faa3253bfddd1e0decb0906b2dc6247bbc4cf608f58345d173adb63e8b47c9f'  # singleton_top_layer_v1_1
@@ -67,3 +68,42 @@ def test_held_by_a_vault():
 def test_a_pool_reward_is_held_by_a_pool_contract_not_a_vault():
     c, label = classify(POOL_REWARD, custody=('SINGLETON', 'layer 1'))
     assert c['held_by'] == ('POOL', 'pool contract rule') and label == 'cni/XCH singleton · pool reward (auto)'
+
+
+NFT_STATE = 'a04d9f57764f54a43e4030befb4d80026e870519aaa66334aef8304f5d0393c2'
+NFT_UPDATER = 'fe8a4b4e27a2e29a4d3fc7ce9d527adbcaccbab6ada3903ccf3ba9a769d2d78b'
+P2_PARENT = 'b10ce2d0b18dcf8c21ddfaf55d9b9f0adcbf1e0beb55b1a8b9cad9bbff4e5f22'
+
+
+def state_layer_singleton(updater: str):
+    """A singleton around the NFT state layer around the standard transaction"""
+    inner = PUZ.catalog_program(STANDARD).curry(PUZ.PyProgram.to(b'\x01' * 48))
+    state = PUZ.catalog_program(NFT_STATE)
+    state = state.curry(bytes.fromhex(NFT_STATE), PUZ.PyProgram.to((b'r' * 32, None)), bytes.fromhex(updater), inner)
+    struct = PUZ.PyProgram.to((bytes.fromhex(SINGLETON), (b'l' * 32, b'p' * 32)))
+    return PUZ.catalog_program(SINGLETON).curry(struct, state)
+
+
+def test_a_datalayer_store_and_an_nft_have_the_same_layers_the_updater_tells():
+    store, nft = state_layer_singleton(PUZ.STORE_METADATA_UPDATER_HASH), state_layer_singleton(NFT_UPDATER)
+    fp = SCAN.classify_puzzle(store)[0]
+    assert fp == SCAN.classify_puzzle(nft)[0] == '|'.join([SINGLETON, NFT_STATE, STANDARD])
+    c = SCAN.catalog_classification(fp, bytes(store))
+    assert c['puzzle_type'] == ('DATALAYER', 'DataLayer rule') and c['label'] == 'cni/DataLayer store key'
+    c = SCAN.catalog_classification(fp, bytes(nft))
+    assert c['puzzle_type'][0] == 'NFT' and c['label'] == 'cni/NFT key'
+    # one with the same layers does not tell what a coin is: the name of both
+    for reveal in (store, nft):
+        assert SCAN.catalog_classification(fp, bytes(reveal), example=True)['label'] == 'DataLayer store / NFT'
+        assert SCAN.catalog_label(fp, bytes(reveal), example=True)[0] == 'DataLayer store / NFT'
+    # an address with no coin spent yet is told from the last spend of its singleton
+    assert PUZ.singleton_state(store, PUZ.PyProgram.to([])) == {'puzzle_type': 'DATALAYER'}
+
+
+def test_a_datalayer_mirror():
+    mirror = PUZ.catalog_program(P2_PARENT).curry(1)
+    assert mirror.get_tree_hash().hex() == '03c8adaf87e5af0e4087c9b5271feff4d17f33b68fba84bf1c0846f4e649abee'
+    c = SCAN.catalog_classification(SCAN.classify_puzzle(mirror)[0], bytes(mirror))
+    assert (c['label'], c['puzzle_type'][0]) == ('DataLayer mirror', 'DATALAYER_MIRROR')
+    # inside a CAT it is another combination, the name is not for it
+    assert classify(PUZ.CAT_V2_MOD_HASH, P2_PARENT, custody=('CONTRACT', 'walk'))[0]['puzzle_type'][0] is None

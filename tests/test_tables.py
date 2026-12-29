@@ -303,3 +303,21 @@ def test_home_goes_to_the_last_row_of_a_log():
     assert scope.cursor == 9
     table_move(scope, keys, rows, 10, 0, 3, False)
     assert scope.cursor == 0
+
+
+def test_a_state_value_of_any_length_does_not_slow_the_row(monkeypatch):
+    """state_row: the widths do not depend on how long a value is past the window, nor the time
+    (the 1,187 addresses of a DataLayer mirror's `hinted to` took 70 ms a frame)"""
+    import time
+    from types import SimpleNamespace
+    import src.SCREENStiller as SCREENS
+    import src.UIgraph as UIgraph
+    looks = []
+    monkeypatch.setattr(SCREENS.ELEMENTS, 'create_table', lambda *args: looks.append(args[5].widths))
+    size = UIgraph.Point(160, 45)
+    start = time.perf_counter()
+    for length in (1_000, 5_000_000):
+        SCREENS.state_row(None, None, None, SimpleNamespace(), 'state',
+                          [['balance', '1 XCH'], ['puzzle hash', 'a' * 66], ['hinted to', 'b' * length]],
+                          UIgraph.Point(1, 1), size)
+    assert looks[0] == looks[1] and time.perf_counter() - start < 1  # it took seconds

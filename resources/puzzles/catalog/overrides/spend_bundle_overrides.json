@@ -5396,7 +5396,7 @@
         },
         "datalayer_store_update": {
             "name": "DataLayer store update",
-            "pattern": "DataLayer store",
+            "pattern": "DataLayer store / NFT",
             "keys": [
                 [
                     [

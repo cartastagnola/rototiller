@@ -123,6 +123,11 @@ layer means:
 - the layers that wrap an inner puzzle say which argument it is (`inner_arg`), so the walk
   can go in.
 
+A **DataLayer store** has the layers of an NFT with no owner layer, so its fingerprint does not tell them
+apart: the code reads the metadata updater inside the NFT state layer of the coin's own puzzle (the
+**DataLayer rule**, `PUZ.is_datalayer_store`, the test chia uses). Where only the fingerprint is known (the
+puzzles screens, the patterns of the spend bundles) its name is `DataLayer store / NFT`.
+
 The **asset**, the **vault rule** and **held by** are not puzzle overrides: the code reads them from
 the mod hashes of a few layers, fixed facts of puzzles deployed on chain (`PUZZLEtiller`:
 `CAT_V1_MOD_HASH`, `CAT_V2_MOD_HASH`, `REVOCATION_LAYER_MOD_HASH`, the `MIPS_*` hashes of the

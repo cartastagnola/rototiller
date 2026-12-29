@@ -315,7 +315,9 @@ that holds it.
 - **asset**: the code, from the outer layer's mod hash (`PUZ.layers_asset`): `cat_v1` CAT1,
   `cat_v2` CAT2, `cat_v2` around the revocation layer REVOCABLE_CAT (label rCAT), no family
   layer XCH, a singleton none. Never a puzzle override or a layered override;
-- **puzzle type**: the outermost layer inside the family layer with a `puzzle_type`; else the
+- **puzzle type**: DATALAYER for a singleton around the NFT state layer whose metadata updater is the
+  one of the DataLayer stores (origin `DataLayer rule`: read in the coin's own puzzle, not in an example of its
+  layers); else the outermost layer inside the family layer with a `puzzle_type`; else the
   vault rule (a singleton whose inner puzzle starts with `index_wrapper |
   delegated_puzzle_feeder`: VAULT, origin `vault rule`); else, for a coin held by someone (KEY,
   KEYS, OFFER, SINGLETON, ANYONE, HIDDEN), its asset (origin `held`), SINGLETON for a singleton;

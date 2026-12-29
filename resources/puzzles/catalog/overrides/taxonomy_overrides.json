@@ -19,6 +19,7 @@
         "LIQUIDITY_POOL": {"label": "liquidity pool", "description": "a TibetSwap pair"},
         "ROUTER": {"label": "router", "description": "a TibetSwap router"},
         "DATALAYER": {"label": "DataLayer store", "description": "a DataLayer store"},
+        "DATALAYER_MIRROR": {"label": "DataLayer mirror", "description": "a coin that says at which urls the data of a DataLayer store can be downloaded", "by": "claude-opus-5-6"},
         "LAUNCHER": {"label": "launcher", "description": "a coin that launches a singleton or a CAT"},
         "TAIL": {"label": "TAIL", "description": "the program a CAT runs to mint or melt: its hash is the asset id (not a coin's puzzle)"},
         "SINGLETON": {"label": "singleton", "description": "a singleton with no purpose layer"}

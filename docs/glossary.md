@@ -187,7 +187,10 @@ Being explored (the TAIL scan): these words can still change.
     mirrors are hinted with it.
   - **root hash**: the hash of all the data of the store after an update.
   - **mirror**: a coin that says at which urls the data of a store can be downloaded. Anyone can make one
-    for any store, so it does not say who owns the store.
+    for any store, so it does not say who owns the store. Its puzzle is `p2_parent` (the coin that
+    created it can spend it), the same for every mirror: they all have one puzzle hash.
+  - **DataLayer rule**: a singleton around the NFT state layer is a store when its metadata updater lets the
+    owner write any root, else an NFT. Only the coin's own puzzle tells, not its fingerprint.
   - **store source**: the page a store's name was read from, with the day
     (`resources/datalayer/store_sources.json`). Not a catalog **source** (a folder of a repo).
 
