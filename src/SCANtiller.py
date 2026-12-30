@@ -565,6 +565,131 @@ def split_label(key: str) -> str:
     return ' + '.join(sorted(labels)) or NO_ACTION_LABEL
 
 
+# EXPLORING: spend bundles: the unknown actions (docs/glossary.md), for the actions tab of name the unknown
+
+UNKNOWN_ACTION_BLOCKS = 40  # blocks read for each puzzle and saved key: half the newest, half over its whole history
+UNKNOWN_ACTION_WORKERS = 2
+UNKNOWN_ACTION_GREW = 1.2  # this many times the spends of its last reading: a saved key is read again
+# checks of the coin itself and notes: they do not say what a spend does
+UNKNOWN_ACTION_SKIP = {'REMARK', 'ASSERT_MY_COIN_ID', 'ASSERT_MY_PARENT_ID', 'ASSERT_MY_PUZZLEHASH', 'ASSERT_MY_AMOUNT'}
+
+
+def unknown_action_key(key: str) -> bool:
+    """Whether a spend_split_key has no name for something the spend did: no known action, a revealed puzzle
+    that is not in the catalog (?<hash8>) or not read"""
+    label = split_label(key)
+    return label == NO_ACTION_LABEL or '?' in label or PUZ.revealed_label(PUZ.REVEALED_NOT_READ) in label
+
+
+def unknown_action_spends(conn) -> tuple:
+    """([(fingerprint, key, spends, last height)], the most spends first; the spends split so far; all the
+    spends of the puzzles split by their solutions)"""
+    rows, read = [], 0
+    for fingerprint, key, n, last in conn.execute(
+            "SELECT p.layered_puzzle_fingerprint, r.revealed, SUM(r.spends), MAX(r.height) FROM puzzle_reveals_blocks r "
+            "JOIN puzzles p ON p.id = r.puzzle_id GROUP BY r.puzzle_id, r.revealed"):
+        read += n
+        if unknown_action_key(key):
+            rows.append((fingerprint, key, n, last))
+    total = sum(n for fingerprint, n in conn.execute("SELECT layered_puzzle_fingerprint, seen_count FROM puzzles")
+                if splits_puzzle(fingerprint))
+    return sorted(rows, key=lambda r: -r[2]), read, total
+
+
+def unknown_action_heights(conn, fingerprint: str, key: str) -> list:
+    """The blocks to read for a saved key: the newest ones, and as many over all its history"""
+    heights = [h for h, in conn.execute(
+        "SELECT r.height FROM puzzle_reveals_blocks r JOIN puzzles p ON p.id = r.puzzle_id "
+        "WHERE p.layered_puzzle_fingerprint = ? AND r.revealed = ? ORDER BY r.height DESC", (fingerprint, key))]
+    half = UNKNOWN_ACTION_BLOCKS // 2
+    newest, older = heights[:half], heights[half:]
+    return newest + older[::max(-(-len(older) // half), 1)]
+
+
+def output_conditions(spend) -> tuple:
+    """The kinds of conditions a spend outputs, sorted, without UNKNOWN_ACTION_SKIP"""
+    from chia.types.condition_opcodes import ConditionOpcode
+    names = {bytes(o.value): o.name for o in ConditionOpcode}
+    try:
+        _, out = PyProgram.from_bytes(bytes(spend.puzzle_reveal)).run_with_cost(
+            DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM, PyProgram.from_bytes(bytes(spend.solution)))
+        opcodes = {condition.first().atom for condition in out.as_iter()}
+    except Exception:  # any program can be on chain
+        return ('it does not run',)
+    return tuple(sorted({names.get(o, f"opcode {o.hex() if o else '-'}") for o in opcodes} - UNKNOWN_ACTION_SKIP))
+
+
+def group_unknown_actions(fingerprint: str, key: str, heights: list) -> list:
+    """The spends of a saved key in these blocks, grouped by the conditions they output:
+    [{conditions, spends, last, coin}], the most spends first. It classifies and runs puzzles: in a process of
+    its own (UnknownActions)"""
+    node_conn, refs, groups = node_connection(), {}, {}
+    code = max((bytes(c) for c in map(CONF.catalog_bytecode, fingerprint.split('|')) if c), key=len, default=b'')
+    try:
+        for height in sorted(heights, reverse=True):
+            for coin_id, spend in spends_at_height(node_conn, height, refs).items():
+                reveal = bytes(spend.puzzle_reveal)
+                if code in reveal and classify_puzzle(PUZ.hashed_program(reveal))[0] == fingerprint \
+                        and spend_split_key(fingerprint, spend) == key:
+                    conditions = output_conditions(spend)
+                    group = groups.setdefault(conditions, dict(conditions=conditions, spends=0, last=height,
+                                                               coin=coin_id.hex()))
+                    group['spends'] += 1
+    finally:
+        node_conn.close()
+    return sorted(groups.values(), key=lambda g: (-g['spends'], g['conditions']))
+
+
+class UnknownActions:
+    """The unknown actions, for the screen, read a saved key at a time in worker processes (the rows are there as
+    they come), once: again with again=True, or when its spends grew (UNKNOWN_ACTION_GREW)"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.groups = {}  # (fingerprint, key) -> group_unknown_actions
+        self.read_at = {}  # (fingerprint, key) -> its spends when it was read
+        self.version = 0  # changes with the groups
+        self.spends, self.read, self.total = [], 0, 0  # unknown_action_spends
+        self.left = 0  # saved keys still to read
+
+    def load(self, again: bool = False):
+        """In a thread of the screen"""
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        if not self.lock.acquire(blocking=False):
+            return  # one runs
+        try:
+            if again:
+                self.groups, self.read_at = {}, {}
+            conn = CATALOG.connection()
+            try:
+                self.spends, self.read, self.total = unknown_action_spends(conn)
+                todo = {(f, key): unknown_action_heights(conn, f, key) for f, key, n, _ in self.spends
+                        if n > self.read_at.get((f, key), 0) * UNKNOWN_ACTION_GREW}
+                counts = {(f, key): n for f, key, n, _ in self.spends}
+            finally:
+                conn.close()
+            self.left = len(todo)
+            if not todo:
+                return
+            with ProcessPoolExecutor(min(UNKNOWN_ACTION_WORKERS, len(todo)), mp_context=mp.get_context('spawn'),
+                                     initializer=UTILS.end_with_parent, initargs=(os.getpid(),)) as pool:
+                jobs = {pool.submit(group_unknown_actions, *item, heights): item for item, heights in todo.items()}
+                for job in as_completed(jobs):
+                    try:
+                        self.groups[jobs[job]] = job.result()
+                        self.read_at[jobs[job]] = counts[jobs[job]]
+                        self.version += 1
+                    except Exception as e:
+                        logging(debug_logger, "ERROR", f"UNKNOWN ACTIONS {jobs[job][0]} not read: {e}")
+                    self.left -= 1
+        finally:
+            self.left = 0
+            self.lock.release()
+
+
+UNKNOWN_ACTIONS = UnknownActions()
+
+
 def spend_revealed_puzzle(spend) -> str:
     """PUZ.revealed_puzzle of a coin spend; any program can be in a solution, so an error is `unreadable`"""
     try:

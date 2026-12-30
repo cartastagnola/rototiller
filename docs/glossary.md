@@ -254,6 +254,10 @@ Being explored (the TAIL scan): these words can still change.
     direct spend` (without one), `revoked: ...` / `normal: ...` (revocation layer), `quoted
     conditions`, `?` and the first 8 characters of its hash for an unknown revealed puzzle (e.g.
     `?58006121`), or `unreadable` when extraction or verification fails.
+  - **unknown action**: spends of a puzzle split by its solutions whose **spent as** has no name: `no known
+    action`, a revealed puzzle not in the catalog (`?58006121`) or `unreadable`. Grouped by the kinds of
+    conditions the spends output (`SCAN.group_unknown_actions`): a group is probably one action. It can
+    be the normal path of the puzzle.
 - **solution puzzle**: a program a spend's solution reveals whole, found by its tree hash (a
   Forge action, given in the solution as a merkle leaf).
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the

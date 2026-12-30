@@ -305,3 +305,79 @@ def test_a_changed_rule_reads_its_puzzle_again(conn, monkeypatch):
     monkeypatch.setattr(CONF, 'SOLUTION_ACTION_OVERRIDES', {})
     monkeypatch.setattr(PUZ, 'catalog_generation', lambda: -999)
     assert SCAN.missing_reveals(conn) == {} and STANDARD not in SCAN.revealed_counts(conn)
+
+
+# --- the unknown actions (name the unknown, actions) ----------------------------------------------
+
+def test_which_keys_are_unknown_actions():
+    unknown = '11' * 32
+    assert SCAN.unknown_action_key(SCAN.ACTIONS_KEY) and SCAN.unknown_action_key(unknown)
+    assert SCAN.unknown_action_key(f'normal|{unknown}') and SCAN.unknown_action_key(PUZ.REVEALED_NOT_READ)
+    assert not SCAN.unknown_action_key(P2_PUZZLE_HASH) and not SCAN.unknown_action_key(f'normal|{STANDARD}')
+    assert not SCAN.unknown_action_key(f'{SCAN.ACTIONS_KEY}{SCAN.AUTO_PUZZLE_PREFIX}{BLS_MEMBER}')
+
+
+def conditions_spend(n, *conditions):
+    """A spend that outputs these conditions, whatever its solution"""
+    puzzle = Program.to((1, [list(c) for c in conditions]))
+    return SimpleNamespace(coin=Coin(bytes([n]) * 32, puzzle.get_tree_hash(), 1), puzzle_reveal=puzzle, solution=Program.to([]))
+
+
+def test_the_unknown_actions_are_grouped_by_what_they_output(monkeypatch):
+    create, remark, message, mine = (51, b'\x05' * 32, 1), (1, b'x'), (66, 0, b'm'), (73, 1)
+    blocks = {10: [conditions_spend(1, create), conditions_spend(2, message, create)],
+              11: [conditions_spend(3, create, create, remark, mine)],  # the count, a note, a check of itself: no matter
+              12: [conditions_spend(4, create)]}
+    monkeypatch.setattr(SCAN, 'node_connection', lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(SCAN, 'spends_at_height', lambda conn, h, refs: {bytes(s.coin.name()): s for s in blocks[h]})
+    monkeypatch.setattr(SCAN, 'classify_puzzle', lambda program: ('fp', None))
+    monkeypatch.setattr(SCAN, 'spend_split_key', lambda fp, s: 'other' if s is blocks[12][0] else SCAN.ACTIONS_KEY)
+    groups = SCAN.group_unknown_actions('fp', SCAN.ACTIONS_KEY, [10, 11, 12])
+    assert [(g['conditions'], g['spends'], g['last']) for g in groups] == [
+        (('CREATE_COIN',), 2, 11), (('CREATE_COIN', 'SEND_MESSAGE'), 1, 10)]
+    assert groups[0]['coin'] == blocks[11][0].coin.name().hex()
+    broken = SimpleNamespace(puzzle_reveal=Program.to([8]), solution=Program.to([]))  # (x)
+    assert SCAN.output_conditions(broken) == ('it does not run',)
+
+    monkeypatch.setattr(SCAN.CATALOG, 'label', lambda fp: ('A puzzle', 'known'))
+    rows, links = SCREENS.unknown_actions_rows([('fp', SCAN.ACTIONS_KEY, 3, 11), ('fp2', SCAN.ACTIONS_KEY, 1, 9)],
+                                               {('fp', SCAN.ACTIONS_KEY): groups})
+    assert rows[0] == ['A puzzle', '[no known action]', '3', '2 of 3', '11', 'CREATE_COIN']
+    assert links[0] == ('block', 11, 'block_coins_removed', groups[0]['coin']) and rows[2][-1] == 'reading...' and links[2] is None
+
+
+def test_the_blocks_looked_at_for_an_unknown_action(monkeypatch):
+    conn = sqlite3.connect(':memory:')
+    conn.execute("CREATE TABLE puzzles (id INTEGER, layered_puzzle_fingerprint TEXT, seen_count INTEGER)")
+    conn.execute("CREATE TABLE puzzle_reveals_blocks (puzzle_id INTEGER, height INTEGER, revealed TEXT, spends INTEGER)")
+    conn.execute("INSERT INTO puzzles VALUES (1, ?, 5000)", (PUZ.P2_1_OF_N_MOD_HASH,))
+    conn.executemany("INSERT INTO puzzle_reveals_blocks VALUES (1, ?, ?, 2)",
+                     [(h, '11' * 32) for h in range(1000)] + [(5000, P2_PUZZLE_HASH)])
+    rows, read, total = SCAN.unknown_action_spends(conn)
+    assert rows == [(PUZ.P2_1_OF_N_MOD_HASH, '11' * 32, 2000, 999)] and (read, total) == (2002, 5000)
+    heights = SCAN.unknown_action_heights(conn, PUZ.P2_1_OF_N_MOD_HASH, '11' * 32)
+    assert len(heights) == len(set(heights)) == SCAN.UNKNOWN_ACTION_BLOCKS and heights[:20] == list(range(999, 979, -1))
+    assert min(heights) < 60  # the old ones too
+
+
+def test_a_key_is_read_again_only_when_its_spends_grew(monkeypatch):
+    import concurrent.futures
+    read, spends = [], [('fp', 'a', 100, 9), ('fp', 'b', 10, 9)]
+
+    class Here(concurrent.futures.ThreadPoolExecutor):  # no process: the functions are replaced here
+        def __init__(self, workers, **kw):
+            super().__init__(1)
+    monkeypatch.setattr(concurrent.futures, 'ProcessPoolExecutor', Here)
+    monkeypatch.setattr(SCAN.CATALOG, 'connection', lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(SCAN, 'unknown_action_spends', lambda conn: (list(spends), 110, 200))
+    monkeypatch.setattr(SCAN, 'unknown_action_heights', lambda conn, f, key: [1])
+    monkeypatch.setattr(SCAN, 'group_unknown_actions', lambda f, key, heights: read.append(key) or [])
+    job = SCAN.UnknownActions()
+    job.load()
+    job.load()
+    assert sorted(read) == ['a', 'b'] and set(job.groups) == {('fp', 'a'), ('fp', 'b')} and job.left == 0
+    spends[1] = ('fp', 'b', 13, 9)
+    job.load()
+    assert sorted(read) == ['a', 'b', 'b']
+    job.load(again=True)
+    assert len(read) == 5

@@ -38,7 +38,7 @@ intro
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend; spent as (only for those: its spends by revealed puzzle or solution actions)
     │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
-    │   ├── name the unknown                puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
+    │   ├── name the unknown                actions: the spends whose action has no name yet; puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
     │   ├── classification                  read only: the flow from the catalog to the label, the fields, the values of each list
     │   └── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS (with the analysts' guessed name and issuance)
     │       └── TAIL CATs                   the CATs that use the TAIL, with their name and price; enter: the price screen; an unknown TAIL: the analysts' guesses above

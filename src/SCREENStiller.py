@@ -11997,7 +11997,8 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
 # EXPLORING: classification (internal/classification.md, "Guesses"): the name the unknown screen
 # the tabs: (title, the kind of guess: the custody of unknown puzzle mods, or the issuance of
 # unknown TAIL mods, what its analysts' column of values is)
-NAME_UNKNOWN_TABS = [('puzzles', 'mods', 'custodies', 'custody'), ('TAILs', 'tails', 'issuances', 'issuance')]
+NAME_UNKNOWN_TABS = [('puzzles', 'mods', 'custodies', 'custody'), ('TAILs', 'tails', 'issuances', 'issuance'),
+                     ('actions', 'actions', None, None)]  # actions: unknown_actions_tab, no packs
 READER_PACK_NEW = 'not guessed yet'  # only the mods no analyst guessed yet (guess.py pack --new)
 READERS_LEGEND = ['analyst', 'model', 'guesses', 'sure', '{values}', 'packs', 'last guess', 'file']
 READERS_WIDTHS = [None, None, None, None, 60, 40, None, None]
@@ -12047,9 +12048,93 @@ READERS_HELP = TYPES.HelpTable('name the unknown', [
 NAME_UNKNOWN_RELOAD = 10  # s between two reads of the analysts and the packs of name the unknown
 
 
+UNKNOWN_ACTIONS_LEGEND = ['puzzle', 'spent as', 'spends', 'in sample', 'last seen', 'it outputs']
+UNKNOWN_ACTIONS_HELP = TYPES.HelpTable('unknown actions', [
+    ('unknown action', 'spends of a puzzle that can do several things, when we have no name for what they did'),
+    ('a row', 'the spends of a puzzle that output the same kinds of conditions: probably one action'),
+    ('spends', 'all the spends of the puzzle with this spent as, the other rows with the same one included'),
+    ('in sample', f'the spends of the row among the ones looked at, in up to {SCAN.UNKNOWN_ACTION_BLOCKS} blocks'),
+    ('it outputs', 'without REMARK and the checks of the coin itself (ASSERT_MY_...)'),
+    ('spends read', 'of the puzzles that can do several things: the service reads the old ones, the newest first; until '
+                    'it ends there can be more unknown actions')])
+
+
+def unknown_actions_rows(spends: list, groups: dict) -> tuple:
+    """(rows, links) of the actions tab: a row for each group (SCAN.group_unknown_actions), enter opens the
+    block of its newest spend, on the coin"""
+    rows, links = [], []
+    for fingerprint, key, n, last in spends:
+        found = groups.get((fingerprint, key))
+        name = [SCAN.CATALOG.label(fingerprint)[0] or 'unknown', f"[{SCAN.split_label(key)}]", f"{n:,}"]
+        if found is None:
+            rows.append(name + ['...', f"{last:,}", 'reading...'])
+            links.append(None)
+        looked = sum(g['spends'] for g in found or [])
+        for g in found or []:
+            rows.append(name + [f"{g['spends']:,} of {looked:,}", f"{g['last']:,}", ', '.join(g['conditions']) or 'nothing'])
+            links.append(('block', g['last'], 'block_coins_removed', g['coin']))
+    return rows, links
+
+
+def unknown_actions_tab(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+                        pos: UIgraph.Point, main_win_size: UIgraph.Point, tab: int):
+    """The actions tab of name the unknown: the unknown actions (SCAN.UNKNOWN_ACTIONS), grouped by what the
+    spends output, and under them how much was read. r reads them again"""
+    job = SCAN.UNKNOWN_ACTIONS
+    screenState.help_notes.append(UNKNOWN_ACTIONS_HELP)
+    screenState.footer_text += "| read again=r "
+    again = keyboardState.key == 'r'
+    if (view_entered(data) or again) and not data.get('loading'):
+        data['loading'], data['error'] = True, None
+
+        def load():
+            try:
+                job.load(again)
+            except Exception as e:
+                logging(debug_logger, "ERROR", f"UNKNOWN ACTIONS: {e}")
+                data['error'] = str(e)
+            finally:
+                data['loading'], data['loaded'] = False, True
+        _start_screen_thread(screenState, 'the unknown actions', load)
+
+    # the rows, made again when a puzzle was read
+    made_for = (id(job.spends), job.version, id(job.groups), data.get('loading'), data.get('error'))
+    if data.get('made_for') != made_for:
+        data['made_for'] = made_for
+        data['rows'] = unknown_actions_rows(job.spends, dict(job.groups))
+    rows, links = data['rows']
+    if rows:
+        x = 1 + len('name the unknown') + 4
+        puzzles = len({fingerprint for fingerprint, *_ in job.spends})
+        for text in (f"{len(rows):,} unknown action{'' if len(rows) == 1 else 's'}", f"{puzzles:,} puzzle{'' if puzzles == 1 else 's'}"):
+            if x + len(text) + 2 > main_win_size.x - 2:
+                break
+            x = ELEMENTS.create_tag(win, screenState, x, 1, text, 'value')
+    else:
+        rows, links = [[data.get('error') or ('loading...' if not data.get('loaded') else 'no unknown action in the spends read so far')]
+                       + [''] * (len(UNKNOWN_ACTIONS_LEGEND) - 1)], [None]
+
+    pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
+    pos = pos_tabs + UIgraph.Point(0, 2)
+    state = [['spends read', f"{job.read:,} of {job.total:,} ({job.read / job.total:.0%})" if job.total else 'loading...']]
+    if job.left:
+        state.append(['job', f"looking at the spends: {job.left:,} to read..."])
+    room = main_win_size.y - pos.y - 2
+    state_height = len(state) + 5  # with the empty line over it
+    height = max(min(len(rows) + 4, room - state_height), 5)
+    ELEMENTS.create_table(win, screenState, main_scope, 'unknown_actions', ELEMENTS.TableSource(rows, links, None),
+                          ELEMENTS.TableLook(UNKNOWN_ACTIONS_LEGEND, widths=[34, 26, None, None, None, 100]),
+                          pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, open_link)
+    link_footer(screenState, f"{main_scope.id}_unknown_actions", links)
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t[0] for t in NAME_UNKNOWN_TABS], tab, main_win_size.x - 2)
+    if room - height >= 6:
+        tab_properties(win, screenState, keyboardState, main_scope, 'unknown_actions_state', state,
+                       pos + UIgraph.Point(0, height + 1), main_win_size)
+
+
 def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """Name the unknown: a tab each for the unknown puzzle mods (their custody) and the unknown
-    TAIL mods (their issuance). In a tab: the analysts' guess files of it; create a pack of the
+    """Name the unknown: a tab each for the unknown puzzle mods (their custody), the unknown
+    TAIL mods (their issuance) and the unknown actions (unknown_actions_tab). In the first two: the analysts' guess files of it; create a pack of the
     unknowns for an LLM (a folder with INSTRUCTIONS.md, its prompt is to read it); the
     known-unknown packs of the tab, the newest first, with how much of each the analysts
     answered: an analyst writes its guess file itself (<analyst id>_<pack>.json), nothing to
@@ -12069,6 +12154,9 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
     win, main_win_size, pos = screen_win(stdscr, screenState, title)
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
+    if kind == 'actions':
+        unknown_actions_tab(win, screenState, keyboardState, main_scope, data.setdefault('actions', {}), pos, main_win_size, tab)
+        return
     screenState.help_notes.append(READERS_HELP)
     jobs = data.setdefault('jobs', {})  # the job of each tab (kind): its messages only on its panels
     job = jobs.get(kind)
