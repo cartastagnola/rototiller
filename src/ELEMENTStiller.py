@@ -3195,6 +3195,12 @@ def create_block_band(stdscr,
         blocks_loader.start_updater_thread()
 
     scope: Scope = screenState.scopes[name]
+    if not parent_scope.data.get('band_placed'):
+        # another blocks screen made the band (a link opens a new one): this one starts on the peak too, not on
+        # block 0; a go_to_height moves it in the same frame
+        parent_scope.data['band_placed'] = True
+        parent_scope.cursor_x = current_peak + separator
+        scope.data["idx_last_item"] = current_peak + separator + min(mempool_blocks_count, 2)
     screenState.block_band_name = name
     scope.set_visible()  # selectable: the screen decides what the arrows do
 

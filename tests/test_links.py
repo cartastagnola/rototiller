@@ -41,3 +41,21 @@ def test_block_details_links():
         None, ('address', '0xbb'), ('address', '0xcc'), ('block', 99, 'current_bloc'), None]
     assert S.block_details_links([['block'], ['loading...']]) == [None]
     assert S.block_details_links([labels[3:4], [0]]) == [None]  # no previous transaction block
+
+
+def test_the_first_block_does_not_ask_for_the_unspent_coins(tmp_path):
+    """In the node DB a spent height of 0 is a coin not spent: millions of them"""
+    import sqlite3
+    from src import WDBtiller as WDB
+    path = str(tmp_path / 'node.sqlite')
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE coin_record (coin_name BLOB, confirmed_index INT, spent_index INT, coinbase INT, "
+                 "puzzle_hash BLOB, amount BLOB)")
+    conn.executemany("INSERT INTO coin_record VALUES (?, ?, ?, 0, ?, ?)",
+                     [(bytes([n]) * 32, made, spent, b'\x09' * 32, (1).to_bytes(8, 'big'))
+                      for n, made, spent in ((1, 0, 0), (2, 5, 0), (3, 5, 7))])
+    conn.commit()
+    conn.close()
+    added, removed = WDB.block_coins(path, 0)
+    assert len(added) == 1 and removed == []
+    assert [len(coins) for coins in WDB.block_coins(path, 7)] == [0, 1]

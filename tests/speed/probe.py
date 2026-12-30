@@ -18,10 +18,24 @@ REST_FRAMES = 60  # frames measured once all is loaded
 UNFINISHED = re.compile(r'\b(loading|reading|building|computing|counting)\b[^|]*\.\.\.', re.I)
 
 
+def filled_at(screens: list, part: float):
+    """When this part of the rows with text at the end had a text, whatever it said, and nothing said
+    it was loading: s, None without rows. screens: (s, rows of text), one for each change"""
+    def filled(row):
+        return any(c.isalnum() for c in row)
+    rows = [i for i, row in enumerate(screens[-1][1]) if filled(row)] if screens else []
+    for t, text in screens if rows else ():
+        if sum(i < len(text) and filled(text[i]) for i in rows) >= part * len(rows) \
+                and not any(UNFINISHED.search(row) for row in text):
+            return t
+    return None
+
+
 class Phase:
     """What is measured from an action (the screen opened, some keys pressed) to the rest after it"""
-    def __init__(self, name):
+    def __init__(self, name, live=False):
         self.name, self.start = name, time.perf_counter()
+        self.live = live  # new rows go on coming: the data is there when the rows are filled
         self.frames = []  # (s since the start, s of wall time, s of CPU of the drawing thread)
         self.screens = []  # (s since the start, rows of text): one for each change
         self.threads = {}  # name -> [first seen, last seen], s since the start
@@ -36,12 +50,14 @@ class Phase:
 
         def shown(text):
             return sum(i < len(text) and text[i] == final[i] for i in rows) / max(len(rows), 1)
-        most = next((t for t, text in self.screens if shown(text) >= 0.8), None)
+        most, every = next((t for t, text in self.screens if shown(text) >= 0.8), None), None
+        if self.live:
+            most, every = filled_at(self.screens, 0.8), filled_at(self.screens, 1.0)
         rest_cpu, rest_wall = self.rest_cpu
         return {
             'phase': self.name,
             'first_ms': self.frames[0][1] * 1000 if self.frames else None,  # the frame that opens it
-            'most_s': most, 'all_s': self.screens[-1][0] if self.screens else 0.0,
+            'most_s': most, 'all_s': every if every is not None else self.screens[-1][0] if self.screens else 0.0,
             'longest_frame_ms': max((f[1] for f in self.frames + self.rest), default=0) * 1000,
             'longest_frame_at_s': max(self.frames, key=lambda f: f[1])[0] if self.frames else 0,
             'background_cpu_s': self.background,
@@ -56,8 +72,12 @@ class Phase:
 
 
 class Probe:
-    def __init__(self, scenario, out, ui, screens, timeout):
-        self.scenario, self.out, self.ui, self.screens, self.timeout = scenario, out, ui, screens, timeout
+    def __init__(self, scenarios, out, ui, screens, timeout):
+        self.scenario, self.waiting = scenarios[0], list(scenarios[1:])  # one, or several in this roto (--batch)
+        self.out, self.ui, self.screens, self.timeout = out, ui, screens, timeout
+        self.done = []  # the results of the scenarios before this one
+        self.menu = None  # the scope of the main menu, to go back to between two scenarios
+        self.leaving = None  # the state of roto, when the frame being drawn is the last of a scenario
         self.born = time.perf_counter()
         self.phase = None
         self.steps = None
@@ -72,7 +92,7 @@ class Probe:
         self.last_change = time.perf_counter()
         self.first_menu = None
         self.sampler = None
-        if scenario.get('profile'):
+        if self.scenario.get('profile'):
             self.sampler = Sampler(self)
             self.sampler.start()
 
@@ -80,6 +100,8 @@ class Probe:
     def frame_done(self):
         if self.frame_end is None:
             self.frame_end = (time.perf_counter(), time.thread_time())
+            if self.leaving is not None:  # between two frames: a frame starts and ends on one screen
+                self.leaving.activeScope, self.leaving = self.menu, None
 
     def tick(self, stdscr, state, active):
         """Before each frame: the last one is over"""
@@ -169,7 +191,8 @@ class Probe:
             return
         if self.first_menu is None:
             self.first_menu = now
-        if now - self.first_menu < QUIET_FOR or ((loading or rate > QUIET_CPU) and now - self.born < 90):
+            self.menu = self.menu or scope
+        if now - self.first_menu < (0 if self.done else QUIET_FOR) or ((loading or rate > QUIET_CPU) and now - self.born < 90):
             self.quiet_since = now
             return
         if now - self.quiet_since < 1.0 and now - self.born < 90:
@@ -179,7 +202,7 @@ class Probe:
         self.known_threads = {t.ident for t in threading.enumerate()}
         self.last_change = now
         self.screens_open(state)
-        self.phase = Phase('open')
+        self.phase = Phase('open', self.scenario.get('live', False))
         self.skip = True  # the frame of the menu, already begun
 
     def screens_open(self, state):
@@ -189,11 +212,14 @@ class Probe:
     def next_step(self, phase, state, timed_out):
         self.results.append(phase.result(timed_out))
         if not self.steps:
+            if self.waiting:
+                self.next_scenario(state)
+                return
             self.finish()
         name, keys = self.steps.pop(0)
         self.known_threads = {t.ident for t in threading.enumerate()}
         self.last_change = time.perf_counter()
-        self.phase = Phase(name)
+        self.phase = Phase(name, self.scenario.get('live', False))
         self.keys = list(keys)
         self.press(state)
 
@@ -213,11 +239,24 @@ class Probe:
         else:
             curses.ungetch(key)
 
+    def next_scenario(self, state):
+        """--batch: back to the main menu, and once it is at rest the next screen opens"""
+        self.save()
+        self.scenario, self.results, self.phase = self.waiting.pop(0), [], None
+        self.born = self.quiet_since = time.perf_counter()
+        self.first_menu, self.loads = None, []
+        self.leaving = state
+
+    def save(self, error=None):
+        self.done.append({'name': self.scenario['name'], 'start': getattr(self, 'start', None),
+                          'phases': self.results, 'error': error,
+                          'profile': self.sampler.result() if self.sampler else None})
+        with open(self.out + '.new', 'w') as f:
+            json.dump(self.done, f)
+        os.replace(self.out + '.new', self.out)  # never half written: the runner can stop this roto
+
     def finish(self, error=None):
-        with open(self.out, 'w') as f:
-            json.dump({'name': self.scenario['name'], 'start': getattr(self, 'start', None),
-                       'phases': self.results, 'error': error,
-                       'profile': self.sampler.result() if self.sampler else None}, f)
+        self.save(error)
         os._exit(0)  # this copy of roto has nothing to save
 
 
@@ -306,9 +345,9 @@ def main(scenario_path, out, timeout):
     import src.UTILStiller as UTILS
     UTILS.limit_malloc_arenas()
     with open(scenario_path) as f:
-        scenario = json.load(f)
+        scenarios = json.load(f)
     UI.CATNAME.UPDATER.start = lambda *a, **k: None  # no download
-    probe = Probe(scenario, out, UI, SCREENS, float(timeout))
+    probe = Probe(scenarios, out, UI, SCREENS, float(timeout))
     processing = UI.KEYBOARD.processing
 
     def timed_processing(stdscr, state, keyboard, active):

@@ -1,6 +1,6 @@
 """Measures the screens of roto: how long each takes to show its data and how much CPU it uses.
 
-python -m tests.speed.runner [NAME ...] [--json FILE] [--size 200x50] [--timeout S]
+python -m tests.speed.runner [NAME ...] [--batch] [--json FILE] [--size 200x50] [--timeout S]
 
 Each scenario (scenarios.py) runs in a new roto, in a terminal of its own, on a copy of db/: the
 real databases are only read, for the copy. The locks of the service are held here, so the roto under
@@ -10,6 +10,7 @@ import fcntl
 import json
 import os
 import pty
+import resource
 import shutil
 import signal
 import sqlite3
@@ -25,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # not in the repo: a folder synced with other computers (Syncthing) would send them the copy of db/. On the
 # disk of the repo (btrfs, xfs) the copy shares its blocks
 WORK = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'rototiller_screen_speed'
+
+
+MEMORY_LIMIT = 12 << 30  # bytes: a roto under test that asks for more gets a MemoryError, not all of the computer's
 
 
 def lock_names() -> list:
@@ -111,10 +115,24 @@ class without:
 def run(scenario: dict, folder: Path, size=(200, 50), timeout=90) -> dict:
     """One scenario in a new roto: what the probe measured. folder: of `prepared`"""
     with without(folder, scenario.get('empty', ())):
-        return run_probe(scenario, folder, size, timeout)
+        return run_probe([scenario], folder, size, timeout)[0]
 
 
-def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
+def run_batch(scenarios: list, folder: Path, size=(200, 50), timeout=90):
+    """--batch: the scenarios in one roto, one after the other, a new roto only after one that failed; the
+    ones that start without a database in a roto of their own, at the end. Yields the results of each roto"""
+    left = [s for s in scenarios if not s.get('empty')]
+    while left:
+        results = run_probe(left, folder, size, timeout)
+        left = left[len(results):]
+        yield results
+    for scenario in scenarios:
+        if scenario.get('empty'):
+            yield [run(scenario, folder, size, timeout)]
+
+
+def run_probe(scenarios: list, folder: Path, size, timeout) -> list:
+    """The scenarios in one new roto: their results, up to the first one that failed"""
     held = []
     for name in lock_names():
         lock = open(folder / 'db' / f'{name}.lock', 'w')
@@ -122,7 +140,7 @@ def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
         lock.write(f'{os.getpid()} speed test\n')
         lock.flush()
         held.append(lock)
-    (folder / 'scenario.json').write_text(json.dumps(scenario))
+    (folder / 'scenario.json').write_text(json.dumps(scenarios))
     env = {k: v for k, v in os.environ.items() if not k.startswith('TMUX')}
     env.update(TERM='xterm-256color', COLORTERM='truecolor', PYTHONPATH=str(ROOT))
     master, slave = pty.openpty()
@@ -131,6 +149,7 @@ def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
     out.unlink(missing_ok=True)
     process = subprocess.Popen([sys.executable, '-m', 'tests.speed.probe', 'scenario.json', str(out), str(timeout)],
                                stdin=slave, stdout=slave, stderr=slave, cwd=folder, env=env, start_new_session=True)
+    resource.prlimit(process.pid, resource.RLIMIT_DATA, (MEMORY_LIMIT, MEMORY_LIMIT))
     os.close(slave)
     said = bytearray()
 
@@ -147,7 +166,7 @@ def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
     try:
-        process.wait(timeout=120 + (timeout + 5) * (len(scenario.get('steps', [])) + 1))
+        process.wait(timeout=120 + sum((timeout + 5) * (len(s.get('steps', [])) + 1) for s in scenarios))
     except subprocess.TimeoutExpired:
         pass
     finally:
@@ -158,13 +177,13 @@ def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
         process.wait()
         for lock in held:
             lock.close()
-    if out.exists():
-        result = json.loads(out.read_text())
-    else:
-        result = {'name': scenario['name'], 'phases': [], 'error': said.decode('utf8', 'replace')[-1500:] or 'no result'}
+    results = json.loads(out.read_text()) if out.exists() else []
+    if len(results) < len(scenarios) and not (results and results[-1]['error']):
+        results.append({'name': scenarios[len(results)]['name'], 'phases': [],
+                        'error': said.decode('utf8', 'replace')[-1500:] or 'no result'})
     reader.join(2)
     os.close(master)
-    return result
+    return results
 
 
 def over_limits(result: dict, limit: dict) -> list:
@@ -224,7 +243,11 @@ def main():
     parser.add_argument('--size', default='200x50')
     parser.add_argument('--timeout', type=float, default=90, help='s to wait for the data of a step')
     parser.add_argument('--profile', action='store_true', help='where the time goes: the functions and the lines')
+    parser.add_argument('--batch', action='store_true', help='all the screens in one roto, as in normal use: a '
+                                                             'screen finds what the ones before it loaded')
     a = parser.parse_args()
+    if a.batch and a.profile:
+        parser.error('--profile needs a roto for each screen: not with --batch')
     chosen = [s for s in SCENARIOS if not a.names or any(s['name'].startswith(n) for n in a.names)]
     if not chosen:
         parser.error('no such scenario: ' + ', '.join(s['name'] for s in SCENARIOS))
@@ -233,9 +256,12 @@ def main():
     results = []
     with prepared() as folder:
         print(HEADER, flush=True)
-        for scenario in chosen:
-            results.append(run({**scenario, 'profile': a.profile}, folder, size, a.timeout))
-            print('\n'.join(lines(results[-1]) + profile_lines(results[-1])), flush=True)
+        rotos = run_batch(chosen, folder, size, a.timeout) if a.batch else \
+            ([run({**scenario, 'profile': a.profile}, folder, size, a.timeout)] for scenario in chosen)
+        for done in rotos:
+            results += done
+            for result in done:
+                print('\n'.join(lines(result) + profile_lines(result)), flush=True)
             if a.json:
                 Path(a.json).write_text(json.dumps(results))
 

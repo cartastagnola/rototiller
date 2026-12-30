@@ -1,7 +1,8 @@
 """The screens measured, each with something heavy to show, and their limits (see README.md).
 
 A scenario: name; open: a function of OPEN; args: its arguments; steps: (name, keys) pressed one
-after the other, each measured (a text is an action, see Probe.press); empty: the databases of db/ this roto starts without; why: what
+after the other, each measured (a text is an action, see Probe.press); empty: the databases of db/ this roto starts without; live:
+new rows go on coming, so its data is there when the rows are filled, not when they stop changing; why: what
 makes it heavy. LIMITS has the limits of the ones that need their own."""
 import curses
 
@@ -88,9 +89,9 @@ SCENARIOS = [
     menu('screen_blocks', 'the peak', [('next block', [RIGHT])]),
     dict(name='block_big', open='block', args={'height': BIG_BLOCK}, why='4,771 coins created', steps=BLOCK_TABS),
     menu('screen_blocks_vdf'),
-    menu('screen_mempool'),
+    menu('screen_mempool', live=True),
     menu('screen_reorgs'),
-    menu('screen_live_log', 'the whole chia log'),
+    menu('screen_live_log', 'the whole chia log', live=True),
     menu('screen_log_heatmap', 'the whole chia log', tabs(3)),
     menu('screen_full_node_search'),
     menu('screen_node_scout', 'every node found', tabs(4)),
@@ -102,6 +103,7 @@ SCENARIOS = [
     menu('screen_address_watchlist'),
     menu('screen_coin_watchlist'),
     dict(name='address_millions', open='address', args={'address': MILLIONS}, why='4.2 million coins, in the cache',
+         live=True,
          steps=tabs(5)),
     dict(name='address_store', open='address', args={'address': STORE}, why='3,997 hinted coins', steps=tabs(5)),
     dict(name='address_mirrors', open='address', args={'address': MIRRORS}, why='hinted to 1,187 stores', steps=tabs(5)),

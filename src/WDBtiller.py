@@ -2680,7 +2680,9 @@ def block_coins(db_path, height) -> tuple:
     conn = get_connection(db_path)
     try:
         added = conn.execute(f"SELECT {columns} FROM coin_record WHERE confirmed_index = ?;", (height,)).fetchall()
-        removed = conn.execute(f"SELECT {columns} FROM coin_record WHERE spent_index = ?;", (height,)).fetchall()
+        # nothing is spent in the first block: a spent height of 0 is every unspent coin of the chain (40 GB)
+        removed = conn.execute(f"SELECT {columns} FROM coin_record WHERE spent_index = ?;",
+                               (height,)).fetchall() if height > 0 else []
     finally:
         conn.close()
 
