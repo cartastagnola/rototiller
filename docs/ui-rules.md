@@ -710,7 +710,7 @@ color in a new role, is a decision of the user: ask first.
 | Hint of an empty text field (rule 9) | `mid_gray` on the field background |
 | Lines between the coins of a bundle | creation `light_azure`, announcements `orange_btc`, on the background (`screen_transaction`, REMOVED ⇄ EPHEMERAL ⇄ ADDED) |
 
-Data colors are not interface colors: a heat map, the block band, the VDF chains have their
+Data colors are not interface colors: a heat map, the block band, the delays of the node map, the VDF chains have their
 own palette, used only there (in `COLORStiller` too).
 
 The **colors** screen (main menu) shows them all: the palette with each role, the elements

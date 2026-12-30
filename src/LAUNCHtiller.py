@@ -64,6 +64,15 @@ jobs:
   (the daemon's websocket), else every SERVICE_FALLBACK_DELAY seconds. Run it as a systemd user
   service: --unit prints the unit for this checkout.
   python -m src.LAUNCHtiller services [--unit]
+- scout: the node scout (SCOUT.scout_run): connects to the full nodes of the network, listens to
+  their announcements and saves which are up and which hear the new blocks first, in DB_NODES. In
+  rounds: --round minutes every --every minutes (--every 0: without a pause), one with --once.
+  Started and stopped by roto from the node scout screen (logs/scout.log); one at a time (its
+  OwnerLock).
+  python -m src.LAUNCHtiller scout [--target N] [--round MIN] [--every MIN] [--once]
+- ip_areas: where the IP addresses are, for the node map (SCOUT.build_ip_areas): the free "IP to city lite"
+  CSV of db-ip.com (CC BY 4.0) reduced to resources/ip_areas.json.xz; only when the table is old
+  python -m src.LAUNCHtiller ip_areas dbip-city-lite-YYYY-MM.csv.gz
 - memory_report: what the service (or the roto of --pid) holds in memory and why, written by
   that process in logs/memory_<role>_<pid>_<time>.txt and printed (UTILS.memory_report: RSS,
   glibc's arenas, the Python objects by type, its big structures; the lines that allocate when
@@ -203,6 +212,27 @@ def puzzle_cache(a):
         SCAN.fill_puzzle_cache(log=lambda text: print(text, flush=True))
     finally:
         lock.release()
+
+
+def ip_areas(a):
+    import src.SCOUTtiller as SCOUT
+    print(f"{SCOUT.build_ip_areas(a.csv):,} runs in {SCOUT.IP_AREAS} ({SCOUT.IP_AREAS.stat().st_size:,} bytes)")
+
+
+def scout(a):
+    import asyncio
+    import src.SCOUTtiller as SCOUT  # only this job needs it
+    lock = UTILS.OwnerLock(SCOUT.SCOUT_LOCK)
+    if not any(lock.take() or time.sleep(0.2) for _ in range(5)):  # a screen that looks at the lock holds it for an instant
+        sys.exit(f"a scout already runs (pid {lock.owner_pid()})")
+
+    def log(text):
+        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}", flush=True)
+
+    log(f"scout started, pid {os.getpid()}: {a.target} nodes timed at once, {a.round:g} min every {a.every:g} min")
+    s = SCOUT.Scout(target=a.target, network=CONF.chain_network, log=log)
+    asyncio.run(SCOUT.scout_run(s, a.round * 60, a.every * 60, a.once))
+    log("scout stopped")
 
 
 def refingerprint(a):
@@ -694,6 +724,17 @@ def main():
     p.add_argument('--workers', type=int, default=12)
     p.add_argument('--write', action='store_true', help='save; without it, only compare the DB with the node')
     p.set_defaults(run=recount_live)
+
+    p = jobs.add_parser('scout', help='which nodes of the network are up, and which hear the new blocks first')
+    p.add_argument('--target', type=int, default=100, help='nodes timed at the same time')
+    p.add_argument('--round', type=float, default=60, help='minutes of a round')
+    p.add_argument('--every', type=float, default=300, help='minutes from the start of a round to the next, 0: no pause')
+    p.add_argument('--once', action='store_true', help='one round, then stop')
+    p.set_defaults(run=scout)
+
+    p = jobs.add_parser('ip_areas', help='where the IP addresses are, for the node map, from the table of db-ip.com')
+    p.add_argument('csv', help='dbip-city-lite-YYYY-MM.csv.gz')
+    p.set_defaults(run=ip_areas)
 
     p = jobs.add_parser('memory_report', help='what the service (or a roto) holds in memory, and why')
     p.add_argument('--pid', type=int, help='a roto; default: the service')

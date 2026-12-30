@@ -31,7 +31,8 @@ intro
     │   │   └── errors and warnings         the errors and the warnings of the whole chia log (its files and roto's archive), a tab each (←→)
     │   │       └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors or warnings; a row: an event, with the lines without a time after it (a traceback)
     │   │           └── live log            enter on an event: the whole log on it, the events of the cell on white
-    │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
+    │   ├── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
+    │   └── node scout                      a `preview` screen: the full nodes of the network, the ones that hear the new blocks first (NODES, FARMERS, BLOCKS, MAP, NETWORK)
     ├── puzzles
     │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
@@ -464,6 +465,46 @@ Opened from a fork (reorgs), the white label at the top left names the fork and 
 (`fork at height 9,656,682, depth 5 | reorg at 2026-12-02 15:50:14.615`), the right one says
 `stopped`; a fork whose blocks never were the peak of the node
 is not in the log, and the table says so.
+
+## Node scout
+
+A `preview` screen for now ([UI rules](ui-rules.md), rule 23). **full node → node scout** shows what the
+node scout found about the full nodes of the network. The scout is a process of its own, off until you
+start it: `s` starts it (after a banner) and stops it. It goes on after roto is closed. It connects to other nodes as a full node and only
+listens: it sends no block and no transaction. `←`/`→` switch the tabs, the `search:` filters the table
+shown (see [Filters](#filters)).
+
+- **NODES**: the nodes that answered in the last 30 days. `delay`: how long after the first node it has a new block (the median, without
+  the time of the trip to us), so a low one is near the farmers; `first`: the share of the blocks with
+  transactions of the last 7 days that it announced first; `doors`: the share of them made by the
+  farmers it is the door of. `o` changes the order: best (the delay, with a bonus for `first`), delay, first, ping,
+  uptime (the last month first). `uptime`: how much of the last day, week and month the node answered
+  (`100 97 80%`), `-` until it was followed for a day. It does not change the order best.
+  Gray: not timed yet, or it did not answer lately.
+- **FARMERS**: the farmers by the blocks with transactions they made in the last 7 days, and the nodes that
+  announced them first most often, with `door` when a node is the farmer's door; enter opens the farmer's address.
+- **BLOCKS**: the last blocks: the first node, how long before the second, how many nodes announced it;
+  enter opens the block.
+- **MAP**: the world with the median delay of the nodes of each part of it (*avg*) and the best one under it
+  (*best*; the two words only where there is room), and a table with the fastest node of each. The shortest
+  *avg* on the map is azure, the shortest *best* green, the longest of each white: the scales follow the data,
+  and the bars over the map show their ends. *sampled nodes* are the ones that answered our scout in the last
+  30 days, not all the nodes there. A map of 145 columns or more shows 24 areas (US West, Central Europe,
+  Japan, Korea, Taiwan, ...), a smaller one the 5 regions. The place comes from the address, so it is rough. A
+  delay without room on the map is only in the table. The map takes all the room over the table; in a low
+  terminal it is small, on its left. The places of the addresses: [IP Geolocation by DB-IP](https://db-ip.com).
+- **NETWORK**: what the scout does now, then the network: how many nodes answer, on IPv4 and IPv6,
+  how many are reliable (up 90% of the last week or more, of the ones followed for a day) and synced, their
+  delays and pings, the regions (from the address: roughly) and the versions.
+
+The scout works for 1 hour every 5, a balance between knowing the network and disturbing it. In a
+round it looks at every address it knows at most once a day (a few seconds: does it answer, its version,
+height and ping) and times only the nodes that are due (12 blocks, about 4 minutes): the quarter with the
+shortest delays once a day, the others once a week; an address that never answers waits up to a week, one that no other node
+saw in the last 7 days is not tried, and a node that has no place for us is left alone until a later round. The 40 best
+nodes stay connected for the whole round, as the others are compared with them. Other times:
+`python -m src.LAUNCHtiller scout --round MINUTES --every MINUTES` (`--every 0`: without a pause; `--once`: one
+round; `--target`: how many nodes at the same time, 100).
 
 ## Coin record
 

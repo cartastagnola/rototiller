@@ -94,6 +94,11 @@ DB_TAILS = DB_FOLDER / 'DBiller_tails.db'
 # only results that can be computed again, the file can be deleted at any time
 DB_PUZZLE_CACHE = DB_FOLDER / 'DBiller_puzzle_cache.db'
 DB_SPLASH = DB_FOLDER / 'DBiller_splash_offers.db'
+# the nodes of the network and the blocks they announced, found by the node scout (SERVICEStiller, scout_*)
+DB_NODES = DB_FOLDER / 'DBiller_nodes.db'
+SCOUT_STATUS = DB_FOLDER / 'scout_status.json'  # what the scout does now, every few seconds, for the screen
+SCOUT_SSL_DIR = DB_FOLDER / 'scout_ssl'  # its own certificate: a node refuses a second connection of one node id
+SCOUT_LOG = Path('logs') / 'scout.log'
 DB_SPLASH_DATA = DB_FOLDER / 'splash'
 # EXPLORING: services (internal/services.md): the headless process (LAUNCHtiller services)
 DB_EVENTS = DB_FOLDER / 'DBiller_events.db'  # what a block confirmed (trades, TAILs), for bots and alerts

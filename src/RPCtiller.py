@@ -224,6 +224,7 @@ rpc_calls_full_node = {
     "get_all_mempool_tx_ids": ["tx_ids"],
     "get_mempool_item_by_tx_id": ["mempool_item"],
     "get_routes": ["routes"],
+    "get_connections": ["connections"],
     "get_additions_and_removals": [],
     "get_puzzle_and_solution": ["coin_solution"],
     "get_block_spends": ["block_spends"],

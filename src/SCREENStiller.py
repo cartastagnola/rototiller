@@ -4,6 +4,7 @@ import sqlite3  # remove it
 from typing import List, Tuple, Dict, Union, Callable
 from types import SimpleNamespace
 import curses
+from collections import Counter
 from datetime import datetime, timezone
 import threading
 import time
@@ -50,6 +51,7 @@ import src.HEATMAPtiller as HEAT
 import src.CHIALOGtiller as CHIALOG
 import src.PLATFORMtiller as PLAT
 import src.SERVICEStiller as SERVICES
+import src.SCOUTtiller as SCOUT
 from src.TYPEStiller import (
     FingerState, CoinPriceData, ScreenState, FullNodeState, Scope, KeyboardState,
     FullNodeState, ScreenState, ScopeActions)
@@ -3096,6 +3098,7 @@ def full_node_menu_items() -> list:
         ('blocks and vdf chains', screen_blocks_vdf, ScopeActions.activate_scope, KEYBOARD.block_band_execution),
         ('heat maps', screen_heatmaps_menu, ScopeActions.activate_scope, None),
         ('live log', screen_live_log, ScopeActions.activate_scope, None),
+        ('node scout', screen_node_scout, ScopeActions.activate_scope, None),
     ]
 
 
@@ -9090,6 +9093,8 @@ def colors_view_data(win, screenState, pos, width, bottom, swatch, pair):
     mempool_ramp = HEAT.make_ramp(COLORS.MEMPOOL_FULLNESS, ELEMENTS.BLOCK_FULLNESS_STEPS)
     row("block band: mempool blocks, empty to full",
         [(f"{i * 100 // (len(mempool_ramp) - 1)}%", c) for i, c in enumerate(mempool_ramp)])
+    row("node map: median delays, short to long", [('', c) for c in HEAT.make_ramp(COLORS.NODE_DELAY, MAP_DELAY_STEPS)])
+    row("node map: best delays, short to long", [('', c) for c in HEAT.make_ramp(COLORS.NODE_BEST_DELAY, MAP_DELAY_STEPS)])
     row("block band: node status", [('synced', rgb['chia_green']), ('syncing', rgb['orange_ee']),
                                     ('not synced', rgb['red'])])
     row("VDF chains", [('cc', rgb['azure_up']), ('icc', rgb['light_azure']), ('rc', rgb['azure_up']),
@@ -14586,6 +14591,370 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
                                button_type='execution')
     screenState.help_notes.append("Splash: the offers of the network, received by the service and saved; "
                                   "live offers shows them as they come")
+
+
+# --- the node scout screen: what SCOUT.scout_* finds about the nodes of the network ---------------
+
+SCOUT_TABS = ['NODES', 'FARMERS', 'BLOCKS', 'MAP', 'NETWORK']
+SCOUT_ORDERS = ['best', 'delay', 'first', 'ping', 'uptime']  # o goes to the next one
+SCOUT_MAP_TABLE = 4 + 6  # the rows of the table under the map: the areas scroll in it
+SCOUT_RELOAD = 10  # s: the scout writes this often
+SCOUT_MAX_ROWS = 2_000  # rows in a table: the first ones in its order; the search looks in all
+SCOUT_LEGENDS = {
+    'NODES': ['node', 'delay', 'first', 'doors', 'ping', 'uptime', 'region', 'version', 'blocks', 'timed', 'seen', 'state'],
+    'FARMERS': ['farmer', 'blocks', 'share', 'first to announce', 'second', 'third'],
+    'BLOCKS': ['height', 'seen', 'first to announce', 'lead', 'nodes', 'transactions', 'farmer'],
+    'MAP': ['region', 'sampled nodes', 'synced', 'delay', 'fastest', 'its delay'],
+    'NETWORK': ['property', 'value']}
+SCOUT_WIDTHS = {'NODES': [24, None, None, None, None, 12, None, 12, None, None, None, None],
+                'FARMERS': [None, None, None, 30, 24, 24],
+                'BLOCKS': [None, None, 26, None, None, None, None],
+                'MAP': [20, None, None, None, 24, None]}
+SCOUT_ABOUT = ("the node scout looks for the nodes that are the best at propagating blocks and the closest to the farmers: it "
+               "connects to the full nodes of the network and times which ones announce each new block first")
+SCOUT_HELP = {
+    'NODES': ["delay: how long after the first node it has a new block (median, without the trip to us): low is near the farmers",
+              "first: the share of the blocks with transactions, of the last 7 days, that it announced first",
+              "doors: the share of these blocks made by the farmers it is the door of: first with 40% or more of a farmer's blocks",
+              "uptime: how much of the last day, week and month it answered, of the time we looked; - until a day of it",
+              "best: the order by delay, with a bonus for the share of first; gray: not timed yet, or it did not answer lately"],
+    'FARMERS': ["blocks: the ones with transactions that paid a fee, of the last 7 days: some big farmers make empty ones",
+                "door: a node that announces first 40% or more of the farmer's blocks (at least 3): probably next to it"],
+    'BLOCKS': ["lead: how long before the second node the first one announced it; nodes: how many announced it"],
+    'MAP': ["on the map: avg, the median delay, and best, the one of the fastest node; azure or green: the shortest delay on the map, white: the longest",
+            "the place is the one of the address, so it is rough; a big map shows smaller areas",
+            "sampled nodes: the ones that answered our scout in the last 30 days, not all the nodes there"],
+    'NETWORK': ["the nodes that accept connections, seen in the last 2 days: the ones behind a router are not counted"]}
+
+
+def ms_text(ms) -> str:
+    return '-' if ms is None else f"{ms / 1000:.1f} s" if ms >= 10_000 else f"{ms:,.0f} ms"
+
+
+def scout_state_rows(status: dict, view: dict, message: str) -> list:
+    """The rows of the NETWORK tab: what the scout does, then the network it found"""
+    now = time.time()
+    if status is None:
+        rows = [['scout', 'not running']]
+    elif not status:
+        rows = [['scout', 'starting...']]
+    elif status['next_round']:
+        rows = [['scout', f"waiting, the next round at {datetime.fromtimestamp(status['next_round']):%H:%M}"]]
+    else:
+        ends = '' if status['round_ends'] == float('inf') else f", until {datetime.fromtimestamp(status['round_ends']):%H:%M}"
+        rows = [['scout', f"running{ends}"],
+                ['connections', f"{status['timing']} of {status['target']} nodes timed, {status['looking']} looked at"]]
+    if status:
+        rows += [['this round' if not status['next_round'] else 'last round',
+                  f"{status['looked']:,} nodes looked at, {status['timed']:,} timed, {status['blocks']:,} blocks"],
+                 ['known addresses', f"{status['addresses']:,}"]]
+        if status['error']:
+            rows.append(['error', status['error']])
+    if message:
+        rows.append(['last action', message])
+
+    nodes = [n for n in view['nodes'] if n['seen'] > now - 2 * 86_400 and not n['ours']]
+    ours = next((n for n in view['nodes'] if n['ours']), None)
+    if ours:
+        rows.append(['our node', f"delay {ms_text(ours['delay_ms'])}, first with {ours['first_share']:.1%} of the blocks"])
+    if not nodes:
+        return rows
+    total = len(nodes)
+    heights = [n['behind'] for n in nodes if n['behind'] is not None]
+    synced = sum(behind <= SCOUT.SCOUT_BEHIND for behind in heights)
+    v6 = sum(':' in n['host'] for n in nodes)
+    followed = [n['uptime'] for n in nodes if n['uptime']]
+    reliable = sum(week >= SCOUT.SCOUT_RELIABLE for _, week, _ in followed)
+    rows += [['nodes that answer', f"{total:,}, seen in the last 2 days"],
+             ['addresses', f"{total - v6:,} IPv4, {v6:,} IPv6"],
+             ['reliable', f"{reliable:,} of {len(followed):,} ({reliable / len(followed):.0%}), up {SCOUT.SCOUT_RELIABLE:.0%} of the last week"
+              if followed else 'not known yet: a node is followed for a day first'],
+             ['left at once', f"{total - len(heights):,}, before they said their height: probably no free place"]]
+    if heights:
+        rows.append(['synced', f"{synced:,} of {len(heights):,} ({synced / len(heights):.0%})"])
+    for label, key in (('delay', 'delay_ms'), ('ping', 'rtt_ms')):
+        values = sorted(n[key] for n in nodes if n[key] is not None)
+        if values:
+            low, middle, high = (ms_text(values[int(len(values) * p)]) for p in (0.1, 0.5, 0.9))
+            rows.append([label, f"median {middle}, 10% under {low}, 10% over {high} ({len(values):,} nodes)"])
+    for title, texts in (('regions', [SCOUT.REGION_NAMES[n['region']] for n in nodes]),
+                         ('versions', [n['version'] or '-' for n in nodes])):
+        rows.append([ELEMENTS.TableSection(title, tree=True), ''])
+        rows += [[text, f"{n:,} ({n / total:.0%})"] for text, n in Counter(texts).most_common(10)]
+    return rows
+
+
+MAP_DELAY_LINES = ('delay', 'best')  # what the lines of a place on the map show (scout_regions, SCOUT.MAP_TAGS)
+MAP_DELAY_STEPS = 8  # the colors of each line
+
+
+def scout_regions(view: dict, areas: bool = False) -> list:
+    """What the MAP tab shows: a dict for each region, or area, the one with most nodes first: place (its
+    key), name, nodes, synced (a share, None: not known), delay (the median), fastest (its node), best (its delay)"""
+    names = {area: values[0] for area, values in SCOUT.AREAS.items()} if areas else SCOUT.REGION_NAMES
+    by_region = {}
+    for n in view['nodes']:
+        if not n['ours']:
+            by_region.setdefault(n['area' if areas else 'region'], []).append(n)
+    regions = []
+    for place, nodes in sorted(by_region.items(), key=lambda item: -len(item[1])):
+        heights = [n['behind'] for n in nodes if n['behind'] is not None]
+        timed = [n for n in nodes if n['delay_ms'] is not None]
+        fastest = min(timed, key=lambda n: n['delay_ms'], default=dict(name=None, delay_ms=None))
+        regions.append(dict(place=place, name=names.get(place, 'not known'), nodes=len(nodes),
+                            synced=sum(b <= SCOUT.SCOUT_BEHIND for b in heights) / len(heights) if heights else None,
+                            delay=SCOUT.scout_median([n['delay_ms'] for n in timed]),
+                            fastest=fastest['name'], best=fastest['delay_ms']))
+    return regions
+
+
+def scout_region_rows(view: dict, areas: bool = False) -> list:
+    """The rows of the MAP tab, from scout_regions"""
+    return [[r['name'], f"{r['nodes']:,}", '-' if r['synced'] is None else f"{r['synced']:.0%}", ms_text(r['delay']),
+             SCOUT.scout_short(r['fastest']), ms_text(r['best'])] for r in scout_regions(view, areas)]
+
+
+def map_delay_scales(regions: list) -> list:
+    """The shortest and the longest delay of the places on the map, for each of its lines: the first and the
+    last color; None without delays"""
+    scales = []
+    for line in MAP_DELAY_LINES:
+        delays = [r[line] for r in regions if r['place'] != '?' and r[line] is not None]
+        scales.append((min(delays), max(delays)) if delays else None)
+    return scales
+
+
+def map_delay_step(ms: float, scale: tuple) -> int:
+    """The color of a delay on the map: its step on the scale of its line"""
+    low, high = scale
+    return round((ms - low) / (high - low) * (MAP_DELAY_STEPS - 1)) if high > low else 0
+
+
+def map_delay_pairs(screenState) -> list:
+    """The pairs of the delays on the map, for each of its lines (the median, the best): dark text on each step
+    from azure, or green, a short one, to white"""
+    return [[UIgraph.addCustomColorTuple_FAST((COLORS.RGB['background'], tuple(color)), screenState.cursesColors)
+             for color in HEAT.make_ramp(seeds, MAP_DELAY_STEPS)] for seeds in (COLORS.NODE_DELAY, COLORS.NODE_BEST_DELAY)]
+
+
+def create_node_map(win, screenState, pos: UIgraph.Point, width: int, columns: int, regions: list):
+    """The world, this wide, with the median delay of the nodes of each region or area (scout_regions) on
+    it, over the best one, in the middle of width, under a half line that wide: the top border of the tables (it goes
+    under the tabs)"""
+    P_border = UIgraph.addCustomColorTuple((screenState.colors['tab_soft'], screenState.colors['background']),
+                                           screenState.cursesColors)
+    put_text(win, pos, '▄' * width, P_border)
+    pos += UIgraph.Point((width - columns) // 2, 0)
+    for y, line in enumerate(SCOUT.world_map(columns), 1):
+        put_text(win, pos + UIgraph.Point(0, y), line, screenState.colorPairs['menu_title'])
+    shown = {r['place']: r for r in regions if r['place'] != '?'}
+    marks = [(place, ms_text(r['delay']), ms_text(r['best'])) for place, r in shown.items()]
+    P_delays, scales = map_delay_pairs(screenState), map_delay_scales(regions)
+    for y, x, text, line, place in SCOUT.map_labels(marks, columns):
+        step = map_delay_step(shown[place][MAP_DELAY_LINES[line]], scales[line])
+        put_text(win, pos + UIgraph.Point(x, y + 1), text, P_delays[line][step])
+
+
+def create_map_legend(win, screenState, y: int, left: int, right: int, regions: list):
+    """The colors of the delays of the map, a bar for each of its lines, on the row of the tab titles, ending at
+    right, from the shortest delay to the longest; the bars are shorter with less room, and not there without it"""
+    for step in (3, 1):
+        parts = []
+        for tag, pairs, scale in zip(SCOUT.MAP_TAGS, map_delay_pairs(screenState), map_delay_scales(regions)):
+            if scale is None:
+                continue
+            first, last = (f" {ms_text(ms)} " for ms in scale)
+            texts = [first] + [' ' * step] * (MAP_DELAY_STEPS - 2) + [last]
+            parts += [('  ' + tag, screenState.colorPairs['body'])] + list(zip(texts, pairs))
+        x = right - sum(len(text) for text, _ in parts)
+        if x >= left:
+            break
+    else:
+        return
+    for text, pair in parts:
+        put_text(win, UIgraph.Point(x, y), text, pair)
+        x += len(text)
+
+
+def scout_rows(tab: str, view: dict, status: dict, search: str, order: str) -> tuple:
+    """The rows of a tab that match the search: (rows, keys, gray: the indexes of the rows in gray, how
+    many match). The keys are links (rule 17)"""
+    groups = ELEMENTS.parse_filter(search)
+    if tab in ('MAP', 'AREAS'):
+        rows = scout_region_rows(view, tab == 'AREAS')
+        rows = [row for row in rows if ELEMENTS.filter_match(groups, row)] if groups else rows
+        return rows, [None] * len(rows), set(), len(rows)
+    connected = set((status or {}).get('connected', []))
+    rows, keys, gray = [], [], []
+    if tab == 'NODES':
+        nodes = view['nodes']  # the best first
+        if order != 'best':
+            nodes = sorted(nodes, key={'delay': lambda n: (n['delay_ms'] is None, n['delay_ms'] or 0),
+                                       'first': lambda n: -n['firsts'],
+                                       'ping': lambda n: (n['rtt_ms'] is None, n['rtt_ms'] or 0),
+                                       'uptime': lambda n: (n['uptime'] is None, [-up for up in reversed(n['uptime'] or ())])}[order])
+        for n in nodes:
+            state = ('connected' if n['name'] in connected else f"no answer x{n['fails']}" if n['fails'] else
+                     'left at once' if n['behind'] is None else
+                     f"{n['behind']:,} behind" if n['behind'] > SCOUT.SCOUT_BEHIND else 'synced')
+            rows.append([SCOUT.scout_short(n['name']) + (' (ours)' if n['ours'] else ''), ms_text(n['delay_ms']),
+                         f"{n['first_share']:.1%}" if n['firsts'] else '-',
+                         f"{n['door_share']:.1%}" if n['door_share'] else '-', ms_text(n['rtt_ms']),
+                         ' '.join(f"{up:.0%}" for up in n['uptime']).replace('% ', ' ') if n['uptime'] else '-',
+                         SCOUT.REGION_NAMES.get(n['region'], '-'), n['version'] or '-', f"{n['samples']:,}",
+                         ago_text(n['timed']) if n['timed'] else '-', ago_text(n['seen']), state])
+            gray.append(n['delay_ms'] is None or n['fails'] > 0)
+            keys.append(None)
+    elif tab == 'FARMERS':
+        for f in view['farmers']:
+            first = [f"{'door ' if name in f['doors'] else ''}{SCOUT.scout_short(name)} {share:.0%}" for name, share in f['first']]
+            address = encode_puzzle_hash(bytes32.from_hexstr(f['farmer']), CONF.ADD_PREFIX)
+            rows.append([address, f"{f['blocks']:,}", f"{f['share']:.1%}", *(first + ['-', '-'])[:3]])
+            gray.append(False)
+            keys.append(('address', address))
+    elif tab == 'BLOCKS':
+        for b in view['blocks']:
+            rows.append([f"{b['height']:,}", ago_text(b['time']), SCOUT.scout_short(b['first']), ms_text(b['lead_ms']),
+                         f"{b['seen']:,}", {1: 'yes', 0: 'no', None: '-'}[b['useful']],
+                         encode_puzzle_hash(bytes32.from_hexstr(b['farmer']), CONF.ADD_PREFIX) if b['farmer'] else '-'])
+            gray.append(False)
+            keys.append(('block', b['height']))
+    if groups:
+        found = [i for i, row in enumerate(rows) if ELEMENTS.filter_match(groups, row)]
+        rows, keys, gray = ([values[i] for i in found] for values in (rows, keys, gray))
+    return (rows[:SCOUT_MAX_ROWS], keys[:SCOUT_MAX_ROWS],
+            {i for i, dim in enumerate(gray[:SCOUT_MAX_ROWS]) if dim}, len(rows))
+
+
+def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The full nodes of the network, found by the node scout (SCOUT.scout_*, a process of its own; s
+    starts and stops it): NODES, the nearest to the farmers and the ones first with new blocks at the top;
+    FARMERS, who announces their blocks first; BLOCKS, the last ones; NETWORK, the scout and the totals"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    data = main_scope.data
+    tab = SCOUT_TABS[tab_from_arrows(main_scope, data, len(SCOUT_TABS))]
+    main_scope.update_2d()
+    data['cursor_x'] = main_scope.cursor_x
+    title = 'node scout'
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
+    screenState.help_notes.extend([SCOUT_ABOUT] + SCOUT_HELP[tab])
+
+    def load():
+        return {'view': SCOUT.scout_view(), 'status': SCOUT.scout_status(), 'version': data.get('version', 0) + 1}
+
+    reload_in_thread(screenState, data, 'the scouted nodes', load, SCOUT_RELOAD, ('loading', 'read_at', 'error'),
+                     error="nodes not read: {e}")
+    view, status, job = data.get('view'), data.get('status'), data.get('job')
+
+    # the keys: s, the scout; o, the order of the nodes
+    typing = screenState.activeScope.mode == TYPES.ScopeMode.INSERT
+    banner = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scout_banner')
+    in_banner = screenState.activeScope is banner or screenState.activeScope.parent_scope is banner
+    keys_free = not typing and not in_banner
+    job_keys = ('job', 'message', 'read_at')
+    if view is not None and not job and keys_free:
+        screenState.footer_text += f"| {'start' if status is None else 'stop'} scout=s "
+        if 's' in keyboardState.keys:
+            if status is None:
+                banner.cursor_x = 1  # cancel is selected when the banner opens
+                screenState.activeScope = banner
+            else:
+                _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_stop, job_keys, 'SCOUT')
+    order = data.setdefault('order', SCOUT_ORDERS[0])
+    if tab == 'NODES' and keys_free:
+        following = SCOUT_ORDERS[(SCOUT_ORDERS.index(order) + 1) % len(SCOUT_ORDERS)]
+        screenState.footer_text += f"| order by {following}=o "
+        if 'o' in keyboardState.keys:
+            order = data['order'] = following
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| switch tab=←→ "
+
+    # the search: the table of the tab follows the text while it is typed
+    table_name = f"scout_{tab.lower()}"
+    search_scope = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'scout_search', pos + UIgraph.Point(0, 1),
+                                          "search: ", min(60, main_win_size.x - 4), screenState.colorPairs["body"], True, False,
+                                          custom_scope_function=scopeAction_search_to_table(table_name), search=True)
+    search = search_scope.data.get('prompt', '')
+    pos_tabs = pos + UIgraph.Point(0, 4)
+    pos = pos_tabs + UIgraph.Point(0, 2)
+    size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5))
+    # the map in all the room over its table, less the half line; a big one shows the areas, not the regions
+    map_columns = min(size.x - 1, (size.y - SCOUT_MAP_TABLE - 1) * 720 // (SCOUT.MAP_TOP - SCOUT.MAP_BOTTOM))
+    areas = map_columns >= SCOUT.MAP_AREAS_FROM
+
+    # the rows, made again when the data, the tab, the order, the search or the map change
+    made_for = (data.get('version'), tab, areas, order, search, data.get('message'), job, data.get('error'))
+    if data.get('made_for') != made_for:
+        data['made_for'] = made_for
+        if view is None:
+            made = [], [], set(), 0
+        elif tab == 'NETWORK':
+            rows = scout_state_rows(status, view, f"{job}..." if job else data.get('message'))
+            groups = ELEMENTS.parse_filter(search)
+            if groups:
+                rows = [row for row in rows if ELEMENTS.filter_match(groups, [str(cell) for cell in row])]
+            made = rows, [None] * len(rows), set(), len(rows)
+        else:
+            made = scout_rows('AREAS' if tab == 'MAP' and areas else tab, view, status, search, order)
+        data['made'] = made
+    rows, keys, gray, found = data['made']
+    data[f"{table_name}_rows"] = len(rows)
+    if not rows:  # an empty table says why in its first row (rule 20)
+        why = (data.get('error') or 'loading...' if view is None else 'nothing found' if search else
+               'nothing yet: the first results come after a few minutes' if status is not None else
+               'nothing yet: s starts the scout')
+        rows, keys = [[why] + [''] * (len(SCOUT_LEGENDS[tab]) - 1)], [None]
+
+    # the counts in tags beside the title (rule 1)
+    if view is not None:
+        nodes = view['nodes']
+        tags = [f"{len(nodes):,} nodes", f"{sum(n['delay_ms'] is not None for n in nodes):,} timed",
+                f"{sum(n['door_share'] > 0 for n in nodes):,} doors"]
+        if tab == 'NODES':
+            tags.insert(0, f"by {order}")
+        if search:
+            tags.append(f"{found:,} found")
+        x = 1 + len(title) + 4
+        for text in tags:
+            if x + len(text) + 2 > main_win_size.x - 2:
+                break
+            x = ELEMENTS.create_tag(win, screenState, x, 1, text, 'value')
+
+    C_gray = screenState.colors["gray"]
+    colors = [[C_gray if i in gray else None] * len(row) for i, row in enumerate(rows)]
+    widths = SCOUT_WIDTHS.get(tab) or [TAB_PROPERTY_WIDTH, last_column_width(main_win_size, [TAB_PROPERTY_WIDTH])]
+    if keys == [None] and data[f"{table_name}_rows"] == 0:  # the reason is longer than the column
+        widths = [60] + [None] * (len(rows[0]) - 1)
+    if tab == 'MAP':
+        regions = scout_regions(view, areas) if view is not None else []
+        if map_columns >= 45:
+            step = UIgraph.Point(0, SCOUT.map_rows(map_columns) + 1)
+        else:  # a low terminal: a small map on the left of the table
+            step, map_columns = UIgraph.Point(47, 0), 45
+        create_node_map(win, screenState, pos, step.x or size.x - 1, map_columns, regions)
+        pos, size = pos + step, UIgraph.Point(size.x - step.x, size.y - step.y)
+    ELEMENTS.create_table(win, screenState, main_scope, table_name, ELEMENTS.TableSource(rows, keys, colors),
+                          ELEMENTS.TableLook(SCOUT_LEGENDS[tab], widths=widths,
+                                             highlight=ELEMENTS.filter_words(ELEMENTS.parse_filter(search))),
+                          pos, size, keyboardState, open_link)
+    link_footer(screenState, f"{main_scope.id}_{table_name}", keys)
+    # the tabs after the table: the ▀ under the selected one is its top border (rule 2)
+    tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, SCOUT_TABS, SCOUT_TABS.index(tab), main_win_size.x - 4)
+    if tab == 'MAP':
+        create_map_legend(win, screenState, pos_tabs.y + 1, tabs_end + 2, main_win_size.x - 2, regions)
+
+    wrap = min(70, main_win_size.x - 12)  # the banner does not wrap its lines
+    lines = ["Start the node scout?"] + [line for paragraph in (
+        f"It connects to other full nodes from this computer, up to {SCOUT.SCOUT_TARGET + SCOUT.SCOUT_LOOKS} at the same "
+        f"time, for {SCOUT.SCOUT_ROUND_S // 60} minutes every {SCOUT.SCOUT_EVERY_S // 3600} hours: they see your IP address, "
+        "as they do with your node.", "It only listens: it sends no block and no transaction.",
+        "It goes on after roto is closed, until you stop it here.") for line in textwrap.wrap(paragraph, wrap)]
+    if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'scout_banner', lines, 'start', fit=True,
+                                      C_confirm=screenState.colors['orange_ee'], C_cancel=screenState.colors['chia_green'],
+                                      C_button_text=screenState.colors['background']):
+        _start_data_job(screenState, data, 'starting the scout', SCOUT.scout_start, job_keys, 'SCOUT')
 
 
 # the levels of the screens and the items of the menus (see screen_released): ready are the screens
