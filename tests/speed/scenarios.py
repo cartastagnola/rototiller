@@ -114,7 +114,7 @@ SCENARIOS = [
     # puzzles
     menu('screen_puzzles_all'),
     menu('screen_puzzles_unknown_mods', '623 unknown mods'),
-    menu('screen_name_the_unknown'),
+    menu('screen_name_the_unknown', 'the actions tab reads blocks of the node', tabs(2)),
     menu('screen_puzzle_classification'),
     dict(name='puzzle_big', open='puzzle', args={'puzzle': BIG_PUZZLE}, why='a reveal of 71,000 bytes', steps=tabs(4)),
     dict(name='puzzle_busy', open='puzzle', args={'puzzle': BUSY_PUZZLE}, why='2,955,000 spends, values with 87,000 coins',
