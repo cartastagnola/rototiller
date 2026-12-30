@@ -8705,11 +8705,27 @@ def next_block_pair_name(timing):
 MEMPOOL_TX_LEGEND = ['bundle hash/tx_id', 'pattern', 'cost', 'fee', 'fee/cost', 'coins in', 'coins out', 'age']
 
 
+_mempool_patterns = {'key': None, 'labels': {}, 'patterns': {}}  # see mempool_pattern
+
+
+def mempool_pattern(tx) -> str:
+    """The pattern of a mempool transaction, made once: again when the puzzle catalog changes (its files,
+    a puzzle seen)"""
+    key = (PUZ.catalog_generation(), SCAN.CATALOG.version)
+    if _mempool_patterns['key'] != key:
+        _mempool_patterns.update(key=key, labels={}, patterns={})
+    patterns = _mempool_patterns['patterns']
+    if tx.tx_id not in patterns:
+        patterns[tx.tx_id] = SCAN.bundle_pattern(SCAN.CATALOG, SCAN.mark_fee_spend(tx.layered_puzzle_fingerprints, tx.fee),
+                                                 labels=_mempool_patterns['labels'], counts=True)
+    return patterns[tx.tx_id]
+
+
 def mempool_tx_row(tx, now: float) -> list:
     """Row of a mempool transaction (SCAN.MempoolTx), with the columns of MEMPOOL_TX_LEGEND"""
     return [
         f"0x{tx.tx_id}",  # whole: the table cuts it (ui rule 16), y copies it
-        SCAN.bundle_pattern(SCAN.CATALOG, SCAN.mark_fee_spend(tx.layered_puzzle_fingerprints, tx.fee), counts=True),
+        mempool_pattern(tx),
         f"{tx.cost:,}",
         UTILS.human_amount(tx.fee),  # ui rule 18
         f"{tx.fee_per_cost:.2f}",
@@ -10265,8 +10281,13 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
                           UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                           keyboardState, action)
     # the tabs, after the table: the ▀ under the selected one is its top border (rule 2)
-    ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {p.upper()} " for p in CATS_PAGES],
-                               main_scope.cursor_x, main_win_size.x - 4)
+    tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {p.upper()} " for p in CATS_PAGES],
+                                          main_scope.cursor_x, main_win_size.x - 4)
+    if page == 'known':  # in the unknown tab every row has the same color
+        table_color_legend(win, screenState, tabs_pos.y + 1, tabs_pos.x + main_win_size.x - 3, tabs_end + 2,
+                           [(None, 'checked'), (screenState.colors["gray"], 'not checked or shared ticker')])
+        screenState.help_notes.append("checked: every name source has the CAT, with the same ticker; shared ticker: "
+                                      "another CAT has it too")
     save_cat_banner(win, screenState, keyboardState, screenState.scopes.get(full_name), keys, cats)
 
 
@@ -10895,10 +10916,27 @@ def cat_names_section(win, screenState: ScreenState, keyboardState, main_scope: 
         finally:
             conn.close()
         names = CATNAME.load_cat_names()
-        return {'state': dict(tail_cats=tail_cats, names=names, updated=updated,
-                              newest=sorted(tail_cats, key=lambda c: -c['first']),
-                              display=CATNAME.display_names(names),
-                              day=SCAN.height_since(SCAN.DAY), week=SCAN.height_since(7 * SCAN.DAY))}
+        display = CATNAME.display_names(names)
+        newest = sorted(tail_cats, key=lambda c: -c['first'])
+        # the lines and the counts here, not in every frame
+        rows = [[f"{c['first']:,}", c['asset_id'], display.get(c['asset_id']) or '-', c['tail'],
+                 PUZ.value_label('issuance', c['issuance']) or '-', f"{c['runs']:,}", f"{c['mints']:,}",
+                 f"{c['melts']:,}"] for c in newest] \
+            or [['no CAT yet: run the TAIL scan (the TAILS tab)'] + [''] * (len(NEW_CATS_LEGEND) - 1)]
+        new_counts = []
+        for label, since in (('new, last day', SCAN.height_since(SCAN.DAY)),
+                             ('new, last week', SCAN.height_since(7 * SCAN.DAY))):
+            if since is not None:
+                new = [c for c in tail_cats if c['first'] >= since]
+                new_counts.append([label, f"{len(new):,} CATs, {sum(c['asset_id'] in names for c in new):,} with a name"])
+        by_source = {}
+        for c in names.values():
+            for source in c['sources']:
+                by_source[source] = by_source.get(source, 0) + 1
+        return {'state': dict(found=len(tail_cats), named=sum(c['asset_id'] in names for c in tail_cats),
+                              updated=updated, rows=rows, keys=[c['asset_id'] for c in newest] or ['-'],
+                              new_counts=new_counts, by_source=by_source,
+                              full_running=SCAN.TAIL_FULL_SCAN.state()['running'])}
 
     # new CAT names: read again now
     if reload_in_thread(screenState, data, 'the CATs and their names', load, CAT_NAMES_RELOAD,
@@ -10911,20 +10949,11 @@ def cat_names_section(win, screenState: ScreenState, keyboardState, main_scope: 
         tab_properties(win, screenState, keyboardState, main_scope, 'cat_names_state',
                        rows + [['CATs', 'loading...']], pos, main_win_size)
         return
-    tail_cats, names = state['tail_cats'], state['names']
-    named = sum(c['asset_id'] in names for c in tail_cats)
-    full = SCAN.TAIL_FULL_SCAN.state()
-    rows.append(['CATs on chain', f"{len(tail_cats):,} found by the TAIL scan" +
-                 (" (its full scan is running: not all of them yet)" if full['running'] else '')])
-    rows.append(['names', f"{named:,} with a name, {len(tail_cats) - named:,} without one"])
-    for label, since in (('new, last day', state['day']), ('new, last week', state['week'])):
-        if since is not None:
-            new = [c for c in tail_cats if c['first'] >= since]
-            rows.append([label, f"{len(new):,} CATs, {sum(c['asset_id'] in names for c in new):,} with a name"])
-    by_source = {}
-    for c in names.values():
-        for source in c['sources']:
-            by_source[source] = by_source.get(source, 0) + 1
+    found, named, by_source = state['found'], state['named'], state['by_source']
+    rows.append(['CATs on chain', f"{found:,} found by the TAIL scan" +
+                 (" (its full scan is running: not all of them yet)" if state['full_running'] else '')])
+    rows.append(['names', f"{named:,} with a name, {found - named:,} without one"])
+    rows += state['new_counts']
     errors = dict(CATNAME.UPDATER.errors)
     for source in CATNAME.SOURCES:
         asked = state['updated'].get(source)
@@ -10947,14 +10976,8 @@ def cat_names_section(win, screenState: ScreenState, keyboardState, main_scope: 
     # the newest CATs first
     table_h = main_win_size.y - pos.y - 2
     if table_h >= 5:
-        display, newest = state['display'], state['newest']
-        rows = [[f"{c['first']:,}", c['asset_id'], display.get(c['asset_id']) or '-', c['tail'],
-                 PUZ.value_label('issuance', c['issuance']) or '-', f"{c['runs']:,}", f"{c['mints']:,}",
-                 f"{c['melts']:,}"] for c in newest] \
-            or [['no CAT yet: run the TAIL scan (the TAILS tab)'] + [''] * (len(NEW_CATS_LEGEND) - 1)]
-        keys = [c['asset_id'] for c in newest] or ['-']
         ELEMENTS.create_table(win, screenState, main_scope, 'new_cats',
-                              ELEMENTS.TableSource(rows, keys, fresh_table_colors(rows)),
+                              ELEMENTS.TableSource(state['rows'], state['keys'], fixed=True),
                               ELEMENTS.TableLook(list(NEW_CATS_LEGEND), widths=list(NEW_CATS_WIDTHS)),
                               pos, UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, None)
 
@@ -13847,6 +13870,25 @@ def table_labels(win, screenState: ScreenState, pos: UIgraph.Point, width: int, 
     put_text(win, UIgraph.Point(x, pos.y), text, P_state)
 
 
+def table_color_legend(win, screenState: ScreenState, y: int, right: int, x_min: int, items: list):
+    """What the colors of the rows of a table mean, on the row y above it, ending before the column
+    right, as in the heat maps: a ■ in the color (None: the usual one of a table) and its label in
+    white. items: [(color, label)]. Not drawn when it would start before x_min (the end of the tabs)"""
+    P_label, P_table = screenState.colorPairs["title"], screenState.colorPairs["tab_soft"]
+    C_usual, C_back = curses.pair_content(P_table)
+    gap = ' ' * ELEMENTS.HEATMAP_LEGEND_SPACE
+    x = right - (2 + sum(len(label) + 2 for _, label in items) + len(gap) * (len(items) - 1))
+    if x < x_min:
+        return
+    put_text(win, UIgraph.Point(x, y), ' ' * (right - x), P_label)
+    x += 1
+    for color, label in items:
+        P_square = UIgraph.addCustomColorTuple((C_usual if color is None else color, C_back), screenState.cursesColors)
+        put_text(win, UIgraph.Point(x, y), '■', P_square)
+        put_text(win, UIgraph.Point(x + 2, y), label, P_label)
+        x += len(label) + 2 + len(gap)
+
+
 def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """The current chia log as it is written, like `tail -F` (CHIALOG.LIVE_LOG). The table follows
     the new lines while the screen is active; enter goes into it and stops it: the whole log and
@@ -14166,13 +14208,13 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                                                           + at - tab_scope.cursor, 0)
                 tab_scope.cursor = at
         data['table_mode'] = 'search'
-        ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, data['search_keys'],
-                            data['search_colors'], False, pos, tab_size, keyboardState,
-                            scopeAction_live_log_open_match, True, False, list(LIVE_LOG_LEGEND), widths,
-                            prepped_scope=tab_scope, home_last=True, cycle=False,
-                            highlight=ELEMENTS.filter_words(ELEMENTS.parse_filter(query)),  # ui rule 19
-                            highlight_columns=({LIVE_LOG_LEGEND.index(column)} if column in LIVE_LOG_LEGEND
-                                               else None))
+        look = ELEMENTS.TableLook(list(LIVE_LOG_LEGEND), widths, home_last=True, cycle=False,
+                                  highlight=ELEMENTS.filter_words(ELEMENTS.parse_filter(query)),  # ui rule 19
+                                  highlight_columns=({LIVE_LOG_LEGEND.index(column)} if column in LIVE_LOG_LEGEND
+                                                     else None))
+        ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                              ELEMENTS.TableSource(rows, data['search_keys'], data['search_colors'], fixed=True), look,
+                              pos, tab_size, keyboardState, scopeAction_live_log_open_match, prepped_scope=tab_scope)
         if 0 <= tab_scope.cursor < len(rows):
             data['search_cursor'] = data['search_keys'][tab_scope.cursor]
         data['search_drawn'] = tab_scope.cursor
@@ -14202,33 +14244,20 @@ def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
                                                       + target - tab_scope.cursor, 0)
             tab_scope.cursor = target
         data['table_mode'] = 'loader'
-        ELEMENTS.create_tab(win, screenState, main_scope, tab_name, None, None, data['loader_colors'], False,
-                            pos, tab_size, keyboardState, scopeAction_nothing, True, False,
-                            list(LIVE_LOG_LEGEND), widths, chunk_loader=loader, prepped_scope=tab_scope,
-                            marked_rows=loader.marked_rows(), home_last=True, cycle=False)
+        ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                              ELEMENTS.TableSource(colors=data['loader_colors'], loader=loader, fixed=True),
+                              ELEMENTS.TableLook(list(LIVE_LOG_LEGEND), widths, marked_rows=loader.marked_rows(),
+                                                 home_last=True, cycle=False),
+                              pos, tab_size, keyboardState, scopeAction_nothing, prepped_scope=tab_scope)
         data['loader_drawn'] = tab_scope.cursor
         if not fixed:
             data['at_last'] = tab_scope.cursor >= loader.total_row_count - 1
     else:
         data['table_mode'] = 'rows'
-        ELEMENTS.create_tab(win,
-                            screenState,
-                            main_scope,
-                            tab_name,
-                            data['rows'],
-                            None,
-                            data['colors'],
-                            False,
-                            pos,
-                            tab_size,
-                            keyboardState,
-                            scopeAction_nothing,
-                            True,
-                            False,
-                            list(LIVE_LOG_LEGEND),
-                            widths,
-                            prepped_scope=tab_scope,
-                            home_last=True, cycle=False)
+        ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                              ELEMENTS.TableSource(data['rows'], colors=data['colors'], fixed=True),
+                              ELEMENTS.TableLook(list(LIVE_LOG_LEGEND), widths, home_last=True, cycle=False),
+                              pos, tab_size, keyboardState, scopeAction_nothing, prepped_scope=tab_scope)
     if message is not None:  # no table yet, or none: in its first row
         put_text(win, pos + UIgraph.Point(1, 3), fit_text(message, tab_size.x - 4).ljust(tab_size.x - 4),
                  P_message, bold=True)

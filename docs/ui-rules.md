@@ -77,6 +77,9 @@ buttons and other tables come under it.
   (`error_label`): the mempool's totals while the node syncs, `the node is syncing, the mempool
   stays empty until it is synced`; the mempool's transactions, while the `search:` has text:
   `search results: <text>` and `N of M found` (`SCREENS.table_labels`).
+- when the rows of a table have more than one color, a legend above its right end says what they mean: a `■` in
+  the color and its label in white, as in the heat maps, on the text row of the tabs; not drawn when it
+  does not fit beside them (`SCREENS.table_color_legend`; the CATs: `■ checked   ■ not checked or shared ticker`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, details and
 lineage for a singleton, scrolls at 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),

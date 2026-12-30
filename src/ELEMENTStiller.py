@@ -1020,7 +1020,7 @@ class TableSource:
     """What a table shows. rows: a list of rows (of columns with transpose); keys: one per row,
     given to the activation on enter; colors: the text color of each cell (None: the table's).
     Or loader: a WDB.DataChunkLoader, the rows it has loaded, and parser (rows -> rows, keys).
-    fixed: this list never changes, other rows come as another list: a table of thousands of rows
+    fixed: this list (of rows, or the one the loader gives) never changes, other rows come as another list: a table of thousands of rows
     then looks only at the ones on the screen, not at all of them every frame"""
     rows: list = None
     keys: list = None
@@ -1091,7 +1091,8 @@ def table_rows(source: TableSource):
     of the whole list (a loader has more than the loaded ones); first_idx: the index of rows[0]"""
     if source.loader:
         rows, first_idx = source.loader.get_items_hot_chunks()
-        rows = [row for row in rows if row is not None]
+        if not source.fixed:  # a fixed list has no row to come, and stays the same list
+            rows = [row for row in rows if row is not None]
         keys = source.keys
         if source.parser is not None:
             rows, keys = source.parser(rows)
