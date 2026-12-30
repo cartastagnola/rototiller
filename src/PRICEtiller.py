@@ -26,6 +26,7 @@ import multiprocessing as mp
 import os
 import signal
 import sqlite3
+import statistics
 import subprocess
 import sys
 import threading
@@ -1280,28 +1281,62 @@ def load_pairs(db_path=None) -> list:
 
 MIN_PRICE_XCH = 0.01  # a trade worth less does not set a price (candles, last price): dust, test swaps
 DAY_SECONDS = 86_400
+# same outlier rule as CANDLE.mark_off_scale: a tiny trade far from the median of its neighbors is skipped
+OFF_SCALE_WINDOW = 21
+OFF_SCALE_MIN_NEIGHBORS = 4
+OFF_SCALE_FACTOR = 3.0
+OFF_SCALE_SHARE = 0.10
+
+
+def last_priced_trade(trades_desc: list):
+    """The newest trade that is not an off-scale outlier (as CANDLE.mark_off_scale).
+    trades_desc: [(timestamp, venue, base_units, quote_units)] newest first.
+    Returns (timestamp, venue, price) or None"""
+    pts = [(ts, venue, b, q, q / b) for ts, venue, b, q in trades_desc if b > 0 and q > 0]
+    if not pts:
+        return None
+    if len(pts) <= OFF_SCALE_MIN_NEIGHBORS:
+        return pts[0][0], pts[0][1], pts[0][4]
+    for k, t in enumerate(pts):
+        near = pts[:k] + pts[k + 1:]
+        ref = statistics.median(x[4] for x in near)
+        if ref <= 0 or ref / OFF_SCALE_FACTOR <= t[4] <= ref * OFF_SCALE_FACTOR:
+            return t[0], t[1], t[4]
+        worth = min(t[2] * ref, t[3])
+        if worth > OFF_SCALE_SHARE * (sum(x[3] for x in near) + worth):
+            return t[0], t[1], t[4]
+    return pts[0][0], pts[0][1], pts[0][4]
 
 
 def cat_prices(now: float = None, db_path=None) -> dict:
-    """asset -> {price, venue, timestamp (of the last trade in XCH worth MIN_PRICE_XCH or more),
-    volume (XCH in the last 24 h), trades (in the last 24 h), cat_trades (all the trades against
+    """asset -> {price, venue, timestamp (of the last non-outlier trade in XCH worth MIN_PRICE_XCH or more),
+    volume (XCH in the last 24 h), trades (in the last 24 h), volume_30d_xch, trades_30d_xch
+    (XCH trading in the last 30 days), volume_30d_cat, volume_30d_cat_asset, trades_30d_cat
+    (the most traded non-XCH pair in the last 30 days), cat_trades (all the trades against
     another CAT, not XCH), partners ({the other CAT: its trades}, the most first)}"""
     now = now or time.time()
     min_mojos = int(MIN_PRICE_XCH * XCH_MOJOS)
     out = {}
     conn = connect(db_path)
     try:
-        # by the index (base, quote, timestamp): from one CAT to the next, and for each its trades from the
-        # last one back, to the first worth enough (10 ms; a GROUP BY reads every trade, 0.7 s, more from the
-        # disk). Of two trades of the same second, the last written
-        for base, ts, venue, base_mojos, quote_mojos in conn.execute(
-                "WITH RECURSIVE bases (base) AS (SELECT MIN(base) FROM trades UNION ALL "
-                "SELECT (SELECT MIN(base) FROM trades WHERE base > bases.base) FROM bases WHERE bases.base IS NOT NULL) "
-                "SELECT t.base, t.timestamp, t.venue, t.base_amount, t.quote_amount FROM bases JOIN trades t ON t.rowid = "
-                "(SELECT rowid FROM trades WHERE base = bases.base AND quote = ? AND quote_amount >= ? "
-                "ORDER BY timestamp DESC, rowid DESC LIMIT 1)", (XCH, min_mojos)):
-            out[base] = dict(price=units(XCH, quote_mojos) / units(base, base_mojos), venue=venue, timestamp=ts,
-                             volume=0.0, trades=0)
+        # by the index (base, quote, timestamp): from one CAT to the next, and for each its last
+        # OFF_SCALE_WINDOW trades worth enough (skipping tiny outlier spikes). Of two trades of the
+        # same second, the last written
+        bases = [r[0] for r in conn.execute(
+            "WITH RECURSIVE bases (base) AS (SELECT MIN(base) FROM trades UNION ALL "
+            "SELECT (SELECT MIN(base) FROM trades WHERE base > bases.base) FROM bases WHERE bases.base IS NOT NULL) "
+            "SELECT base FROM bases WHERE base IS NOT NULL")]
+        for base in bases:
+            rows = conn.execute(
+                "SELECT timestamp, venue, base_amount, quote_amount FROM trades "
+                "WHERE base = ? AND quote = ? AND quote_amount >= ? "
+                "ORDER BY timestamp DESC, rowid DESC LIMIT ?",
+                (base, XCH, min_mojos, OFF_SCALE_WINDOW)).fetchall()
+            picked = last_priced_trade([(ts, venue, units(base, bm), units(XCH, qm))
+                                        for ts, venue, bm, qm in rows])
+            if picked is not None:
+                ts, venue, price = picked
+                out[base] = dict(price=price, venue=venue, timestamp=ts, volume=0.0, trades=0)
         for base, volume, n in conn.execute(
                 "SELECT base, SUM(quote_amount), COUNT(*) FROM trades INDEXED BY trades_time "
                 "WHERE quote = ? AND timestamp >= ? GROUP BY base", (XCH, int(now - DAY_SECONDS))):
@@ -1316,8 +1351,34 @@ def cat_prices(now: float = None, db_path=None) -> dict:
                 entry['cat_trades'] = entry.get('cat_trades', 0) + n
                 partners = entry.setdefault('partners', {})
                 partners[other] = partners.get(other, 0) + n
+        # the last 30 days: XCH volume and the most traded non-XCH pair (ties: larger quote volume)
+        xch_30d, cat_30d = {}, {}
+        for base, quote, base_sum, quote_sum, n in conn.execute(
+                "SELECT base, quote, SUM(base_amount), SUM(quote_amount), COUNT(*) "
+                "FROM trades INDEXED BY trades_time WHERE timestamp >= ? GROUP BY base, quote",
+                (int(now - 30 * DAY_SECONDS),)):
+            for asset, other, other_sum in ((base, quote, quote_sum), (quote, base, base_sum)):
+                if asset == XCH or not other or other == asset:
+                    continue
+                target = xch_30d.setdefault(asset, [0, 0]) if other == XCH else \
+                    cat_30d.setdefault(asset, {}).setdefault(other, [0, 0])
+                target[0] += n
+                target[1] += other_sum or 0
+        for asset, (n, mojos) in xch_30d.items():
+            entry = out.setdefault(asset, dict(empty))
+            entry.update(volume_30d_xch=units(XCH, mojos), trades_30d_xch=n)
+        for asset, partners in cat_30d.items():
+            best = max(partners, key=lambda o: (partners[o][0], partners[o][1]))
+            entry = out.setdefault(asset, dict(empty))
+            entry.update(volume_30d_cat=units(best, partners[best][1]), volume_30d_cat_asset=best,
+                         trades_30d_cat=partners[best][0])
         for entry in out.values():
             entry.setdefault('cat_trades', 0)
+            entry.setdefault('volume_30d_xch', 0.0)
+            entry.setdefault('trades_30d_xch', 0)
+            entry.setdefault('volume_30d_cat', 0.0)
+            entry.setdefault('volume_30d_cat_asset', None)
+            entry.setdefault('trades_30d_cat', 0)
             entry['partners'] = dict(sorted(entry.get('partners', {}).items(), key=lambda kv: -kv[1]))
     finally:
         conn.close()
@@ -1357,18 +1418,15 @@ def cat_pairs(asset: str, now: float = None, db_path=None) -> list:
             # amounts as (asset, other)
             for sql, a, b in (("SELECT timestamp, rowid, venue, base_amount, quote_amount FROM trades "
                                "WHERE base = ? AND quote = ?" + enough.format('quote_amount') +
-                               " ORDER BY timestamp DESC, rowid DESC LIMIT 1", asset, other),
+                               " ORDER BY timestamp DESC, rowid DESC LIMIT ?", asset, other),
                               ("SELECT timestamp, rowid, venue, quote_amount, base_amount FROM trades "
                                "WHERE base = ? AND quote = ?" + enough.format('base_amount') +
-                               " ORDER BY timestamp DESC, rowid DESC LIMIT 1", other, asset)):
-                row = conn.execute(sql, (a, b) + args).fetchone()
-                if row:
-                    found.append(row)
-            price, venue = None, None
-            if found:
-                _, _, venue, asset_mojos, other_mojos = max(found, key=lambda r: (r[0], r[1]))
-                if asset_mojos and asset_mojos > 0:
-                    price = units(other, other_mojos) / units(asset, asset_mojos)
+                               " ORDER BY timestamp DESC, rowid DESC LIMIT ?", other, asset)):
+                found += conn.execute(sql, (a, b) + args + (OFF_SCALE_WINDOW,)).fetchall()
+            found.sort(key=lambda r: (r[0], r[1]), reverse=True)
+            picked = last_priced_trade([(ts, v, units(asset, am), units(other, om))
+                                        for ts, _, v, am, om in found[:OFF_SCALE_WINDOW]])
+            price, venue = (picked[2], picked[1]) if picked is not None else (None, None)
             out.append(dict(quote=other, price=price, venue=venue, volume_24h=units(other, volume or 0),
                             volume_30d=units(other, vol_30d or 0), volume_1y=units(other, vol_1y or 0),
                             trades_24h=n24 or 0, trades=count, last_timestamp=last,

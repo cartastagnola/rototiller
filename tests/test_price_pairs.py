@@ -104,6 +104,11 @@ def test_cat_prices_the_last_trade_worth_enough(tmp_path):
     assert (prices[a]['venue'], prices[a]['timestamp'], prices[a]['trades']) == ('second', now - 50, 3)
     assert prices[b]['price'] is None and prices[b]['partners'] == {a: 1} and prices[a]['cat_trades'] == 1
     assert prices[c]['price'] is None and prices[c]['trades'] == 1
+    # 30d XCH volume and most-traded non-XCH pair
+    assert prices[a]['trades_30d_xch'] == 4 and prices[a]['volume_30d_xch'] > 0
+    assert prices[a]['volume_30d_cat_asset'] == b and prices[a]['volume_30d_cat'] == 1.0 and prices[a]['trades_30d_cat'] == 1
+    assert prices[b]['trades_30d_xch'] == 0 and prices[b]['volume_30d_xch'] == 0.0
+    assert prices[b]['volume_30d_cat_asset'] == a and prices[b]['volume_30d_cat'] == 1.0 and prices[b]['trades_30d_cat'] == 1
 
 
 def test_cat_pairs_both_orientations_dust_and_order(tmp_path):
@@ -129,3 +134,27 @@ def test_cat_pairs_both_orientations_dust_and_order(tmp_path):
     assert y['venue'] == 'forge' and y['price'] == 0.25  # 1 b is 4 a: a is worth 0.25 b, the last trade
     assert y["volume_24h"] == 2.0  # b: 1000 + 1000 mojos, 1 unit = 1000 mojos
     assert y["volume_30d"] == y["volume_1y"] == 2.0 and x["volume_1y"] >= x["volume_30d"] >= x["volume_24h"] > 0
+
+
+def test_last_priced_trade_skips_small_outlier_but_keeps_large_move(tmp_path):
+    db, xch = tmp_path / 'prices.db', PRICE.XCH
+    a, now = 'aa' * 32, 1_000_000
+    xch_1 = PRICE.XCH_MOJOS
+    conn = PRICE.connect(db)
+    # 5 normal trades around price = 0.01 XCH (100 CAT for 1 XCH each)
+    rows = [(i, now - 50 + i, 'offer', None, a, xch, 100_000, xch_1, None) for i in range(5)]
+    # small outlier spike: 0.01 CAT for 1 XCH -> price 100 XCH (worth 0.0001 XCH at median, tiny share)
+    rows.append((6, now - 10, 'offer', None, a, xch, 10, xch_1, None))
+    conn.executemany("INSERT INTO trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    conn.commit()
+    prices = PRICE.cat_prices(now, db)
+    assert prices[a]['price'] == 0.01 and prices[a]['timestamp'] == now - 46
+    pairs = PRICE.cat_pairs(a, now, db)
+    assert pairs[0]['price'] == 0.01
+    # large volume move to price = 1.0 XCH (100 CAT for 100 XCH: worth 1.0 XCH at median, > 10% of neighbors): kept
+    conn.execute("INSERT INTO trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 (7, now - 5, 'tibet', None, a, xch, 100_000, 100 * xch_1, 'buy'))
+    conn.commit()
+    conn.close()
+    assert PRICE.cat_prices(now, db)[a]['price'] == 1.0
+    assert PRICE.cat_pairs(a, now, db)[0]['price'] == 1.0

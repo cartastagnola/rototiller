@@ -107,9 +107,9 @@ def test_cat_checked_says_2_sources_and_detail_opens():
     cat = {'ticker': 'A', 'name': 'A', 'denom': None, 'checked': True, 'shared_ticker': False,
            'sources': {'dexie': ('A', 'A'), 'spacescan': ('A', 'A')}}
     rows, keys, checked = SCREENS.known_cat_rows({'ab': cat}, '')
-    assert rows[0][7] == '2 sources' and checked == [True]
+    assert rows[0][10] == '2 sources' and checked == [True]
     one = dict(cat, checked=False, sources={'dexie': ('A', 'A')})
-    assert SCREENS.known_cat_rows({'ab': one}, '')[0][0][7] == 'only dexie'
+    assert SCREENS.known_cat_rows({'ab': one}, '')[0][0][10] == 'only dexie'
     s = state()
     cats = Scope('cats', None, s)
     cats.data['cat_of'] = {'ab': {'ticker': 'A', 'name': 'A'}}
@@ -139,6 +139,49 @@ def test_cat_pairs_rows_and_pair_price_screen():
     assert price.data['quote'] == b and price.data['quote_ticker'] == 'BBB' and price.data['ticker'] == 'AAA'
     rows = SCREENS.cat_detail_rows('aa' * 32, {'ticker': 'AAA', 'sources': {}}, [], pairs, [])
     assert ['sources', 'not in the name sources'] in rows and ['pairs found', '2'] in rows
+
+
+def test_cat_supplies_and_supply_columns(tmp_path):
+    import src.SCANtiller as SCAN
+    db = tmp_path / 'tails.db'
+    a, b = 'aa' * 32, 'bb' * 32
+    conn = SCAN.tail_connect(db)
+    conn.executemany("INSERT INTO tail_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+        (1, 2, a, 'c1', 100_000, 0, 1, None),       # eve mint: +100
+        (2, 2, a, 'c2', 1, 49_999, 1, None),        # eve mint with extra_delta: +50
+        (3, 2, a, 'c3', 100_000, -30_000, 0, None), # melt: -30
+        (4, 1, a, 'c4', 25_000, 0, 1, None),        # CAT1 eve: +25
+        (5, 2, b, 'c5', 2_000_000_000, 0, 1, None), # 2M
+    ])
+    conn.commit()
+    conn.close()
+    supplies = SCAN.cat_supplies(db)
+    assert supplies[a]['cat_version'] == 2
+    assert supplies[a]['supply'] == 120.0 and supplies[a]['minted'] == 150.0 and supplies[a]['melted'] == 30.0
+    assert supplies[a]['by_version'][1]['supply'] == 25.0
+    assert SCAN.cat_tail_supply('0x' + b, db)['supply'] == 2_000_000.0
+    assert SCAN.cat_tail_supply('cc' * 32, db) is None
+
+    cats = {a: {'ticker': 'AAA', 'name': 'A', 'denom': 1000, 'checked': True, 'shared_ticker': False,
+                'sources': {'dexie': ('AAA', 'A'), 'spacescan': ('AAA', 'A')}}}
+    prices = {a: {'price': 0.5, 'volume': 10.0, 'volume_30d_xch': 12.0, 'volume_30d_cat': 50.0,
+                  'volume_30d_cat_asset': b, 'cat_trades': 0, 'partners': {}}}
+    cats[b] = {'ticker': 'BBB', 'name': 'B', 'denom': 1000, 'checked': True, 'shared_ticker': False,
+               'sources': {'dexie': ('BBB', 'B'), 'spacescan': ('BBB', 'B')}}
+    rows, keys, _ = SCREENS.known_cat_rows(cats, '', prices, supplies)
+    row_a = rows[keys.index(a)]
+    assert row_a[3] == '12.00' and row_a[4] == '50.00 BBB' and row_a[5] == '120' and row_a[6] == '60.00'
+    sk = SCREENS.known_cat_sort_keys(rows, keys, cats, prices, supplies)
+    sk_a = sk[keys.index(a)]
+    assert len(sk_a) == len(SCREENS.KNOWN_CATS_LEGEND) and sk_a[3:7] == (12.0, 50.0, 120.0, 60.0)
+
+    detail = SCREENS.cat_detail_rows(
+        a, cats[a], [], [dict(quote='xch', price=0.5, venue='offer', volume_24h=10.0, volume_30d=0.0, volume_1y=0.0,
+                              trades=1, last_timestamp=None, venues=['offer'])], [], supply=supplies[a])
+    assert ['total supply', '120'] in detail
+    assert ['minted', '150'] in detail and ['melted', '30'] in detail
+    assert ['CAT1 supply', '25'] in detail
+    assert ['market cap XCH', '60.00'] in detail
 
 
 def test_tab_from_arrows_switches_tabs_on_a_one_element_row():

@@ -9721,9 +9721,9 @@ def scopeAction_open_tail_cats(scope: Scope, screenState: ScreenState, fingerpri
                              fingerprint=fingerprint, label=label)
 
 
-TAIL_CATS_LEGEND = ['ticker', 'name', 'asset id', 'CAT', 'price XCH', '24h XCH', 'CAT trades', 'traded with',
-                    'revocable', 'TAIL runs', 'mints', 'melts', 'first run', 'last run']
-TAIL_CATS_WIDTHS = [16, 22, 64, None, None, None, None, 16, None, None, None, None, None, None]
+TAIL_CATS_LEGEND = ['ticker', 'name', 'asset id', 'CAT', 'price XCH', '30d XCH', '30d CAT', 'CAT trades',
+                    'traded with', 'revocable', 'TAIL runs', 'mints', 'melts', 'first run', 'last run']
+TAIL_CATS_WIDTHS = [16, 22, 64, None, None, None, None, None, 16, None, None, None, None, None, None]
 
 
 def tail_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None):
@@ -9737,7 +9737,8 @@ def tail_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None)
         cat = cats.get(c['asset_id']) or {}
         price = prices.get(c['asset_id']) or {}
         row = [cat.get('ticker') or '-', cat.get('name') or '-', c['asset_id'], c['versions'],
-               price_text(price.get('price')), volume_text(price.get('volume')), *cat_trades_cells(price, cats),
+               price_text(price.get('price')), volume_text(price.get('volume_30d_xch')),
+               volume_30d_cat_text(price, cats), *cat_trades_cells(price, cats),
                'yes' if c['revocable'] else '-', f"{c['runs']:,}", f"{c['mints']:,}", f"{c['melts']:,}",
                f"{c['first']:,}", f"{c['last']:,}"]
         if groups and not ELEMENTS.filter_match(groups, row + [f"0x{c['asset_id']}"]):
@@ -9963,10 +9964,10 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
         screenState.footer_text += "| whole note=enter "
 
 
-KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '24h XCH', 'CAT trades', 'traded with', 'asset id', 'check',
-                     'denom']
-KNOWN_CATS_WIDTHS = [8, 13, 10, 8, 10, 11, 13, 12, None]  # at 80 columns
-KNOWN_CATS_WIDTHS_WIDE = [12, 24, 12, 10, 10, 16, 64, 24, None]  # from 196 columns: the whole asset id
+KNOWN_CATS_LEGEND = ['ticker', 'name', 'price XCH', '30d XCH', '30d CAT', 'supply', 'mcap XCH', 'CAT trades',
+                     'traded with', 'asset id', 'check', 'denom']
+KNOWN_CATS_WIDTHS = [8, 13, 10, 9, 12, 10, 10, 10, 11, 13, 12, None]  # at 80 columns
+KNOWN_CATS_WIDTHS_WIDE = [12, 24, 12, 11, 16, 14, 14, 10, 16, 64, 24, None]  # from 196 columns: the whole asset id
 KNOWN_CATS_WIDE_FROM = 196
 PRICES_RELOAD = 60  # s between two reads of the prices in the known CATs view (the live scanner adds trades)
 
@@ -9979,6 +9980,32 @@ def volume_text(value) -> str:
     if not value:
         return '-'
     return f"{value:,.0f}" if value >= 100 else f"{value:,.2f}" if value >= 1 else CANDLE.format_price(value, 2)
+
+
+def volume_30d_cat_text(price: dict, cats: dict) -> str:
+    vol = (price or {}).get('volume_30d_cat')
+    asset = (price or {}).get('volume_30d_cat_asset')
+    if not vol or not asset:
+        return '-'
+    return f"{volume_text(vol)} {trading_ticker(asset, cats)}"
+
+
+def compact_amount_text(value) -> str:
+    if value is None:
+        return '-'
+    if value == 0:
+        return '0'
+    if value >= 1e9:
+        return f"{value / 1e9:,.2f}B"
+    if value >= 1e6:
+        return f"{value / 1e6:,.2f}M"
+    return f"{value:,.0f}" if value >= 100 else f"{value:,.2f}" if value >= 1 else CANDLE.format_price(value, 2)
+
+
+def exact_supply_text(value) -> str:
+    if value is None:
+        return '-'
+    return f"{value:,.3f}".rstrip('0').rstrip('.')
 
 
 def cat_trades_cells(price: dict, cats: dict) -> list:
@@ -10173,11 +10200,12 @@ def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeStat
                                                      main_win_size.x), no_cache=True)
 
 
-def known_cat_rows(cats: dict, search: str, prices: dict = None):
+def known_cat_rows(cats: dict, search: str, prices: dict = None, supplies: dict = None):
     """The rows of the known CATs that match the search (in the ticker, the names of both
     sources, the asset id), sorted by ticker, with the last price in XCH and the XCH traded in
-    the last 24 h (PRICE.cat_prices). Returns (rows, keys, checked flags)"""
+    the last 24 h (PRICE.cat_prices), total supply and market cap. Returns (rows, keys, checked flags)"""
     prices = prices or {}
+    supplies = supplies or {}
     groups = ELEMENTS.parse_filter(search)  # and, or, not, exact text (ELEMENTS.FILTER_HELP)
     found = []
     for asset_id, c in cats.items():
@@ -10201,8 +10229,14 @@ def known_cat_rows(cats: dict, search: str, prices: dict = None):
         if c['shared_ticker']:
             check += ', shared ticker'
         price = prices.get(asset_id) or {}
-        rows.append([c['ticker'] or '-', c['name'] or '-', price_text(price.get('price')),
-                     volume_text(price.get('volume')), *cat_trades_cells(price, cats), asset_id, check,
+        sup = supplies.get(asset_id)
+        supply_val = sup['supply'] if sup else None
+        p = price.get('price')
+        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        rows.append([c['ticker'] or '-', c['name'] or '-', price_text(p),
+                     volume_text(price.get('volume_30d_xch')), volume_30d_cat_text(price, cats),
+                     compact_amount_text(supply_val),
+                     compact_amount_text(mcap_val), *cat_trades_cells(price, cats), asset_id, check,
                      str(c['denom']) if c['denom'] else '-'])
         keys.append(asset_id)
         checked.append(c['checked'] and not c['shared_ticker'])
@@ -10210,26 +10244,33 @@ def known_cat_rows(cats: dict, search: str, prices: dict = None):
 
 
 CATS_PAGES = ['known', 'unknown']  # the tabs of the CATs screen: with a name, without one
-UNKNOWN_CATS_LEGEND = ['asset id', 'CAT', 'TAIL', 'issuance', 'price XCH', '24h XCH', 'CAT trades', 'traded with',
-                       'revocable', 'TAIL runs', 'mints', 'melts', 'first run', 'last run']
-UNKNOWN_CATS_WIDTHS = [64, None, 30, None, None, None, None, 16, None, None, None, None, None, None]
+UNKNOWN_CATS_LEGEND = ['asset id', 'CAT', 'TAIL', 'issuance', 'price XCH', '30d XCH', '30d CAT', 'supply',
+                       'mcap XCH', 'CAT trades', 'traded with', 'revocable', 'TAIL runs', 'mints', 'melts',
+                       'first run', 'last run']
+UNKNOWN_CATS_WIDTHS = [64, None, 30, None, None, None, None, None, None, None, 16, None, None, None, None, None, None]
 CATS_RELOAD = 30  # s between two reads of the CATs of the TAIL scan
 
 
-def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None):
+def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None, supplies: dict = None):
     """The rows of the unknown CATs (found by the TAIL scan, no name in the name sources) that
-    match the search (asset id, TAIL, issuance), the last run first, with the last price in XCH
-    and the XCH traded in the last 24 h (PRICE.cat_prices: the price scan reads the trades of
-    every CAT, named or not). Returns (rows, keys)"""
+    match the search (asset id, TAIL, issuance), the last run first, with the last price in XCH,
+    the XCH traded in the last 24 h, total supply and market cap. Returns (rows, keys)"""
     groups = ELEMENTS.parse_filter(search)
     prices = prices or {}
+    supplies = supplies or {}
     rows, keys = [], []
     for c in tail_cats:
         if c['asset_id'] in cats:
             continue
         price = prices.get(c['asset_id']) or {}
+        sup = supplies.get(c['asset_id'])
+        supply_val = sup['supply'] if sup else None
+        p = price.get('price')
+        mcap_val = supply_val * p if supply_val is not None and p is not None else None
         row = [c['asset_id'], c['versions'], c['tail'], PUZ.value_label('issuance', c['issuance']) or '-',
-               price_text(price.get('price')), volume_text(price.get('volume')), *cat_trades_cells(price, cats),
+               price_text(p), volume_text(price.get('volume_30d_xch')), volume_30d_cat_text(price, cats),
+               compact_amount_text(supply_val),
+               compact_amount_text(mcap_val), *cat_trades_cells(price, cats),
                'yes' if c['revocable'] else '-', f"{c['runs']:,}", f"{c['mints']:,}", f"{c['melts']:,}",
                f"{c['first']:,}", f"{c['last']:,}"]
         if groups and not ELEMENTS.filter_match(groups, row + [f"0x{c['asset_id']}"]):
@@ -10239,30 +10280,42 @@ def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = No
     return rows, keys
 
 
-def known_cat_sort_keys(rows: list, keys: list, cats: dict, prices: dict = None) -> list:
+def known_cat_sort_keys(rows: list, keys: list, cats: dict, prices: dict = None, supplies: dict = None) -> list:
     """The sort values of the KNOWN tab rows, matching KNOWN_CATS_LEGEND"""
     prices = prices or {}
+    supplies = supplies or {}
     out = []
     for row, asset_id in zip(rows, keys):
         c = cats.get(asset_id) or {}
         price = prices.get(asset_id) or {}
-        out.append((c.get('ticker') or None, c.get('name') or None, price.get('price'),
-                    price.get('volume') or None, price.get('cat_trades') or None,
-                    None if row[5] == '-' else row[5], asset_id, row[7], c.get('denom')))
+        sup = supplies.get(asset_id)
+        supply_val = sup['supply'] if sup else None
+        p = price.get('price')
+        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        out.append((c.get('ticker') or None, c.get('name') or None, p,
+                    price.get('volume_30d_xch') or None, price.get('volume_30d_cat') or None,
+                    supply_val, mcap_val, price.get('cat_trades') or None,
+                    None if row[8] == '-' else row[8], asset_id, row[10], c.get('denom')))
     return out
 
 
-def unknown_cat_sort_keys(rows: list, keys: list, tail_cats: list, prices: dict = None) -> list:
+def unknown_cat_sort_keys(rows: list, keys: list, tail_cats: list, prices: dict = None, supplies: dict = None) -> list:
     """The sort values of the UNKNOWN tab rows, matching UNKNOWN_CATS_LEGEND"""
     prices = prices or {}
+    supplies = supplies or {}
     by_id = {c['asset_id']: c for c in tail_cats or []}
     out = []
     for row, asset_id in zip(rows, keys):
         c = by_id.get(asset_id) or {}
         price = prices.get(asset_id) or {}
-        out.append((asset_id, row[1], row[2], None if row[3] == '-' else row[3], price.get('price'),
-                    price.get('volume') or None, price.get('cat_trades') or None,
-                    None if row[7] == '-' else row[7], 1 if c.get('revocable') else 0,
+        sup = supplies.get(asset_id)
+        supply_val = sup['supply'] if sup else None
+        p = price.get('price')
+        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        out.append((asset_id, row[1], row[2], None if row[3] == '-' else row[3], p,
+                    price.get('volume_30d_xch') or None, price.get('volume_30d_cat') or None,
+                    supply_val, mcap_val, price.get('cat_trades') or None,
+                    None if row[10] == '-' else row[10], 1 if c.get('revocable') else 0,
                     c.get('runs'), c.get('mints'), c.get('melts'), c.get('first'), c.get('last')))
     return out
 
@@ -10320,6 +10373,9 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
     reload_in_thread(screenState, data, 'CAT prices', lambda: {'prices': PRICE.cat_prices()}, PRICES_RELOAD,
                      ('prices_loading', 'prices_time', None))
+    # the supplies: from the TAIL DB, in a thread, again every CATS_RELOAD seconds
+    reload_in_thread(screenState, data, 'CAT supplies', lambda: {'supplies': SCAN.cat_supplies()}, CATS_RELOAD,
+                     ('supplies_loading', 'supplies_time', None))
 
     cats = data['cats']
     job = CATNAME.UPDATER.job
@@ -10357,18 +10413,19 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
                                           "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_cats, search=True)
     search = search_scope.data.get('prompt', '')
-    # the rows and the counts of a tab made once: again for other names, CATs or prices, or another search
+    # the rows and the counts of a tab made once: again for other names, CATs, prices or supplies, or another search
     prices = data.get('prices')
+    supplies = data.get('supplies')
     made_of, made = data.get(f'{page}_made') or (None, None)
-    now_of = (cats, tail_cats, prices, search)
-    fresh = made is None or any(a is not b for a, b in zip(made_of[:3], now_of)) or made_of[3] != search
+    now_of = (cats, tail_cats, prices, supplies, search)
+    fresh = made is None or any(a is not b for a, b in zip(made_of[:4], now_of)) or made_of[4] != search
     if page == 'known':
         widths = widths_between(KNOWN_CATS_WIDTHS, KNOWN_CATS_WIDTHS_WIDE, KNOWN_CATS_WIDE_FROM, main_win_size.x)
         legend, action = list(KNOWN_CATS_LEGEND), scopeAction_open_cat_detail
         empty = "no CAT found" if cats else (job or "no names yet")
         if fresh:
-            rows, keys, checked = known_cat_rows(cats, search, prices)
-            sort_keys = known_cat_sort_keys(rows, keys, cats, prices)
+            rows, keys, checked = known_cat_rows(cats, search, prices, supplies)
+            sort_keys = known_cat_sort_keys(rows, keys, cats, prices, supplies)
             # the counts in tags beside the title (rule 1)
             by_source = {}
             for c in cats.values():
@@ -10381,8 +10438,8 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
         empty = "no CAT found" if tail_cats else "no CAT yet: run the TAIL scan in services, TAILS" \
             if tail_cats is not None else "loading..."
         if fresh:
-            rows, keys = unknown_cat_rows(tail_cats or [], cats, search, prices)
-            sort_keys = unknown_cat_sort_keys(rows, keys, tail_cats or [], prices)
+            rows, keys = unknown_cat_rows(tail_cats or [], cats, search, prices, supplies)
+            sort_keys = unknown_cat_sort_keys(rows, keys, tail_cats or [], prices, supplies)
             checked = [True] * len(rows)
             unnamed = [c['asset_id'] for c in tail_cats or [] if c['asset_id'] not in cats]
             priced = sum(1 for a in unnamed if ((prices or {}).get(a) or {}).get('price') is not None)
@@ -10475,20 +10532,20 @@ def cat_watchlist_rows(path, cats: dict, prices: dict) -> tuple:
         asset_hex = asset_id.strip().removeprefix('0x').lower()
         valid = len(asset_hex) == 64 and all(c in '0123456789abcdef' for c in asset_hex)
         if not valid:
-            rows.append([name, '', '', '', f"ERROR: not an asset id - {asset_id}", notes])
+            rows.append([name, '', '', '', '', f"ERROR: not an asset id - {asset_id}", notes])
             keys.append(None)
-            colors.append(['error_white'] * 6)
+            colors.append(['error_white'] * 7)
             continue
         price = prices.get(asset_hex) or {}
         rows.append([name, (cats.get(asset_hex) or {}).get('ticker') or '-', price_text(price.get('price')),
-                     volume_text(price.get('volume')), asset_hex, notes])
+                     volume_text(price.get('volume_30d_xch')), volume_30d_cat_text(price, cats), asset_hex, notes])
         keys.append(asset_hex)
-        colors.append([None] * 6)
+        colors.append([None] * 7)
     return rows, keys, colors, entries
 
 
-CAT_WATCHLIST_LEGEND = ['name', 'ticker', 'price XCH', '24h XCH', 'asset id', 'notes']
-CAT_WATCHLIST_WIDTHS = [None, None, None, None, 64, None]  # the whole asset id
+CAT_WATCHLIST_LEGEND = ['name', 'ticker', 'price XCH', '30d XCH', '30d CAT', 'asset id', 'notes']
+CAT_WATCHLIST_WIDTHS = [None, None, None, None, None, 64, None]  # the whole asset id
 
 
 def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
@@ -10508,6 +10565,9 @@ def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: Scre
     # the prices: from the price DB, in a thread, again every PRICES_RELOAD seconds
     reload_in_thread(screenState, data, 'CAT prices', lambda: {'prices': PRICE.cat_prices()}, PRICES_RELOAD,
                      ('prices_loading', 'prices_time', None))
+    # the supplies: from the TAIL DB, in a thread, again every CATS_RELOAD seconds
+    reload_in_thread(screenState, data, 'CAT supplies', lambda: {'supplies': SCAN.cat_supplies()}, CATS_RELOAD,
+                     ('supplies_loading', 'supplies_time', None))
 
     cats = data['cats']
     path = CONF.USER_CAT_WATCHLIST
@@ -10516,7 +10576,7 @@ def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: Scre
     ELEMENTS.create_tag(win, screenState, 1 + len(title) + 4, 1, f"{saved:,} CAT{'s' if saved != 1 else ''}", 'value')
     colors = [[screenState.colorPairs[c] if c else None for c in row] for row in colors]
     if not rows:  # an empty table says why in its first row (rule 20)
-        rows, keys, colors = [["no CAT yet: w on a CAT of all CATs saves it"] + [''] * 5], [None], [[None] * 6]
+        rows, keys, colors = [["no CAT yet: w on a CAT of all CATs saves it"] + [''] * 6], [None], [[None] * 7]
     data['cat_of'] = {k: cats[k] for k in keys if k in cats}
 
     # the table takes the keys when the screen opens; esc leaves the screen
@@ -10597,7 +10657,8 @@ def amount_text(value: float) -> str:
 def cat_price_status(trades: list, now: float, quote_ticker: str = 'XCH', min_quote: float = PRICE.MIN_PRICE_XCH) -> list:
     """the parts of the status: the last price (worth min_quote or more), the quote traded in the
     last 24 h, the trades"""
-    last = next((t for t in reversed(trades) if t.quote_amount >= min_quote), None)
+    last = (next((t for t in reversed(trades) if t.quote_amount >= min_quote and not t.off_scale), None)
+            or next((t for t in reversed(trades) if t.quote_amount >= min_quote), None))
     day = [t for t in trades if t.timestamp >= now - PRICE.DAY_SECONDS]
     out = [f"{len(trades):,} trades"]
     if last:
@@ -10743,17 +10804,26 @@ def cat_sources_text(cat: dict) -> str:
     return text + (', shared ticker' if cat.get('shared_ticker') else '')
 
 
-def cat_detail_rows(asset: str, cat: dict, tail_rows: list, pairs: list, pools: list, loading: bool = False) -> list:
+def cat_detail_rows(asset: str, cat: dict, tail_rows: list, pairs: list, pools: list, loading: bool = False,
+                    supply: dict = None) -> list:
     """The rows [property, value] of the DETAIL tab of a CAT: what the name sources say, its TAIL (the
-    TAIL scan), its trading (the pairs and the pools in XCH)"""
+    TAIL scan), its supply, and its trading (the pairs and the pools in XCH)"""
     cat = cat or {}
     rows = [['ticker', cat.get('ticker') or '-'], ['name', cat.get('name') or '-'], ['asset id', asset],
             ['denom', str(cat['denom']) if cat.get('denom') else '-'], ['sources', cat_sources_text(cat)]]
     for source, (ticker, name) in (cat.get('sources') or {}).items():
         rows.append([f"  {source}", ' - '.join(x for x in (ticker, name) if x) or '-'])
-    if tail_rows:
+    if tail_rows or supply:
         rows.append([TYPES.TableSection('TAIL'), ''])
         rows += [[k, str(v)] for k, v in tail_rows]
+        if supply:
+            rows.append(['total supply', exact_supply_text(supply['supply'])])
+            if supply.get('melted'):
+                rows.append(['minted', exact_supply_text(supply['minted'])])
+                rows.append(['melted', exact_supply_text(supply['melted'])])
+            by_v = supply.get('by_version') or {}
+            if 1 in by_v and supply.get('cat_version') == 2:
+                rows.append(['CAT1 supply', exact_supply_text(by_v[1]['supply'])])
     rows.append([TYPES.TableSection('trading'), ''])
     if loading and not pairs:
         rows.append(['pairs found', 'loading...'])
@@ -10762,6 +10832,10 @@ def cat_detail_rows(asset: str, cat: dict, tail_rows: list, pairs: list, pools: 
     xch = next((p for p in pairs if p['quote'] == PRICE.XCH), None)
     if xch:
         rows += [['last price XCH', price_text(xch['price'])], ['24h volume XCH', volume_text(xch['volume_24h'])]]
+        if supply and xch['price'] is not None:
+            mcap = supply['supply'] * xch['price']
+            mcap_str = f"{mcap:,.2f}" if mcap >= 1 else CANDLE.format_price(mcap, 2)
+            rows.append(['market cap XCH', mcap_str])
     if pools:
         rows.append(['pools (XCH)', ', '.join(f"{p['venue']} {CANDLE.format_price(p['price'])}" for p in pools)])
     return rows
@@ -10824,7 +10898,8 @@ def screen_cat_detail(stdscr, keyboardState, screenState, fullNodeState: FullNod
 
     # the names, the TAIL, the pairs and the pools: in a thread, again every CAT_PRICE_RELOAD seconds
     def load():
-        return dict(cats=CATNAME.load_cat_names(), tail_rows=SCAN.cat_tail_data(asset), pairs=PRICE.cat_pairs(asset),
+        return dict(cats=CATNAME.load_cat_names(), tail_rows=SCAN.cat_tail_data(asset),
+                    supply=SCAN.cat_tail_supply(asset), pairs=PRICE.cat_pairs(asset),
                     pools=PRICE.pool_prices(asset))
 
     reload_in_thread(screenState, data, 'CAT detail', load, CAT_PRICE_RELOAD, ('loading', 'loaded_at', 'error'),
@@ -10852,7 +10927,8 @@ def screen_cat_detail(stdscr, keyboardState, screenState, fullNodeState: FullNod
     table_pos = tabs_pos + UIgraph.Point(0, 2)
     size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - table_pos.y - 2, 5))
     if tab == 0:
-        rows = cat_detail_rows(asset, cat, data.get('tail_rows') or [], pairs, data.get('pools') or [], not loaded)
+        rows = cat_detail_rows(asset, cat, data.get('tail_rows') or [], pairs, data.get('pools') or [], not loaded,
+                               supply=data.get('supply'))
         if data.get('error'):
             rows.append(['error', data['error']])
         ELEMENTS.create_table(win, screenState, main_scope, 'cat_detail',

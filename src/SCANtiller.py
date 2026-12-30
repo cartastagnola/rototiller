@@ -4342,6 +4342,58 @@ def tail_label(tail_fingerprint: str, lineage: bool = False) -> str:
 # run that changes nothing: then mints + melts < runs
 TAIL_MINT_SQL = "SUM(r.eve OR r.extra_delta > 0)"
 TAIL_MELT_SQL = "SUM(NOT r.eve AND r.extra_delta < 0)"
+TAIL_DELTA_SQL = "(CASE WHEN eve = 1 THEN amount + extra_delta ELSE extra_delta END)"
+
+
+def _supply_dict(versions: dict) -> dict:
+    primary_v = 2 if 2 in versions else max(versions)
+    p = versions[primary_v]
+    return dict(supply=p['supply'], minted=p['minted'], melted=p['melted'],
+                cat_version=primary_v, by_version=versions)
+
+
+def cat_supplies(db_path=None) -> dict:
+    """asset_id -> {supply, minted, melted, cat_version, by_version} from tail_runs in DB_TAILS.
+    Amounts are in CAT units (mojos / 1000). Primary version prefers CAT2 when present."""
+    if not os.path.exists(db_path or CONF.DB_TAILS):
+        return {}
+    conn = tail_connect(db_path)
+    try:
+        rows = conn.execute(f"""
+            SELECT asset_id, cat_version,
+                   SUM({TAIL_DELTA_SQL}),
+                   SUM(CASE WHEN {TAIL_DELTA_SQL} > 0 THEN {TAIL_DELTA_SQL} ELSE 0 END),
+                   SUM(CASE WHEN {TAIL_DELTA_SQL} < 0 THEN -{TAIL_DELTA_SQL} ELSE 0 END)
+            FROM tail_runs GROUP BY asset_id, cat_version""").fetchall()
+    finally:
+        conn.close()
+    by_asset = {}
+    for asset_id, version, supply, minted, melted in rows:
+        by_asset.setdefault(asset_id, {})[version] = dict(
+            supply=(supply or 0) / 1000.0, minted=(minted or 0) / 1000.0, melted=(melted or 0) / 1000.0)
+    return {asset_id: _supply_dict(versions) for asset_id, versions in by_asset.items()}
+
+
+def cat_tail_supply(asset_id: str, db_path=None):
+    """Supply dict for one asset_id (see cat_supplies), or None when not found."""
+    if not os.path.exists(db_path or CONF.DB_TAILS):
+        return None
+    asset_id = str(asset_id).lower().removeprefix('0x')
+    conn = tail_connect(db_path)
+    try:
+        rows = conn.execute(f"""
+            SELECT cat_version,
+                   SUM({TAIL_DELTA_SQL}),
+                   SUM(CASE WHEN {TAIL_DELTA_SQL} > 0 THEN {TAIL_DELTA_SQL} ELSE 0 END),
+                   SUM(CASE WHEN {TAIL_DELTA_SQL} < 0 THEN -{TAIL_DELTA_SQL} ELSE 0 END)
+            FROM tail_runs WHERE asset_id = ? GROUP BY cat_version""", (asset_id,)).fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        return None
+    versions = {version: dict(supply=(supply or 0) / 1000.0, minted=(minted or 0) / 1000.0,
+                              melted=(melted or 0) / 1000.0) for version, supply, minted, melted in rows}
+    return _supply_dict(versions)
 
 
 def tail_kinds(conn) -> list:
