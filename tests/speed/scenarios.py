@@ -93,6 +93,7 @@ SCENARIOS = [
     menu('screen_live_log', 'the whole chia log'),
     menu('screen_log_heatmap', 'the whole chia log', tabs(3)),
     menu('screen_full_node_search'),
+    menu('screen_node_scout', 'every node found', tabs(4)),
     menu('screen_spend_bundles', 'the mempool'),
     menu('screen_spend_bundles_all', '339,000 saved bundles'),
     menu('screen_spend_bundles_watch_later'),

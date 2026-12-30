@@ -406,3 +406,25 @@ Being explored: these words can still change.
   2027-11-03): a transaction that pays less stays in the mempool but in no block of this node
   (**under min fee**). A node older than this rule has none.
 - **fee per block**: the fee of the transactions in the estimated blocks over the estimated blocks.
+
+## The node scout
+
+- **node scout**: the process that connects to the full nodes of the network, listens, and saves which
+  are up and which hear the new blocks first. It works in **rounds** (1 hour every 5).
+- **look**: a short connection to an address: does it answer, its version, height and ping.
+- **timing**: a connection that lasts 12 new blocks, to know the node's delay. A node is **timed** when it had one.
+- **delay** of a node: how long after the first node it announces a new block: the median, each arrival less
+  half of the node's ping. Not the ping: a node far from us can have the block first.
+- **useful block**: a block with transactions that paid a fee. Some big farmers make empty ones: being
+  near them says nothing about where the transactions go. Useful blocks decide `first` and the doors.
+- **first**: the node that announced a block before the others the scout was connected to; the real first
+  one can be a node it was not connected to.
+- **door** of a farmer: a node that announces first 40% or more of the farmer's useful blocks (of at
+  least 3) in the last 7 days: it is probably the farmer's own node, or next to it.
+- **uptime** of a node: the share of the time it answered, over a day, a week and a month: each dial counts for
+  the time since the one before (at most a day and a half), and the older it is the less it counts.
+- **region**, **area** (of a node): where its address is: 5 regions (North America, ...), each split in areas
+  (US West, Canada, ...; `SCOUT.AREAS`): countries near each other, or a part of a big one.
+- **reliable** node: its uptime of the last week is 90% or more.
+- **reference** (nodes): the 40 best nodes, the doors first, connected for the whole round: the
+  delays of the others are measured against them.

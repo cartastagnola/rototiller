@@ -63,6 +63,9 @@ BLOCK_FULLNESS_PALETTES = [
 ]
 # a projected mempool block by its fullness: light azure (empty) to dark azure (full)
 MEMPOOL_FULLNESS = [RGB['light_azure'], (35, 105, 185)]
+# the delays on the node map, a short one to a long one: the median ones, the best ones
+NODE_DELAY = [RGB['azure_up'], RGB['white']]
+NODE_BEST_DELAY = [RGB['chia_green'], RGB['white']]
 
 # --- tags beside a title (EXPLORING: UI tests, the tag colors screen) ------------------------------
 # candidate ways to color the boxes beside a title (the address viewer: the address, the type,

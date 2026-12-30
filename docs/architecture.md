@@ -159,6 +159,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Jobs (processes) | the services screen, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
+| Node scout (process) | the node scout screen, `python -m src.LAUNCHtiller scout` | `SCOUT.scout_run`: rounds of connections to the full nodes of the network, one asyncio loop; goes on after roto is closed; its output in `logs/scout.log` |
 | The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
@@ -271,6 +272,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `KEYBOARDtiller.py` | Key decoding and default key handlers |
 | `RPCtiller.py` | Sync wrappers over Chia's async RPC clients, with a whitelist of calls per service |
 | `SERVICEStiller.py` | Daemon websocket client, event dispatcher, price and wallet fetchers, Splash installer and offer receiver |
+| `SCOUTtiller.py` | The node scout: connects to the full nodes of the network, times them; the world map and what its screen reads |
 | `WDBtiller.py` | SQLite access: cache DB, spend bundle DB, Splash offers DB, wallet DB, chunk loaders, block and mempool models |
 | `PUZZLEtiller.py` | Puzzle decoding, layer unrolling, coin type detection, CLVM formatting |
 | `RECOGNIZEtiller.py` | The inferred custody of a puzzle not in the catalog, read from its code (being explored) |
