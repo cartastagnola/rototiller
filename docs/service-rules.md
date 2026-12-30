@@ -21,7 +21,8 @@ changing one. What each job does is in [Architecture](architecture.md#the-servic
 6. **It stops with the service**, in a few seconds: roto kills a service that takes more than 15 s
    (`ServiceProcess.STOP_WAIT`), for all its jobs together. It never stops a process it did not start.
    A process that runs without an end also stops by itself when the service is gone
-   (`SCOUT.scout_follow_service`).
+   (`SCOUT.scout_follow_service`); so does the worker of a pool (`initializer=UTILS.end_with_parent`): the
+   service ends with `os._exit`, which does not stop a pool.
 7. **After an error it waits** before it tries again (`RETRY`, 60 s), and the status says the error. An
    error in a job never stops the service.
 8. **The user agrees first** to a job that connects to strangers or runs an installed program: it is off

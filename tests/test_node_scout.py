@@ -385,13 +385,13 @@ def test_the_rows_of_the_screen(tmp_path):
     rows, keys, _, _ = SCREENS.scout_rows('FARMERS', view, None, '', 'best')
     assert rows[0][0].startswith('xch1') and rows[0][3] == 'door 78.0.0.2 100%' and keys[0] == ('address', rows[0][0])
     assert SCREENS.scout_rows('BLOCKS', view, None, '', 'best')[1][0] == ('block', view['blocks'][0]['height'])
-    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view, None))
+    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view))
     assert state['scout'] == 'off' and state['nodes that answer'].startswith('3,') and state['synced'] == '1 of 2 (50%)'
     assert state['left at once'].startswith('1,')
     assert state['addresses'] == '3 IPv4, 0 IPv6' and state['reliable'].startswith('not known yet')
     view['nodes'][0]['uptime'], view['nodes'][1]['uptime'] = (1.0, 0.95, 0.5), (1.0, 0.8, 1.0)
     view['nodes'][2]['host'] = '2a01::1'
-    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view, None))
+    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view))
     assert state['addresses'] == '2 IPv4, 1 IPv6' and state['reliable'] == '1 of 2 (50%), up 90% of the last week'
 
 
@@ -498,3 +498,30 @@ def test_the_scout_stops_when_its_service_is_gone():
         return stop.is_set()
     assert not asyncio.run(run(os.getppid()))
     assert asyncio.run(run(1 if os.getppid() != 1 else 2))
+
+
+def test_a_block_waits_until_our_node_has_it(tmp_path, monkeypatch):
+    asked = []
+
+    async def answer(method, **kwargs):
+        asked.append(kwargs['header_hash'])
+        return {'block_record': record(3)}
+    monkeypatch.setattr(SCOUT.RPC, 'fetch_rpc_node', answer)
+    ours, others = node('ours', ours=1, peak=99), [node(name, rtt_ms=0) for name in 'abc']
+    s = scout(tmp_path, ours, *others)
+    s.linked = {n.name: n for n in s.nodes.values()}
+
+    def block(age):
+        at = time.monotonic() - age
+        s.blocks[b'k'] = ScoutBlock(at, time.time() - age, {n.name: at + i for i, n in enumerate(others)},
+                                    header_hash='cd' * 32, height=100)
+    block(30)
+    asyncio.run(SCOUT.scout_score_blocks(s))
+    assert not asked and s.blocks and s.counted == 0  # not asked: our node would log a warning
+    ours.peak = 100
+    asyncio.run(SCOUT.scout_score_blocks(s))
+    assert len(asked) == 1 and not s.blocks and s.counted == 1 and s.error is None
+    ours.peak = 99
+    block(SCOUT.SCOUT_OURS_S + 1)  # our node does not follow: scored without its record
+    asyncio.run(SCOUT.scout_score_blocks(s))
+    assert len(asked) == 1 and not s.blocks and s.counted == 2 and s.error == "our node is behind the others"

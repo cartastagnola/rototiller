@@ -38,7 +38,7 @@ intro
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend; spent as (only for those: its spends by revealed puzzle or solution actions)
     │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
-    │   ├── name the unknown                puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
+    │   ├── name the unknown                actions: the spends whose action has no name yet; puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
     │   ├── classification                  read only: the flow from the catalog to the label, the fields, the values of each list
     │   └── tails                           the TAIL kinds of the TAIL scan: KNOWN TAILS (their mod in the catalog), UNKNOWN TAILS (with the analysts' guessed name and issuance)
     │       └── TAIL CATs                   the CATs that use the TAIL, with their name and price; enter: the price screen; an unknown TAIL: the analysts' guesses above
@@ -47,7 +47,7 @@ intro
     │   └── watchlist                       the saved CATs, their ticker and price; enter: the CAT view
     ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
     ├── services                            every job beside the screens, a tab each (being explored):
-    │   │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, PRICES
+    │   │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, NODE SCOUT, PRICES
     │   ├── live offers, saved offers       from the SPLASH tab
     │   └── install Splash, uninstall       from the SPLASH tab
     └── storage                             the space roto uses, and its maintenance (being explored)
@@ -84,6 +84,8 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
   too; `build N sources` (after a banner) builds them and assembles the catalog, in its own
   process, its output under the buttons and in `logs/catalog.log`; `assemble` when only that is
   needed. Start roto and the service again after a build, to load the new catalog.
+- **NODE SCOUT**: what the [node scout](#node-scout) does now, and the button that starts it (after a
+  banner) or stops it.
 - **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
   **live offers** and **saved offers** side by side (or install it), and **uninstall Splash** is
   alone at the bottom of the tab. **saved offers** (also **offers** in
@@ -480,8 +482,8 @@ is not in the log, and the table says so.
 
 **full node → node scout** shows what the
 node scout found about the full nodes of the network. The service runs the scout, off until you
-turn it on: `s` starts it (after a banner) and stops it. While it is on it goes on after roto is closed,
-stops with the service and starts again with it; its state is in services, OVERVIEW too. It connects to other nodes as a full node and only
+turn it on in **services → NODE SCOUT**, where you stop it too. While it is on it goes on after roto is closed,
+stops with the service and starts again with it. It connects to other nodes as a full node and only
 listens: it sends no block and no transaction. `←`/`→` switch the tabs, the `search:` filters the table
 shown (see [Filters](#filters)).
 

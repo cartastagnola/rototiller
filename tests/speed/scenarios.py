@@ -114,7 +114,7 @@ SCENARIOS = [
     # puzzles
     menu('screen_puzzles_all'),
     menu('screen_puzzles_unknown_mods', '623 unknown mods'),
-    menu('screen_name_the_unknown'),
+    menu('screen_name_the_unknown', 'the actions tab reads blocks of the node', tabs(2)),
     menu('screen_puzzle_classification'),
     dict(name='puzzle_big', open='puzzle', args={'puzzle': BIG_PUZZLE}, why='a reveal of 71,000 bytes', steps=tabs(4)),
     dict(name='puzzle_busy', open='puzzle', args={'puzzle': BUSY_PUZZLE}, why='2,955,000 spends, values with 87,000 coins',
@@ -134,7 +134,7 @@ SCENARIOS = [
     # services, offers, storage
     menu('screen_splash_saved', 'the saved offers'),
     menu('screen_splash_live'),
-    menu('screen_services', '', tabs(6)),
+    menu('screen_services', '', tabs(8)),
     menu('screen_disk_use'),
     menu('screen_cache_db', '4.6 GB'),
     menu('screen_storage_spend_bundles', '339,000 saved bundles'),

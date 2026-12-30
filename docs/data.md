@@ -165,7 +165,7 @@ the spends but not their bundles: only the mempool says which spends went togeth
 | `pattern_stats` | The counts of each pattern for the patterns view (bundles, never confirmed, with a fee, first and last seen), kept by triggers on every write to `spend_bundles`, so opening the view reads one row per pattern instead of counting every bundle, whatever their number. A delete of the oldest or the newest bundle of a pattern marks its row `dirty`: the next read looks its first and last seen up again. Also the name of the pattern (`SCAN.pattern_label`) and the stamp of the catalog files it was made with (`SCAN.pattern_labels_stamp`): made again when they change. A deleted pattern takes its row with it |
 | `pattern_group_medians` | The median fee of each row of the patterns view (the patterns with one name), and how many bundles had a fee when it was computed: computed again, on the index on `(pattern_id, fee)`, when that changed by more than 1% (`WDB.MEDIAN_STALE`; under 100 bundles at every change) |
 | `solution_action_stats` | The same counts and median per solution action, and `times`, how many times the bundles ran it (no screen shows it yet), kept by triggers on `bundle_solution_actions` and `spend_bundles` |
-| `sb_meta` | `pattern_stats`: the version of the kept statistics and their triggers (another one: built again, once: a full count); `solution_action_rules`: the stamp of the rules (the override file) the bundles were classified with; `fingerprint_stamp`: the catalog and unroll the saved fingerprints come from; `recorder_stamp`: the one of the process that records; `refingerprint_run`: the one of an `sb_refingerprint` run not finished |
+| `sb_meta` | `pattern_stats`: the version of the kept statistics and their triggers (another one: built again, once: a full count); `solution_action_rules`: the stamp of the rules (`solution_action_overrides.json`) the bundles were classified with; `fingerprint_stamp`: the catalog and unroll the saved fingerprints come from; `recorder_stamp`: the one of the process that records; `refingerprint_run`: the one of an `sb_refingerprint` run not finished |
 | `sb_refingerprint_hashes` | While `sb_refingerprint` runs: the puzzle hashes it has worked out (so a stopped run goes on); empty after it |
 
 What a bundle is (its pattern, its spends, its solution actions) is computed once and stored
@@ -306,7 +306,7 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | --- | --- |
 | `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
 | `splash_autostart` | The service starts Splash (set when it is installed from the Splash menu) |
-| `scout_on` | The service runs the node scout (`s` on its screen), default off |
+| `scout_on` | The service runs the node scout (the NODE SCOUT tab of services), default off |
 | `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`) |
 | `splash_offers_keep_days` | The time of the `days` policy: 7, 30 (default) or 365 |
 | `spend_bundles_keep` | What the daily maintenance keeps of the spend bundles: `everything` (default), `never_confirmed_old`, `old` (every bundle), both for `spend_bundles_keep_days` |

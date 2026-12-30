@@ -589,7 +589,8 @@ class SplashOfferJob:
         if self.pool is None:
             import multiprocessing as mp
             from concurrent.futures import ProcessPoolExecutor
-            self.pool = ProcessPoolExecutor(1, mp_context=mp.get_context('spawn'))
+            self.pool = ProcessPoolExecutor(1, mp_context=mp.get_context('spawn'),
+                                            initializer=UTILS.end_with_parent, initargs=(os.getpid(),))
         return self.pool.submit(WDB.read_new_splash_offers_at, self.db_path or CONF.DB_SPLASH, self.BATCH).result()
 
     def sb_connection(self):

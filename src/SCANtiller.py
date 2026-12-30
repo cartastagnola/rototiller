@@ -136,7 +136,7 @@ def create_puzzles_db(conn):
         CREATE TABLE IF NOT EXISTS puzzle_reveals_blocks (
             puzzle_id INTEGER,
             height INTEGER,
-            revealed TEXT,                -- PUZ.revealed_puzzle or spend_actions_key
+            revealed TEXT,                -- revealed puzzle key(s) and/or spend_actions_key
             spends INTEGER,
             PRIMARY KEY (puzzle_id, height, revealed)
         ) WITHOUT ROWID""")
@@ -391,28 +391,68 @@ class ScanResult:
                     self.reveals[key] = self.reveals.get(key, 0) + 1
 
 
-SPLIT_VERSION = '1'  # a change of how a solution is read for the split: every split puzzle is read again
+SPLIT_VERSION = '2'  # 2: composable reveals + solution_actions + (auto) fallback; every split puzzle is read again
 ACTIONS_KEY = '>'  # the start of a spend_actions_key; a revealed puzzle starts with a hash
+AUTO_PUZZLE_PREFIX = '~'  # in a spend_actions_key: a catalog puzzle found automatically in the solution
 NO_ACTION_LABEL = 'no known action'
-_split_rules = (None, {})  # (catalog generation, fingerprint -> (rules, stamp) or None)
+_split_rules = (None, {})  # ((catalog generation, overrides id), fingerprint -> (rules, stamp, reveals) or None)
+_solution_catalog_hashes = (None, {})  # ((catalog generation, overrides id), {bytes_hash: hex_hash})
+
+
+def ignored_solution_puzzles() -> set:
+    """Hex hashes of helper/auth mods excluded from automatic (auto) solution detection"""
+    return set(CONF.SOLUTION_ACTION_OVERRIDES.get('ignored_solution_puzzles', {}).get('hashes', ()))
+
+
+def _catalog_solution_hashes() -> dict:
+    """bytes tree hash -> hex hash for every catalog puzzle >= SOLUTION_PUZZLE_MIN bytes,
+    excluding ignored_solution_puzzles()"""
+    global _solution_catalog_hashes
+    key = (PUZ.catalog_generation(), id(CONF.SOLUTION_ACTION_OVERRIDES))
+    if _solution_catalog_hashes[0] != key:
+        ignored = ignored_solution_puzzles()
+        mapping = {}
+        for h in CONF.KNOWN_PUZZLES:
+            if h in ignored:
+                continue
+            code = CONF.catalog_bytecode(h)
+            if code and len(code) >= SOLUTION_PUZZLE_MIN:
+                mapping[bytes.fromhex(h)] = h
+        _solution_catalog_hashes = (key, mapping)
+    return _solution_catalog_hashes[1]
+
+
+def auto_solution_puzzles(solution) -> list:
+    """Hex hashes of catalog puzzles (>= SOLUTION_PUZZLE_MIN, not ignored) found in a solution"""
+    if solution is None:
+        return []
+    catalog_hashes = _catalog_solution_hashes()
+    if not catalog_hashes:
+        return []
+    nodes = program_node_hashes(bytes(solution))
+    return sorted(catalog_hashes[h] for h in nodes if h in catalog_hashes)
 
 
 def _split(fingerprint: str):
-    """(the solution action rules whose layers match, the stamp) of a puzzle split by its solution, None
-    for the others. Kept until the catalog files are reloaded"""
+    """(the solution action rules whose layers match, the stamp, the reveals layers) of a puzzle split
+    by its solution, None for the others. Kept until the catalog files are reloaded"""
     global _split_rules
-    generation = PUZ.catalog_generation()
-    if _split_rules[0] != generation:
-        _split_rules = (generation, {})
+    key = (PUZ.catalog_generation(), id(CONF.SOLUTION_ACTION_OVERRIDES))
+    if _split_rules[0] != key:
+        _split_rules = (key, {})
     kept = _split_rules[1]
     if fingerprint not in kept:
-        layers = set(fingerprint.split('|'))
-        rules = [] if PUZ.hides_puzzle(fingerprint) else [r for r in solution_action_rules()
-                                                          if r[1] and all(layers & group for group in r[1])]
-        text = json.dumps([SPLIT_VERSION, [(a, [sorted(g) for g in lg], [sorted(h.hex() for h in g) for g in sg])
-                                           for a, lg, sg in rules]])
-        kept[fingerprint] = (rules, hashlib.sha256(text.encode()).hexdigest()[:16]) \
-            if rules or PUZ.hides_puzzle(fingerprint) else None
+        layers = fingerprint.split('|')
+        layer_set = set(layers)
+        reveals = tuple(sorted({(h, k) for h in layers if (k := PUZ.reveals_kind(h)) in PUZ.REVEAL_EXTRACTORS}))
+        rules = [r for r in solution_action_rules() if r[1] and all(layer_set & group for group in r[1])]
+        ignored = sorted(ignored_solution_puzzles()) if rules else []
+        text = json.dumps([SPLIT_VERSION, reveals,
+                           [(a, [sorted(g) for g in lg], [sorted(h.hex() for h in g) for g in sg])
+                            for a, lg, sg in rules],
+                           ignored])
+        kept[fingerprint] = (rules, hashlib.sha256(text.encode()).hexdigest()[:16], reveals) \
+            if rules or reveals else None
     return kept[fingerprint]
 
 
@@ -428,11 +468,63 @@ def split_stamp(fingerprint: str) -> str:
     return split[1] if split else ''
 
 
+def _revealed_mod_hash(key: str) -> str:
+    """The core mod hash of a revealed-puzzle key (stripping revoked|/normal| and augmented:op|)"""
+    prefix, sep, rest = key.partition('|')
+    if sep and prefix in ('revoked', 'normal'):
+        key = rest
+    first, _, inner = key.partition('|')
+    mod_hash, _, _ = first.partition(':')
+    return inner or mod_hash
+
+
 def spend_split_key(fingerprint: str, spend) -> str:
-    """What the solution of a spend says was done, as saved: the revealed puzzle, or the solution actions"""
-    if PUZ.hides_puzzle(fingerprint):
-        return spend_revealed_puzzle(spend)
-    return spend_actions_key(fingerprint, spend)
+    """What the solution of a spend says was done, as saved: revealed puzzles (from any 'reveals'
+    layers) composed with solution actions (and (auto) catalog puzzles when a puzzle has action rules
+    and no explicit rule matches)."""
+    split = _split(fingerprint)
+    rules = split[0] if split else []
+    has_reveals = bool(split[2]) if split else PUZ.hides_puzzle(fingerprint)
+    solution_bytes = bytes(spend.solution) if spend.solution is not None else None
+    revealed = []
+    if has_reveals:
+        try:
+            revealed = PUZ.revealed_puzzles(fingerprint, bytes(spend.puzzle_reveal), solution_bytes)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE SCAN revealed puzzle of {spend.coin.name().hex()} not read: {e}")
+            revealed = [PUZ.REVEALED_NOT_READ]
+    actions = []
+    if rules:
+        try:
+            actions = spend_solution_actions(fingerprint, solution_bytes, rules)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE SCAN solution actions of {spend.coin.name().hex()} not read: {e}")
+            if not revealed:
+                return PUZ.REVEALED_NOT_READ
+    # Drop solution actions whose solution_groups are already covered by an extracted revealed puzzle
+    # (e.g. clawback_return / partial_offer_fill on p2_1_of_n), so the spend is not labelled twice.
+    if revealed and actions:
+        rev_hashes = {bytes.fromhex(h) for k in revealed
+                      if len(h := _revealed_mod_hash(k)) == 64 and all(c in '0123456789abcdef' for c in h)}
+        rule_map = {a: sg for a, _, sg in rules}
+        actions = [a for a in actions
+                   if not (rule_map.get(a) and all(g & rev_hashes for g in rule_map[a]))]
+    if rules and not actions and not has_reveals:
+        try:
+            auto = auto_solution_puzzles(solution_bytes)
+            if auto:
+                actions = [AUTO_PUZZLE_PREFIX + h for h in auto]
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE SCAN auto solution puzzles of {spend.coin.name().hex()} not read: {e}")
+    rev_part = '+'.join(sorted(set(revealed)))
+    if not rules:
+        return rev_part
+    act_part = '+'.join(sorted(set(actions)))
+    if rev_part and act_part:
+        return f"{rev_part}+{ACTIONS_KEY}{act_part}"
+    if rev_part:
+        return rev_part
+    return ACTIONS_KEY + act_part
 
 
 def spend_actions_key(fingerprint: str, spend) -> str:
@@ -445,19 +537,161 @@ def spend_actions_key(fingerprint: str, spend) -> str:
         return PUZ.REVEALED_NOT_READ
 
 
+def _action_label_parts(action_id: str, parts: dict) -> tuple:
+    if action_id.startswith(AUTO_PUZZLE_PREFIX):
+        h = action_id[len(AUTO_PUZZLE_PREFIX):]
+        short_name = CONF.KNOWN_PUZZLES.get(h, {}).get('short_name')
+        return ('', f"{short_name} (auto)" if short_name else f"?{h[:8]} (auto)")
+    return parts.get(action_id, ('', action_id))
+
+
 def split_label(key: str) -> str:
-    """The name of a spend_split_key: `swap + collect fees`; with the roots when they are not all the same"""
-    if not key.startswith(ACTIONS_KEY):
-        return PUZ.revealed_label(key)
-    ids = [i for i in key[len(ACTIONS_KEY):].split('+') if i]
-    parts = solution_action_parts()
-    known = [parts.get(i, ('', i)) for i in ids]
-    one_root = len({root for root, _ in known}) == 1
-    return ' + '.join(sorted(name if one_root else solution_action_full_name(root, name) for root, name in known)) or NO_ACTION_LABEL
+    """The name of a spend_split_key: revealed puzzle labels and/or solution actions (and (auto)
+    catalog puzzles); with action roots when the actions do not all share one"""
+    rev_part, sep, act_part = key.partition(ACTIONS_KEY)
+    labels = []
+    if rev_part:
+        for rev in rev_part.rstrip('+').split('+'):
+            if rev:
+                labels.append(PUZ.revealed_label(rev))
+    if sep:
+        ids = [i for i in act_part.split('+') if i]
+        parts = solution_action_parts()
+        known = [_action_label_parts(i, parts) for i in ids]
+        explicit_roots = {root for (i, (root, _)) in zip(ids, known) if not i.startswith(AUTO_PUZZLE_PREFIX)}
+        one_root = len(explicit_roots) == 1
+        for i, (root, name) in zip(ids, known):
+            labels.append(name if i.startswith(AUTO_PUZZLE_PREFIX) or one_root else solution_action_full_name(root, name))
+    return ' + '.join(sorted(labels)) or NO_ACTION_LABEL
+
+
+# EXPLORING: spend bundles: the unknown actions (docs/glossary.md), for the actions tab of name the unknown
+
+UNKNOWN_ACTION_BLOCKS = 40  # blocks read for each puzzle and saved key: half the newest, half over its whole history
+UNKNOWN_ACTION_WORKERS = 2
+UNKNOWN_ACTION_GREW = 1.2  # this many times the spends of its last reading: a saved key is read again
+# checks of the coin itself and notes: they do not say what a spend does
+UNKNOWN_ACTION_SKIP = {'REMARK', 'ASSERT_MY_COIN_ID', 'ASSERT_MY_PARENT_ID', 'ASSERT_MY_PUZZLEHASH', 'ASSERT_MY_AMOUNT'}
+
+
+def unknown_action_key(key: str) -> bool:
+    """Whether a spend_split_key has no name for something the spend did: no known action, a revealed puzzle
+    that is not in the catalog (?<hash8>) or not read"""
+    label = split_label(key)
+    return label == NO_ACTION_LABEL or '?' in label or PUZ.revealed_label(PUZ.REVEALED_NOT_READ) in label
+
+
+def unknown_action_spends(conn) -> tuple:
+    """([(fingerprint, key, spends, last height)], the most spends first; the spends split so far; all the
+    spends of the puzzles split by their solutions)"""
+    rows, read = [], 0
+    for fingerprint, key, n, last in conn.execute(
+            "SELECT p.layered_puzzle_fingerprint, r.revealed, SUM(r.spends), MAX(r.height) FROM puzzle_reveals_blocks r "
+            "JOIN puzzles p ON p.id = r.puzzle_id GROUP BY r.puzzle_id, r.revealed"):
+        read += n
+        if unknown_action_key(key):
+            rows.append((fingerprint, key, n, last))
+    total = sum(n for fingerprint, n in conn.execute("SELECT layered_puzzle_fingerprint, seen_count FROM puzzles")
+                if splits_puzzle(fingerprint))
+    return sorted(rows, key=lambda r: -r[2]), read, total
+
+
+def unknown_action_heights(conn, fingerprint: str, key: str) -> list:
+    """The blocks to read for a saved key: the newest ones, and as many over all its history"""
+    heights = [h for h, in conn.execute(
+        "SELECT r.height FROM puzzle_reveals_blocks r JOIN puzzles p ON p.id = r.puzzle_id "
+        "WHERE p.layered_puzzle_fingerprint = ? AND r.revealed = ? ORDER BY r.height DESC", (fingerprint, key))]
+    half = UNKNOWN_ACTION_BLOCKS // 2
+    newest, older = heights[:half], heights[half:]
+    return newest + older[::max(-(-len(older) // half), 1)]
+
+
+def output_conditions(spend) -> tuple:
+    """The kinds of conditions a spend outputs, sorted, without UNKNOWN_ACTION_SKIP"""
+    from chia.types.condition_opcodes import ConditionOpcode
+    names = {bytes(o.value): o.name for o in ConditionOpcode}
+    try:
+        _, out = PyProgram.from_bytes(bytes(spend.puzzle_reveal)).run_with_cost(
+            DEFAULT_CONSTANTS.MAX_BLOCK_COST_CLVM, PyProgram.from_bytes(bytes(spend.solution)))
+        opcodes = {condition.first().atom for condition in out.as_iter()}
+    except Exception:  # any program can be on chain
+        return ('it does not run',)
+    return tuple(sorted({names.get(o, f"opcode {o.hex() if o else '-'}") for o in opcodes} - UNKNOWN_ACTION_SKIP))
+
+
+def group_unknown_actions(fingerprint: str, key: str, heights: list) -> list:
+    """The spends of a saved key in these blocks, grouped by the conditions they output:
+    [{conditions, spends, last, coin}], the most spends first. It classifies and runs puzzles: in a process of
+    its own (UnknownActions)"""
+    node_conn, refs, groups = node_connection(), {}, {}
+    code = max((bytes(c) for c in map(CONF.catalog_bytecode, fingerprint.split('|')) if c), key=len, default=b'')
+    try:
+        for height in sorted(heights, reverse=True):
+            for coin_id, spend in spends_at_height(node_conn, height, refs).items():
+                reveal = bytes(spend.puzzle_reveal)
+                if code in reveal and classify_puzzle(PUZ.hashed_program(reveal))[0] == fingerprint \
+                        and spend_split_key(fingerprint, spend) == key:
+                    conditions = output_conditions(spend)
+                    group = groups.setdefault(conditions, dict(conditions=conditions, spends=0, last=height,
+                                                               coin=coin_id.hex()))
+                    group['spends'] += 1
+    finally:
+        node_conn.close()
+    return sorted(groups.values(), key=lambda g: (-g['spends'], g['conditions']))
+
+
+class UnknownActions:
+    """The unknown actions, for the screen, read a saved key at a time in worker processes (the rows are there as
+    they come), once: again with again=True, or when its spends grew (UNKNOWN_ACTION_GREW)"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.groups = {}  # (fingerprint, key) -> group_unknown_actions
+        self.read_at = {}  # (fingerprint, key) -> its spends when it was read
+        self.version = 0  # changes with the groups
+        self.spends, self.read, self.total = [], 0, 0  # unknown_action_spends
+        self.left = 0  # saved keys still to read
+
+    def load(self, again: bool = False):
+        """In a thread of the screen"""
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        if not self.lock.acquire(blocking=False):
+            return  # one runs
+        try:
+            if again:
+                self.groups, self.read_at = {}, {}
+            conn = CATALOG.connection()
+            try:
+                self.spends, self.read, self.total = unknown_action_spends(conn)
+                todo = {(f, key): unknown_action_heights(conn, f, key) for f, key, n, _ in self.spends
+                        if n > self.read_at.get((f, key), 0) * UNKNOWN_ACTION_GREW}
+                counts = {(f, key): n for f, key, n, _ in self.spends}
+            finally:
+                conn.close()
+            self.left = len(todo)
+            if not todo:
+                return
+            with ProcessPoolExecutor(min(UNKNOWN_ACTION_WORKERS, len(todo)), mp_context=mp.get_context('spawn'),
+                                     initializer=UTILS.end_with_parent, initargs=(os.getpid(),)) as pool:
+                jobs = {pool.submit(group_unknown_actions, *item, heights): item for item, heights in todo.items()}
+                for job in as_completed(jobs):
+                    try:
+                        self.groups[jobs[job]] = job.result()
+                        self.read_at[jobs[job]] = counts[jobs[job]]
+                        self.version += 1
+                    except Exception as e:
+                        logging(debug_logger, "ERROR", f"UNKNOWN ACTIONS {jobs[job][0]} not read: {e}")
+                    self.left -= 1
+        finally:
+            self.left = 0
+            self.lock.release()
+
+
+UNKNOWN_ACTIONS = UnknownActions()
 
 
 def spend_revealed_puzzle(spend) -> str:
-    """PUZ.revealed_puzzle of a coin spend; any program can be in a solution, so an error is `not read`"""
+    """PUZ.revealed_puzzle of a coin spend; any program can be in a solution, so an error is `unreadable`"""
     try:
         return PUZ.revealed_puzzle(bytes(spend.puzzle_reveal), bytes(spend.solution))
     except Exception as e:
@@ -3231,7 +3465,7 @@ def pattern_labels_stamp() -> str:
     made again. A few stat calls"""
     files = sorted(Path(CONF.KNOWN_PUZZLES_DIR).glob('*.json')) + [
         Path(CONF.PUZZLE_OVERRIDES_PATH), Path(CONF.LAYERED_PUZZLE_OVERRIDES_PATH), Path(CONF.TAXONOMY_OVERRIDES_PATH),
-        Path(CONF.SPEND_BUNDLE_OVERRIDES_PATH)]
+        Path(CONF.SPEND_BUNDLE_OVERRIDES_PATH), Path(CONF.SOLUTION_ACTION_OVERRIDES_PATH)]
     content = [PATTERN_LABELS_VERSION] + [(f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files if f.exists()]
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:16]
 
@@ -3348,7 +3582,7 @@ def warm_saved_groups(delay: float = SAVED_GROUPS_WARM_DELAY):
 
 # EXPLORING: spend bundles, the solution actions (internal/recognized-bundles.md): what a spend does, from
 # the hashes of its layers and of the programs its solution reveals, by the rules of
-# catalog/overrides/spend_bundle_overrides.json (its format: resources/puzzles/README.md). The solution actions of a
+# catalog/overrides/solution_action_overrides.json (its format: resources/puzzles/README.md). The solution actions of a
 # bundle are those of its spends, so a bundle that mixes two apps gets both.
 # bytes: a smaller program (nil, identity, p2_conditions) is common code, a node of almost every
 # solution, and would match by chance. Checked on the override file by tests/test_solution_actions.py,
@@ -3358,14 +3592,14 @@ _solution_action_rules = (None, [])  # (catalog generation, rules)
 
 
 def solution_action_rules() -> list:
-    """The rules of CONF.SPEND_BUNDLE_OVERRIDES: (solution action id, layer groups, solution groups),
+    """The rules of CONF.SOLUTION_ACTION_OVERRIDES: (solution action id, layer groups, solution groups),
     a group a set of hashes (layers hex, solution puzzles bytes). Built again when the catalog files
     are reloaded (PUZ.catalog_generation)"""
     global _solution_action_rules
     generation = PUZ.catalog_generation()
     if _solution_action_rules[0] != generation:
         rules = []
-        for action_id, entry in sorted(CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}).items()):
+        for action_id, entry in sorted(CONF.SOLUTION_ACTION_OVERRIDES.get('solution_actions', {}).items()):
             rules.append((action_id, [set(g) for g in entry.get('layers', [])],
                           [{bytes.fromhex(h) for h in g} for g in entry.get('solution_puzzles', [])]))
         _solution_action_rules = (generation, rules)
@@ -3387,7 +3621,7 @@ def solution_action_parts() -> dict:
     """solution action id -> (root, name): the puzzle or the app whose spend path it is ('Circuit
     announcer', may be '') and what the path does ('price update')"""
     return {action_id: (entry.get('root') or '', entry.get('name') or action_id)
-            for action_id, entry in CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}).items()}
+            for action_id, entry in CONF.SOLUTION_ACTION_OVERRIDES.get('solution_actions', {}).items()}
 
 
 BUNDLE_CLASSIFY_VERSION = '4'  # a change of how a bundle is classified (2: the fee spend; 3: the solution
@@ -3397,7 +3631,7 @@ BUNDLE_CLASSIFY_VERSION = '4'  # a change of how a bundle is classified (2: the 
 def solution_action_rules_stamp() -> str:
     """Changes when the rules (the override file) or BUNDLE_CLASSIFY_VERSION change: the bundles are
     then classified again (classify_saved_bundles)"""
-    rules = json.dumps(CONF.SPEND_BUNDLE_OVERRIDES.get('solution_actions', {}), sort_keys=True) + BUNDLE_CLASSIFY_VERSION
+    rules = json.dumps(CONF.SOLUTION_ACTION_OVERRIDES.get('solution_actions', {}), sort_keys=True) + BUNDLE_CLASSIFY_VERSION
     return hashlib.sha256(rules.encode()).hexdigest()
 
 
@@ -3802,8 +4036,8 @@ def behaviour_custody_hint(layered_puzzle_fingerprint: str, custody: str) -> lis
 
 
 class CatalogFileWatcher:
-    """Reload layered_puzzle_overrides.json, taxonomy_overrides.json and spend_bundle_overrides.json
-    when they are edited by hand"""
+    """Reload layered_puzzle_overrides.json, taxonomy_overrides.json, spend_bundle_overrides.json,
+    solution_action_overrides.json and tail_overrides.json when they are edited by hand"""
 
     def __init__(self, catalog: PuzzleCatalog, delay: float):
         self.catalog = catalog

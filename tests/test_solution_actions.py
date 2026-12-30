@@ -204,10 +204,15 @@ def test_a_db_made_before_the_actions_per_spend_gets_the_columns(tmp_path, monke
 
 
 def test_the_override_file_of_the_solution_actions():
-    """every hash is a catalog puzzle, every solution puzzle at least SOLUTION_PUZZLE_MIN bytes, the
-    readable copies as long as the hashes, an AI's entry not checked"""
+    """solution_action_overrides.json: every hash is a catalog puzzle, every solution puzzle at least
+    SOLUTION_PUZZLE_MIN bytes, the readable copies as long as the hashes, AI entries not checked;
+    spend_bundle_overrides.json holds patterns only; puzzle_overrides 'reveals' values match extractors"""
     with open(CONF.SPEND_BUNDLE_OVERRIDES_PATH) as f:
-        solution_actions = json.load(f)['solution_actions']
+        sb = json.load(f)
+    assert 'solution_actions' not in sb and 'patterns' in sb
+    with open(CONF.SOLUTION_ACTION_OVERRIDES_PATH) as f:
+        data = json.load(f)
+    solution_actions = data['solution_actions']
     assert solution_actions
     for action_id, e in solution_actions.items():
         assert e['name'] and e.get('layers'), action_id
@@ -218,5 +223,26 @@ def test_the_override_file_of_the_solution_actions():
                 assert h in CONF.KNOWN_PUZZLES, (action_id, h)
         for h in (h for g in e.get('solution_puzzles', []) for h in g):
             assert len(CONF.catalog_bytecode(h)) >= SCAN.SOLUTION_PUZZLE_MIN, (action_id, h)
-        if e.get('by', '').startswith('claude'):
+        if e.get('by', '').startswith(('claude', 'neon')):
             assert 'checked' not in e, action_id
+    rp = data['revealed_puzzles']
+    assert len(rp['augmented_conditions']) == len(rp['augmented_condition_names'])
+    for h in rp['augmented_conditions']:
+        assert h in CONF.KNOWN_PUZZLES, h
+    for name, e in rp['names'].items():
+        assert e.get('label'), name
+        assert len(e.get('hashes', [])) == len(e.get('hash_names', [])), name
+        for h in e.get('hashes', []):
+            assert h in CONF.KNOWN_PUZZLES, (name, h)
+        if e.get('by', '').startswith(('claude', 'neon')):
+            assert 'checked' not in e, name
+    ign = data['ignored_solution_puzzles']
+    assert len(ign['hashes']) == len(ign['hash_names'])
+    for h in ign['hashes']:
+        assert h in CONF.KNOWN_PUZZLES, h
+    if ign.get('by', '').startswith(('claude', 'neon')):
+        assert 'checked' not in ign
+    reveals_mods = {h: e['reveals'] for h, e in CONF.KNOWN_PUZZLES.items() if 'reveals' in e}
+    assert reveals_mods
+    for h, kind in reveals_mods.items():
+        assert kind in PUZ.REVEAL_EXTRACTORS, (h, kind)

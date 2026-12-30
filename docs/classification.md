@@ -323,8 +323,9 @@ The STRATEGIES page of a mod has the same rows as the middle table, and under th
 how each strategy works: what it reads, how it decides, what it guesses.
 
 The **name the unknown** screen (puzzles menu) has a tab for each kind of unknown: **puzzles**
-(the custody of the unknown puzzle mods) and **TAILs** (the issuance of the TAIL mods of the TAIL
-scan that are not in the catalog nor in `tail_overrides.json`). In a tab:
+(the custody of the unknown puzzle mods), **TAILs** (the issuance of the TAIL mods of the TAIL
+scan that are not in the catalog nor in `tail_overrides.json`) and **actions** (the unknown
+actions, below). In the first two:
 
 - the analysts' guess files of that kind, a row each: the analyst, its model, how many guesses
   and how many sure, the custodies (or issuances) it guessed, the packs it answered, its last
@@ -353,6 +354,17 @@ scan that are not in the catalog nor in `tail_overrides.json`). In a tab:
   answered (`opus-5-5-high 387/387`), read again when the view opens or comes back, every 10 s,
   after a job and with `r`, so a guess file shows while the analyst writes it, and their prompt
   for an analyst, an LLM (`Read <pack>/INSTRUCTIONS.md and follow it.`; `y` copies a cell).
+
+The **actions** tab lists the **unknown actions** ([glossary.md](glossary.md)): the spends of the
+puzzles split by their solutions whose spent as has no name. Their number comes from the puzzles
+DB; what they did is read from the node DB when the tab opens, in worker processes, from up to 40
+blocks for each puzzle and spent as (half the newest, half over its history). The spends that output
+the same kinds of conditions, without `REMARK` and the checks of the coin itself, are one row:
+`in sample` says how many of the spends looked at are in it. Enter opens the block of the row's newest
+spend, with its coin selected.
+Under it, how many old spends the service has read so far: until it ends there can be more rows. `r`
+reads all again; opening the tab again reads only what is new or grew by a fifth. There are no packs
+for them yet: a name goes by hand in `solution_action_overrides.json`.
 
 The unknown tails tab of the tails screen shows the analysts' guesses beside each TAIL mod:
 guessed name and guessed issuance (`?` when not sure, `/` between analysts that differ).
