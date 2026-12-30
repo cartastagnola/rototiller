@@ -36,6 +36,15 @@ name, the entry says so.
 - **layered puzzle fingerprint**: the hashes of the layers of a layered puzzle joined by `|`.
   Not "key", and not a bare "puzzle fingerprint". Two coins with the same layers have the
   same fingerprint.
+- **revealed puzzle**: the puzzle that a 1-of-n runs. The coin holds only a hash of its alternatives, the
+  solution of the spend reveals the one used. It says how a coin was spent, not what the coin is, so it is
+  never in the fingerprint. Its name is in square brackets, `[partial offer fill]`, under **spent as**:
+  `clawback claim` (the receiver, after the wait), `clawback return` (the sender takes it back),
+  `partial offer fill`, `pot potato`, `timed: after a date` / `before a date` (the owner's puzzle, with a time
+  condition), `owner's direct spend` (without one), `quoted conditions`, `not read`.
+- **spent as**: the spends of one layered puzzle split by what their solutions say, in square brackets: the
+  revealed puzzle of a 1-of-n, or the **solution actions** of the others. A spend with more than one action
+  counts once, under all of them: `[collect fees + swap]`. `[no known action]`: no rule matches.
 
 ## The classification
 

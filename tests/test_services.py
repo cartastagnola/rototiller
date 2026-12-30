@@ -313,6 +313,7 @@ def test_the_chain_scanner_sends_a_reorg_event(tmp_path, monkeypatch):
     monkeypatch.setattr(SCAN.WDB, 'add_events', lambda e, *a: events.extend(e))
     scanner = SCAN.ChainPuzzleScanner(Catalog(), 1)
     scanner.owner_lock = UTILS.OwnerLock('live_scan', tmp_path)
+    monkeypatch.setattr(scanner, 'fill_reveals', lambda conn: None)  # tests/test_revealed_puzzles.py
     scanner.scan()
     assert scanner.catalog.rolled_back == (99, 100)
     assert events == [('reorg', 99, dict(fork_height=99, depth=2, old_tip=100, new_tip=101,

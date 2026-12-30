@@ -1875,13 +1875,13 @@ def layer_tree(puzzle: PyProgram, inner_uncurried_hash: str = None, mods: dict =
     mods: filled with label -> the program of every unknown mod met, also one that uncurries
     again: a mod compiled with functions or constants has the form of a curried one, and the
     walk cuts it in body and table, so the whole mod is kept for the code match"""
-    puzzle_hash = puzzle.get_tree_hash().hex()
+    puzzle_hash = program_hash(puzzle).hex()
     if puzzle_hash in CONF.KNOWN_PUZZLES:
         return (puzzle_hash, [])
     mod, curried_args = puzzle.uncurry()
     if mod == puzzle:
         return None
-    mod_hash = mod.get_tree_hash().hex()
+    mod_hash = program_hash(mod).hex()
     mod_is_known = mod_hash in CONF.KNOWN_PUZZLES
     mod_is_curried = mod.uncurry()[0] != mod
     curried_again = not mod_is_known and known_base_of(mod) is not None
@@ -1902,7 +1902,7 @@ def layer_tree(puzzle: PyProgram, inner_uncurried_hash: str = None, mods: dict =
             if child is not None:
                 children.append((n + 1, child))
         elif (inner_uncurried_hash is not None and not is_puzzle_hash_atom(arg)
-              and arg.get_tree_hash().hex() == inner_uncurried_hash):
+              and program_hash(arg).hex() == inner_uncurried_hash):
             if inner_uncurried_hash in CONF.KNOWN_PUZZLES:
                 children.append((n + 1, (inner_uncurried_hash, [])))
             else:
@@ -1915,7 +1915,7 @@ def tree_of_puzzle(puzzle: PyProgram, mods: dict = None):
     its uncurried code fingerprint (as SCAN.classify_puzzle)"""
     tree = layer_tree(puzzle, mods=mods)
     if tree is None or (not tree[1] and tree[0] not in CONF.KNOWN_PUZZLES and tree[0] != CURRIED_AGAIN
-                        and tree[0] == puzzle.get_tree_hash().hex()):
+                        and tree[0] == program_hash(puzzle).hex()):
         return (uncurried_code_fingerprint(puzzle), [])
     return tree
 
@@ -2502,6 +2502,93 @@ def read_partial_offer(offer: str) -> dict:
             'offered': asset.hex() if asset else 'xch', 'requested': requested[0].hex() if requested[0] else 'xch',
             'price': (price.first().as_int(), price.rest().as_int()), 'maker': bytes(maker),
             'expires_height': min(heights, default=None), 'expires_time': min(times, default=None)}
+
+
+# the puzzles that hold only a hash of what they run: the solution reveals it (docs/glossary.md, revealed puzzle)
+HIDING_MOD_HASHES = (P2_1_OF_N_MOD_HASH,)
+AUGMENTED_CONDITION_MOD_HASHES = ('d303eafa617bedf0bc05850dd014e10fbddf622187dc07891a2aacba9d8a93f6',
+                                  'ae7a146f8b13291d8a863eebabea2720a432364a3f8ca376630262d56481a7fd')
+REVEALED_NOT_READ = '?'  # revealed_puzzle found nothing
+REVEALED_QUOTED = 'quoted'  # a quoted list of conditions: its hash changes with every spend
+REVEALED_SEARCH = 500  # nodes of a solution looked at
+
+
+def hides_puzzle(layered_puzzle_fingerprint: str) -> bool:
+    """Whether a layer of the puzzle holds only a hash of what it runs (HIDING_MOD_HASHES)"""
+    return any(h in layered_puzzle_fingerprint for h in HIDING_MOD_HASHES)
+
+
+def _revealed_key(puzzle: PyProgram) -> str:
+    """What is saved of a revealed puzzle: its mod hash; a condition put before another puzzle
+    (augmented_condition) also has the opcode and that puzzle's mod hash, `hash:opcode|hash`: they say
+    what the spend is; `quoted` for a quoted list of conditions"""
+    if puzzle.pair is not None and puzzle.first().atom == b'\x01':
+        return REVEALED_QUOTED
+    mod, args = puzzle.uncurry()
+    mod_hash = mod.get_tree_hash().hex()
+    if mod_hash in AUGMENTED_CONDITION_MOD_HASHES:
+        return f"{mod_hash}:{args.first().first().as_int()}|{args.at('rf').uncurry()[0].get_tree_hash().hex()}"
+    return mod_hash
+
+
+def revealed_puzzle(puzzle_reveal: bytes, solution: bytes) -> str:
+    """The puzzle a 1-of-n runs, revealed in the solution of its spend (_revealed_key), REVEALED_NOT_READ
+    when it is not found. The part of the solution for the 1-of-n, (proof puzzle solution), is
+    searched for by its merkle proof, so the layers around it do not matter"""
+    from chia.wallet.util.merkle_utils import sha256
+    code = CONF.catalog_bytecode(P2_1_OF_N_MOD_HASH)
+    # the 1-of-n curried with its merkle root, as it is serialized
+    before, found, after = puzzle_reveal.partition(bytes(code) + bytes.fromhex('ffff04ffff01a0')) if code else (b'', b'', b'')
+    if not found:
+        return REVEALED_NOT_READ
+    root, nodes, seen = after[:32], [PyProgram.from_bytes(solution)], 0
+    while nodes and seen < REVEALED_SEARCH:
+        node = nodes.pop(0)
+        seen += 1
+        if node.pair is None:
+            continue
+        try:
+            proof, puzzle = node.first(), node.at('rf')
+            path, steps = proof.first().as_int(), [s.atom for s in proof.rest().as_iter()]
+            if all(s is not None and len(s) == 32 for s in steps) and len(steps) <= 32:
+                value = sha256(b'\x01', puzzle.get_tree_hash())
+                for step in steps:
+                    value = sha256(b'\x02', step, value) if path & 1 else sha256(b'\x02', value, step)
+                    path >>= 1
+                if value == root:
+                    return _revealed_key(puzzle)
+        except Exception:  # not the part for the 1-of-n (chia's EvalError, a ValueError...)
+            pass
+        nodes += [node.first(), node.rest()]
+    return REVEALED_NOT_READ
+
+
+REVEALED_NAMES = {'partial': 'partial offer fill', 'p2_puzzle_hash': 'clawback return', 'potato': 'pot potato'}
+REVEALED_OWNER = ('p2_delegated_puzzle_or_hidden_puzzle', 'index_wrapper')  # the owner's own puzzle: a key, a vault's member
+REVEALED_TIMES = {'ASSERT_SECONDS_ABSOLUTE': 'after a date', 'ASSERT_HEIGHT_ABSOLUTE': 'after a height',
+                  'ASSERT_BEFORE_SECONDS_ABSOLUTE': 'before a date', 'ASSERT_BEFORE_HEIGHT_ABSOLUTE': 'before a height'}
+
+
+def revealed_label(revealed: str) -> str:
+    """The name of a revealed puzzle (_revealed_key), the same for all the builds of a puzzle"""
+    if revealed == REVEALED_NOT_READ:
+        return 'not read'
+    if revealed == REVEALED_QUOTED:
+        return 'quoted conditions'
+    first, _, inner = revealed.partition('|')
+    mod_hash, _, opcode = first.partition(':')
+    short_name = CONF.KNOWN_PUZZLES.get(inner or mod_hash, {}).get('short_name')
+    name = REVEALED_NAMES.get(short_name, short_name) or 'unknown puzzle'
+    if not opcode:
+        return "owner's direct spend" if short_name in REVEALED_OWNER else name
+    condition = ConditionOpcode(int(opcode).to_bytes(1, 'big')).name if int(opcode) in range(1, 256) and \
+        int(opcode).to_bytes(1, 'big') in {o.value for o in ConditionOpcode} else f"opcode {opcode}"
+    if condition == 'ASSERT_SECONDS_RELATIVE':  # chia's clawback: only the receiver has to wait
+        return 'clawback claim'
+    if short_name in REVEALED_NAMES:
+        return name
+    timed = f"timed: {REVEALED_TIMES.get(condition, condition)}"
+    return timed if short_name in REVEALED_OWNER else f"{name}, {timed}"
 
 
 def is_partial_fill(solution: bytes):

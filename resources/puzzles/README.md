@@ -576,6 +576,8 @@ The counts are in `db/DBiller_puzzles.db` (`SCAN.create_puzzles_db`, version 6: 
 |---|---|
 | `puzzles` | one row per layered puzzle fingerprint: spends, first and last seen (block time) and height, an example coin and its puzzle reveal |
 | `puzzle_spends_blocks` | spends per puzzle per block, the whole history: the time windows of all puzzles and the spends heat map, at the block's time (as exact as a row a spend: ~250 MB for the chain against ~6 GB, 12 bytes a row) |
+| `puzzle_reveals_blocks` | **spent as**: the spends of `puzzle_spends_blocks` split by what their solution says, for the puzzles where it does (`SCAN.splits_puzzle`): the revealed puzzle of a 1-of-n (`PUZ.revealed_puzzle`: its mod hash, with the opcode and the inner mod hash of an `augmented_condition`), or the ids of the solution actions together (`>forge_collect_fees+forge_swap`, `>` for none). Not in the fingerprint, since an unspent coin has none |
+| `puzzle_reveals_stamps` | the rules each of those puzzles was read with (`SCAN.split_stamp`). When its rules in `spend_bundle_overrides.json` change, the live scanner reads the spends of that puzzle again, as it does for the blocks counted before the table existed: a few seconds a round, the newest first (`SCAN.fill_reveals`) |
 | `block_times` | the time of each transaction block scanned (~43 MB) |
 | `scan_chunks` | the chunks of heights the full scan has done: coverage, resume |
 | `scan_state` | `live`: the heights the live scanner counted; `full`: the end height and process of the full scan |

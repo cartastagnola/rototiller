@@ -103,7 +103,8 @@ def create_puzzles_db(conn):
         # an older shape: only sightings, the chain can be scanned again
         # puzzle_spends_daily and puzzle_spends_recent: the tables of version 5
         for table in ('puzzles', 'scan_state', 'puzzle_spends_daily', 'puzzle_spends_recent', 'scan_chunks',
-                      'puzzle_spends_blocks', 'block_times', 'live_blocks'):
+                      'puzzle_spends_blocks', 'block_times', 'live_blocks', 'puzzle_reveals_blocks',
+                      'puzzle_reveals_stamps'):
             conn.execute(f"DROP TABLE IF EXISTS {table}")
         conn.execute(f"PRAGMA user_version = {PUZZLES_DB_VERSION}")
     conn.execute("""
@@ -128,6 +129,19 @@ def create_puzzles_db(conn):
             spends INTEGER,
             PRIMARY KEY (puzzle_id, height)
         ) WITHOUT ROWID""")
+    # the spends of a puzzle whose solution says what was done (splits_puzzle), by what it says: the puzzle a
+    # 1-of-n reveals, the solution actions. A split of puzzle_spends_blocks, beside the fingerprint and not in
+    # it: an unspent coin has none
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS puzzle_reveals_blocks (
+            puzzle_id INTEGER,
+            height INTEGER,
+            revealed TEXT,                -- PUZ.revealed_puzzle or spend_actions_key
+            spends INTEGER,
+            PRIMARY KEY (puzzle_id, height, revealed)
+        ) WITHOUT ROWID""")
+    # how those rows were read (split_stamp): when the rules of a puzzle change, its rows are read again
+    conn.execute("CREATE TABLE IF NOT EXISTS puzzle_reveals_stamps (puzzle_id INTEGER PRIMARY KEY, stamp TEXT)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS block_times (
             height INTEGER PRIMARY KEY,   -- the transaction blocks scanned
@@ -334,11 +348,15 @@ class ScanResult:
     """The puzzles spent in a range of heights, ready for write_scan_result:
     found: fingerprint -> [sub hashes, spends, first height, last height, first ts, last ts,
     example coin id, example height, example reveal]; blocks: (fingerprint, height) -> spends;
+    reveals: (fingerprint, height, what the solution says) -> spends, of the puzzles split by it (splits_puzzle);
+    split_stamps: fingerprint -> the split_stamp they were read with;
     block_times: height -> ts; header_hashes: height -> header hash of every block read"""
 
     def __init__(self):
         self.found = {}
         self.blocks = {}
+        self.reveals = {}
+        self.split_stamps = {}
         self.block_times = {}
         self.header_hashes = {}
         self.tx_blocks = self.spends = self.errors = 0
@@ -351,7 +369,7 @@ class ScanResult:
             puzzle_hash = bytes(spend.coin.puzzle_hash)
             hit = cache.get(puzzle_hash)
             if hit is None:
-                hit = classify_puzzle(PyProgram.from_bytes(bytes(spend.puzzle_reveal)))
+                hit = classify_puzzle(PUZ.hashed_program(bytes(spend.puzzle_reveal)))
                 if len(cache) > PUZZLE_HASH_CACHE_SIZE:
                     cache.clear()
                 cache[puzzle_hash] = hit
@@ -366,6 +384,85 @@ class ScanResult:
                 f[4], f[5] = min(f[4], timestamp), max(f[5], timestamp)
             key = (fingerprint, height)
             self.blocks[key] = self.blocks.get(key, 0) + 1
+            if splits_puzzle(fingerprint):
+                stamp = self.split_stamps.setdefault(fingerprint, split_stamp(fingerprint))
+                if stamp == split_stamp(fingerprint):  # the rules changed in the middle: read again later
+                    key = (fingerprint, height, spend_split_key(fingerprint, spend))
+                    self.reveals[key] = self.reveals.get(key, 0) + 1
+
+
+SPLIT_VERSION = '1'  # a change of how a solution is read for the split: every split puzzle is read again
+ACTIONS_KEY = '>'  # the start of a spend_actions_key; a revealed puzzle starts with a hash
+NO_ACTION_LABEL = 'no known action'
+_split_rules = (None, {})  # (catalog generation, fingerprint -> (rules, stamp) or None)
+
+
+def _split(fingerprint: str):
+    """(the solution action rules whose layers match, the stamp) of a puzzle split by its solution, None
+    for the others. Kept until the catalog files are reloaded"""
+    global _split_rules
+    generation = PUZ.catalog_generation()
+    if _split_rules[0] != generation:
+        _split_rules = (generation, {})
+    kept = _split_rules[1]
+    if fingerprint not in kept:
+        layers = set(fingerprint.split('|'))
+        rules = [] if PUZ.hides_puzzle(fingerprint) else [r for r in solution_action_rules()
+                                                          if r[1] and all(layers & group for group in r[1])]
+        text = json.dumps([SPLIT_VERSION, [(a, [sorted(g) for g in lg], [sorted(h.hex() for h in g) for g in sg])
+                                           for a, lg, sg in rules]])
+        kept[fingerprint] = (rules, hashlib.sha256(text.encode()).hexdigest()[:16]) \
+            if rules or PUZ.hides_puzzle(fingerprint) else None
+    return kept[fingerprint]
+
+
+def splits_puzzle(fingerprint: str) -> bool:
+    """Whether the spends of a puzzle are split by what their solution says: it hides what it runs
+    (PUZ.hides_puzzle), or it has solution actions"""
+    return _split(fingerprint) is not None
+
+
+def split_stamp(fingerprint: str) -> str:
+    """Changes when the rules of this puzzle change; '' for a puzzle not split"""
+    split = _split(fingerprint)
+    return split[1] if split else ''
+
+
+def spend_split_key(fingerprint: str, spend) -> str:
+    """What the solution of a spend says was done, as saved: the revealed puzzle, or the solution actions"""
+    if PUZ.hides_puzzle(fingerprint):
+        return spend_revealed_puzzle(spend)
+    return spend_actions_key(fingerprint, spend)
+
+
+def spend_actions_key(fingerprint: str, spend) -> str:
+    """The solution actions of a spend together, so a spend is counted once: `>forge_collect_fees+forge_swap`,
+    each once however many times it runs; `>` alone when no rule matches"""
+    try:
+        return ACTIONS_KEY + '+'.join(sorted(spend_solution_actions(fingerprint, bytes(spend.solution), _split(fingerprint)[0])))
+    except Exception as e:
+        logging(debug_logger, "DEBUG", f"PUZZLE SCAN solution actions of {spend.coin.name().hex()} not read: {e}")
+        return PUZ.REVEALED_NOT_READ
+
+
+def split_label(key: str) -> str:
+    """The name of a spend_split_key: `swap + collect fees`; with the roots when they are not all the same"""
+    if not key.startswith(ACTIONS_KEY):
+        return PUZ.revealed_label(key)
+    ids = [i for i in key[len(ACTIONS_KEY):].split('+') if i]
+    parts = solution_action_parts()
+    known = [parts.get(i, ('', i)) for i in ids]
+    one_root = len({root for root, _ in known}) == 1
+    return ' + '.join(sorted(name if one_root else solution_action_full_name(root, name) for root, name in known)) or NO_ACTION_LABEL
+
+
+def spend_revealed_puzzle(spend) -> str:
+    """PUZ.revealed_puzzle of a coin spend; any program can be in a solution, so an error is `not read`"""
+    try:
+        return PUZ.revealed_puzzle(bytes(spend.puzzle_reveal), bytes(spend.solution))
+    except Exception as e:
+        logging(debug_logger, "DEBUG", f"PUZZLE SCAN revealed puzzle of {spend.coin.name().hex()} not read: {e}")
+        return PUZ.REVEALED_NOT_READ
 
 
 def scan_heights(start: int, end: int, node_conn=None, cache: dict = None) -> ScanResult:
@@ -604,6 +701,15 @@ def refingerprint(conn, write: bool, log=print) -> dict:
                     SELECT ?, height, spends FROM puzzle_spends_blocks WHERE puzzle_id = ?
                     ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends""", (target[0], pid))
                 conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,))
+                conn.execute("""INSERT INTO puzzle_reveals_blocks (puzzle_id, height, revealed, spends)
+                    SELECT ?, height, revealed, spends FROM puzzle_reveals_blocks WHERE puzzle_id = ?
+                    ON CONFLICT (puzzle_id, height, revealed) DO UPDATE SET spends = spends + excluded.spends""",
+                             (target[0], pid))
+                conn.execute("DELETE FROM puzzle_reveals_blocks WHERE puzzle_id = ?", (pid,))
+                # read with other rules: without a stamp they are all read again (missing_reveals)
+                conn.execute("DELETE FROM puzzle_reveals_stamps WHERE puzzle_id = ? AND stamp IS NOT "
+                             "(SELECT stamp FROM puzzle_reveals_stamps WHERE puzzle_id = ?)", (target[0], pid))
+                conn.execute("DELETE FROM puzzle_reveals_stamps WHERE puzzle_id = ?", (pid,))
                 conn.execute("DELETE FROM puzzles WHERE id = ?", (pid,))
         # in two steps: a new fingerprint can be the old one of another row that changes too
         changing = [(fp, t) for fp, t in targets if t[1] != fp]
@@ -1493,6 +1599,16 @@ def write_scan_result(conn, result: ScanResult, source: str = None):
         "SELECT id, ?, ? FROM puzzles WHERE layered_puzzle_fingerprint = ? "
         "ON CONFLICT (puzzle_id, height) DO UPDATE SET spends = spends + excluded.spends",
         [(h, n, fp) for (fp, h), n in result.blocks.items()])
+    conn.executemany("INSERT OR IGNORE INTO puzzle_reveals_stamps (puzzle_id, stamp) "
+                     "SELECT id, ? FROM puzzles WHERE layered_puzzle_fingerprint = ?",
+                     [(stamp, fp) for fp, stamp in result.split_stamps.items()])
+    # not beside rows read with other rules: missing_reveals finds these blocks
+    conn.executemany(
+        "INSERT INTO puzzle_reveals_blocks (puzzle_id, height, revealed, spends) "
+        "SELECT p.id, ?, ?, ? FROM puzzles p JOIN puzzle_reveals_stamps s ON s.puzzle_id = p.id "
+        "WHERE p.layered_puzzle_fingerprint = ? AND s.stamp = ? "
+        "ON CONFLICT (puzzle_id, height, revealed) DO UPDATE SET spends = spends + excluded.spends",
+        [(h, revealed, n, fp, result.split_stamps[fp]) for (fp, h, revealed), n in result.reveals.items()])
     conn.executemany("INSERT OR REPLACE INTO block_times (height, timestamp) VALUES (?,?)",
                      result.block_times.items())
 
@@ -1506,6 +1622,70 @@ def write_live_hashes(conn, result: ScanResult, last_height: int):
     conn.execute("DELETE FROM live_blocks WHERE height <= ?", (keep,))
 
 
+def missing_reveals(conn) -> dict:
+    """height -> ids of the puzzles split by their solutions (splits_puzzle) whose spends there are not split:
+    the blocks counted before it was done. The rows read with other rules are deleted first, so they are
+    among them"""
+    out = {}
+    puzzles = conn.execute("SELECT p.id, p.layered_puzzle_fingerprint, s.stamp FROM puzzles p "
+                           "LEFT JOIN puzzle_reveals_stamps s ON s.puzzle_id = p.id").fetchall()
+    with conn:
+        for pid, fingerprint, stamp in puzzles:
+            if (stamp or '') != split_stamp(fingerprint):
+                conn.execute("DELETE FROM puzzle_reveals_blocks WHERE puzzle_id = ?", (pid,))
+                conn.execute("DELETE FROM puzzle_reveals_stamps WHERE puzzle_id = ?", (pid,))
+                if splits_puzzle(fingerprint):
+                    conn.execute("INSERT INTO puzzle_reveals_stamps VALUES (?, ?)", (pid, split_stamp(fingerprint)))
+    for pid, fingerprint, _ in puzzles:
+        if splits_puzzle(fingerprint):
+            for height, in conn.execute(
+                    "SELECT height FROM puzzle_spends_blocks b WHERE puzzle_id = ? AND NOT EXISTS (SELECT 1 FROM "
+                    "puzzle_reveals_blocks r WHERE r.puzzle_id = b.puzzle_id AND r.height = b.height)", (pid,)):
+                out.setdefault(height, []).append(pid)
+    return out
+
+
+def fill_reveals(conn, node_conn, todo: dict, seconds: float) -> int:
+    """Split the spends of the blocks of missing_reveals by their solutions, the newest first, for this many seconds
+    (taken out of todo), and save them. For the process that has the live scan lock: nobody else
+    rolls heights back. A block that can not be read is left out. Returns how many blocks were read"""
+    end, results, refs = time.time() + seconds, [], {}
+    fingerprints = dict(conn.execute("SELECT id, layered_puzzle_fingerprint FROM puzzles"))
+    stamps = {}  # id -> the split_stamp its spends are read with
+    codes = {}  # id -> the code of one of its layers, to classify only the spends that have it
+    for height in sorted(todo, reverse=True):
+        if time.time() > end:
+            break
+        ids = {fingerprints[pid]: pid for pid in todo.pop(height) if pid in fingerprints}
+        for fingerprint, pid in ids.items():
+            stamps.setdefault(pid, split_stamp(fingerprint))
+            if pid not in codes:
+                known = [bytes(code) for code in map(CONF.catalog_bytecode, fingerprint.split('|')) if code]
+                codes[pid] = max(known, key=len, default=b'')  # the longest: the least common
+        these = {codes[pid] for pid in ids.values()}
+        try:
+            counts = {}
+            for spend in spends_at_height(node_conn, height, refs).values():
+                reveal = bytes(spend.puzzle_reveal)
+                if any(code in reveal for code in these):
+                    fingerprint = classify_puzzle(PUZ.hashed_program(reveal))[0]
+                    pid = ids.get(fingerprint)
+                    if pid is not None and stamps[pid] == split_stamp(fingerprint):
+                        key = (pid, height, spend_split_key(fingerprint, spend))
+                        counts[key] = counts.get(key, 0) + 1
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE SCAN revealed puzzles of block {height} not read: {e}")
+            continue
+        results.append(counts)
+    with conn:
+        # only where the spends are still counted: a scan of everything started meanwhile counts both again
+        conn.executemany("INSERT OR IGNORE INTO puzzle_reveals_blocks (puzzle_id, height, revealed, spends) "
+                         "SELECT b.puzzle_id, b.height, ?, ? FROM puzzle_spends_blocks b JOIN puzzle_reveals_stamps s "
+                         "ON s.puzzle_id = b.puzzle_id WHERE b.puzzle_id = ? AND b.height = ? AND s.stamp = ?",
+                         [(revealed, n, pid, height, stamps[pid]) for counts in results for (pid, height, revealed), n in counts.items()])
+    return len(results)
+
+
 def remove_heights(conn, start: int, end: int) -> int:
     """Take the counts of the heights [start, end) out of the DB (in the caller's transaction):
     their rows of puzzle_spends_blocks and their spends from seen_count, their block times and
@@ -1517,8 +1697,8 @@ def remove_heights(conn, start: int, end: int) -> int:
         WHERE p.last_height >= ? GROUP BY p.id""", (start, end, start)).fetchall()
     for pid, last_height, spends in rows:
         conn.execute("UPDATE puzzles SET seen_count = seen_count - ? WHERE id = ?", (spends, pid))
-        conn.execute("DELETE FROM puzzle_spends_blocks WHERE puzzle_id = ? AND height >= ? AND height < ?",
-                     (pid, start, end))
+        for table in ('puzzle_spends_blocks', 'puzzle_reveals_blocks'):
+            conn.execute(f"DELETE FROM {table} WHERE puzzle_id = ? AND height >= ? AND height < ?", (pid, start, end))
         if last_height < end:
             last = conn.execute("SELECT MAX(height) FROM puzzle_spends_blocks WHERE puzzle_id = ?", (pid,)).fetchone()[0]
             if last is not None:
@@ -1791,7 +1971,7 @@ class PuzzleCatalog:
             try:
                 with conn:
                     for table in ('puzzles', 'scan_chunks', 'scan_state', 'puzzle_spends_blocks', 'block_times',
-                                  'live_blocks'):
+                                  'live_blocks', 'puzzle_reveals_blocks', 'puzzle_reveals_stamps'):
                         conn.execute(f"DELETE FROM {table}")
                     conn.execute("INSERT INTO scan_state (job, start_height, last_height, updated_at) VALUES (?,?,?,?)",
                                  (LIVE_SCAN_JOB, live_start, live_start - 1, time.time()))
@@ -1959,6 +2139,7 @@ class ChainPuzzleScanner:
     scanned, also after a stop (a gap is filled when roto starts again)."""
 
     BATCH_BLOCKS = 50  # blocks written to the DB together
+    REVEALS_SECONDS = 5  # s a round reads the revealed puzzles of old blocks, the newest first: half an hour of them in all, once
 
     def __init__(self, catalog: PuzzleCatalog, delay: float):
         self.catalog = catalog
@@ -1972,6 +2153,8 @@ class ChainPuzzleScanner:
         self.wake = threading.Event()
         self.owner_lock = UTILS.OwnerLock(LIVE_SCAN_LOCK)  # held while this process is the one that scans
         self.followed_height = None  # the live last height of the DB, while another process scans
+        self.reveals_todo = None  # missing_reveals, read at the first round and when the rules change
+        self.reveals_generation = None  # the PUZ.catalog_generation it was read with
 
     def start(self):
         self.thread = threading.Thread(target=self.run, daemon=True, name='puzzle chain scanner')
@@ -2062,9 +2245,26 @@ class ChainPuzzleScanner:
                     return  # reset, or another writer: start again from the new state
                 self.last_height = end - 1
                 height = end
+            self.fill_reveals(node_conn)
         finally:
             node_conn.close()
-        self.status = f'up to date at {self.last_height:,}'
+        left = f' | what the solutions say: {len(self.reveals_todo):,} old blocks to read' if self.reveals_todo else ''
+        self.status = f'up to date at {self.last_height:,}{left}'
+
+    def fill_reveals(self, node_conn):
+        """The split of the blocks counted before it was done, or with other rules, a few seconds a round"""
+        generation = PUZ.catalog_generation()
+        if generation != self.reveals_generation:
+            self.reveals_todo, self.reveals_generation = None, generation
+        if self.reveals_todo == {}:
+            return
+        conn = self.catalog.connection()  # without db_lock: it reads for seconds, its write is one transaction
+        try:
+            if self.reveals_todo is None:
+                self.reveals_todo = missing_reveals(conn)
+            fill_reveals(conn, node_conn, self.reveals_todo, self.REVEALS_SECONDS)
+        finally:
+            conn.close()
 
 
 class FullScanJob:
@@ -2260,6 +2460,46 @@ class WindowCounts:
         finally:
             conn.close()
         return {fp: n for fp, n in rows if n}
+
+
+class RevealCounts(WindowCounts):
+    """The spends in a time window of the puzzles split by their solutions (splits_puzzle), by what they say:
+    fingerprint -> [(label, spends)], the most first"""
+
+    def count(self, window: str) -> dict:
+        seconds = TIME_WINDOWS[window]
+        conn = self.catalog.connection()
+        try:
+            first = 0 if seconds is None else first_height_since(conn, time.time() - seconds)
+            return {} if first is None else revealed_counts(conn, first)
+        finally:
+            conn.close()
+
+
+def revealed_counts(conn, first_height: int = 0) -> dict:
+    """See RevealCounts; the builds of a puzzle have one label, so they are summed"""
+    out = {}
+    for fingerprint, revealed, n in conn.execute(
+            "SELECT p.layered_puzzle_fingerprint, r.revealed, SUM(r.spends) FROM puzzle_reveals_blocks r "
+            "JOIN puzzles p ON p.id = r.puzzle_id WHERE r.height >= ? GROUP BY r.puzzle_id, r.revealed", (first_height,)):
+        labels, label = out.setdefault(fingerprint, {}), split_label(revealed)
+        labels[label] = labels.get(label, 0) + n
+    # nothing recognized: no split to show
+    return {fp: sorted(labels.items(), key=lambda i: (-i[1], i[0])) for fp, labels in out.items() if set(labels) != {NO_ACTION_LABEL}}
+
+
+def revealed_rows(conn, layered_puzzle_fingerprint: str) -> list:
+    """What the spends of one puzzle revealed: (label, spends, first height, last height, the revealed puzzles as
+    saved), the most first"""
+    out = {}
+    for revealed, n, first, last in conn.execute(
+            "SELECT r.revealed, SUM(r.spends), MIN(r.height), MAX(r.height) FROM puzzle_reveals_blocks r "
+            "JOIN puzzles p ON p.id = r.puzzle_id WHERE p.layered_puzzle_fingerprint = ? GROUP BY r.revealed",
+            (layered_puzzle_fingerprint,)):
+        label = split_label(revealed)
+        o = out.get(label, (label, 0, first, last, []))
+        out[label] = (label, o[1] + n, min(o[2], first), max(o[3], last), o[4] + [revealed])
+    return sorted(out.values(), key=lambda o: (-o[1], o[0]))
 
 
 @dataclass
@@ -4137,6 +4377,7 @@ TAIL_LIVE_SCANNER = TailLiveScanner(CONF.PUZZLE_SCAN_CHAIN_DELAY)
 CATALOG = PuzzleCatalog(CONF.DB_PUZZLES)
 FULL_SCAN = FullScanJob()
 WINDOW_COUNTS = WindowCounts(CATALOG)
+REVEAL_COUNTS = RevealCounts(CATALOG)
 CHAIN_SCANNER = ChainPuzzleScanner(CATALOG, CONF.PUZZLE_SCAN_CHAIN_DELAY)
 MEMPOOL_SCANNER = MempoolPuzzleScanner(CATALOG, CONF.PUZZLE_SCAN_MEMPOOL_DELAY,
                                        CONF.PUZZLE_SCAN_MEMPOOL_FAST_DELAY, CONF.MEMPOOL_VALIDATED_TX_DELAY)

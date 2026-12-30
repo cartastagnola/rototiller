@@ -11138,8 +11138,9 @@ def behaviour_rows(layered_puzzle_fingerprint: str, custody: str, outputs: bool 
     return rows
 
 
-def puzzle_matches(entry, c: dict, layers: str, filters: list) -> bool:
-    """The filters of the same field are alternatives (any), the fields must all match"""
+def puzzle_matches(entry, c: dict, layers: str, filters: list, revealed: str = '') -> bool:
+    """The filters of the same field are alternatives (any), the fields must all match. revealed: the names of
+    what its spends revealed, found by the name too"""
     by_field = {}
     for field, value in filters:
         by_field.setdefault(field, []).append(value)
@@ -11152,7 +11153,7 @@ def puzzle_matches(entry, c: dict, layers: str, filters: list) -> bool:
             projects = set((c['project'][0] or '').split(' + ')) | set(c['project_dependencies'][0])
             ok = any(v in projects for v in values)
         elif field == 'name':
-            ok = any(v in (c['label'] or '').lower() for v in values)
+            ok = any(v in (c['label'] or '').lower() or v in revealed for v in values)
         elif field == 'layers':
             ok = any(v in layers for v in values)
         elif field == 'fingerprint':
@@ -11164,8 +11165,33 @@ def puzzle_matches(entry, c: dict, layers: str, filters: list) -> bool:
     return True
 
 
+REVEALED_ROW = ' spent as'  # the end of the key of a sub-row of the all puzzles view, after the fingerprint
+
+
+def revealed_sub_rows(fingerprint: str, revealed: list, columns: int) -> tuple:
+    """The sub-rows of a puzzle split by its solutions (SCAN.RevealCounts): one for each thing they say,
+    `└ [partial offer fill]` and its spends. Returns (rows, keys)"""
+    rows = []
+    for n, (label, spends) in enumerate(revealed):
+        row = [f"{'└' if n == len(revealed) - 1 else '├'} [{label}]"] + [''] * (columns - 1)
+        row[8] = f"{spends:,}"
+        rows.append(row)
+    return rows, [fingerprint + REVEALED_ROW] * len(rows)
+
+
+def scopeAction_open_puzzle_row(scope: Scope, screenState: ScreenState, key: str = None):
+    """enter on a row of the all puzzles view: the puzzle detail, on SPENT AS from a sub-row"""
+    if key is None or not key.endswith(REVEALED_ROW):
+        return scopeAction_open_puzzle(scope, screenState, key)
+    new_scope = scopeAction_open_puzzle(scope, screenState, key.removesuffix(REVEALED_ROW))
+    if new_scope is not scope:
+        new_scope.cursor_x = len(PUZZLE_DETAIL_PAGES)
+    return new_scope
+
+
 def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """Every puzzle seen, with the spends in a time window, filtered by its fields"""
+    """Every puzzle seen, with the spends in a time window, filtered by its fields. Under a puzzle
+    split by its solutions (SCAN.splits_puzzle), a sub-row for each thing they say"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
@@ -11220,7 +11246,8 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
 
     # the rows: cached until the catalog, the window, the filters or the counts change
     counts = SCAN.WINDOW_COUNTS.get(window) if window != 'all' else None
-    key = (version, PUZ.catalog_generation(), SCAN.BEHAVIOUR_GENERATION, window, tuple(filters), id(counts))
+    reveals = SCAN.REVEAL_COUNTS.get(window)  # None while it is counted: no sub-rows yet
+    key = (version, PUZ.catalog_generation(), SCAN.BEHAVIOUR_GENERATION, window, tuple(filters), id(counts), id(reveals))
     working = None  # what is being computed, at the top right; the table is empty meanwhile
     classes = None
     if data.get('rows_key') != key:
@@ -11234,14 +11261,18 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
         for e in entries:
             c = classes[e.layered_puzzle_fingerprint]
             layers = ' > '.join(e.sub_puzzle_names())
-            if filters and not puzzle_matches(e, c, layers.lower(), filters):
+            revealed = (reveals or {}).get(e.layered_puzzle_fingerprint, [])
+            if filters and not puzzle_matches(e, c, layers.lower(), filters, ' | '.join(label for label, _ in revealed)):
                 continue
             n = e.seen_count if window == 'all' else counts.get(e.layered_puzzle_fingerprint, 0)
             if window != 'all' and n == 0:
                 continue
-            found.append((n, e, c, layers))
+            found.append((n, e, c, layers, revealed))
         found.sort(key=lambda r: -r[0])
-        rows = [[c['label'] or '-',
+        rows, row_keys = [], []
+        for n, e, c, layers, revealed in found:
+            rows.append([
+                 c['label'] or '-',
                  # the auto name: what the layers alone give, '=' when it is the name
                  '=' if c['auto_label'] == c['label'] else c['auto_label'] or '-',
                  PUZ.value_label('family', c['family'][0]) or '-',
@@ -11249,9 +11280,14 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
                  PUZ.value_label('custody', c['custody'][0]) or '-',
                  PUZ.project_label(c['project'][0]) or '-',
                  layers, str(c['depth'] or '-'), f"{n:,}", UTILS.timestamp_to_date(e.last_seen) if e.last_seen else '-',
-                 c['status']]
-                for n, e, c, layers in found]
-        data['rows'], data['row_keys'], data['rows_key'] = rows, [r[1].layered_puzzle_fingerprint for r in found], key
+                 c['status']])
+            row_keys.append(e.layered_puzzle_fingerprint)
+            if revealed:
+                sub_rows, sub_keys = revealed_sub_rows(e.layered_puzzle_fingerprint, revealed, len(rows[-1]))
+                rows += sub_rows
+                row_keys += sub_keys
+        data['rows'], data['row_keys'], data['rows_key'] = rows, row_keys, key
+        data['rows_puzzles'] = len(found)
         data['rows_spends'] = sum(r[0] for r in found)
     ready = data.get('rows_key') == key
     rows, keys = (data.get('rows', []), data.get('row_keys', [])) if ready else ([], [])
@@ -11259,7 +11295,7 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
     # the counts in tags beside the title (rule 1); the classifying and the counting in the
     # window run in threads: the loading line of the header shows them
     window_text = 'all time' if window == 'all' else f"the last {window}"
-    tags = ([f"{len(rows):,} of {len(entries):,} puzzles", f"{data.get('rows_spends', 0):,} spends in {window_text}"]
+    tags = ([f"{data.get('rows_puzzles', 0):,} of {len(entries):,} puzzles", f"{data.get('rows_spends', 0):,} spends in {window_text}"]
             if ready else [f"{len(entries):,} puzzles"])
     x = status_pos.x - 1
     for text in tags:
@@ -11278,7 +11314,7 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
             tab_scope.data['rows_key'] = data.get('rows_key')
         tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2)
         ELEMENTS.create_tab(win, screenState, main_scope, 'all_puzzles', rows, keys, fresh_table_colors(rows),
-                            False, pos, tab_size, keyboardState, scopeAction_open_puzzle, True, False,
+                            False, pos, tab_size, keyboardState, scopeAction_open_puzzle_row, True, False,
                             legend, column_widths)
     else:
         put_text(win, pos + UIgraph.Point(0, 1),
@@ -12564,6 +12600,7 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
 
 PUZZLE_DETAIL_TITLE = 'puzzle detail'
 PUZZLE_DETAIL_PAGES = ['structure', 'tree', 'spends', 'example spend']
+PUZZLE_REVEALED_PAGE = 'spent as'  # after them, only for a puzzle split by its solutions (SCAN.splits_puzzle)
 
 
 def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -12608,11 +12645,12 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
     put_text(win, pos + UIgraph.Point(len(PUZZLE_DETAIL_TITLE) + 4, 1), f"{c['label']} | {c['status']} | {values}", P_text)
     pos += UIgraph.Point(0, 4)
 
-    page = PUZZLE_DETAIL_PAGES[main_scope.cursor_x % len(PUZZLE_DETAIL_PAGES)]
+    pages = PUZZLE_DETAIL_PAGES + [PUZZLE_REVEALED_PAGE] * SCAN.splits_puzzle(layered_puzzle_fingerprint)
+    page = pages[main_scope.cursor_x % len(pages)]
     pos_tab_title = pos
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
-    tabs_w = tabs_width(f" {name.upper()} " for name in PUZZLE_DETAIL_PAGES)
+    tabs_w = tabs_width(f" {name.upper()} " for name in pages)
     match page:
         case 'structure':
             puzzle_detail_layers(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
@@ -12623,12 +12661,14 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
                                  pos.x + tabs_w + HEAT_TOP_GAP)
         case 'example spend':
             puzzle_detail_example(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
+        case 'spent as':
+            puzzle_detail_revealed(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
 
     ##### the tabs, after the page: the ▀ under the selected one is the top border of the table (rule 2)
     P_tab_title = screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
     pos = pos_tab_title
-    for name in PUZZLE_DETAIL_PAGES:
+    for name in pages:
         text = f" {name.upper()} "
         selected = name == page
         P_used = P_title if selected else P_tab_title
@@ -12740,6 +12780,35 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
         table_pos = UIgraph.Point(pos.x, pos.y + 2)  # no room for the graph: the table under the tabs
     field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_spends_info", left, right,
                       ['spends', '', 'spend output', ''], table_pos, main_win_size.y - 2)
+
+
+def revealed_table(revealed: list, spends: int) -> list:
+    """The rows of the spent as page (SCAN.revealed_rows): what the solutions revealed, the spends, their
+    share, the heights and the hashes; last, the spends counted without a revealed puzzle"""
+    rows = [[f"[{label}]", f"{n:,}", f"{n / max(spends, 1):.1%}", f"{first:,}", f"{last:,}", ', '.join(hashes)]
+            for label, n, first, last, hashes in revealed]
+    left = spends - sum(r[1] for r in revealed)
+    if left > 0:
+        rows.append(['not read', f"{left:,}", f"{left / max(spends, 1):.1%}", '', '', ''])
+    return rows
+
+
+def puzzle_detail_revealed(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
+                           pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The spent as page: the spends by the puzzle their solution revealed"""
+    revealed = main_scope.data['revealed']
+    if revealed is None:
+        put_text(win, pos + UIgraph.Point(0, 1), "reading the revealed puzzles...", screenState.colorPairs["body"], bold=True)
+        return
+    rows = revealed_table(revealed, entry.seen_count) or [['no spend yet'] + [''] * 5]
+    legend = ['spent as', 'spends', 'share', 'first height', 'last height', 'revealed puzzle']
+    if not PUZ.hides_puzzle(entry.layered_puzzle_fingerprint):  # solution actions: their ids say no more than their names
+        legend, rows = legend[:-1], [row[:-1] for row in rows]
+    ELEMENTS.create_table(win, screenState, main_scope, "puzzle_revealed",
+                          ELEMENTS.TableSource(rows, [str(n) for n in range(len(rows))], fresh_table_colors(rows)),
+                          ELEMENTS.TableLook(legend, widths=[40] + [None] * (len(legend) - 1)), pos,
+                          UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 6)), keyboardState,
+                          scopeAction_nothing)
 
 
 def whole_value(win, pos: UIgraph.Point, name: str, detail: str, value: str, P_text):
@@ -13015,7 +13084,16 @@ def puzzle_detail_load(screenState: ScreenState, main_scope: Scope, entry):
     if 'nodes' in data:
         return
     data.update(nodes=None, clvm=None, cat_names={}, chain_lookup={}, spends_series=None, spends_error=None,
-                tree_view=None, example_spend=None)
+                tree_view=None, example_spend=None, revealed=None)
+
+    def load_revealed():
+        conn = SCAN.CATALOG.connection()
+        try:
+            data['revealed'] = SCAN.revealed_rows(conn, entry.layered_puzzle_fingerprint)
+        finally:
+            conn.close()
+    if SCAN.splits_puzzle(entry.layered_puzzle_fingerprint):
+        _start_screen_thread(screenState, "revealed puzzles", load_revealed)
     reveal = bytes(entry.example_puzzle_reveal or b'')
 
     def load_layers():
