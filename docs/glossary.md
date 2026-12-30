@@ -363,7 +363,8 @@ Being explored: these words can still change.
   index" in the UI (the code index is one part of it, in `PUZ.CodeIndex`).
 - **puzzle cache**: the results that take seconds to compute, saved in `db/DBiller_puzzle_cache.db`:
   the classification of each puzzle seen and what each strategy says of each unknown puzzle mod,
-  with a stamp of what they depend on. The service keeps it full (`puzzle_cache` job); a row
+  with a stamp of what they depend on, and the disassembled text of the long codes (no stamp: the
+  text of a code never changes). The service keeps it full (`puzzle_cache` job); a row
   with another stamp is computed again. Not "index" (that is the puzzle index).
 - **catalog state**: what the puzzle catalog needs: the sources to build again (**entry or engine
   changed**, **new commits upstream**, **never built**) and whether it is **to assemble**

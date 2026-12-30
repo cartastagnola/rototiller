@@ -27,3 +27,19 @@ def test_a_mod_in_the_catalog_since_the_tree_index_is_not_missing_forever(tmp_pa
     # a process with an older catalog, where the mod is unknown, does not take the empty view for a view
     views = SCAN.unknown_mod_views([dict(mod_hash=known, matches=[], subtrees=0)], db)
     assert 'recognizer' in views[known]
+
+
+def test_a_long_code_is_disassembled_once(tmp_path, monkeypatch):
+    import src.PUZZLEtiller as PUZ
+    from chia.types.blockchain_format.program import Program
+    monkeypatch.setattr(CONF, 'DB_FOLDER', tmp_path)
+    monkeypatch.setattr(CONF, 'DB_PUZZLE_CACHE', tmp_path / 'cache.db')
+    code = bytes(Program.to([b'some bytes %d' % n for n in range(1000)]))
+    assert len(code) >= PUZ.DISASSEMBLE_APART and PUZ.saved_disassembly(code) is None
+    PUZ.disassemble_puzzle.cache_clear()
+    text = PUZ.disassemble_puzzle(code)
+    assert text == PUZ.rs_disassemble(code) == PUZ.saved_disassembly(code)
+    PUZ.disassemble_puzzle.cache_clear()
+    monkeypatch.setattr(PUZ.subprocess, 'run', None)  # the second time: from the cache
+    assert PUZ.disassemble_puzzle(code) == text
+    PUZ.disassemble_puzzle.cache_clear()

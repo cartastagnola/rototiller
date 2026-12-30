@@ -43,16 +43,51 @@ rs_disassemble = binutils_rs.disassemble_generic
 DISASSEMBLE_APART = 8_000  # bytes: about 20 ms (twice the size takes four times as long)
 
 
+def _disassemblies():
+    """The puzzle cache, with the table of the disassembled codes (their text never changes)"""
+    CONF.DB_FOLDER.mkdir(exist_ok=True)
+    conn = sqlite3.connect(CONF.DB_PUZZLE_CACHE, timeout=CONF.SQL_TIMEOUT)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("CREATE TABLE IF NOT EXISTS disassemblies (code_hash TEXT PRIMARY KEY, text TEXT NOT NULL)")
+    return conn
+
+
+def saved_disassembly(code: bytes):
+    """The text of a long code in the puzzle cache, None when it is not there"""
+    try:
+        with contextlib.closing(_disassemblies()) as conn:
+            row = conn.execute("SELECT text FROM disassemblies WHERE code_hash = ?",
+                               (hashlib.sha256(code).hexdigest(),)).fetchone()
+        return row[0] if row else None
+    except sqlite3.Error as e:
+        CONF.logging(CONF.debug_logger, "DEBUG", f"PUZZLE CACHE disassembly not read: {e}")
+        return None
+
+
+def save_disassembly(code: bytes, text: str):
+    try:
+        with contextlib.closing(_disassemblies()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO disassemblies VALUES (?, ?)", (hashlib.sha256(code).hexdigest(), text))
+    except sqlite3.Error as e:
+        CONF.logging(CONF.debug_logger, "DEBUG", f"PUZZLE CACHE disassembly not saved: {e}")
+
+
 @functools.lru_cache(maxsize=16)
 def disassemble_puzzle(code: bytes) -> str:
-    """rs_disassemble, a long code in a process of its own: it holds the GIL until it ends (3 s for
+    """rs_disassemble, a long code from the puzzle cache (the service prepares them,
+    SCAN.fill_puzzle_cache), else in a process of its own: it holds the GIL until it ends (3 s for
     70,000 bytes), so in a thread it stops the drawing too"""
     if len(code) >= DISASSEMBLE_APART:
+        text = saved_disassembly(code)
+        if text is not None:
+            return text
         script = ("import sys; from clvm_tools_rs import binutils; "
                   "sys.stdout.buffer.write(binutils.disassemble_generic(sys.stdin.buffer.read()).encode())")
         try:
-            return subprocess.run([sys.executable, '-I', '-c', script], input=code, capture_output=True,
+            text = subprocess.run([sys.executable, '-I', '-c', script], input=code, capture_output=True,
                                   check=True).stdout.decode()
+            save_disassembly(code, text)
+            return text
         except (OSError, subprocess.SubprocessError) as e:
             CONF.logging(CONF.debug_logger, "DEBUG", f"PUZZLE disassembled here, not in a process: {e}")
     return rs_disassemble(code)
@@ -2768,7 +2803,7 @@ def clvm_tokens(program) -> list:
     """A program as its disassembled text in nested lists, an atom a string (plain data: it can
     leave a thread, a Program can not), for clvm_lines"""
     stack = [[]]
-    for token in CLVM_TOKEN.findall(py_disassemble(program)):
+    for token in CLVM_TOKEN.findall(disassemble_puzzle(bytes(program))):
         if token == '(':
             stack.append([])
         elif token == ')' and len(stack) > 1:
@@ -2789,19 +2824,27 @@ def clvm_lines(tokens, width: int) -> list:
     def flat(node):
         return node if isinstance(node, str) else '(' + ' '.join(flat(n) for n in node) + ')'
 
+    # the length of each list on one line, once: the text itself is made only where it fits
+    lengths = {}
+
+    def length(node):
+        if isinstance(node, str):
+            return len(node)
+        if id(node) not in lengths:
+            lengths[id(node)] = sum(map(length, node)) + max(len(node) - 1, 0) + 2
+        return lengths[id(node)]
+
     def lay(node, indent):
-        text = flat(node)
-        if isinstance(node, str) or indent + len(text) <= width or not node:
-            return [' ' * indent + text]
+        if isinstance(node, str) or indent + length(node) <= width or not node:
+            return [' ' * indent + flat(node)]
         first = lay(node[0], indent + 1)
         lines = [' ' * indent + '(' + first[0][indent + 1:]] + first[1:]
         rest = node[1:]
         # the next items on the line of the first one, while it is one line and they fit
         while rest and len(first) == 1:
-            item = flat(rest[0])
-            if len(lines[-1]) + 1 + len(item) + 1 > width:
+            if len(lines[-1]) + 1 + length(rest[0]) + 1 > width:
                 break
-            lines[-1] += ' ' + item
+            lines[-1] += ' ' + flat(rest[0])
             rest = rest[1:]
         for child in rest:
             lines += lay(child, indent + 2)

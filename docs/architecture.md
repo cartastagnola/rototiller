@@ -198,9 +198,10 @@ a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
 `SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
 compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
 `logs/sb_refingerprint.log`). Every 2 minutes it asks `SCAN.puzzle_cache_reason` whether the
-puzzle cache (`db/DBiller_puzzle_cache.db`) lacks puzzles or unknown mods with the stamps of now
+puzzle cache (`db/DBiller_puzzle_cache.db`) lacks puzzles or unknown mods with the stamps of now, or the text of a long code
 (new puzzles, a change of the catalog or of the code) and starts the `puzzle_cache` job, in a
-process of its own at a low priority (about 10 s when everything is to compute again, output in
+process of its own at a low priority (about 10 s when everything is to compute again, and
+once about 45 s for the text of the long codes; output in
 `logs/puzzle_cache.log`): all puzzles and unknown puzzle mods then open without classifying. At each new block it reads the new Splash offers and checks the ones
 not ended on chain (`SERVICES.SplashOfferJob`, see [Data and storage](data.md)). It checks the puzzle catalog too (`PUZ.check_catalog`, the
 builder's `status` step in a process of its own): every 10 minutes without the network, the source

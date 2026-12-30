@@ -1019,13 +1019,16 @@ def is_table_section(row) -> bool:
 class TableSource:
     """What a table shows. rows: a list of rows (of columns with transpose); keys: one per row,
     given to the activation on enter; colors: the text color of each cell (None: the table's).
-    Or loader: a WDB.DataChunkLoader, the rows it has loaded, and parser (rows -> rows, keys)"""
+    Or loader: a WDB.DataChunkLoader, the rows it has loaded, and parser (rows -> rows, keys).
+    fixed: this list never changes, other rows come as another list: a table of thousands of rows
+    then looks only at the ones on the screen, not at all of them every frame"""
     rows: list = None
     keys: list = None
     colors: list = None
     transpose: bool = False
     loader: object = None
     parser: Callable = None
+    fixed: bool = False
 
 
 @dataclass
@@ -1286,7 +1289,10 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     if look.highlight is not None and HIGHLIGHT_NOTE not in screenState.help_notes:  # ui rule 19
         screenState.help_notes.append(HIGHLIGHT_NOTE)
     cycle = look.cycle if look.cycle is not None else not source.loader
-    marks = table_tree_marks(rows)
+    kept = scope.data.get('table_fixed') if source.fixed else None  # (the rows, their marks)
+    same_rows = kept is not None and kept[0] is rows
+    marks = kept[1] if same_rows else table_tree_marks(rows)
+    scope.data['table_fixed'] = (rows, marks) if source.fixed else None
 
     # an empty table has nothing to open: no activation (enter on the "empty table" row crashed
     # the watchlist); it comes back with the first row
@@ -1324,11 +1330,12 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     visible = max((visible_lines - extra) // pitch, 1)  # rows (draw_table_rows skips one that does not fit)
 
     # the columns: again only when the rows, the width or the horizontal scroll change
-    snapshot = [tuple(row) for row in shown_rows]
+    snapshot = None if source.fixed else [tuple(row) for row in shown_rows]
     columns_key = (width, scope.cursor_x)
     columns: TableColumns = scope.data.get('table_columns')
     if (no_cache or columns is None or screenState.screen_resized
-            or scope.data.get('table_snapshot') != snapshot or scope.data.get('table_columns_key') != columns_key):
+            or (not same_rows if source.fixed else scope.data.get('table_snapshot') != snapshot)
+            or scope.data.get('table_columns_key') != columns_key):
         columns = table_columns(table_texts(shown_rows, look.formatters, first_idx, marks, titles=False), legend,
                                 look.widths, width, scope.cursor_x)
         scope.cursor_x = columns.cursor_x

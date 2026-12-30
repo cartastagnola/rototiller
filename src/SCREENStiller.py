@@ -2967,7 +2967,12 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         page = _sb_page(screenState, data, page_signature,
                         lambda progress: _sb_page_load(loaded, watched, filters_snapshot, search, groups, progress))
         page_rows, found = page[1] if page is not None else ([], 0)
-        rows, keys = sb_bundle_rows(page_rows, loaded['pattern_of'], names, with_name=watched)
+        # the rows of a page (5,000) made once: again for another page, or other names
+        made_of, made = data.get('sb_rows') or ((None, None, None), None)
+        if made is None or made_of[0] is not page or made_of[1] is not loaded['pattern_of'] or made_of[2] != names:
+            made = sb_bundle_rows(page_rows, loaded['pattern_of'], names, with_name=watched)
+            data['sb_rows'] = ((page, loaded['pattern_of'], names), made)
+        rows, keys = made
         progress = data.get('sb_progress')
         if page is None or page[0] != page_signature:
             # a slow search: its bar, as in the live log (a fast one is done before a frame shows it)
@@ -3016,7 +3021,7 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         on_enter = scopeAction_open_pattern_bundles if mode == 'patterns' else ScopeActions.open_transaction
         # the words the search found, highlighted in the cells (rule 19)
         table_scope = ELEMENTS.create_table(win, screenState, main_scope, tab_name,
-                                            ELEMENTS.TableSource(rows, keys, None),
+                                            ELEMENTS.TableSource(rows, keys, None, fixed=mode != 'patterns'),
                                             ELEMENTS.TableLook(legend, widths, highlight=ELEMENTS.filter_words(groups)),
                                             pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                                             keyboardState, on_enter)
@@ -11688,33 +11693,46 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
                 compare = matches[0]
                 if data.get('compare_with') in [m[0] for m in matches]:
                     compare = next(m for m in matches if m[0] == data['compare_with'])
-            if data.get('code_key') != (width, compare):
-                data['code_lines'] = PUZ.clvm_lines(detail['code'], width)
-                data['compare_lines'] = PUZ.clvm_lines(detail['catalog_code'][compare[0]], width) if compare else []
-                data['code_key'] = (width, compare)
-            lines, compare_lines = data['code_lines'], data['compare_lines']
+            # laid out in a thread (half a second for a long code), again for another width or another
+            # puzzle to compare: the ones before stay on the screen
+            laid = data.get('code_laid')  # (key, rows and keys of the code, rows and keys of the other)
+            if (laid is None or laid[0] != (width, compare)) and not data.get('code_laying'):
+                data['code_laying'] = True
+
+                def lay(key=(width, compare)):
+                    try:
+                        tables = [([[str(n + 1), line] for n, line in enumerate(lines)], [str(n) for n in range(len(lines))])
+                                  for lines in (PUZ.clvm_lines(detail['code'], width),
+                                                PUZ.clvm_lines(detail['catalog_code'][compare[0]], width) if compare else [])]
+                        data['code_laid'] = (key, *tables)
+                    except Exception as e:
+                        logging(debug_logger, "DEBUG", f"PUZZLE MOD code not laid out: {e!r}")
+                        data['code_laid'] = (key, ([['1', f"the code was not laid out: {e}"]], ['0']), ([], []))
+                    finally:
+                        data['code_laying'] = False
+                _start_screen_thread(screenState, 'puzzle mod code', lay)
+            if laid is None:
+                laid = ((width, compare), ([['', 'laying out the code...']], ['0']), ([['', 'laying out the code...']], ['0']))
+            (rows, keys), (compare_rows, compare_keys) = laid[1:]
+            compare = laid[0][1]  # the one these lines are of
             count = lambda n: f"{n:,} line" + ('' if n == 1 else 's')
-            rows = [[str(n + 1), line] for n, line in enumerate(lines)]
             # the space to the footer, shared: half each, less for a table with fewer rows
             space = main_win_size.y - table_pos.y - 2
             top = max(min(len(rows) + 4, space if not compare else (space - 1) // 2), 6)
-            ELEMENTS.create_tab(win, screenState, main_scope, 'mod_code', rows, [str(n) for n in range(len(rows))],
-                                fresh_table_colors(rows), False, table_pos, UIgraph.Point(size.x, top), keyboardState,
-                                scopeAction_nothing, True, False,
-                                ['#', fit_text(f"{PUZ.label_name(mod_hash)}, {count(len(lines))}", width)],
-                                column_widths=[None, width], no_cache=True)
+            ELEMENTS.create_table(win, screenState, main_scope, 'mod_code', ELEMENTS.TableSource(rows, keys, fixed=True),
+                                  ELEMENTS.TableLook(['#', fit_text(f"{PUZ.label_name(mod_hash)}, {count(len(rows))}", width)],
+                                                     [None, width]),
+                                  table_pos, UIgraph.Point(size.x, top), keyboardState, scopeAction_nothing)
             compare_pos = table_pos + UIgraph.Point(0, top + 1)
             if compare and space - top - 1 >= 6:
-                rows = [[str(n + 1), line] for n, line in enumerate(compare_lines)]
-                ELEMENTS.create_tab(win, screenState, main_scope, 'mod_compare', rows,
-                                    [str(n) for n in range(len(rows))], fresh_table_colors(rows), False, compare_pos,
-                                    UIgraph.Point(size.x, max(min(len(rows) + 4, space - top - 1), 6)), keyboardState,
-                                    scopeAction_nothing, True, False,
-                                    # the legend in the column: a longer one widens it, and the
-                                    # table drops it when it does not fit
-                                    ['#', fit_text(f"{compare[1]:.0%} shared with {PUZ.label_project_name(compare[0])}, "
-                                                   f"{count(len(compare_lines))}", width)],
-                                    column_widths=[None, width], no_cache=True)
+                # the legend in the column: a longer one widens it, and the table drops it when it does not fit
+                legend = ['#', fit_text(f"{compare[1]:.0%} shared with {PUZ.label_project_name(compare[0])}, "
+                                        f"{count(len(compare_rows))}", width)]
+                ELEMENTS.create_table(win, screenState, main_scope, 'mod_compare',
+                                      ELEMENTS.TableSource(compare_rows, compare_keys, fixed=True),
+                                      ELEMENTS.TableLook(legend, [None, width]), compare_pos,
+                                      UIgraph.Point(size.x, max(min(len(compare_rows) + 4, space - top - 1), 6)),
+                                      keyboardState, scopeAction_nothing)
             elif not compare:
                 put_text(win, compare_pos, "no catalog puzzle has code in common with it", P_text)
         case 'layered puzzles':

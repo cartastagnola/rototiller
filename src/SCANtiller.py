@@ -879,13 +879,13 @@ def tree_view(puzzle_reveal: bytes) -> dict:
     return out
 
 
-def unknown_mod_uses(conn) -> dict:
+def unknown_mod_uses(conn, db=CONF.DB_PUZZLES) -> dict:
     """mod hash -> [(tree fingerprint, layered puzzle fingerprint, spends, last height, roles)] for
     every puzzle mod of the puzzles DB not in the catalog (roles: where it is in that tree,
-    tree_node_role; a mod can be in a tree more than once)"""
+    tree_node_role; a mod can be in a tree more than once). db: the file of conn"""
     mods = {h for (h,) in conn.execute("SELECT mod_hash FROM unknown_mods") if h not in CONF.KNOWN_PUZZLES}
     uses = {h: [] for h in mods}
-    compiled, notes = compiled_mods_of(conn)
+    compiled, notes = compiled_mods(db)
 
     def walk(node, position, parent, found):
         label, children = node
@@ -932,7 +932,7 @@ def unknown_mods(db=CONF.DB_PUZZLES) -> dict:
                     "SELECT mod_hash, other_hash, share, jaccard FROM unknown_mod_matches ORDER BY mod_hash, rank"):
                 matches.setdefault(mod_hash, []).append((other, share, jaccard))
             subtrees = mod_subtree_counts(conn)
-            uses = unknown_mod_uses(conn)
+            uses = unknown_mod_uses(conn, db)
             for mod_hash, code, first_height in conn.execute("SELECT mod_hash, code, first_height FROM unknown_mods"):
                 if mod_hash not in uses:
                     continue  # in the catalog since the scan
@@ -1320,6 +1320,26 @@ def save_mod_views(views: dict, stamp: str):
         conn.close()
 
 
+def long_codes(entries: list, db=CONF.DB_PUZZLES) -> tuple:
+    """The codes that take long to disassemble (PUZ.DISASSEMBLE_APART) and that the puzzle cache has not:
+    (the reveals of the puzzles, the unknown mods and the catalog puzzles they are compared with)"""
+    reveals = [bytes(e.example_puzzle_reveal) for e in entries
+               if e.example_puzzle_reveal and len(e.example_puzzle_reveal) >= PUZ.DISASSEMBLE_APART]
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        mods = [bytes(c) for (c,) in conn.execute("SELECT code FROM unknown_mods WHERE length(code) >= ?",
+                                                  (PUZ.DISASSEMBLE_APART,))]
+        for (h,) in conn.execute("SELECT DISTINCT other_hash FROM unknown_mod_matches").fetchall():
+            code = CONF.catalog_bytecode(h) if h in CONF.KNOWN_PUZZLES else None
+            if code and len(code) >= PUZ.DISASSEMBLE_APART:
+                mods.append(bytes(code))
+    except sqlite3.OperationalError:  # no such tables yet
+        mods = []
+    finally:
+        conn.close()
+    return tuple([code for code in codes if PUZ.saved_disassembly(code) is None] for codes in (reveals, mods))
+
+
 def puzzle_cache_reason(entries: list, db=CONF.DB_PUZZLES) -> str:
     """Why the puzzle cache is to fill, or None: puzzles (entries: the catalog in memory) or
     unknown mods it has not with the stamps of now. Quick (a few queries): the service asks it
@@ -1334,7 +1354,9 @@ def puzzle_cache_reason(entries: list, db=CONF.DB_PUZZLES) -> str:
     finally:
         conn.close()
     missing_views = len(mod_hashes) - len(cached_mod_views(mod_views_stamp(db, stamp), mod_hashes))
-    parts = ([f"{missing:,} puzzles"] if missing else []) + ([f"{missing_views:,} unknown mods"] if missing_views else [])
+    codes = sum(map(len, long_codes(entries, db)))
+    parts = ([f"{missing:,} puzzles"] if missing else []) + ([f"{missing_views:,} unknown mods"] if missing_views else []) \
+        + ([f"{codes:,} long codes"] if codes else [])
     return f"{' and '.join(parts)} not in it" if parts else None
 
 
@@ -1376,6 +1398,16 @@ def fill_puzzle_cache(log=print, batch: int = 50):
         save_mod_views(compute_mod_views(todo_mods[i:i + batch]), views_stamp)
     log(f"puzzle_cache: unknown mods read in {time.time() - started:.1f} s")
     save_mod_views({h: {} for h in unknown_mods_in_catalog()}, views_stamp)
+    # the text of the long codes, as the puzzle detail and the unknown mod show it: disassemble_puzzle
+    # saves each. The whole reveal last: it says that its layers are done
+    started, (reveals, codes) = time.time(), long_codes(entries)
+    log(f"puzzle_cache: {len(reveals) + len(codes):,} long codes to disassemble")
+    for code in reveals:
+        PUZ.unroll_puzzle_to_nodes(PyProgram.from_bytes(code))
+        PUZ.disassemble_puzzle(code)
+    for code in codes:
+        PUZ.disassemble_puzzle(code)
+    log(f"puzzle_cache: disassembled in {time.time() - started:.1f} s")
     conn = puzzle_cache_connect()
     try:
         with conn:
@@ -1412,7 +1444,7 @@ def unknown_mod_detail(mod_hash: str, db=CONF.DB_PUZZLES) -> dict:
                 if program is not None:
                     out['catalog_code'][other] = PUZ.clvm_tokens(program)
             compiled = compiled_mods(db)[0]
-            for tree_fp, layered_fp, seen, last_height, roles in unknown_mod_uses(conn).get(mod_hash, []):
+            for tree_fp, layered_fp, seen, last_height, roles in unknown_mod_uses(conn, db).get(mod_hash, []):
                 reveal = conn.execute("SELECT example_puzzle_reveal FROM trees WHERE tree_fingerprint = ?",
                                       (tree_fp,)).fetchone()[0]
                 c = catalog_classification(layered_fp, reveal, example=True)

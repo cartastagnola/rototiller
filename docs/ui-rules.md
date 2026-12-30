@@ -260,7 +260,9 @@ VACUUM) runs in a daemon thread, added to `screenState.running_threads`:
   `doing X...` in the screen's table of properties (a row `job`, rule 20);
 - when it ends, show the result (or the error) there too (a row `last action`), and reload the
   data it changed;
-- the thread writes its state in `scope.data`, the screen only reads it.
+- the thread writes its state in `scope.data`, the screen only reads it;
+- a thread is not enough for a call that holds the GIL until it ends (the Rust disassembler, 3 s for a
+  code of 70 KB): the drawing stops too. It runs in a process (`PUZ.disassemble_puzzle`).
 
 The helpers of `SCREENStiller.py`: `_start_screen_thread` starts a named thread and adds it to
 `running_threads`; `reload_in_thread` reads a screen's data again every few seconds (one read at a
@@ -485,6 +487,9 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
 - `TableSource`: `rows` (or columns, with `transpose=True`), `keys` (one per row, given to the
   activation on enter), `colors` (the text color of each cell, or None); or `loader`, a
   `WDB.DataChunkLoader`, with its `parser`.
+- `fixed=True` in `TableSource`: the list of rows never changes, other rows come as another list. For a
+  table of thousands of rows: the screen makes its rows once and keeps them, and the table looks only
+  at the ones on the screen (`screen_spend_bundles_all`, the code of `screen_unknown_mod_detail`).
 - `TableLook`: `legend`, `widths` (fixed or None per column), `formatters`, `background_like`,
   `P_frame` and `P_row_select` (rule 11), `cycle` (rule 4), `row_height` (the lines of a row, its
   text on the middle one), `half_rows` (a row 2 lines tall: its text line with half a line above
