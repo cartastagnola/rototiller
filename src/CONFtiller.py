@@ -165,8 +165,10 @@ PUZZLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/puzzle_overrides.json'
 LAYERED_PUZZLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/layered_puzzle_overrides.json'
 # the taxonomy: the values of family, puzzle_type, custody, ... (id -> label, description)
 TAXONOMY_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/taxonomy_overrides.json'
-# the solution actions a spend performs (resources/puzzles/README.md; EXPLORING: spend bundles)
+# the pattern names for spend bundles (resources/puzzles/README.md; EXPLORING: spend bundles)
 SPEND_BUNDLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/spend_bundle_overrides.json'
+# the solution actions and revealed puzzle rules (resources/puzzles/README.md; EXPLORING: spend bundles)
+SOLUTION_ACTION_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/solution_action_overrides.json'
 # the TAIL mods that are not in the catalog: a name, an issuance, a project (EXPLORING: TAILs)
 TAIL_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/tail_overrides.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'
@@ -327,10 +329,14 @@ with open(LAYERED_PUZZLE_OVERRIDES_PATH, 'r') as f:
     KNOWN_LAYERED_PUZZLES = json.load(f)
 with open(TAXONOMY_OVERRIDES_PATH, 'r') as f:
     TAXONOMY = json.load(f)
-SPEND_BUNDLE_OVERRIDES = {'solution_actions': {}}
+SPEND_BUNDLE_OVERRIDES = {'patterns': {}}
 if Path(SPEND_BUNDLE_OVERRIDES_PATH).exists():
     with open(SPEND_BUNDLE_OVERRIDES_PATH, 'r') as f:
         SPEND_BUNDLE_OVERRIDES.update(json.load(f))
+SOLUTION_ACTION_OVERRIDES = {'solution_actions': {}, 'revealed_puzzles': {}, 'ignored_solution_puzzles': {}}
+if Path(SOLUTION_ACTION_OVERRIDES_PATH).exists():
+    with open(SOLUTION_ACTION_OVERRIDES_PATH, 'r') as f:
+        SOLUTION_ACTION_OVERRIDES.update(json.load(f))
 TAIL_OVERRIDES = {'tails': {}}
 if Path(TAIL_OVERRIDES_PATH).exists():
     with open(TAIL_OVERRIDES_PATH, 'r') as f:

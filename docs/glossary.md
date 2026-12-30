@@ -36,15 +36,14 @@ name, the entry says so.
 - **layered puzzle fingerprint**: the hashes of the layers of a layered puzzle joined by `|`.
   Not "key", and not a bare "puzzle fingerprint". Two coins with the same layers have the
   same fingerprint.
-- **revealed puzzle**: the puzzle that a 1-of-n runs. The coin holds only a hash of its alternatives, the
-  solution of the spend reveals the one used. It says how a coin was spent, not what the coin is, so it is
-  never in the fingerprint. Its name is in square brackets, `[partial offer fill]`, under **spent as**:
-  `clawback claim` (the receiver, after the wait), `clawback return` (the sender takes it back),
-  `partial offer fill`, `pot potato`, `timed: after a date` / `before a date` (the owner's puzzle, with a time
-  condition), `owner's direct spend` (without one), `quoted conditions`, `not read`.
-- **spent as**: the spends of one layered puzzle split by what their solutions say, in square brackets: the
-  revealed puzzle of a 1-of-n, or the **solution actions** of the others. A spend with more than one action
-  counts once, under all of them: `[collect fees + swap]`. `[no known action]`: no rule matches.
+- **spent as**: the spends of one layered puzzle split by what their solutions say, in square brackets:
+  the **solution actions** of the spend (including any **revealed puzzle** of a `1_of_n`, `m_of_n` or
+  `revocation` layer, composed together when a puzzle has both). A spend with more than one action
+  counts once, under all of them: `[collect fees + swap]`. When a puzzle with solution-action rules has
+  no explicit match and its solution holds a known catalog puzzle (at least 32 bytes, excluding
+  `ignored_solution_puzzles`), it shows as `[<short_name> (auto)]`. `[no known action]`: no rule matches.
+  `[unreadable]`: a solution could not be parsed or failed verification. `not yet scanned` (on the
+  `spent as` page): spends from blocks not yet backfilled into `puzzle_reveals_blocks`.
 
 ## The classification
 
@@ -107,7 +106,7 @@ name, the entry says so.
   overrides. Each entry says who wrote it (`by`: a person, an AI's model id, or `unknown`) and,
   once a person confirmed it, when (`checked`). One file each, named `<subject>_overrides.json`:
   - **puzzle overrides** (`puzzle_overrides.json`): the fields set on a catalog puzzle
-    (`family`, `puzzle_type`, `custody`, `issuance`, `project`, `inner_arg`, `subtype`), by
+    (`family`, `puzzle_type`, `custody`, `issuance`, `project`, `inner_arg`, `subtype`, `reveals`), by
     lineage (the catalog name: every build) and by puzzle hash (one build).
   - **layered overrides** (`layered_puzzle_overrides.json`): the name of a layered puzzle and
     the values that win over what its layers give (family, puzzle type, custody, ...). An
@@ -117,8 +116,8 @@ name, the entry says so.
     `issuances`, `projects` (with the sources each one groups) and `project_roles`. The code
     decides from the ids only (some of them it sets itself, like `CAT2`); a label can be
     renamed freely. Not "puzzle types": the puzzle types are one list of it.
-  - the solution actions and the pattern names (`spend_bundle_overrides.json`): see **solution
-    action** and **pattern name**.
+  - the solution actions and revealed puzzle rules (`solution_action_overrides.json`), and the
+    pattern names (`spend_bundle_overrides.json`): see **solution action** and **pattern name**.
 - **label** (of a layered puzzle): what the screens show for it: its name set by a person, or
   made from its classification, `cni/CAT2 offer (auto)` (see `docs/classification.md`, "The
   label"). Several puzzles can share a label.
@@ -234,7 +233,7 @@ Being explored (the TAIL scan): these words can still change.
   the mempool table shows the real count (`pool reward claim x3`).
 - **solution action**: what one spend does when its solution chooses it among the things its
   puzzle can do (a Forge swap, a Circuit vault borrow), recognized from the hashes of its layers
-  and of the solution puzzles its solution reveals (`catalog/overrides/spend_bundle_overrides.json`).
+  and of the solution puzzles its solution reveals (`catalog/overrides/solution_action_overrides.json`).
   Its root is the puzzle whose spend path it is, its name what the path does: `Circuit announcer` +
   `price update`; after a pattern holding the root only the name is shown.
   Only for a puzzle with more than one spend path: a puzzle that always does the same thing (the
@@ -245,6 +244,16 @@ Being explored (the TAIL scan): these words can still change.
   both); the patterns view shows them after the pattern, without the times, the bundle view shows
   those of each spend. Not "operation" (in CLVM an
   operator). Being explored.
+  - **revealed puzzle**: a subcategory of solution action: the puzzle(s) that a layer marked with
+    `"reveals"` in `puzzle_overrides.json` (`1_of_n`, `m_of_n`, `revocation`) runs. The coin holds
+    only a hash (or Merkle root) of its alternatives, and the solution reveals the one(s) used. It
+    says how a coin was spent, not what the coin is, so it is never in the fingerprint. Its name is
+    in square brackets, `[partial offer fill]`, under **spent as**: `clawback claim` (the receiver,
+    after the wait), `clawback return` (the sender takes it back), `partial offer fill`, `pot potato`,
+    `timed: after a date` / `before a date` (the owner's puzzle, with a time condition), `owner's
+    direct spend` (without one), `revoked: ...` / `normal: ...` (revocation layer), `quoted
+    conditions`, `?` and the first 8 characters of its hash for an unknown revealed puzzle (e.g.
+    `?58006121`), or `unreadable` when extraction or verification fails.
 - **solution puzzle**: a program a spend's solution reveals whole, found by its tree hash (a
   Forge action, given in the solution as a merkle leaf).
 - **bundle hash/tx_id**: the id of a spend bundle (the node's `spend_bundle_name`), as the

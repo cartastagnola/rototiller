@@ -42,7 +42,8 @@ In the table below, the paths of the local files are relative to `db/puzzles/`.
 | `catalog/overrides/puzzle_overrides.json` | yes | the catalog name (a lineage: every build), then puzzle hash (one build) | The fields set by hand on the puzzles that decide them (family, puzzle type, custody, project, inner puzzle argument), merged into the catalog when roto loads it |
 | `catalog/overrides/layered_puzzle_overrides.json` | yes | the layered puzzle fingerprint | Names and overrides of layer combinations (rebuilt from scratch on 2026-11-03: only overrides so far) |
 | `catalog/overrides/taxonomy_overrides.json` | yes | — | The taxonomy: the values of each field, id → label (families, types, custodies, assets, holders, issuances, projects with the sources each one groups, project roles) |
-| `catalog/overrides/spend_bundle_overrides.json` | yes | a solution action id (`forge_swap`) | The solution actions a spend performs, recognized from the hashes of its layers and of the puzzles in its solution (see below). Read by the spend bundles view, reloaded when it changes (being explored) |
+| `catalog/overrides/spend_bundle_overrides.json` | yes | a pattern id (`xkv8_miner`) | Pattern names for spend bundles (`patterns` only). Read by the spend bundles view and mempool table, reloaded when it changes (being explored) |
+| `catalog/overrides/solution_action_overrides.json` | yes | a solution action id (`forge_swap`) | Solution actions, revealed puzzle naming rules (including `augmented_conditions`, opcodes, and `revoked`/`normal` prefixes), and `ignored_solution_puzzles` excluded from automatic `(auto)` detection (see below). Reloaded when it changes (being explored) |
 | `catalog/overrides/tail_overrides.json` | yes | a TAIL mod (`SCAN.tail_mod`) | The TAIL mods that are not in the catalog: a name, an issuance, a project (see below). Read by the TAIL screens, reloaded when it changes (being explored) |
 | `guesses/<analyst id>_<pack>.json` | not yet (to decide) | the hash of an unknown puzzle mod (table `unknown_mods` of the puzzles DB), or a TAIL mod | A file per analyst and pack, written by the analyst: a copy of the pack's `answers.json` filled in, checked with `guess.py check <file>`; no import. `pack` (the pack it answers: roto reads the pack's status from it), `analyst`, `model`, `params`, `kind` (`mods` or `tails`), `date`, `guesses`. An analyst is a run (`model`, `params`), named by the agent. What it says of an unknown mod: custody, branches, effective custody, secret, sure, note; of an unknown TAIL mod: issuance, name, project, sure, note. A guess still `null` (its custody, its issuance) is not answered yet. Older files: `<model>_<puzzles\|tails>_<day>.json` (one kind, `review` and `date` in each guess), `<analyst id>.json` (both kinds, `guesses` and `tails`). Opinions, never applied: being explored (`docs/classification.md`) |
 | `guesses/packs/<pack>/` | not yet (to decide) | — | A pack for analysts, made by `guess.py pack` (or roto's name the unknown screen, which gives its prompt and shows how much of it each analyst answered): `INSTRUCTIONS.md` (all an analyst needs: the steps, the rules, the values, the fields; the prompt is "Read <pack>/INSTRUCTIONS.md and follow it."), `answers.json` (the guess file to copy to `guesses/<analyst id>_<pack>.json` and fill: every mod, its fields null; a pack copied outside roto: one level above the pack's folder, never in it, so the next model run on that folder finds no trace of it, and a person moves it to `guesses/`), `schema.json` (its schema), a `sheet_N.md` for every 10 mods (20 TAIL mods), `pack.json` (its mods by sheet; `kind: tails` for a TAIL pack, `guess.py pack --tails`). |
@@ -138,6 +139,7 @@ removes `checked`, a person sets it. The end-of-run list counts the entries with
 | `inner_arg`, `inner_arg_from` | the layers that wrap an inner puzzle | which curried argument it is (from 1), and where the position comes from |
 | `project` | puzzles whose sources give more than one project | e.g. `slot_machine` for the slot machine puzzles vendored by Forge |
 | `subtype` | layers that tell apart puzzles of the same type and custody | shown after the label: `pool member`, `waiting room` (the plot NFT inner puzzles) |
+| `reveals` | layers that hide the executed puzzle(s) behind a hash or Merkle root | `1_of_n`, `m_of_n`, `revocation` (dispatched to `PUZ.REVEAL_EXTRACTORS`) |
 
 **When to set a `subtype`.** Two puzzles get the same label (same type, custody and project)
 but differ in one known layer, and a person calls them two things: a state (plot NFT `pool
@@ -176,12 +178,25 @@ start. Memory keeps the code of a puzzle lean: its `bytecode` as bytes (`CONF.ca
 its `clvm` (read from its file when asked, `CONF.catalog_clvm`) nor its `bytecode_disassembled`; the
 files on disk keep every field.
 
-### `spend_bundle_overrides.json` entry
+### `solution_action_overrides.json` and `spend_bundle_overrides.json`
 
-Being explored. Roto reads it (`SCAN.solution_action_rules`, reloaded by `SCAN.CatalogFileWatcher`
-when the file changes) to classify the saved spend bundles (`SCAN.classify_saved_bundles`: a change of
-the rules classifies every bundle again), shown after the pattern in the patterns view (`pattern · actions`) and
-beside the puzzle of each spend in the bundle view.
+Being explored. Roto reads `solution_action_overrides.json` (`SCAN.solution_action_rules`,
+`PUZ._revealed_rules`, reloaded by `SCAN.CatalogFileWatcher` when the file changes) for:
+
+- `solution_actions`: the rules that classify spends and saved spend bundles
+  (`SCAN.classify_saved_bundles`: a change of the rules classifies every bundle again), shown after
+  the pattern in the patterns view (`pattern · actions`) and beside the puzzle of each spend in the
+  bundle view;
+- `revealed_puzzles`: hash- and opcode-based naming rules for revealed puzzles extracted from layers
+  with `"reveals"` in `puzzle_overrides.json` (`augmented_conditions`, `names`, `time_opcodes`).
+  Single-group `solution_actions` rules (`clawback_return`, `partial_offer_fill`) are reused
+  automatically so each rule is defined once by hash. Unknown revealed hashes show as `?<hash8>`,
+  parse/verification failures as `unreadable`;
+- `ignored_solution_puzzles`: hashes of helper/auth mods (e.g. `p2_delegated_puzzle_or_hidden_puzzle`,
+  `singlesig`, `multisig`) excluded from automatic `(auto)` fallback detection when a puzzle with
+  solution-action rules has no explicit rule matching a spend.
+
+`spend_bundle_overrides.json` holds `patterns` only (pattern names, read by `SCAN.pattern_names`).
 
 ```json
 {
@@ -576,8 +591,8 @@ The counts are in `db/DBiller_puzzles.db` (`SCAN.create_puzzles_db`, version 6: 
 |---|---|
 | `puzzles` | one row per layered puzzle fingerprint: spends, first and last seen (block time) and height, an example coin and its puzzle reveal |
 | `puzzle_spends_blocks` | spends per puzzle per block, the whole history: the time windows of all puzzles and the spends heat map, at the block's time (as exact as a row a spend: ~250 MB for the chain against ~6 GB, 12 bytes a row) |
-| `puzzle_reveals_blocks` | **spent as**: the spends of `puzzle_spends_blocks` split by what their solution says, for the puzzles where it does (`SCAN.splits_puzzle`): the revealed puzzle of a 1-of-n (`PUZ.revealed_puzzle`: its mod hash, with the opcode and the inner mod hash of an `augmented_condition`), or the ids of the solution actions together (`>forge_collect_fees+forge_swap`, `>` for none). Not in the fingerprint, since an unspent coin has none |
-| `puzzle_reveals_stamps` | the rules each of those puzzles was read with (`SCAN.split_stamp`). When its rules in `spend_bundle_overrides.json` change, the live scanner reads the spends of that puzzle again, as it does for the blocks counted before the table existed: a few seconds a round, the newest first (`SCAN.fill_reveals`) |
+| `puzzle_reveals_blocks` | **spent as**: the spends of `puzzle_spends_blocks` split by what their solution says, for the puzzles where it does (`SCAN.splits_puzzle`): revealed puzzle key(s) from any `"reveals"` layer (`1_of_n`, `m_of_n`, `revocation`; `PUZ.revealed_puzzles`: mod hash, `aug:opcode\|inner` for an `augmented_condition`, `revoked\|key` or `normal\|key` for a revocation layer, `?` for unreadable), composed with solution action ids (`>forge_collect_fees+forge_swap`, `>~<hash>` for `(auto)` catalog puzzles, `>` for none). Not in the fingerprint, since an unspent coin has none |
+| `puzzle_reveals_stamps` | the rules each of those puzzles was read with (`SCAN.split_stamp`, including `SPLIT_VERSION`, `"reveals"`, matching `solution_actions`, and `ignored_solution_puzzles`). When its rules in `solution_action_overrides.json` or `puzzle_overrides.json` change, the live scanner reads the spends of that puzzle again, as it does for the blocks counted before the table existed: a few seconds a round, the newest first (`SCAN.fill_reveals`) |
 | `block_times` | the time of each transaction block scanned (~43 MB) |
 | `scan_chunks` | the chunks of heights the full scan has done: coverage, resume |
 | `scan_state` | `live`: the heights the live scanner counted; `full`: the end height and process of the full scan |
