@@ -104,11 +104,12 @@ it is, how far) and one worker that does one chunk at a time, of the next addres
 
 An address goes through three stages (`CacheStage`), newest coins first:
 
-1. **Coins** (`FetchMaker.coins_chunk`, 20,000 a chunk): its `coin_record` rows as they are,
+1. **Coins** (`FetchMaker.coins_chunk`, 500 in the first chunk, to show them at once, then 20,000 a chunk): its `coin_record` rows as they are,
    read by the node's `rowid` (in the order of the heights), so the viewer shows them after
    seconds even on an address with a million coins.
 2. **Details** (`FetchMaker.details_chunk`, 5,000 a chunk, `cache_coins_details`): the parent's
-   puzzle hash, the hint, the children and the phantoms, read with joins for the whole chunk
+   puzzle hash, the hint, the children and the phantoms, read with joins for the whole chunk,
+   in 8 threads (`read_node_parts`: from the disk each coin is a wait, and a disk serves many at once)
    (one query per coin took an hour on a million coins; this takes minutes). A coin without
    details has `child_count` empty. Then the children it sent are read again
    (`rescan_children`), the address is **followed** (`cached_followed`, not for a link) and its

@@ -336,3 +336,35 @@ def test_the_queue_starts_again_after_an_error_of_its_start(node, monkeypatch):
     with pytest.raises(Stop):
         updater.start([A])
     assert len(tries) == 2 and A in updater.jobs
+
+
+def test_the_node_is_read_in_parts_with_the_same_result(node, tmp_path, monkeypatch):
+    node.block(1)
+    node.block(2)
+    node.coin(1, 1, OTHER, b'\x00' * 32, 900)
+    for n in range(2, 42):  # 40 coins of the address, a child each second one
+        node.coin(n, 1, A, coin_id(1), n, hint=A if n % 3 == 0 else None)
+        if n % 2 == 0:
+            node.spend(n, 2)
+            node.coin(n + 150, 2, OTHER, coin_id(n), n)
+    in_turn = fresh_build(node, tmp_path)
+    total = W.FetchMaker.get_total_amount_and_count_from_puzzle_hash(CONF.DB_BLOCKCHAIN_RO, A)
+    assert total[:3] == (sum(range(3, 42, 2)), 20, 40)
+    readers = []
+    real = W.FetchMaker.read_details
+    monkeypatch.setattr(W.FetchMaker, 'read_details', staticmethod(lambda conn, rows: readers.append(len(rows)) or real(conn, rows)))
+    monkeypatch.setattr(W, 'NODE_READERS_FROM', 1)
+    monkeypatch.setattr(W.FetchMaker, 'FIRST_CHUNK', 7)
+    assert fresh_build(node, tmp_path) == in_turn
+    assert readers == [5] * 8  # 40 coins in 8 parts, none twice
+
+
+def test_an_address_without_coins_has_no_balance(node):
+    node.block(1)
+    assert W.FetchMaker.get_total_amount_and_count_from_puzzle_hash(CONF.DB_BLOCKCHAIN_RO, A) == (0, 0, 0, 1)
+
+
+def test_a_new_cache_does_not_look_for_the_orphan_blocks():
+    cache = sqlite3.connect(':memory:')
+    cache.execute("CREATE TABLE cached_coin_record (record_type INTEGER)")
+    assert W.fix_orphan_phantom_timestamps(None, cache) == 0  # the node DB is not read

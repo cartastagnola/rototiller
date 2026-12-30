@@ -3289,6 +3289,36 @@ def load_block_vdfs(conn, height: int) -> dict:
     return vdfs
 
 
+NODE_READERS = 8  # threads that read the node DB together: 5 times faster when it is not in memory
+NODE_READERS_FROM = 400  # coins: under this one read is enough
+
+
+def read_node_parts(db_conn, parts: list, read) -> list:
+    """read(conn, part) for each part, together, each one in a thread with its own connection to the
+    DB of db_conn. The coins of an address are all over the node's file: from the disk each one is a
+    wait, and a disk serves many at once. A DB in memory (a test), or one part: here, in turn"""
+    path = db_conn.execute("PRAGMA database_list").fetchone()[2]
+    if len(parts) < 2 or not path:
+        return [read(db_conn, part) for part in parts]
+
+    def one(part):
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
+        try:
+            return read(conn, part)
+        finally:
+            conn.close()
+    with ThreadPoolExecutor(NODE_READERS, thread_name_prefix='node reader') as pool:
+        return list(pool.map(one, parts))
+
+
+def node_parts(rows: list) -> list:
+    """The rows (or rowids) in NODE_READERS parts side by side, for read_node_parts"""
+    if len(rows) < NODE_READERS_FROM:
+        return [rows] if rows else []
+    size = -(-len(rows) // NODE_READERS)
+    return [rows[i:i + size] for i in range(0, len(rows), size)]
+
+
 class FetchMaker:
     # TODO: merge first_last_count with the main fetcher...
     # TODO: remove filters from fetch
@@ -3366,18 +3396,11 @@ class FetchMaker:
         main chain block of its spend. The caller commits"""
         if not rows:
             return
-        db_conn.execute("CREATE TEMP TABLE IF NOT EXISTS t_cache_coins (coin_name BLOB PRIMARY KEY, coin_parent BLOB)")
-        db_conn.execute("DELETE FROM t_cache_coins")
-        db_conn.executemany("INSERT OR IGNORE INTO t_cache_coins VALUES (?, ?)", [(r[0], r[5]) for r in rows])
-        parent_puzzle_hash = dict(db_conn.execute(
-            "SELECT t.coin_parent, p.puzzle_hash FROM t_cache_coins t "
-            "JOIN coin_record p ON p.coin_name = t.coin_parent").fetchall())
-        hints = dict(db_conn.execute(
-            "SELECT h.coin_id, h.hint FROM t_cache_coins t JOIN hints h ON h.coin_id = t.coin_name").fetchall())
-        children = db_conn.execute(
-            f"SELECT {', '.join('ch.' + c for c in FetchMaker.CACHE_COLUMNS.split(', '))} FROM t_cache_coins t "
-            "JOIN coin_record ch ON ch.coin_parent = t.coin_name").fetchall()
-        db_conn.execute("DELETE FROM t_cache_coins")
+        parent_puzzle_hash, hints, children = {}, {}, []
+        for parents, some_hints, some_children in read_node_parts(db_conn, node_parts(rows), FetchMaker.read_details):
+            parent_puzzle_hash.update(parents)
+            hints.update(some_hints)
+            children += some_children
         child_count = {}
         for child in children:
             child_count[child[5]] = child_count.get(child[5], 0) + 1
@@ -3409,6 +3432,25 @@ class FetchMaker:
                          child_count.get(r[0], 0), None, None, None,
                          bytes(hints[r[0]]) if r[0] in hints else None) for r in rows])
 
+    @staticmethod
+    def read_details(conn, rows: list) -> tuple:
+        """What the node knows of these coins (coin_record rows) in its other rows: (parent, its
+        puzzle hash), (coin, hint), the coin_record rows of their children"""
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS t_cache_coins (coin_name BLOB PRIMARY KEY, coin_parent BLOB)")
+        conn.execute("DELETE FROM t_cache_coins")
+        conn.executemany("INSERT OR IGNORE INTO t_cache_coins VALUES (?, ?)", [(r[0], r[5]) for r in rows])
+        parents = conn.execute(
+            "SELECT t.coin_parent, p.puzzle_hash FROM t_cache_coins t "
+            "JOIN coin_record p ON p.coin_name = t.coin_parent").fetchall()
+        hints = conn.execute(
+            "SELECT h.coin_id, h.hint FROM t_cache_coins t JOIN hints h ON h.coin_id = t.coin_name").fetchall()
+        children = conn.execute(
+            f"SELECT {', '.join('ch.' + c for c in FetchMaker.CACHE_COLUMNS.split(', '))} FROM t_cache_coins t "
+            "JOIN coin_record ch ON ch.coin_parent = t.coin_name").fetchall()
+        conn.execute("DELETE FROM t_cache_coins")
+        return parents, hints, children
+
+    FIRST_CHUNK = 500      # coins of the first coins chunk: they are on the screen at once
     COINS_CHUNK = 20_000   # coins of a coins chunk (phase 1)
     DETAILS_CHUNK = 5_000  # coins of a details chunk (phase 2)
 
@@ -3417,10 +3459,18 @@ class FetchMaker:
         """Phase 1 of a build, one chunk: the next COINS_CHUNK coins of the address, newest first
            (the node's rowid follows the height), as they are (cache_coins_basic). Returns (coins,
            rowid to go on below), None for the rowid when there is nothing left"""
-        rows = db_conn.execute(
-            f"SELECT rowid, {FetchMaker.CACHE_COLUMNS} FROM coin_record INDEXED BY coin_puzzle_hash "
-            "WHERE puzzle_hash = ? AND rowid < ? ORDER BY rowid DESC LIMIT ?",
-            (puzzle_hash, below_rowid if below_rowid is not None else 2**63 - 1, FetchMaker.COINS_CHUNK)).fetchall()
+        size = min(FetchMaker.FIRST_CHUNK, FetchMaker.COINS_CHUNK) if below_rowid is None else FetchMaker.COINS_CHUNK
+        rowids = [row[0] for row in db_conn.execute(  # from the index alone: fast also from the disk
+            "SELECT rowid FROM coin_record INDEXED BY coin_puzzle_hash WHERE puzzle_hash = ? AND rowid < ? "
+            "ORDER BY rowid DESC LIMIT ?",
+            (puzzle_hash, below_rowid if below_rowid is not None else 2**63 - 1, size))]
+
+        def read(conn, part):
+            return conn.execute(
+                f"SELECT rowid, {FetchMaker.CACHE_COLUMNS} FROM coin_record INDEXED BY coin_puzzle_hash "
+                "WHERE puzzle_hash = ? AND rowid BETWEEN ? AND ? ORDER BY rowid DESC",
+                (puzzle_hash, part[-1], part[0])).fetchall()
+        rows = [row for part in read_node_parts(db_conn, node_parts(rowids), read) for row in part]
         if not rows:
             return 0, None
         FetchMaker.cache_coins_basic(cache_conn, [row[1:] for row in rows])
@@ -3428,16 +3478,20 @@ class FetchMaker:
         return len(rows), rows[-1][0]
 
     @staticmethod
-    def details_chunk(db_conn, cache_conn, puzzle_hash):
+    def details_chunk(db_conn, cache_conn, puzzle_hash, from_height: int = None):
         """Phase 2 of a build, one chunk: the details of the next DETAILS_CHUNK coins without them,
-           newest first (cache_coins_details). Returns the coins done, 0 when there are none"""
+           newest first (cache_coins_details), from from_height down: the ones above are done, they are
+           not looked at again. Returns (coins done, height to go on from); 0 coins: there are none left"""
         rows = cache_conn.execute(
             f"SELECT {FetchMaker.CACHE_COLUMNS} FROM cached_coin_record WHERE puzzle_hash = ? "
             f"AND record_type = {TYPES.CacheCoinRecordType.NORMAL} AND child_count IS NULL "
-            "ORDER BY confirmed_index DESC LIMIT ?", (puzzle_hash, FetchMaker.DETAILS_CHUNK)).fetchall()
+            "AND confirmed_index <= ? ORDER BY confirmed_index DESC LIMIT ?",
+            (puzzle_hash, 2**62 if from_height is None else from_height, FetchMaker.DETAILS_CHUNK)).fetchall()
+        if not rows and from_height is not None:  # one above, missed: a block came meanwhile
+            return FetchMaker.details_chunk(db_conn, cache_conn, puzzle_hash)
         FetchMaker.cache_coins_details(db_conn, cache_conn, puzzle_hash, rows)
         cache_conn.commit()
-        return len(rows)
+        return len(rows), rows[-1][1] if rows else None
 
     @staticmethod
     def cache_fetcher(db_conn, cache_conn, puzzle_hash):
@@ -3448,8 +3502,9 @@ class FetchMaker:
             _, below = FetchMaker.coins_chunk(db_conn, cache_conn, puzzle_hash, below)
             if below is None:
                 break
-        while FetchMaker.details_chunk(db_conn, cache_conn, puzzle_hash):
-            pass
+        done, height = FetchMaker.details_chunk(db_conn, cache_conn, puzzle_hash)
+        while done:
+            done, height = FetchMaker.details_chunk(db_conn, cache_conn, puzzle_hash, height)
         rescan_children(db_conn, cache_conn, puzzle_hash)
         # find puzz hash of coin_id_parent
         # secondary
@@ -4056,7 +4111,6 @@ class FetchMaker:
     @staticmethod
     def get_total_amount_and_count_from_puzzle_hash(path: str, puzzle_hash: bytes):
         """Not a fetcher"""
-        query_amount = "SELECT amount FROM coin_record WHERE puzzle_hash = ? AND spent_index <= 0;"
         query_total_coin = "SELECT COUNT(*) FROM coin_record WHERE puzzle_hash = ? ;"
         query_max_block_height = "SELECT max(height) FROM full_blocks WHERE in_main_chain = 1;"
 
@@ -4067,12 +4121,20 @@ class FetchMaker:
         timo.clocking('init')
 
         with conn:
-            cursor = conn.execute(query_amount, (puzzle_hash,))
-            items = cursor.fetchall()
-            balance = 0
-            unspent_coin_count = len(items)
-            for i in items:
-                balance += int_from_bytes(i[0])
+            first, last = conn.execute("SELECT MIN(rowid), MAX(rowid) FROM coin_record WHERE puzzle_hash = ?",
+                                       (puzzle_hash,)).fetchone()
+            balance = unspent_coin_count = 0
+            if first is not None:
+                step = max(1, -(-(last + 1 - first) // (NODE_READERS * 4)))  # more parts than threads: some have most coins
+
+                def read(part_conn, start):
+                    amounts = part_conn.execute(
+                        "SELECT amount FROM coin_record INDEXED BY coin_puzzle_hash WHERE puzzle_hash = ? "
+                        "AND rowid >= ? AND rowid < ? AND spent_index <= 0", (puzzle_hash, start, start + step)).fetchall()
+                    return len(amounts), sum(int_from_bytes(a[0]) for a in amounts)
+                for count, amount in read_node_parts(conn, list(range(first, last + 1, step)), read):
+                    unspent_coin_count += count
+                    balance += amount
             timo.clocking('amount')
 
             cursor = conn.execute(query_total_coin, (puzzle_hash,))
@@ -4597,6 +4659,9 @@ def fix_orphan_phantom_timestamps(db_conn, cache_conn) -> int:
     """The phantom rows of a cache built before block_timestamp could have the time of an orphaned
     block at their height (full_blocks WHERE height = ? took the first block found): set the main
     chain one. Run once (CacheUpdater.fix_once). Returns the rows changed"""
+    if not cache_conn.execute("SELECT 1 FROM cached_coin_record WHERE record_type = ? LIMIT 1",
+                              (TYPES.CacheCoinRecordType.PHANTOM_SPENT,)).fetchone():
+        return 0  # a new cache: the orphan blocks take half a minute to find, and the first address waits
     changed = 0
     for (height,) in db_conn.execute("SELECT DISTINCT height FROM full_blocks WHERE in_main_chain = 0").fetchall():
         timestamp = block_timestamp(db_conn, height)
@@ -5010,6 +5075,7 @@ class CacheUpdater:
             return False
         db_conn = get_connection(CONF.DB_BLOCKCHAIN_RO)
         cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+        cache_conn.execute("PRAGMA cache_size = -64000;")  # KB, not 2 MB: the rows go all over the indexes
         try:
             with self.lock:
                 self.chunk(job, db_conn, cache_conn)
@@ -5051,7 +5117,7 @@ class CacheUpdater:
                 if job.cursor is None:
                     self.next_stage(job, cache_conn)
             case CacheStage.DETAILS:
-                done = FetchMaker.details_chunk(db_conn, cache_conn, puzzle_hash)
+                done, job.cursor = FetchMaker.details_chunk(db_conn, cache_conn, puzzle_hash, job.cursor)
                 job.done += done
                 if not done:
                     rescan_children(db_conn, cache_conn, puzzle_hash)

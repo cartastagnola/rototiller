@@ -3497,8 +3497,8 @@ def cache_state_text(state) -> str:
 def follow_cache_build(screenState: ScreenState, main_scope: Scope, address_loaders) -> tuple:
     """The address viewer, each time it draws: its address is on screen (the queue does its chunks
     first), its progress in the queue (WDB.CacheUpdater.job_state: stage, done, total, or None), and
-    its tables reloaded in a thread when the progress moved, at most every CACHE_RELOAD_EVERY of the
-    stage; once more when it is done, with the PUZZLE tab"""
+    its tables reloaded in a thread at its first coins, then when the progress moved, at most every
+    CACHE_RELOAD_EVERY of the stage; once more when it is done, with the PUZZLE tab"""
     updater = screenState.cache_updater
     puzzle_hash = address_loaders.puzzle_hash
     updater.focus_on(puzzle_hash)
@@ -3511,7 +3511,9 @@ def follow_cache_build(screenState: ScreenState, main_scope: Scope, address_load
         return state
     uncurry = False
     if state is not None:
-        due = state != previous and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_EVERY[state[0]]
+        # the first coins at once: the first chunk is small for this
+        first = state[0] == 0 and state[1] > 0 and (previous is None or previous[:2] == (0, 0))
+        due = first or (state != previous and now - data.get('cache_reload_at', 0) >= CACHE_RELOAD_EVERY[state[0]])
     elif previous is not None:
         due, uncurry = True, True  # it is done
     else:
