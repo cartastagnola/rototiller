@@ -321,3 +321,49 @@ def test_a_state_value_of_any_length_does_not_slow_the_row(monkeypatch):
                           [['balance', '1 XCH'], ['puzzle hash', 'a' * 66], ['hinted to', 'b' * length]],
                           UIgraph.Point(1, 1), size)
     assert looks[0] == looks[1] and time.perf_counter() - start < 1  # it took seconds
+
+
+def test_table_sort_default_desc_and_order():
+    from src.ELEMENTStiller import table_sort_default_desc, table_sort_order
+    keys = [
+        ('beta', 10, None, 'b'),
+        ('Alpha', None, None, 2),
+        ('alpha', 2, None, 'A'),
+        ('gamma', 10, None, None),
+    ]
+    assert not table_sort_default_desc(keys, 0)
+    assert table_sort_default_desc(keys, 1)
+    assert not table_sort_default_desc(keys, 2)
+    # strings: case-insensitive, stable on ties
+    assert table_sort_order(keys, 0, False) == [1, 2, 0, 3]
+    assert table_sort_order(keys, 0, True) == [3, 0, 1, 2]
+    # numbers: None always last in both directions, ties keep original order
+    assert table_sort_order(keys, 1, True) == [0, 3, 2, 1]
+    assert table_sort_order(keys, 1, False) == [2, 0, 3, 1]
+    # mixed types fall back to string comparison, None still last
+    assert table_sort_order(keys, 3, False) == [1, 2, 0, 3]
+
+
+def test_table_sort_step_cycles_skips_empty_and_reverses():
+    from src.ELEMENTStiller import table_sort_step
+    keys = [
+        ('b', None, 5),
+        ('a', None, 20),
+    ]
+    scope = FakeScope(cursor=1)
+    scope.data['idx_first_element'] = 1
+
+    def press(*chars):
+        kb = KeyboardState()
+        kb.keys = list(chars)
+        return kb
+
+    # s selects first usable column (text -> ascending) and resets cursor
+    assert table_sort_step(scope, press('s'), keys, 3) == (0, False, True)
+    assert scope.cursor == 0 and scope.data['idx_first_element'] == 0
+    # S reverses current column
+    assert table_sort_step(scope, press('S'), keys, 3) == (0, True, True)
+    # s skips all-None column 1 and lands on numeric column 2 (default descending)
+    assert table_sort_step(scope, press('s'), keys, 3) == (2, True, True)
+    # s wraps back to column 0
+    assert table_sort_step(scope, press('s'), keys, 3) == (0, False, True)

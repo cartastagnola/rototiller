@@ -1324,10 +1324,67 @@ def cat_prices(now: float = None, db_path=None) -> dict:
     return out
 
 
-def pool_prices(asset: str, db_path=None) -> list:
-    """The last state of each pool that has asset and XCH, newest first: {venue, pool, height,
-    timestamp, price (XCH for one coin), xch, reserve (coins), exact}"""
+def cat_pairs(asset: str, now: float = None, db_path=None) -> list:
+    """The assets asset traded against (XCH or another CAT), the most trades first: [{quote (the
+    other asset), price (of one asset in quote, of the last trade worth enough: in XCH only the ones
+    worth MIN_PRICE_XCH or more), venue (of that trade), volume_24h, volume_30d, volume_1y (in quote),
+    trades_24h, trades
+    (all time), last_timestamp, venues}]"""
     asset = asset.lower().removeprefix('0x')
+    now = now or time.time()
+    min_mojos = int(MIN_PRICE_XCH * XCH_MOJOS)
+    since = int(now - DAY_SECONDS)
+    since_30d, since_1y = int(now - 30 * DAY_SECONDS), int(now - 365 * DAY_SECONDS)
+    out = []
+    conn = connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT CASE WHEN base = ? THEN quote ELSE base END AS other, COUNT(*), MAX(timestamp), "
+            "GROUP_CONCAT(DISTINCT venue), "
+            "SUM(CASE WHEN timestamp >= ? THEN (CASE WHEN base = ? THEN quote_amount ELSE base_amount END) ELSE 0 END), "
+            "SUM(CASE WHEN timestamp >= ? THEN 1 ELSE 0 END), "
+            "SUM(CASE WHEN timestamp >= ? THEN (CASE WHEN base = ? THEN quote_amount ELSE base_amount END) ELSE 0 END), "
+            "SUM(CASE WHEN timestamp >= ? THEN (CASE WHEN base = ? THEN quote_amount ELSE base_amount END) ELSE 0 END) "
+            "FROM trades WHERE base = ? OR quote = ? GROUP BY other",
+            (asset, since, asset, since, since_30d, asset, since_1y, asset, asset, asset)).fetchall()
+        for other, count, last, venues, volume, n24, vol_30d, vol_1y in rows:
+            if other is None or other == asset:
+                continue
+            enough = ' AND {} >= ?' if other == XCH else ''
+            args = (min_mojos,) if other == XCH else ()
+            found = []
+            # as the base (the other is the quote) and as the quote (the other is the base): the trade's
+            # amounts as (asset, other)
+            for sql, a, b in (("SELECT timestamp, rowid, venue, base_amount, quote_amount FROM trades "
+                               "WHERE base = ? AND quote = ?" + enough.format('quote_amount') +
+                               " ORDER BY timestamp DESC, rowid DESC LIMIT 1", asset, other),
+                              ("SELECT timestamp, rowid, venue, quote_amount, base_amount FROM trades "
+                               "WHERE base = ? AND quote = ?" + enough.format('base_amount') +
+                               " ORDER BY timestamp DESC, rowid DESC LIMIT 1", other, asset)):
+                row = conn.execute(sql, (a, b) + args).fetchone()
+                if row:
+                    found.append(row)
+            price, venue = None, None
+            if found:
+                _, _, venue, asset_mojos, other_mojos = max(found, key=lambda r: (r[0], r[1]))
+                if asset_mojos and asset_mojos > 0:
+                    price = units(other, other_mojos) / units(asset, asset_mojos)
+            out.append(dict(quote=other, price=price, venue=venue, volume_24h=units(other, volume or 0),
+                            volume_30d=units(other, vol_30d or 0), volume_1y=units(other, vol_1y or 0),
+                            trades_24h=n24 or 0, trades=count, last_timestamp=last,
+                            venues=sorted(v for v in (venues or '').split(',') if v)))
+    finally:
+        conn.close()
+    out.sort(key=lambda d: (-d['trades'], d['quote'] != XCH, -(d['last_timestamp'] or 0), d['quote']))
+    return out
+
+
+def pool_prices(asset: str, quote: str = XCH, db_path=None) -> list:
+    """The last state of each pool that has asset and quote (XCH by default), newest first: {venue,
+    pool, height, timestamp, price (quote for one coin), xch (the quote reserve, in coins),
+    quote_reserve, reserve (coins of asset), exact}"""
+    asset = asset.lower().removeprefix('0x')
+    quote = quote.lower().removeprefix('0x')
     out = []
     conn = connect(db_path)
     try:
@@ -1337,11 +1394,13 @@ def pool_prices(asset: str, db_path=None) -> list:
             rows = conn.execute("SELECT venue, timestamp, asset, reserve, weight, exact FROM pool_states "
                                 "WHERE pool = ? AND height = ?", (pool, height)).fetchall()
             state = dict(reserves={r[2]: r[3] for r in rows}, weights={r[2]: r[4] or 1 for r in rows})
-            price = spot_price(state, asset)
+            price = spot_price(state, asset, quote)
             if price is None:
                 continue
+            quote_reserve = units(quote, state['reserves'][quote])
             out.append(dict(venue=rows[0][0], pool=pool, height=height, timestamp=rows[0][1], price=price,
-                            xch=units(XCH, state['reserves'][XCH]), reserve=units(asset, state['reserves'][asset]),
+                            xch=units(XCH, state['reserves'][XCH]) if XCH in state['reserves'] else quote_reserve,
+                            quote_reserve=quote_reserve, reserve=units(asset, state['reserves'][asset]),
                             exact=bool(rows[0][5])))
     finally:
         conn.close()

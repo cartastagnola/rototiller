@@ -79,7 +79,7 @@ buttons and other tables come under it.
   `search results: <text>` and `N of M found` (`SCREENS.table_labels`).
 - when the rows of a table have more than one color, a legend above its right end says what they mean: a `■` in
   the color and its label in white, as in the heat maps, on the text row of the tabs; not drawn when it
-  does not fit beside them (`SCREENS.table_color_legend`; the CATs: `■ checked   ■ not checked or shared ticker`).
+  does not fit beside them (`SCREENS.table_color_legend`; the CATs: `■ 2 sources   ■ 1 source`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, details and
 lineage for a singleton, scrolls at 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
@@ -496,6 +496,10 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
 - `fixed=True` in `TableSource`: the list of rows never changes, other rows come as another list. For a
   table of thousands of rows: the screen makes its rows once and keeps them, and the table looks only
   at the ones on the screen (`screen_spend_bundles_all`, the code of `screen_unknown_mod_detail`).
+- `sort_keys` in `TableSource` (opt-in, ignored with a `loader`): one tuple of raw sort values per
+  row (one per column; numbers, texts or `None`, which always goes last). While the table is active,
+  `s` moves to the next column (numbers start from the biggest, texts A to Z), `S` reverses the
+  direction; `▲` / `▼` marks the sorted column in the legend and the footer says `| sort=s | reverse=S `.
 - `TableLook`: `legend`, `widths` (fixed or None per column), `formatters`, `background_like`,
   `P_frame` and `P_row_select` (rule 11), `cycle` (rule 4), `row_height` (the lines of a row, its
   text on the middle one), `half_rows` (a row 2 lines tall: its text line with half a line above

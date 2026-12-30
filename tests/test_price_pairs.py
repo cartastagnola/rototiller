@@ -104,3 +104,28 @@ def test_cat_prices_the_last_trade_worth_enough(tmp_path):
     assert (prices[a]['venue'], prices[a]['timestamp'], prices[a]['trades']) == ('second', now - 50, 3)
     assert prices[b]['price'] is None and prices[b]['partners'] == {a: 1} and prices[a]['cat_trades'] == 1
     assert prices[c]['price'] is None and prices[c]['trades'] == 1
+
+
+def test_cat_pairs_both_orientations_dust_and_order(tmp_path):
+    db, xch = tmp_path / 'prices.db', PRICE.XCH
+    a, b, c, now = 'aa' * 32, 'bb' * 32, 'cc' * 32, 1_000_000
+    enough = int(PRICE.MIN_PRICE_XCH * PRICE.XCH_MOJOS)
+    conn = PRICE.connect(db)
+    conn.executemany("INSERT INTO trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        (1, now - 200_000, 'offer', None, a, xch, 1000, enough, None),
+        (2, now - 50, 'tibet', None, a, xch, 1000, 2 * enough, 'buy'),
+        (3, now - 10, 'offer', None, a, xch, 1000, enough - 1, None),  # dust: counted, no price
+        (4, now - 30, 'offer', None, a, b, 2000, 1000, None),  # a is the base
+        (5, now - 20, 'forge', None, b, a, 1000, 4000, None),  # a is the quote
+        (6, now - 5, 'offer', None, c, xch, 1000, enough, None)])  # not a's pair
+    conn.commit()
+    conn.close()
+    pairs = PRICE.cat_pairs(a, now, db)
+    assert [p['quote'] for p in pairs] == [xch, b]  # the most trades first
+    x, y = pairs
+    assert (x['trades'], x['trades_24h'], x['last_timestamp'], x['venues']) == (3, 2, now - 10, ['offer', 'tibet'])
+    assert x['venue'] == 'tibet' and x['price'] == 2 * enough / PRICE.XCH_MOJOS / 1.0  # the dust trade is no price
+    assert (y['trades'], y['venues'], y['last_timestamp']) == (2, ['forge', 'offer'], now - 20)
+    assert y['venue'] == 'forge' and y['price'] == 0.25  # 1 b is 4 a: a is worth 0.25 b, the last trade
+    assert y["volume_24h"] == 2.0  # b: 1000 + 1000 mojos, 1 unit = 1000 mojos
+    assert y["volume_30d"] == y["volume_1y"] == 2.0 and x["volume_1y"] >= x["volume_30d"] >= x["volume_24h"] > 0

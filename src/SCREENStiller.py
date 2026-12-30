@@ -9942,12 +9942,12 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
             tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope and keys != ['-']:
-            screenState.footer_text += "| price graph=enter "
+            screenState.footer_text += "| details=enter "
     ELEMENTS.create_table(win, screenState, main_scope, 'tail_cats',
                           ELEMENTS.TableSource(rows, keys, colors, fixed=True),
                           ELEMENTS.TableLook(list(TAIL_CATS_LEGEND), list(TAIL_CATS_WIDTHS)), pos,
                           UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                          keyboardState, scopeAction_open_cat_price)
+                          keyboardState, scopeAction_open_cat_detail)
 
     # the whole note of the guess selected, over the screen: enter on a guess opens it, ↑↓ go to
     # the next guess, enter again or esc (out of the table) closes it
@@ -10192,7 +10192,7 @@ def known_cat_rows(cats: dict, search: str, prices: dict = None):
     for asset_id, c in found:
         src = c['sources']
         if c['checked']:
-            check = 'checked'
+            check = '2 sources'
         elif len(src) == 1:
             check = f"only {next(iter(src))}"
         else:
@@ -10237,6 +10237,48 @@ def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = No
         rows.append(row)
         keys.append(c['asset_id'])
     return rows, keys
+
+
+def known_cat_sort_keys(rows: list, keys: list, cats: dict, prices: dict = None) -> list:
+    """The sort values of the KNOWN tab rows, matching KNOWN_CATS_LEGEND"""
+    prices = prices or {}
+    out = []
+    for row, asset_id in zip(rows, keys):
+        c = cats.get(asset_id) or {}
+        price = prices.get(asset_id) or {}
+        out.append((c.get('ticker') or None, c.get('name') or None, price.get('price'),
+                    price.get('volume') or None, price.get('cat_trades') or None,
+                    None if row[5] == '-' else row[5], asset_id, row[7], c.get('denom')))
+    return out
+
+
+def unknown_cat_sort_keys(rows: list, keys: list, tail_cats: list, prices: dict = None) -> list:
+    """The sort values of the UNKNOWN tab rows, matching UNKNOWN_CATS_LEGEND"""
+    prices = prices or {}
+    by_id = {c['asset_id']: c for c in tail_cats or []}
+    out = []
+    for row, asset_id in zip(rows, keys):
+        c = by_id.get(asset_id) or {}
+        price = prices.get(asset_id) or {}
+        out.append((asset_id, row[1], row[2], None if row[3] == '-' else row[3], price.get('price'),
+                    price.get('volume') or None, price.get('cat_trades') or None,
+                    None if row[7] == '-' else row[7], 1 if c.get('revocable') else 0,
+                    c.get('runs'), c.get('mints'), c.get('melts'), c.get('first'), c.get('last')))
+    return out
+
+
+def cat_detail_pair_sort_keys(base_ticker: str, pairs: list, cats: dict) -> list:
+    """The sort values of the PAIRS tab rows, matching CAT_PAIRS_LEGEND"""
+    out = []
+    for p in pairs:
+        quote = p['quote']
+        quote_ticker = trading_ticker(quote, cats)
+        counterparty = 'XCH' if quote == PRICE.XCH else ((cats.get(quote) or {}).get('name') or None)
+        out.append((f"{base_ticker} / {quote_ticker}", counterparty, p['price'],
+                    p['volume_24h'] or None, p.get('volume_30d') or None, p.get('volume_1y') or None,
+                    p['trades'], p['last_timestamp'], ', '.join(p['venues']) or None,
+                    None if quote == PRICE.XCH else quote))
+    return out
 
 
 def scopeAction_search_to_cats(scope: Scope, screenState: ScreenState, *args):
@@ -10322,23 +10364,25 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     fresh = made is None or any(a is not b for a, b in zip(made_of[:3], now_of)) or made_of[3] != search
     if page == 'known':
         widths = widths_between(KNOWN_CATS_WIDTHS, KNOWN_CATS_WIDTHS_WIDE, KNOWN_CATS_WIDE_FROM, main_win_size.x)
-        legend, action = list(KNOWN_CATS_LEGEND), scopeAction_open_cat_price
+        legend, action = list(KNOWN_CATS_LEGEND), scopeAction_open_cat_detail
         empty = "no CAT found" if cats else (job or "no names yet")
         if fresh:
             rows, keys, checked = known_cat_rows(cats, search, prices)
+            sort_keys = known_cat_sort_keys(rows, keys, cats, prices)
             # the counts in tags beside the title (rule 1)
             by_source = {}
             for c in cats.values():
                 for source in c['sources']:
                     by_source[source] = by_source.get(source, 0) + 1
-            tags = [f"{len(cats):,} CATs", f"{sum(c['checked'] for c in cats.values()):,} checked"] + \
+            tags = [f"{len(cats):,} CATs", f"{sum(c['checked'] for c in cats.values()):,} in 2 sources"] + \
                 [f"{source} {n:,}" for source, n in by_source.items()]
     else:
-        legend, widths, action = list(UNKNOWN_CATS_LEGEND), list(UNKNOWN_CATS_WIDTHS), scopeAction_open_cat_price
+        legend, widths, action = list(UNKNOWN_CATS_LEGEND), list(UNKNOWN_CATS_WIDTHS), scopeAction_open_cat_detail
         empty = "no CAT found" if tail_cats else "no CAT yet: run the TAIL scan in services, TAILS" \
             if tail_cats is not None else "loading..."
         if fresh:
             rows, keys = unknown_cat_rows(tail_cats or [], cats, search, prices)
+            sort_keys = unknown_cat_sort_keys(rows, keys, tail_cats or [], prices)
             checked = [True] * len(rows)
             unnamed = [c['asset_id'] for c in tail_cats or [] if c['asset_id'] not in cats]
             priced = sum(1 for a in unnamed if ((prices or {}).get(a) or {}).get('price') is not None)
@@ -10347,9 +10391,9 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     if fresh:
         colors = [[None if ok else screenState.colors["gray"]] * len(legend) for ok in checked]
         # the CAT of a row, for its price screen
-        made = rows, keys, colors, tags, {k: cats[k] for k in keys if k in cats}
+        made = rows, keys, colors, sort_keys, tags, {k: cats[k] for k in keys if k in cats}
         data[f'{page}_made'] = (now_of, made)
-    rows, keys, colors, tags, data['cat_of'] = made
+    rows, keys, colors, sort_keys, tags, data['cat_of'] = made
     tags = list(tags)
     if search:
         tags.append(f"{len(rows):,} found")
@@ -10365,7 +10409,7 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     pos = tabs_pos + UIgraph.Point(0, 2)
 
     if not rows:  # an empty table says why in its first row (rule 20)
-        rows, keys = [[empty] + [''] * (len(legend) - 1)], ['-']
+        rows, keys, sort_keys = [[empty] + [''] * (len(legend) - 1)], ['-'], None
         colors = fresh_table_colors(rows)
 
     tab_name = f"{page}_cats"
@@ -10378,8 +10422,9 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
             tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope:
-            screenState.footer_text += "| price graph=enter "
-    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors, fixed=True),
+            screenState.footer_text += "| details=enter "
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                          ELEMENTS.TableSource(rows, keys, colors, fixed=True, sort_keys=sort_keys),
                           ELEMENTS.TableLook(legend, widths), pos,
                           UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                           keyboardState, action)
@@ -10388,9 +10433,9 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
                                           main_scope.cursor_x, main_win_size.x - 4)
     if page == 'known':  # in the unknown tab every row has the same color
         table_color_legend(win, screenState, tabs_pos.y + 1, tabs_pos.x + main_win_size.x - 3, tabs_end + 2,
-                           [(None, 'checked'), (screenState.colors["gray"], 'not checked or shared ticker')])
-        screenState.help_notes.append("checked: every name source has the CAT, with the same ticker; shared ticker: "
-                                      "another CAT has it too")
+                           [(None, '2 sources'), (screenState.colors["gray"], '1 source')])
+        screenState.help_notes.append("2 sources: both name sources agree on the ticker; gray: 1 source, differing "
+                                      "ticker, or shared ticker (another CAT has it too)")
     save_cat_banner(win, screenState, keyboardState, screenState.scopes.get(full_name), keys, cats)
 
 
@@ -10403,7 +10448,7 @@ def save_cat_banner(win, screenState: ScreenState, keyboardState, tab_scope: Sco
     if tab_scope is not None and screenState.activeScope is tab_scope and keys and keys[0] != '-':
         screenState.footer_text += "| save_to_watchlist=w "
         if 'w' in keyboardState.keys:
-            asset_id = keys[tab_scope.cursor % len(keys)]
+            asset_id = tab_scope.data.get('selected_key') or keys[tab_scope.cursor % len(keys)]
             tab_scope.main_scope.data['save_cat'] = asset_id
             prefill = (cats.get(asset_id) or {}).get('ticker') or ''
             screenState.activeScope = save_scope  # None the first time: the banner makes its scope
@@ -10483,7 +10528,7 @@ def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: Scre
         tab_scope.main_scope = main_scope
         tab_scope.exec = ScopeActions.activate_scope
         tab_scope.exec_esc = TYPES.ScopeActions.exit_scope_N(2)
-        tab_scope.exec_own = scopeAction_open_cat_price
+        tab_scope.exec_own = scopeAction_open_cat_detail
         main_scope.sub_scopes[tab_name] = tab_scope
         tab_scope.visible = True
     tab_scope = screenState.scopes[scope_name]
@@ -10493,7 +10538,7 @@ def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: Scre
     screenState.help_notes.append(f"CAT watchlist: the CATs of {path}; w in all CATs adds one, the file can be "
                                   f"edited too (asset id, name, notes)")
     if screenState.activeScope is tab_scope and entries:
-        screenState.footer_text += "| price graph=enter | delete=d "
+        screenState.footer_text += "| details=enter | delete=d "
         # d (or delete): remove the selected entry, after a confirmation (rule 5)
         if keyboardState.delete:
             data['entry_to_delete'] = entries[tab_scope.cursor % len(entries)]
@@ -10504,7 +10549,7 @@ def screen_cat_watchlist(stdscr, keyboardState: KeyboardState, screenState: Scre
                           ELEMENTS.TableSource(rows, keys, colors),
                           ELEMENTS.TableLook(list(CAT_WATCHLIST_LEGEND), list(CAT_WATCHLIST_WIDTHS)),
                           pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)), keyboardState,
-                          scopeAction_open_cat_price, prepped_scope=tab_scope)
+                          scopeAction_open_cat_detail, prepped_scope=tab_scope)
     entry = data.get('entry_to_delete')
     if entry is not None:
         lines = ["Delete this CAT from the watchlist?", f"{entry[1] or '(no name)'}  {entry[0]}",
@@ -10549,15 +10594,15 @@ def amount_text(value: float) -> str:
     return f"{value:,.3f}".rstrip('0').rstrip('.') if value >= 1 else CANDLE.format_price(value, 3)
 
 
-def cat_price_status(trades: list, now: float) -> list:
-    """the parts of the status: the last price (worth PRICE.MIN_PRICE_XCH or more), the XCH of the
+def cat_price_status(trades: list, now: float, quote_ticker: str = 'XCH', min_quote: float = PRICE.MIN_PRICE_XCH) -> list:
+    """the parts of the status: the last price (worth min_quote or more), the quote traded in the
     last 24 h, the trades"""
-    last = next((t for t in reversed(trades) if t.quote_amount >= PRICE.MIN_PRICE_XCH), None)
+    last = next((t for t in reversed(trades) if t.quote_amount >= min_quote), None)
     day = [t for t in trades if t.timestamp >= now - PRICE.DAY_SECONDS]
     out = [f"{len(trades):,} trades"]
     if last:
-        out = [f"last {CANDLE.format_price(last.price)} XCH ({last.venue}, {ago_text(last.timestamp)})",
-               f"24h {volume_text(sum(t.quote_amount for t in day))} XCH, {len(day):,} trades"] + out
+        out = [f"last {CANDLE.format_price(last.price)} {quote_ticker} ({last.venue}, {ago_text(last.timestamp)})",
+               f"24h {volume_text(sum(t.quote_amount for t in day))} {quote_ticker}, {len(day):,} trades"] + out
     return out
 
 
@@ -10571,16 +10616,19 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
     data = main_scope.data
     asset = data['asset']
     ticker = data.get('ticker') or asset[:8]
+    quote = data.get('quote') or PRICE.XCH  # the pair: the CAT in XCH, or in another CAT (the pairs of the CAT view)
+    quote_ticker = data.get('quote_ticker') or ('XCH' if quote == PRICE.XCH else quote[:8])
+    min_quote = PRICE.MIN_PRICE_XCH if quote == PRICE.XCH else 0.0
 
-    title = f"{ticker} price"
+    title = f"{ticker} price" if quote == PRICE.XCH else f"{ticker} / {quote_ticker} price"
     win, main_win_size, pos = screen_win(stdscr, screenState, title)
     P_text = screenState.colorPairs["body"]
 
     # the trades and the pools: from the price DB, in a thread, again every CAT_PRICE_RELOAD seconds
     def load():
-        trades = PRICE.load_trades(asset)
-        CANDLE.mark_off_scale(trades, PRICE.MIN_PRICE_XCH)  # on all the venues: the most trades around
-        pools = PRICE.pool_prices(asset)
+        trades = PRICE.load_trades(asset, quote)
+        CANDLE.mark_off_scale(trades, min_quote)  # on all the venues: the most trades around
+        pools = PRICE.pool_prices(asset, quote)
         by_venue = {venue: [t for t in trades if venue is None or t.venue == venue] for _, venue in CAT_PRICE_VENUES}
         return dict(trades=trades, by_venue=by_venue, pools=pools)
 
@@ -10598,12 +10646,13 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
     second = int(time.time())
     kept = data.get('status')  # (trades, second, parts): it goes through all the trades, once a second
     if kept is None or kept[0] is not by_venue[None] or kept[1] != second:
-        kept = data['status'] = (by_venue[None], second, cat_price_status(by_venue[None], second))
+        kept = data['status'] = (by_venue[None], second,
+                                 cat_price_status(by_venue[None], second, quote_ticker, min_quote))
     put_text(win, UIgraph.Point(title_end, 2),
              fit_parts(kept[2], main_win_size.x - 2 - title_end), P_text, True)
     # the pools: dropped in a small terminal (rule 7), the graph and the trades need the rows
     if main_win_size.y >= CAT_PRICE_POOLS_FROM_ROWS:
-        texts = [f"{p['venue']} {CANDLE.format_price(p['price'])} ({volume_text(p['xch'])} XCH"
+        texts = [f"{p['venue']} {CANDLE.format_price(p['price'])} ({volume_text(p.get('quote_reserve', p['xch']))} {quote_ticker}"
                  + ("" if p['exact'] else ", approx") + ")" for p in pools]
         put_text(win, pos, fit_parts(["pools: " + (texts[0] if texts else "none")] + texts[1:], main_win_size.x - 3)
                  .replace(' | ', ' · '), P_text)
@@ -10625,8 +10674,8 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
     titles = [t for t, _ in CAT_PRICE_VENUES]
     tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, titles, tab, max(room, 20))
     graph = CANDLE.create_candle_graph(win, screenState, keyboardState, main_scope, "candles", pos, size,
-                                       trades, quote='XCH', base=ticker, top_left=tabs_end + 2,
-                                       min_quote=PRICE.MIN_PRICE_XCH)
+                                       trades, quote=quote_ticker, base=ticker, top_left=tabs_end + 2,
+                                       min_quote=min_quote)
 
     # the trades of the selected candle, newest first
     pos += UIgraph.Point(0, graph_rows + 1)
@@ -10649,7 +10698,7 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
         keys = [str(k) for k in range(len(rows))]
         colors = fresh_table_colors(rows)
         for k, t in enumerate(shown):
-            if t.quote_amount < PRICE.MIN_PRICE_XCH:  # dust: no part in the prices
+            if min_quote and t.quote_amount < min_quote:  # dust: no part in the prices
                 colors[k] = [screenState.colors["gray"]] * len(CAT_TRADES_LEGEND)
             elif t.off_scale:  # in the candle's prices only while it is selected (CANDLE.mark_off_scale)
                 colors[k] = [screenState.colors["orange_ee"]] * len(CAT_TRADES_LEGEND)  # the second warning, as the graph
@@ -10666,9 +10715,174 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
             tab_scope.cursor = 0
     legend = list(CAT_TRADES_LEGEND)
     legend[3] = ticker[:CAT_TRADES_WIDTHS[3]]
+    legend[4] = quote_ticker[:CAT_TRADES_WIDTHS[4]]
+    legend[5] = f"price {quote_ticker}"[:CAT_TRADES_WIDTHS[5]]
     ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors, fixed=True),
                           ELEMENTS.TableLook(legend, list(CAT_TRADES_WIDTHS)), pos,
                           UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, scopeAction_nothing)
+
+
+CAT_DETAIL_TABS = ['DETAIL', 'PAIRS']
+CAT_PAIRS_LEGEND = ['pair', 'counterparty', 'last price', '24h volume', '30d volume', '1y volume', 'trades',
+                    'last trade', 'venues', 'counterparty id']
+CAT_PAIRS_WIDTHS = [14, 14, 14, 12, 12, 12, 8, 10, 14, 15]  # at 80 columns
+CAT_PAIRS_WIDTHS_WIDE = [22, 24, 18, 16, 16, 16, 10, 12, 20, 64]  # from KNOWN_CATS_WIDE_FROM columns
+
+
+def cat_sources_text(cat: dict) -> str:
+    """How the name sources know a CAT: '2 sources', 'only dexie', 'differs: A / B', ', shared ticker'"""
+    src = cat.get('sources') or {}
+    if not src:
+        return 'not in the name sources'
+    if cat.get('checked'):
+        text = '2 sources'
+    elif len(src) == 1:
+        text = f"only {next(iter(src))}"
+    else:
+        text = 'differs: ' + ' / '.join(t or '-' for t, _ in src.values())
+    return text + (', shared ticker' if cat.get('shared_ticker') else '')
+
+
+def cat_detail_rows(asset: str, cat: dict, tail_rows: list, pairs: list, pools: list, loading: bool = False) -> list:
+    """The rows [property, value] of the DETAIL tab of a CAT: what the name sources say, its TAIL (the
+    TAIL scan), its trading (the pairs and the pools in XCH)"""
+    cat = cat or {}
+    rows = [['ticker', cat.get('ticker') or '-'], ['name', cat.get('name') or '-'], ['asset id', asset],
+            ['denom', str(cat['denom']) if cat.get('denom') else '-'], ['sources', cat_sources_text(cat)]]
+    for source, (ticker, name) in (cat.get('sources') or {}).items():
+        rows.append([f"  {source}", ' - '.join(x for x in (ticker, name) if x) or '-'])
+    if tail_rows:
+        rows.append([TYPES.TableSection('TAIL'), ''])
+        rows += [[k, str(v)] for k, v in tail_rows]
+    rows.append([TYPES.TableSection('trading'), ''])
+    if loading and not pairs:
+        rows.append(['pairs found', 'loading...'])
+        return rows
+    rows += [['pairs found', f"{len(pairs):,}"], ['trades', f"{sum(p['trades'] for p in pairs):,}"]]
+    xch = next((p for p in pairs if p['quote'] == PRICE.XCH), None)
+    if xch:
+        rows += [['last price XCH', price_text(xch['price'])], ['24h volume XCH', volume_text(xch['volume_24h'])]]
+    if pools:
+        rows.append(['pools (XCH)', ', '.join(f"{p['venue']} {CANDLE.format_price(p['price'])}" for p in pools)])
+    return rows
+
+
+def cat_detail_pair_rows(asset: str, base_ticker: str, pairs: list, cats: dict) -> tuple:
+    """(rows, keys) of the PAIRS tab: a row for each asset the CAT traded against, the key is that asset"""
+    rows, keys = [], []
+    for p in pairs:
+        quote = p['quote']
+        quote_ticker = trading_ticker(quote, cats)
+        rows.append([f"{base_ticker} / {quote_ticker}",
+                     'XCH' if quote == PRICE.XCH else ((cats.get(quote) or {}).get('name') or '-'),
+                     f"{price_text(p['price'])} {quote_ticker}" if p['price'] else '-',
+                     f"{volume_text(p['volume_24h'])} {quote_ticker}" if p['volume_24h'] else '-',
+                     f"{volume_text(p['volume_30d'])} {quote_ticker}" if p.get('volume_30d') else '-',
+                     f"{volume_text(p['volume_1y'])} {quote_ticker}" if p.get('volume_1y') else '-',
+                     f"{p['trades']:,}", ago_text(p['last_timestamp']) if p['last_timestamp'] else '-',
+                     ', '.join(p['venues']) or '-', '-' if quote == PRICE.XCH else quote])
+        keys.append(quote)
+    return rows, keys
+
+
+def scopeAction_open_cat_detail(scope: Scope, screenState: ScreenState, asset_id: str = None):
+    """enter on a CAT (known or unknown): its detail screen (not on the row of an empty table)"""
+    if asset_id is None or asset_id == '-':
+        return scope
+    cat = scope.parent_scope.data.get('cat_of', {}).get(asset_id) or {}
+    return open_child_screen(scope, screenState, f"cat_detail_{asset_id}", screen_cat_detail,
+                             asset=asset_id, ticker=cat.get('ticker'), name=cat.get('name'))
+
+
+def scopeAction_open_cat_pair_price(scope: Scope, screenState: ScreenState, quote: str = None):
+    """enter on a pair of the PAIRS tab: the price screen of the CAT against that asset"""
+    if quote is None or quote == '-':
+        return scope
+    data = scope.parent_scope.data
+    asset = data['asset']
+    return open_child_screen(scope, screenState, f"cat_price_{asset}_{quote}", screen_cat_price,
+                             asset=asset, ticker=data.get('ticker') or asset[:8], name=data.get('name'),
+                             quote=quote, quote_ticker=trading_ticker(quote, data.get('cats') or {}))
+
+
+def screen_cat_detail(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """One CAT, a tab each: DETAIL (what the name sources say, its TAIL, its trading) and PAIRS (every
+    asset it traded against: enter opens the price screen of the pair)"""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    data = main_scope.data
+    asset = data['asset']
+    tab = tab_from_arrows(main_scope, data, len(CAT_DETAIL_TABS))  # before update_2d, which clamps cursor_x
+    main_scope.update_2d()
+    data['cursor_x'] = main_scope.cursor_x
+
+    title = 'CAT details'
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
+    if screenState.activeScope is main_scope:
+        screenState.footer_text += "| switch tab=←→ "
+
+    # the names, the TAIL, the pairs and the pools: in a thread, again every CAT_PRICE_RELOAD seconds
+    def load():
+        return dict(cats=CATNAME.load_cat_names(), tail_rows=SCAN.cat_tail_data(asset), pairs=PRICE.cat_pairs(asset),
+                    pools=PRICE.pool_prices(asset))
+
+    reload_in_thread(screenState, data, 'CAT detail', load, CAT_PRICE_RELOAD, ('loading', 'loaded_at', 'error'),
+                     error="CAT detail not read: {e}")
+    cats = data.get('cats') or {}
+    cat = cats.get(asset) or {}
+    data['ticker'] = data.get('ticker') or cat.get('ticker')
+    data['name'] = data.get('name') or cat.get('name')
+    ticker = data.get('ticker') or asset[:8]
+    pairs, loaded = data.get('pairs') or [], 'pairs' in data
+
+    # the CAT and the counts in tags beside the title (rule 1)
+    tags = [(ticker, 'type')]
+    if data.get('name') and data['name'].casefold() != ticker.casefold():
+        tags.append((data['name'], 'value'))
+    if loaded:
+        tags.append((f"{len(pairs):,} pair{'s' if len(pairs) != 1 else ''}", 'value'))
+    x = 1 + len(title) + 4
+    for text, kind in tags:
+        if x + len(text) + 2 > main_win_size.x - 2:
+            break
+        x = ELEMENTS.create_tag(win, screenState, x, 1, text, kind)
+
+    tabs_pos = pos + UIgraph.Point(0, 1)
+    table_pos = tabs_pos + UIgraph.Point(0, 2)
+    size = UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - table_pos.y - 2, 5))
+    if tab == 0:
+        rows = cat_detail_rows(asset, cat, data.get('tail_rows') or [], pairs, data.get('pools') or [], not loaded)
+        if data.get('error'):
+            rows.append(['error', data['error']])
+        ELEMENTS.create_table(win, screenState, main_scope, 'cat_detail',
+                              ELEMENTS.TableSource(rows, [str(k) for k in range(len(rows))], None),
+                              ELEMENTS.TableLook(['property', 'value'], [20, None]), table_pos, size,
+                              keyboardState, scopeAction_nothing)
+    else:
+        rows, keys = cat_detail_pair_rows(asset, ticker, pairs, cats)
+        sort_keys = cat_detail_pair_sort_keys(ticker, pairs, cats) if rows else None
+        if not rows:  # an empty table says why in its first row (rule 20)
+            empty = data.get('error') or ("loading..." if not loaded else "no trade of this CAT in the price scan")
+            rows, keys = [[empty] + [''] * (len(CAT_PAIRS_LEGEND) - 1)], ['-']
+        full_name = f"{main_scope.id}_cat_pairs"
+        if full_name in screenState.scopes:
+            tab_scope = screenState.scopes[full_name]
+            if tab_scope.data.get('rows_key') != len(rows):
+                tab_scope.data['rows_key'] = len(rows)
+                tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
+            if screenState.activeScope is tab_scope and keys != ['-']:
+                screenState.footer_text += "| price graph=enter "
+        ELEMENTS.create_table(win, screenState, main_scope, 'cat_pairs',
+                              ELEMENTS.TableSource(rows, keys, None, sort_keys=sort_keys),
+                              ELEMENTS.TableLook(list(CAT_PAIRS_LEGEND),
+                                                 widths_between(CAT_PAIRS_WIDTHS, CAT_PAIRS_WIDTHS_WIDE,
+                                                                KNOWN_CATS_WIDE_FROM, main_win_size.x)),
+                              table_pos, size, keyboardState, scopeAction_open_cat_pair_price)
+    # the titles after the table: the ▀ under the selected one is its top border (rule 2)
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {t} " for t in CAT_DETAIL_TABS], tab,
+                               main_win_size.x - 4)
+    screenState.help_notes.append(CAT_TRADES_HELP)
 
 
 def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState,
@@ -15275,6 +15489,7 @@ SCREEN_LEVELS.update({
     screen_puzzles_all: 'ready', screen_puzzle_detail: 'ready', screen_puzzles_unknown_mods: 'ready',
     screen_unknown_mod_detail: 'ready', screen_name_the_unknown: 'ready', screen_puzzle_classification: 'ready',
     screen_tails: 'ready', screen_tail_cats: 'ready', screen_cats: 'ready', screen_cat_price: 'ready',
+    screen_cat_detail: 'ready',
     screen_cat_watchlist: 'ready', screen_node_scout: 'ready',
     screen_full_node_search: 'ready', screen_address_viewer: 'ready', screen_splash_saved: 'ready',
     screen_disk_use: 'ready', screen_cache_db: 'ready', screen_storage_spend_bundles: 'ready',

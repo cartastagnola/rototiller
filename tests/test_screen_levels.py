@@ -21,6 +21,7 @@ def test_without_a_flag_only_the_ready_screens_and_their_menus(monkeypatch):
     cats = [(name, screen, None, None) for name, screen in SCREENS.cats_menu_items()]
     assert _shown(cats) == ['all CATs', 'watchlist']
     assert SCREENS.screen_visible(SCREENS.screen_puzzle_detail) and SCREENS.screen_visible(SCREENS.screen_cat_price)
+    assert SCREENS.screen_visible(SCREENS.screen_cat_detail)
     assert SCREENS.screen_visible(SCREENS.screen_splash_live)  # the screens opened from services
     assert SCREENS.screen_visible(SCREENS.screen_splash_install)
     assert SCREENS.screen_visible(SCREENS.screen_splash_uninstall)

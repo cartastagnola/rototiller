@@ -1030,6 +1030,52 @@ class TableSource:
     loader: object = None
     parser: Callable = None
     fixed: bool = False
+    sort_keys: list = None  # opt-in sorting (s, S): one tuple of sort values per row, one value per column
+    #   (a number, a text or None, which goes last); ignored with a loader: it has only part of the rows
+
+
+def table_sort_default_desc(sort_keys: list, col: int) -> bool:
+    """A column of numbers sorts from the biggest first, the others A to Z"""
+    value = next((k[col] for k in sort_keys if k[col] is not None), None)
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def table_sort_order(sort_keys: list, col: int, desc: bool) -> list:
+    """The row indexes sorted by column col: None always last, text without case, ties in the order they had"""
+    have = [i for i, k in enumerate(sort_keys) if k[col] is not None]
+    none = [i for i, k in enumerate(sort_keys) if k[col] is None]
+
+    def value(i):
+        v = sort_keys[i][col]
+        return v.casefold() if isinstance(v, str) else v
+    try:
+        have.sort(key=value, reverse=desc)  # stable also in reverse
+    except TypeError:  # numbers and texts in one column
+        have.sort(key=lambda i: str(sort_keys[i][col]).casefold(), reverse=desc)
+    return have + none
+
+
+def table_sort_step(scope, keyboardState, sort_keys: list, n_cols: int) -> tuple:
+    """s: the next column (the first time the first one), S: the other direction. Returns
+    (column or None, descending, changed); the cursor goes to the first row when it changed"""
+    col, desc = scope.data.get('sort_col'), scope.data.get('sort_desc', False)
+    usable = [c for c in range(n_cols) if any(k[c] is not None for k in sort_keys)]
+    changed = False
+    if 's' in keyboardState.keys and usable:
+        later = [c for c in usable if col is None or c > col]
+        col = later[0] if later else usable[0]
+        desc, changed = table_sort_default_desc(sort_keys, col), True
+    elif 'S' in keyboardState.keys and usable:
+        if col is None:
+            col, desc = usable[0], not table_sort_default_desc(sort_keys, usable[0])
+        else:
+            desc = not desc
+        changed = True
+    if changed:
+        scope.cursor = 0
+        scope.data['idx_first_element'] = 0
+    scope.data['sort_col'], scope.data['sort_desc'] = col, desc
+    return col, desc, changed
 
 
 @dataclass
@@ -1288,6 +1334,33 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
 
     rows, keys, colors, total, first_idx = table_rows(source)
     legend = look.legend
+    active = scope is screenState.activeScope
+    n_cols = len(legend) if legend is not None else (len(rows[0]) if rows else 0)
+    sortable = bool(source.sort_keys) and not source.loader and len(source.sort_keys) == len(rows) \
+        and total > 0 and n_cols > 0 and all(len(k) == n_cols for k in source.sort_keys)
+    sort_col, sort_desc, sort_changed = None, False, False
+    if sortable:
+        if active:
+            sort_col, sort_desc, sort_changed = table_sort_step(scope, keyboardState, source.sort_keys, n_cols)
+            screenState.footer_text += "| sort=s | reverse=S "
+        else:
+            sort_col, sort_desc = scope.data.get('sort_col'), scope.data.get('sort_desc', False)
+    if sortable and sort_col is not None and 0 <= sort_col < n_cols:
+        # the sorted rows are one list as long as the rows and the sort do not change (a fixed table keeps its rows)
+        kept = scope.data.get('table_sorted')
+        sort_state = (sort_col, sort_desc, id(source.sort_keys) if source.fixed else tuple(source.sort_keys))
+        if kept is None or (kept[0] is not rows if source.fixed else False) or kept[1] != sort_state:
+            order = table_sort_order(source.sort_keys, sort_col, sort_desc)
+            kept = (rows, sort_state, [rows[i] for i in order],
+                    [keys[i] for i in order] if keys and len(keys) == len(rows) else keys,
+                    [colors[i] for i in order] if colors and len(colors) == len(rows) else colors)
+            scope.data['table_sorted'] = kept
+        rows, keys, colors = kept[2:]
+        legend = list(legend) if legend is not None else None
+        if legend is not None:
+            legend[sort_col] = f"{legend[sort_col]} {'▼' if sort_desc else '▲'}"
+    else:
+        sort_col = None
     if look.highlight is not None and HIGHLIGHT_NOTE not in screenState.help_notes:  # ui rule 19
         screenState.help_notes.append(HIGHLIGHT_NOTE)
     cycle = look.cycle if look.cycle is not None else not source.loader
@@ -1306,7 +1379,6 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
         scope.exec_own = None
 
     # the keys
-    active = scope is screenState.activeScope
     exec_args = [screenState]
     if active:
         page_height = min(size.y, scr.getmaxyx()[0] - position.y - 1)
@@ -1333,7 +1405,7 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
 
     # the columns: again only when the rows, the width or the horizontal scroll change
     snapshot = None if source.fixed else [tuple(row) for row in shown_rows]
-    columns_key = (width, scope.cursor_x)
+    columns_key = (width, scope.cursor_x, sort_col, sort_desc)
     columns: TableColumns = scope.data.get('table_columns')
     if (no_cache or columns is None or screenState.screen_resized
             or (not same_rows if source.fixed else scope.data.get('table_snapshot') != snapshot)
@@ -1343,7 +1415,14 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
         scope.cursor_x = columns.cursor_x
         scope.data['table_columns'] = columns
         scope.data['table_snapshot'] = snapshot
-        scope.data['table_columns_key'] = (width, scope.cursor_x)
+        scope.data['table_columns_key'] = (width, scope.cursor_x, sort_col, sort_desc)
+    if sort_changed and sort_col and sort_col not in columns.shown:  # the sorted column comes into view
+        scope.cursor_x = sort_col - 1
+        columns = table_columns(table_texts(shown_rows, look.formatters, first_idx, marks, titles=False), legend,
+                                look.widths, width, scope.cursor_x)
+        scope.cursor_x = columns.cursor_x
+        scope.data['table_columns'] = columns
+        scope.data['table_columns_key'] = (width, scope.cursor_x, sort_col, sort_desc)
 
     # the visible rows
     first, last = table_window(cursor, scope.data.get('idx_first_element', 0), visible, total,
@@ -1379,6 +1458,8 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
     selected_row, drawn = draw_table_rows(table, screenState, shown_rows, colors, look, columns, marks,
                                           first - first_idx, last - first_idx, cursor - first_idx, first_idx,
                                           legend_rows, width, active)
+    scope.data['selected_key'] = (keys[cursor - first_idx]
+                                  if rows and keys and 0 <= cursor - first_idx < len(keys) else None)
     if active and selected_row is not None and rows:
         exec_args.append(keys[cursor - first_idx] if keys else None)
     draw_table_end(table, screenState, total, visible, visible_lines, first, legend_rows,

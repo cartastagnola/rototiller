@@ -101,3 +101,72 @@ def test_widths_between():
 
 def test_tabs_width():
     assert SCREENS.tabs_width([' A ', ' BB ']) == 3 + 2 + 4 + 2
+
+
+def test_cat_checked_says_2_sources_and_detail_opens():
+    cat = {'ticker': 'A', 'name': 'A', 'denom': None, 'checked': True, 'shared_ticker': False,
+           'sources': {'dexie': ('A', 'A'), 'spacescan': ('A', 'A')}}
+    rows, keys, checked = SCREENS.known_cat_rows({'ab': cat}, '')
+    assert rows[0][7] == '2 sources' and checked == [True]
+    one = dict(cat, checked=False, sources={'dexie': ('A', 'A')})
+    assert SCREENS.known_cat_rows({'ab': one}, '')[0][0][7] == 'only dexie'
+    s = state()
+    cats = Scope('cats', None, s)
+    cats.data['cat_of'] = {'ab': {'ticker': 'A', 'name': 'A'}}
+    table = Scope('cats_table', None, s)
+    table.parent_scope = cats
+    detail = SCREENS.scopeAction_open_cat_detail(table, s, 'ab')
+    assert detail.data == {'asset': 'ab', 'ticker': 'A', 'name': 'A'} and detail.parent_scope is table
+    assert SCREENS.scopeAction_open_cat_detail(table, s, '-') is table
+
+
+def test_cat_pairs_rows_and_pair_price_screen():
+    xch, b = 'xch', 'bb' * 32
+    pairs = [dict(quote=xch, price=0.5, venue='offer', volume_24h=3.0, volume_30d=0.0, volume_1y=0.0, trades_24h=2, trades=9, last_timestamp=None,
+                  venues=['offer', 'tibet']),
+             dict(quote=b, price=None, venue=None, volume_24h=0.0, volume_30d=0.0, volume_1y=0.0, trades_24h=0, trades=2, last_timestamp=None,
+                  venues=[])]
+    rows, keys = SCREENS.cat_detail_pair_rows('aa' * 32, 'AAA', pairs, {b: {'ticker': 'BBB', 'name': 'B coin'}})
+    assert keys == [xch, b]
+    assert rows[0][:2] == ['AAA / XCH', 'XCH'] and rows[0][-1] == '-' and rows[0][6] == '9' and rows[0][4] == rows[0][5] == '-'
+    assert rows[1][:3] == ['AAA / BBB', 'B coin', '-'] and rows[1][-1] == b
+    s = state()
+    detail = Scope('detail', None, s)
+    detail.data.update(asset='aa' * 32, ticker='AAA', name=None, cats={b: {'ticker': 'BBB'}})
+    table = Scope('pairs', None, s)
+    table.parent_scope = detail
+    price = SCREENS.scopeAction_open_cat_pair_price(table, s, b)
+    assert price.data['quote'] == b and price.data['quote_ticker'] == 'BBB' and price.data['ticker'] == 'AAA'
+    rows = SCREENS.cat_detail_rows('aa' * 32, {'ticker': 'AAA', 'sources': {}}, [], pairs, [])
+    assert ['sources', 'not in the name sources'] in rows and ['pairs found', '2'] in rows
+
+
+def test_tab_from_arrows_switches_tabs_on_a_one_element_row():
+    s = state()
+    main = Scope('main', None, s)
+    table = Scope('main_table', None, s)
+    table.base_point = SCREENS.UIgraph.Point(0, 3)
+    table.visible = True
+    main.sub_scopes['table'] = table
+    data = {}
+    assert SCREENS.tab_from_arrows(main, data, 2) == 0
+    main.update_2d()
+    data['cursor_x'] = main.cursor_x
+    main.cursor_x += 1  # →
+    assert SCREENS.tab_from_arrows(main, data, 2) == 1
+    main.update_2d()
+    data['cursor_x'] = main.cursor_x
+    main.cursor_x -= 1  # ←
+    assert SCREENS.tab_from_arrows(main, data, 2) == 0
+
+
+def test_cat_detail_pair_sort_keys_matches_legend():
+    xch, b = 'xch', 'bb' * 32
+    pairs = [dict(quote=xch, price=0.5, venue='offer', volume_24h=3.0, volume_30d=12.0, volume_1y=50.0,
+                  trades=9, last_timestamp=100, venues=['offer', 'tibet']),
+             dict(quote=b, price=None, venue=None, volume_24h=0.0, volume_30d=0.0, volume_1y=0.0,
+                  trades=2, last_timestamp=None, venues=[])]
+    sort_keys = SCREENS.cat_detail_pair_sort_keys('AAA', pairs, {b: {'ticker': 'BBB', 'name': 'B coin'}})
+    assert len(sort_keys) == 2 and all(len(k) == len(SCREENS.CAT_PAIRS_LEGEND) for k in sort_keys)
+    assert sort_keys[0][2:8] == (0.5, 3.0, 12.0, 50.0, 9, 100) and sort_keys[0][-1] is None
+    assert sort_keys[1][2:8] == (None, None, None, None, 2, None) and sort_keys[1][-1] == b
