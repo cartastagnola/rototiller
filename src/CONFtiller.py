@@ -168,7 +168,7 @@ TAXONOMY_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/taxonomy_overrides.json'
 # the pattern names for spend bundles (resources/puzzles/README.md; EXPLORING: spend bundles)
 SPEND_BUNDLE_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/spend_bundle_overrides.json'
 # the solution actions and revealed puzzle rules (resources/puzzles/README.md; EXPLORING: spend bundles)
-SOLUTION_ACTION_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/solution_action_overrides.json'
+SOLUTION_ACTION_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/spend_path_overrides.json'
 # the TAIL mods that are not in the catalog: a name, an issuance, a project (EXPLORING: TAILs)
 TAIL_OVERRIDES_PATH = f'{PUZZLE_OVERRIDES_DIR}/tail_overrides.json'
 UNKNOWN_LAYERED_PUZZLES_PATH = f'{PUZZLE_HARVESTING_DIR}/layered_puzzles.json'

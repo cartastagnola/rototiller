@@ -34,8 +34,8 @@ intro
     │   ├── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     │   └── node scout                      the full nodes of the network, the ones that hear the new blocks first (NODES, FARMERS, BLOCKS, MAP, NETWORK)
     ├── puzzles
-    │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name; under a puzzle whose solution says what is done (a 1-of-n, a pool...), its spends by it (enter: spent as)
-    │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend; spent as (only for those: its spends by revealed puzzle or solution actions)
+    │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name; under a puzzle whose solution says what is done (a 1-of-n, a pool...), its spends by it (enter: spend paths)
+    │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend; spend paths (only for those: its spends by revealed puzzle or solution actions)
     │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
     │   ├── name the unknown                actions: the spends whose action has no name yet; puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered
@@ -275,7 +275,7 @@ The mempool is in the full node menu, and so is **spend bundles**, a submenu of 
 recorder saved:
 
 - **patterns**: groups bundles by pattern (the puzzles they spend, or the pattern's name, then
-  ` · ` and their solution actions when they have some; see the glossary), with the count, the share, how many never reached the chain, the median fee and when they were first and
+  ` · ` and their spend paths when they have some; see the glossary), with the count, the share, how many never reached the chain, the median fee and when they were first and
   last seen; `Enter` on a pattern opens the **all spend bundles** view with that pattern filter
   already applied, its table selected: `Enter` goes into it.
 - **all spend bundles**: lists the newest 5,000 saved spend bundles that match, with their solution
@@ -287,7 +287,7 @@ recorder saved:
 
 A `search:` prompt (`/`) over the table on each screen: in **patterns** it filters the patterns, in **all spend
 bundles** and **watch later** it searches the bundles (there it finds the names too); **all spend bundles** also has a `filters` button to chain, remove, or clear (`c`) column filters (`pattern`, `status`,
-`solution action`, `height`, `hash/tx_id`). The `search:`
+`spend path`, `height`, `hash/tx_id`). The `search:`
 also takes a whole `xch1…` address, or 64 hex characters (`0x` or not): a bundle hash, a coin id or a
 puzzle hash. It finds the bundles that have the hash, or that spend or create the coin or a coin of
 the address, also the coins hinted to the address (CATs, NFTs); a part of one is searched as text.
@@ -301,12 +301,12 @@ A single spend bundle view has nine tabs (`←→`):
 - **BUNDLE**: its properties: bundle hash/tx_id, where it is (mempool, block, saved copy), the
   saved status and height, first seen, fee, cost, the coins removed and added, watch later and
   its name;
-- **ADDED** and **REMOVED**: the coins it creates and the ones it spends; when a spend has a solution
-  action, REMOVED has a `solution actions` column beside the puzzle: what that spend does (`swap`,
+- **ADDED** and **REMOVED**: the coins it creates and the ones it spends; when a spend has a spend
+  path, REMOVED has a `spend paths` column beside the puzzle: what that spend does (`swap`,
   `add liquidity, swap x3`: 3 swaps in one spend), `-` for the others;
 - **REMOVED ⇄ EPHEMERAL ⇄ ADDED**: one table in three sections: the coins spent that were there
   before the bundle (removed), the coins created and spent in it (ephemeral), the coins created
-  that stay (added); the `role` column says which, `solution actions` as in REMOVED. On its right, lines go from the selected coin
+  that stay (added); the `role` column says which, `spend paths` as in REMOVED. On its right, lines go from the selected coin
   to the coins connected to it, each kind in its color (the legend is on the title row):
   - creation (azure): its parent (the coin that created it) and the coins it creates, `◀` on the
     coin created;
@@ -323,7 +323,7 @@ A single spend bundle view has nine tabs (`←→`):
   (out), the difference and what it is: the fee for XCH, melted (more in) or minted (more out)
   for a CAT;
 - **CONDITIONS**: every spend run with its solution, a section per spend (its puzzle, the start
-  of its coin id and its solution actions) with its conditions and their arguments; `Enter` opens the
+  of its coin id and its spend paths) with its conditions and their arguments; `Enter` opens the
   coin of the spend;
 - **ANNOUNCEMENTS**: under each spend, the coin and puzzle announcements it creates, with the
   spends of the bundle that assert each one (gray when none does) and its message; the ones

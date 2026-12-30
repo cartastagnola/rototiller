@@ -18,7 +18,7 @@ and the guesses about the puzzles seen on chain that are not in the catalog yet.
 | `catalog/overrides/layered_puzzle_overrides.json` | Names and overrides of layer combinations |
 | `catalog/overrides/taxonomy_overrides.json` | The taxonomy: the values of each field, id → label (families, types, custodies, assets, holders, issuances, projects, project roles) |
 | `catalog/overrides/spend_bundle_overrides.json` | Pattern names for spend bundles (`patterns` only, being explored) |
-| `catalog/overrides/solution_action_overrides.json` | Solution actions, revealed puzzle naming rules, and `ignored_solution_puzzles` (being explored) |
+| `catalog/overrides/spend_path_overrides.json` | Solution actions, revealed puzzle naming rules, and `ignored_solution_puzzles` (being explored) |
 | `catalog/overrides/tail_overrides.json` | The TAIL mods that are not in the catalog: a name, an issuance, a project, keyed by TAIL mod (being explored) |
 | `puzzle_sources.json`, `PUZZLECATALOGiller.py` | The sources the catalog is built from, and the builder |
 | `chain_scan/` | Tools on the spends seen on chain; their outputs go to `db/puzzles/chain_scan/` (`behaviour.json`: what the spends of each layered puzzle output) |

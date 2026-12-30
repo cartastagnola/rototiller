@@ -1,5 +1,5 @@
 """What the solution of a spend says was done (the puzzle a 1-of-n runs, the solution actions): read, counted a block at a time beside
-the fingerprint, shown under the puzzle in the all puzzles view and on its spent as page"""
+the fingerprint, shown under the puzzle in the all puzzles view and on its spend paths page"""
 import sqlite3
 from types import SimpleNamespace
 

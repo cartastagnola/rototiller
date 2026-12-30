@@ -29,6 +29,7 @@ tip when it starts), the live scanner goes on from there. Both add their counts 
 """
 import contextlib
 import hashlib
+import itertools
 import json
 import multiprocessing as mp
 import os
@@ -40,6 +41,7 @@ import sqlite3
 import time
 from pathlib import Path
 import threading
+from array import array
 from collections import Counter, deque
 from dataclasses import dataclass, replace
 
@@ -1590,8 +1592,123 @@ def puzzle_cache_connect():
             layered_puzzle_fingerprint TEXT PRIMARY KEY, stamp TEXT NOT NULL, reveal TEXT NOT NULL, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS mod_views (
             mod_hash TEXT PRIMARY KEY, stamp TEXT NOT NULL, data TEXT NOT NULL);
+        DROP TABLE IF EXISTS spend_hours;
+        DROP TABLE IF EXISTS spend_hours_meta;
+        CREATE TABLE IF NOT EXISTS spend_series (
+            layered_puzzle_fingerprint TEXT PRIMARY KEY,
+            up_to_height INTEGER NOT NULL,
+            times BLOB NOT NULL,
+            sums BLOB NOT NULL
+        );
     """)
     return conn
+
+
+SPEND_SERIES_MIN_SPENDS = 10_000  # puzzles with fewer spends load per-block in milliseconds
+SPEND_SERIES_REFRESH_BLOCKS = 5_000  # ~1 day of blocks before the service refreshes the exact blob
+SPEND_SERIES_REORG_MARGIN = 64  # keep recent blocks outside the cached blob for reorg safety
+
+
+def spend_series_meta() -> dict:
+    """fingerprint -> up_to_height saved in spend_series; {} without the cache DB"""
+    if not CONF.DB_PUZZLE_CACHE.exists():
+        return {}
+    conn = puzzle_cache_connect()
+    try:
+        return dict(conn.execute("SELECT layered_puzzle_fingerprint, up_to_height FROM spend_series").fetchall())
+    finally:
+        conn.close()
+
+
+def spend_series_todo(entries: list) -> list:
+    """Entries whose exact spend_series blob is missing, older than SPEND_SERIES_REFRESH_BLOCKS, or past last_height"""
+    meta = spend_series_meta()
+    return [e for e in entries if e.seen_count >= SPEND_SERIES_MIN_SPENDS and e.last_height and (
+        e.layered_puzzle_fingerprint not in meta
+        or e.last_height < meta[e.layered_puzzle_fingerprint]
+        or e.last_height - meta[e.layered_puzzle_fingerprint] >= SPEND_SERIES_REFRESH_BLOCKS)]
+
+
+def cached_spend_series(fingerprint: str):
+    """(times: array('d'), sums: array('q'), up_to_height) from the puzzle cache, or None when not cached"""
+    if not CONF.DB_PUZZLE_CACHE.exists():
+        return None
+    conn = puzzle_cache_connect()
+    try:
+        row = conn.execute("SELECT up_to_height, times, sums FROM spend_series WHERE layered_puzzle_fingerprint = ?",
+                           (fingerprint,)).fetchone()
+        if row is None:
+            return None
+        up_to_height, times_blob, sums_blob = row
+    finally:
+        conn.close()
+    times = array('d')
+    times.frombytes(zstd.decompress(times_blob))
+    sums = array('q')
+    sums.frombytes(zstd.decompress(sums_blob))
+    return times, sums, up_to_height
+
+
+def fill_spend_series(entries: list, db=CONF.DB_PUZZLES, log=print):
+    """Build or incrementally refresh exact zstd-compressed per-block (times, sums) arrays for busy puzzles"""
+    todo = spend_series_todo(entries)
+    if not todo:
+        return
+    started = time.time()
+    puzz_conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    cache_conn = puzzle_cache_connect()
+    try:
+        for e in todo:
+            fp = e.layered_puzzle_fingerprint
+            row = puzz_conn.execute("SELECT id FROM puzzles WHERE layered_puzzle_fingerprint = ?", (fp,)).fetchone()
+            if row is None:
+                continue
+            pid = row[0]
+            max_height = puzz_conn.execute("SELECT MAX(height) FROM puzzle_spends_blocks WHERE puzzle_id = ?",
+                                           (pid,)).fetchone()[0]
+            if max_height is None:
+                continue
+            new_up_to = max(0, max_height - SPEND_SERIES_REORG_MARGIN)
+            cached = cached_spend_series(fp)
+            if cached is not None and 0 < cached[2] < new_up_to:
+                times, sums, old_up_to = cached
+                pairs = puzz_conn.execute(
+                    "SELECT t.timestamp, b.spends FROM puzzle_spends_blocks b "
+                    "JOIN block_times t ON t.height = b.height "
+                    "WHERE b.puzzle_id = ? AND b.height > ? AND b.height <= ?",
+                    (pid, old_up_to, new_up_to)).fetchall()
+                if pairs:
+                    pairs.sort()
+                    if times and pairs[0][0] < times[-1]:
+                        pairs = [(times[i], sums[i + 1] - sums[i]) for i in range(len(times))] + pairs
+                        pairs.sort()
+                        times = array('d', (t for t, _ in pairs))
+                        sums = array('q', [0])
+                        sums.extend(itertools.accumulate(n for _, n in pairs))
+                    else:
+                        total = sums[-1] if sums else 0
+                        for t, n in pairs:
+                            times.append(t)
+                            total += n
+                            sums.append(total)
+            else:
+                pairs = puzz_conn.execute(
+                    "SELECT t.timestamp, b.spends FROM puzzle_spends_blocks b "
+                    "JOIN block_times t ON t.height = b.height "
+                    "WHERE b.puzzle_id = ? AND b.height <= ?",
+                    (pid, new_up_to)).fetchall() if new_up_to > 0 else []
+                pairs.sort()
+                times = array('d', (t for t, _ in pairs))
+                sums = array('q', [0])
+                sums.extend(itertools.accumulate(n for _, n in pairs))
+            with cache_conn:
+                cache_conn.execute("INSERT OR REPLACE INTO spend_series VALUES (?, ?, ?, ?)",
+                                   (fp, new_up_to, zstd.compress(times.tobytes(), 1),
+                                    zstd.compress(sums.tobytes(), 1)))
+    finally:
+        cache_conn.close()
+        puzz_conn.close()
+    log(f"puzzle_cache: {len(todo):,} spend series updated in {time.time() - started:.1f} s")
 
 
 def encode_classification(c: dict) -> str:
@@ -1695,8 +1812,9 @@ def puzzle_cache_reason(entries: list, db=CONF.DB_PUZZLES) -> str:
         conn.close()
     missing_views = len(mod_hashes) - len(cached_mod_views(mod_views_stamp(db, stamp), mod_hashes))
     codes = sum(map(len, long_codes(entries, db)))
+    rollups = len(spend_series_todo(entries))
     parts = ([f"{missing:,} puzzles"] if missing else []) + ([f"{missing_views:,} unknown mods"] if missing_views else []) \
-        + ([f"{codes:,} long codes"] if codes else [])
+        + ([f"{codes:,} long codes"] if codes else []) + ([f"{rollups:,} spend series"] if rollups else [])
     return f"{' and '.join(parts)} not in it" if parts else None
 
 
@@ -1748,6 +1866,7 @@ def fill_puzzle_cache(log=print, batch: int = 50):
     for code in codes:
         PUZ.disassemble_puzzle(code)
     log(f"puzzle_cache: disassembled in {time.time() - started:.1f} s")
+    fill_spend_series(entries, log=log)
     conn = puzzle_cache_connect()
     try:
         with conn:
@@ -3582,7 +3701,7 @@ def warm_saved_groups(delay: float = SAVED_GROUPS_WARM_DELAY):
 
 # EXPLORING: spend bundles, the solution actions (internal/recognized-bundles.md): what a spend does, from
 # the hashes of its layers and of the programs its solution reveals, by the rules of
-# catalog/overrides/solution_action_overrides.json (its format: resources/puzzles/README.md). The solution actions of a
+# catalog/overrides/spend_path_overrides.json (its format: resources/puzzles/README.md). The solution actions of a
 # bundle are those of its spends, so a bundle that mixes two apps gets both.
 # bytes: a smaller program (nil, identity, p2_conditions) is common code, a node of almost every
 # solution, and would match by chance. Checked on the override file by tests/test_solution_actions.py,
@@ -4037,7 +4156,7 @@ def behaviour_custody_hint(layered_puzzle_fingerprint: str, custody: str) -> lis
 
 class CatalogFileWatcher:
     """Reload layered_puzzle_overrides.json, taxonomy_overrides.json, spend_bundle_overrides.json,
-    solution_action_overrides.json and tail_overrides.json when they are edited by hand"""
+    spend_path_overrides.json and tail_overrides.json when they are edited by hand"""
 
     def __init__(self, catalog: PuzzleCatalog, delay: float):
         self.catalog = catalog

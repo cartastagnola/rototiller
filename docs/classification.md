@@ -355,16 +355,16 @@ actions, below). In the first two:
   after a job and with `r`, so a guess file shows while the analyst writes it, and their prompt
   for an analyst, an LLM (`Read <pack>/INSTRUCTIONS.md and follow it.`; `y` copies a cell).
 
-The **actions** tab lists the **unknown actions** ([glossary.md](glossary.md)): the spends of the
-puzzles split by their solutions whose spent as has no name. Their number comes from the puzzles
+The **spend paths** tab lists the **unknown spend paths** ([glossary.md](glossary.md)): the spends of the
+puzzles split by their solutions whose spend path has no name. Their number comes from the puzzles
 DB; what they did is read from the node DB when the tab opens, in worker processes, from up to 40
-blocks for each puzzle and spent as (half the newest, half over its history). The spends that output
+blocks for each puzzle and spend path (half the newest, half over its history). The spends that output
 the same kinds of conditions, without `REMARK` and the checks of the coin itself, are one row:
 `in sample` says how many of the spends looked at are in it. Enter opens the block of the row's newest
 spend, with its coin selected.
 Under it, how many old spends the service has read so far: until it ends there can be more rows. `r`
 reads all again; opening the tab again reads only what is new or grew by a fifth. There are no packs
-for them yet: a name goes by hand in `solution_action_overrides.json`.
+for them yet: a name goes by hand in `spend_path_overrides.json`.
 
 The unknown tails tab of the tails screen shows the analysts' guesses beside each TAIL mod:
 guessed name and guessed issuance (`?` when not sure, `/` between analysts that differ).

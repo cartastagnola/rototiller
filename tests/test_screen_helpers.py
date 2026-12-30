@@ -227,3 +227,19 @@ def test_cat_detail_pair_sort_keys_matches_legend():
     assert len(sort_keys) == 2 and all(len(k) == len(SCREENS.CAT_PAIRS_LEGEND) for k in sort_keys)
     assert sort_keys[0][2:8] == (0.5, 3.0, 12.0, 50.0, 9, 100) and sort_keys[0][-1] is None
     assert sort_keys[1][2:8] == (None, None, None, None, 2, None) and sort_keys[1][-1] == b
+
+
+def test_puzzles_all_row_colors_marks_sub_puzzle_variants_white():
+    keys = ['fp1', 'fp1' + SCREENS.REVEALED_ROW, 'fp2']
+    assert SCREENS.puzzles_all_row_colors(keys, 3, 15) == [
+        [None, None, None],
+        [15, 15, 15],
+        [None, None, None],
+    ]
+
+
+def test_classification_spend_path_rows():
+    rows = SCREENS.classification_spend_path_rows()
+    assert rows and all(len(r) == 7 for r in rows)
+    kinds = {r[3] for r in rows}
+    assert 'solution action' in kinds and 'revealed puzzle' in kinds

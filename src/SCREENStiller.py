@@ -2573,7 +2573,7 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
 # what the bundle is first (its id, what it does), then when and where, then its numbers
-SB_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'solution actions', 'first seen', 'status', 'height', 'fee',
+SB_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'spend paths', 'first seen', 'status', 'height', 'fee',
                      'spends', 'cost']
 SB_ACTIONS_WIDTH = 24  # the solution actions of a spend, in the coins tables of a bundle ('add liquidity, swap x3')
 SB_WATCH_LATER_LEGEND = ['name'] + SB_BUNDLES_LEGEND  # the name given when it was saved
@@ -2587,7 +2587,7 @@ SB_SEARCH_NOTE = "an address or 64 hex is searched alone: no and, or, not"  # on
 
 
 
-SB_FILTER_FIELDS = [('pattern', 'pattern'), ('status', 'status'), ('solution_action', 'solution action'),
+SB_FILTER_FIELDS = [('pattern', 'pattern'), ('status', 'status'), ('solution_action', 'spend path'),
                     ('height', 'height'), ('hash', 'hash/tx_id')]
 SB_TEXT_FILTERS = {'height', 'hash'}
 
@@ -8337,7 +8337,7 @@ def sb_with_actions(coin_rows: list, legend: list, widths: list, rows: list) -> 
     if not any(isinstance(c, dict) and c.get('solution_actions') for c in coin_rows):
         return legend, widths, rows
     actions = ['' if isinstance(c, str) else c.get('solution_actions') or '-' for c in coin_rows]
-    return (legend[:1] + ['solution actions'] + legend[1:], widths[:1] + [SB_ACTIONS_WIDTH] + widths[1:],
+    return (legend[:1] + ['spend paths'] + legend[1:], widths[:1] + [SB_ACTIONS_WIDTH] + widths[1:],
             [r[:1] + [a] + r[1:] for r, a in zip(rows, actions)])
 
 
@@ -11595,7 +11595,7 @@ def puzzle_matches(entry, c: dict, layers: str, filters: list, revealed: str = '
     return True
 
 
-REVEALED_ROW = ' spent as'  # the end of the key of a sub-row of the all puzzles view, after the fingerprint
+REVEALED_ROW = ' spend path'  # the end of the key of a sub-row of the all puzzles view, after the fingerprint
 
 
 def revealed_sub_rows(fingerprint: str, revealed: list, columns: int) -> tuple:
@@ -11609,8 +11609,13 @@ def revealed_sub_rows(fingerprint: str, revealed: list, columns: int) -> tuple:
     return rows, [fingerprint + REVEALED_ROW] * len(rows)
 
 
+def puzzles_all_row_colors(keys: list, columns: int, white) -> list:
+    """The text color of each row in all puzzles: spend paths in white, puzzles default"""
+    return [[white] * columns if k.endswith(REVEALED_ROW) else [None] * columns for k in keys]
+
+
 def scopeAction_open_puzzle_row(scope: Scope, screenState: ScreenState, key: str = None):
-    """enter on a row of the all puzzles view: the puzzle detail, on SPENT AS from a sub-row"""
+    """enter on a row of the all puzzles view: the puzzle detail, on SPEND PATHS from a sub-row"""
     if key is None or not key.endswith(REVEALED_ROW):
         return scopeAction_open_puzzle(scope, screenState, key)
     new_scope = scopeAction_open_puzzle(scope, screenState, key.removesuffix(REVEALED_ROW))
@@ -11716,11 +11721,13 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
                 sub_rows, sub_keys = revealed_sub_rows(e.layered_puzzle_fingerprint, revealed, len(rows[-1]))
                 rows += sub_rows
                 row_keys += sub_keys
-        data['rows'], data['row_keys'], data['rows_key'] = rows, row_keys, key
+        colors = puzzles_all_row_colors(row_keys, len(rows[0]) if rows else 0, screenState.colors["white"])
+        data['rows'], data['row_keys'], data['row_colors'], data['rows_key'] = rows, row_keys, colors, key
         data['rows_puzzles'] = len(found)
         data['rows_spends'] = sum(r[0] for r in found)
     ready = data.get('rows_key') == key
-    rows, keys = (data.get('rows', []), data.get('row_keys', [])) if ready else ([], [])
+    rows, keys, colors = (data.get('rows', []), data.get('row_keys', []), data.get('row_colors', [])) if ready \
+        else ([], [], [])
 
     # the counts in tags beside the title (rule 1); the classifying and the counting in the
     # window run in threads: the loading line of the header shows them
@@ -11743,9 +11750,13 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
             tab_scope.data['cached_data_table'] = tab_scope.data['column_sizes'] = None
             tab_scope.data['rows_key'] = data.get('rows_key')
         tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2)
-        ELEMENTS.create_tab(win, screenState, main_scope, 'all_puzzles', rows, keys, fresh_table_colors(rows),
+        ELEMENTS.create_tab(win, screenState, main_scope, 'all_puzzles', rows, keys,
+                            colors if rows else fresh_table_colors(rows),
                             False, pos, tab_size, keyboardState, scopeAction_open_puzzle_row, True, False,
                             legend, column_widths)
+        table_color_legend(win, screenState, pos.y - 1, pos.x + main_win_size.x - 3, pos.x,
+                           [(None, 'puzzle'), (screenState.colors["white"], 'spend path')])
+        screenState.help_notes.append("spend path: split by the solution (enter opens SPEND PATHS)")
     else:
         put_text(win, pos + UIgraph.Point(0, 1),
                  "no puzzles: scan the chain in services, PUZZLES" if not entries else "no puzzles match", P_text)
@@ -12297,7 +12308,7 @@ def screen_unknown_mod_detail(stdscr, keyboardState, screenState, fullNodeState:
 # the tabs: (title, the kind of guess: the custody of unknown puzzle mods, or the issuance of
 # unknown TAIL mods, what its analysts' column of values is)
 NAME_UNKNOWN_TABS = [('puzzles', 'mods', 'custodies', 'custody'), ('TAILs', 'tails', 'issuances', 'issuance'),
-                     ('actions', 'actions', None, None)]  # actions: unknown_actions_tab, no packs
+                     ('spend paths', 'actions', None, None)]  # spend paths: unknown_actions_tab, no packs
 READER_PACK_NEW = 'not guessed yet'  # only the mods no analyst guessed yet (guess.py pack --new)
 READERS_LEGEND = ['analyst', 'model', 'guesses', 'sure', '{values}', 'packs', 'last guess', 'file']
 READERS_WIDTHS = [None, None, None, None, 60, 40, None, None]
@@ -12347,15 +12358,15 @@ READERS_HELP = TYPES.HelpTable('name the unknown', [
 NAME_UNKNOWN_RELOAD = 10  # s between two reads of the analysts and the packs of name the unknown
 
 
-UNKNOWN_ACTIONS_LEGEND = ['puzzle', 'spent as', 'spends', 'in sample', 'last seen', 'it outputs']
-UNKNOWN_ACTIONS_HELP = TYPES.HelpTable('unknown actions', [
-    ('unknown action', 'spends of a puzzle that can do several things, when we have no name for what they did'),
-    ('a row', 'the spends of a puzzle that output the same kinds of conditions: probably one action'),
-    ('spends', 'all the spends of the puzzle with this spent as, the other rows with the same one included'),
+UNKNOWN_ACTIONS_LEGEND = ['puzzle', 'spend path', 'spends', 'in sample', 'last seen', 'it outputs']
+UNKNOWN_ACTIONS_HELP = TYPES.HelpTable('unknown spend paths', [
+    ('unknown spend path', 'spends of a puzzle that can do several things, when we have no name for what they did'),
+    ('a row', 'the spends of a puzzle that output the same kinds of conditions: probably one spend path'),
+    ('spends', 'all the spends of the puzzle with this spend path, the other rows with the same one included'),
     ('in sample', f'the spends of the row among the ones looked at, in up to {SCAN.UNKNOWN_ACTION_BLOCKS} blocks'),
     ('it outputs', 'without REMARK and the checks of the coin itself (ASSERT_MY_...)'),
     ('spends read', 'of the puzzles that can do several things: the service reads the old ones, the newest first; until '
-                    'it ends there can be more unknown actions')])
+                    'it ends there can be more unknown spend paths')])
 
 
 def unknown_actions_rows(spends: list, groups: dict) -> tuple:
@@ -12649,7 +12660,7 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
 # each (docs/classification.md). The lists come from catalog/overrides/taxonomy_overrides.json
 PUZZLE_LISTS = {'families': 'family', 'puzzle types': 'puzzle_type', 'custodies': 'custody',
                 'issuances': 'issuance', 'projects': 'project'}
-CLASSIFICATION_PAGES = ['flow', 'fields', *PUZZLE_LISTS]
+CLASSIFICATION_PAGES = ['flow', 'fields', *PUZZLE_LISTS, 'spend paths']
 # from a puzzle seen on chain to its label (docs/classification.md, "the whole flow"):
 # [part, step, what it does, who runs it, when]; the part only on the first row of its steps
 CLASSIFICATION_FLOW = [
@@ -12657,6 +12668,8 @@ CLASSIFICATION_FLOW = [
      'PUZZLECATALOGiller.py', 'by hand, when a source has new code'],
     ['', '2. scan the chain', "each spend's puzzle peeled into layers: a layered puzzle fingerprint",
      'the full scan, the live scanner', 'always'],
+    ['', '2.1 spend paths', "spends of a multi-path puzzle split by what their solution does (revealed puzzles and actions)",
+     'the full scan, the live scanner', 'always (old blocks filled by the service)'],
     ['', '3. refingerprint', "the fingerprints computed again from their example, the same ones merged",
      'the service', 'when the catalog changed'],
     ['recognition', '4. tree index', "the tree of each puzzle, the unknown mods, the catalog code they share",
@@ -12683,6 +12696,24 @@ def classification_list_rows(field: str, seen: dict) -> list:
         row += [f"{PUZ.value_uses(field, v):,}", f"{seen[v]:,}" if v in seen else ('-' if not seen else '0'),
                 'code' if v in PUZ.CODE_VALUES.get(field, ()) else '']
         rows.append(row)
+    return rows
+
+
+def classification_spend_path_rows() -> list:
+    """The spend path rules from spend_path_overrides.json (solution actions and revealed puzzles)"""
+    overrides = CONF.SOLUTION_ACTION_OVERRIDES or {}
+    rows = []
+    for aid, e in sorted((overrides.get('solution_actions') or {}).items(),
+                         key=lambda kv: ((kv[1].get('root') or '').casefold(),
+                                         (kv[1].get('name') or '').casefold(), kv[0])):
+        layers_n = sum(len(g) for g in (e.get('layers') or []))
+        sol_n = sum(len(g) for g in (e.get('solution_puzzles') or []))
+        checked = e.get('checked') or (f"by {e['by']}" if e.get('by') else '-')
+        rows.append([e.get('root') or '-', e.get('name') or aid, aid, 'solution action',
+                     f"{layers_n:,}", f"{sol_n:,}", checked])
+    for key, hashes in sorted((overrides.get('revealed_puzzles') or {}).items()):
+        rows.append(['revealed puzzle', key.replace('_', ' '), key, 'revealed puzzle', '-',
+                     f"{len(hashes):,}", '-'])
     return rows
 
 
@@ -12725,7 +12756,13 @@ def screen_puzzle_classification(stdscr, keyboardState, screenState, fullNodeSta
                      if keyword in CLASSIFICATION_FIELDS_LIST else '-'] for keyword, meaning in CLASSIFICATION_FIELDS.rows]
             rows.append(['status', 'how sure: verified (a person), recognized (the layers), unknown',
                          f"{len(PUZZLE_STATUSES):,} values"])
+            rows.append(['spend paths', 'what one spend of a multi-path puzzle did, from its solution',
+                         f"{len(classification_spend_path_rows()):,} rules"])
             table('classification_fields', rows, ['field', 'what it says', 'its list'], [None, None, None])
+        case 'spend paths':
+            legend = ['root', 'spend path', 'id', 'kind', 'layers', 'solution puzzles', 'checked']
+            widths = [24, 24, 28, 16, None, None, None]
+            table('classification_spend_paths', classification_spend_path_rows(), legend, widths)
         case _:
             field = PUZZLE_LISTS[page]
             # the puzzles seen of each value: classified in a thread the first time (the loading line)
@@ -13118,7 +13155,7 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
 
 PUZZLE_DETAIL_TITLE = 'puzzle detail'
 PUZZLE_DETAIL_PAGES = ['structure', 'tree', 'spends', 'example spend']
-PUZZLE_REVEALED_PAGE = 'spent as'  # after them, only for a puzzle split by its solutions (SCAN.splits_puzzle)
+PUZZLE_REVEALED_PAGE = 'spend paths'  # after them, only for a puzzle split by its solutions (SCAN.splits_puzzle)
 
 
 def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -13179,7 +13216,7 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
                                  pos.x + tabs_w + HEAT_TOP_GAP)
         case 'example spend':
             puzzle_detail_example(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
-        case 'spent as':
+        case 'spend paths':
             puzzle_detail_revealed(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
 
     ##### the tabs, after the page: the ▀ under the selected one is the top border of the table (rule 2)
@@ -13234,8 +13271,21 @@ PUZZLE_SPENDS_STYLE = None  # count_style('spends'), made when the screen is fir
 
 
 def puzzle_spends_series(fingerprint: str, first_seen: float):
-    """The spends of a fingerprint for the heat map, each at the time of its block
-    (puzzle_spends_blocks; DB_PUZZLES, a few seconds for the busiest puzzles: run it in a thread)"""
+    """The exact per-block spends of a fingerprint for the heat map: loaded from the zstd-compressed
+    spend_series cache in DB_PUZZLE_CACHE (plus any newer live tail blocks) when available"""
+    start = (first_seen // SCAN.DAY) * SCAN.DAY if first_seen else 0
+    cached = SCAN.cached_spend_series(fingerprint)
+    if cached is not None:
+        times, sums, up_to_height = cached
+        conn = SCAN.CATALOG.connection()
+        try:
+            tail_rows = conn.execute(
+                "SELECT t.timestamp, b.spends FROM puzzles p JOIN puzzle_spends_blocks b ON b.puzzle_id = p.id "
+                "JOIN block_times t ON t.height = b.height WHERE p.layered_puzzle_fingerprint = ? AND b.height > ?",
+                (fingerprint, up_to_height)).fetchall()
+        finally:
+            conn.close()
+        return HEAT.CountSeries.from_arrays(times, sums, tail_rows, start)
     conn = SCAN.CATALOG.connection()
     try:
         pairs = conn.execute(
@@ -13245,7 +13295,6 @@ def puzzle_spends_series(fingerprint: str, first_seen: float):
     finally:
         conn.close()
     # before the first spend there is nothing to count: no data
-    start = (first_seen // SCAN.DAY) * SCAN.DAY if first_seen else 0
     return HEAT.CountSeries(pairs, start)
 
 
@@ -13301,7 +13350,7 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
 
 
 def revealed_table(revealed: list, spends: int) -> list:
-    """The rows of the spent as page (SCAN.revealed_rows): what the solutions revealed, the spends, their
+    """The rows of the spend paths page (SCAN.revealed_rows): what the solutions revealed, the spends, their
     share, the heights and the hashes; last, the spends not yet scanned for revealed puzzles"""
     rows = [[f"[{label}]", f"{n:,}", f"{n / max(spends, 1):.1%}", f"{first:,}", f"{last:,}", ', '.join(hashes)]
             for label, n, first, last, hashes in revealed]
@@ -13313,13 +13362,13 @@ def revealed_table(revealed: list, spends: int) -> list:
 
 def puzzle_detail_revealed(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
                            pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The spent as page: the spends by the puzzle their solution revealed"""
+    """The spend paths page: the spends by the puzzle their solution revealed"""
     revealed = main_scope.data['revealed']
     if revealed is None:
         put_text(win, pos + UIgraph.Point(0, 1), "reading the revealed puzzles...", screenState.colorPairs["body"], bold=True)
         return
     rows = revealed_table(revealed, entry.seen_count) or [['no spend yet'] + [''] * 5]
-    legend = ['spent as', 'spends', 'share', 'first height', 'last height', 'revealed puzzle']
+    legend = ['spend path', 'spends', 'share', 'first height', 'last height', 'revealed puzzle']
     if not PUZ.hides_puzzle(entry.layered_puzzle_fingerprint):  # solution actions: their ids say no more than their names
         legend, rows = legend[:-1], [row[:-1] for row in rows]
     ELEMENTS.create_table(win, screenState, main_scope, "puzzle_revealed",

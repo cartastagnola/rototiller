@@ -36,14 +36,16 @@ name, the entry says so.
 - **layered puzzle fingerprint**: the hashes of the layers of a layered puzzle joined by `|`.
   Not "key", and not a bare "puzzle fingerprint". Two coins with the same layers have the
   same fingerprint.
-- **spent as**: the spends of one layered puzzle split by what their solutions say, in square brackets:
+- **spend paths**: the spends of one layered puzzle split by what their solutions say, in square brackets:
   the **solution actions** of the spend (including any **revealed puzzle** of a `1_of_n`, `m_of_n` or
-  `revocation` layer, composed together when a puzzle has both). A spend with more than one action
+  `revocation` layer, composed together when a puzzle has both). This is the name used across the UI
+  (`all puzzles`, `puzzle detail`, `name the unknown`, and the `spend paths` column/filter of spend bundles).
+  A spend with more than one action
   counts once, under all of them: `[collect fees + swap]`. When a puzzle with solution-action rules has
   no explicit match and its solution holds a known catalog puzzle (at least 32 bytes, excluding
   `ignored_solution_puzzles`), it shows as `[<short_name> (auto)]`. `[no known action]`: no rule matches.
   `[unreadable]`: a solution could not be parsed or failed verification. `not yet scanned` (on the
-  `spent as` page): spends from blocks not yet backfilled into `puzzle_reveals_blocks`.
+  `spend paths` page): spends from blocks not yet backfilled into `puzzle_reveals_blocks`.
 
 ## The classification
 
@@ -116,7 +118,7 @@ name, the entry says so.
     `issuances`, `projects` (with the sources each one groups) and `project_roles`. The code
     decides from the ids only (some of them it sets itself, like `CAT2`); a label can be
     renamed freely. Not "puzzle types": the puzzle types are one list of it.
-  - the solution actions and revealed puzzle rules (`solution_action_overrides.json`), and the
+  - the solution actions and revealed puzzle rules (`spend_path_overrides.json`), and the
     pattern names (`spend_bundle_overrides.json`): see **solution action** and **pattern name**.
 - **label** (of a layered puzzle): what the screens show for it: its name set by a person, or
   made from its classification, `cni/CAT2 offer (auto)` (see `docs/classification.md`, "The
@@ -233,7 +235,7 @@ Being explored (the TAIL scan): these words can still change.
   the mempool table shows the real count (`pool reward claim x3`).
 - **solution action**: what one spend does when its solution chooses it among the things its
   puzzle can do (a Forge swap, a Circuit vault borrow), recognized from the hashes of its layers
-  and of the solution puzzles its solution reveals (`catalog/overrides/solution_action_overrides.json`).
+  and of the solution puzzles its solution reveals (`catalog/overrides/spend_path_overrides.json`).
   Its root is the puzzle whose spend path it is, its name what the path does: `Circuit announcer` +
   `price update`; after a pattern holding the root only the name is shown.
   Only for a puzzle with more than one spend path: a puzzle that always does the same thing (the
@@ -248,13 +250,13 @@ Being explored (the TAIL scan): these words can still change.
     `"reveals"` in `puzzle_overrides.json` (`1_of_n`, `m_of_n`, `revocation`) runs. The coin holds
     only a hash (or Merkle root) of its alternatives, and the solution reveals the one(s) used. It
     says how a coin was spent, not what the coin is, so it is never in the fingerprint. Its name is
-    in square brackets, `[partial offer fill]`, under **spent as**: `clawback claim` (the receiver,
+    in square brackets, `[partial offer fill]`, under **spend paths**: `clawback claim` (the receiver,
     after the wait), `clawback return` (the sender takes it back), `partial offer fill`, `pot potato`,
     `timed: after a date` / `before a date` (the owner's puzzle, with a time condition), `owner's
     direct spend` (without one), `revoked: ...` / `normal: ...` (revocation layer), `quoted
     conditions`, `?` and the first 8 characters of its hash for an unknown revealed puzzle (e.g.
     `?58006121`), or `unreadable` when extraction or verification fails.
-  - **unknown action**: spends of a puzzle split by its solutions whose **spent as** has no name: `no known
+  - **unknown spend path** (called *unknown action* in code): spends of a puzzle split by its solutions whose **spend path** has no name: `no known
     action`, a revealed puzzle not in the catalog (`?58006121`) or `unreadable`. Grouped by the kinds of
     conditions the spends output (`SCAN.group_unknown_actions`): a group is probably one action. It can
     be the normal path of the puzzle.
@@ -390,8 +392,9 @@ Being explored: these words can still change.
   index" in the UI (the code index is one part of it, in `PUZ.CodeIndex`).
 - **puzzle cache**: the results that take seconds to compute, saved in `db/DBiller_puzzle_cache.db`:
   the classification of each puzzle seen and what each strategy says of each unknown puzzle mod,
-  with a stamp of what they depend on, and the disassembled text of the long codes (no stamp: the
-  text of a code never changes). The service keeps it full (`puzzle_cache` job); a row
+  with a stamp of what they depend on, the disassembled text of the long codes (no stamp: the
+  text of a code never changes), and exact `zstd`-compressed per-block spend series for busy puzzles
+  (`spend_series`). The service keeps it full (`puzzle_cache` job); a row
   with another stamp is computed again. Not "index" (that is the puzzle index).
 - **catalog state**: what the puzzle catalog needs: the sources to build again (**entry or engine
   changed**, **new commits upstream**, **never built**) and whether it is **to assemble**

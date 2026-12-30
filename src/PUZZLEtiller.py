@@ -1069,7 +1069,7 @@ def compare_to_known_puzzles(puzzle_hash):
 
 # --- catalog files edited by hand ---------------------------------------------
 # layered_puzzle_overrides.json, taxonomy_overrides.json, spend_bundle_overrides.json,
-# solution_action_overrides.json and tail_overrides.json are in the
+# spend_path_overrides.json and tail_overrides.json are in the
 # repo and can be edited by hand while roto runs: a change on disk is reloaded
 # (reload_catalog_files), and a save reads the file from disk and changes only its own entry
 # (update_catalog_file), so nothing written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
@@ -2508,7 +2508,7 @@ def read_partial_offer(offer: str) -> dict:
 
 # the puzzles that hold only a hash of what they run: the solution reveals it (docs/glossary.md, revealed puzzle)
 # Extractors are chosen by the 'reveals' field in puzzle_overrides.json; names and opcodes live in
-# solution_action_overrides.json.
+# spend_path_overrides.json.
 REVEALED_NOT_READ = '?'  # extractor found nothing
 REVEALED_QUOTED = 'quoted'  # a quoted list of conditions: its hash changes with every spend
 REVEALED_SEARCH = 500  # nodes of a solution looked at

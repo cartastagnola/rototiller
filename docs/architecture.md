@@ -204,7 +204,7 @@ a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
 `SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
 compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
 `logs/sb_refingerprint.log`). Every 2 minutes it asks `SCAN.puzzle_cache_reason` whether the
-puzzle cache (`db/DBiller_puzzle_cache.db`) lacks puzzles or unknown mods with the stamps of now, or the text of a long code
+puzzle cache (`db/DBiller_puzzle_cache.db`) lacks puzzles or unknown mods with the stamps of now, the text of a long code, or exact per-block spend series for busy puzzles
 (new puzzles, a change of the catalog or of the code) and starts the `puzzle_cache` job, in a
 process of its own at a low priority (about 10 s when everything is to compute again, and
 once about 45 s for the text of the long codes; output in

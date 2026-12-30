@@ -293,7 +293,7 @@ def test_the_rows_of_the_view():
     rows, keys = SCREENS.sb_bundle_rows(page, {7: 'standard transaction xN'}, {'forge_swap': 'Forge swap'})
     assert keys == ['0xaa'] and len(rows[0]) == len(SCREENS.SB_BUNDLES_LEGEND)
     assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('pattern')] == 'standard transaction xN'
-    assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('solution actions')] == 'Forge swap'
+    assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('spend paths')] == 'Forge swap'
     rows, _ = SCREENS.sb_bundle_rows([dict(page[0], name='my swap')], {}, {}, with_name=True)
     assert len(rows[0]) == len(SCREENS.SB_WATCH_LATER_LEGEND) and rows[0][0] == 'my swap'
 
@@ -608,7 +608,7 @@ def test_the_solution_actions_of_a_spend_are_beside_its_puzzle():
              {'coin_id': '0xbb', 'action': 'remove', 'puzzle': None, 'solution_actions': ''}]
     rows = [['removed', ''], ['Pool', '1'], ['not revealed', '2']]
     legend, widths, shown = SCREENS.sb_with_actions(coins, ['puzzle', 'amount'], [24, None], rows)
-    assert legend == ['puzzle', 'solution actions', 'amount'] and widths == [24, SCREENS.SB_ACTIONS_WIDTH, None]
+    assert legend == ['puzzle', 'spend paths', 'amount'] and widths == [24, SCREENS.SB_ACTIONS_WIDTH, None]
     assert shown == [['removed', '', ''], ['Pool', 'add, swap x3', '1'], ['not revealed', '-', '2']]
     # no spend with an action: no column
     assert SCREENS.sb_with_actions(coins[2:], ['puzzle', 'amount'], [24, None], rows[2:]) == (

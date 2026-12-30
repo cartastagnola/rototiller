@@ -204,7 +204,7 @@ def test_a_db_made_before_the_actions_per_spend_gets_the_columns(tmp_path, monke
 
 
 def test_the_override_file_of_the_solution_actions():
-    """solution_action_overrides.json: every hash is a catalog puzzle, every solution puzzle at least
+    """spend_path_overrides.json: every hash is a catalog puzzle, every solution puzzle at least
     SOLUTION_PUZZLE_MIN bytes, the readable copies as long as the hashes, AI entries not checked;
     spend_bundle_overrides.json holds patterns only; puzzle_overrides 'reveals' values match extractors"""
     with open(CONF.SPEND_BUNDLE_OVERRIDES_PATH) as f:

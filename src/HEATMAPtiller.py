@@ -409,6 +409,27 @@ class CountSeries:
     def count(self, t0: float, t1: float) -> int:
         return self.sums[bisect.bisect_left(self.times, t1)] - self.sums[bisect.bisect_left(self.times, t0)]
 
+    @classmethod
+    def from_arrays(cls, times, sums, tail_pairs=(), start: float = 0):
+        """Build directly from cached exact (times: array('d'), sums: array('q')) plus optional tail
+        block pairs [(timestamp, spends)] appended after them (bit-for-bit exact)."""
+        if tail_pairs:
+            tail = sorted(tail_pairs)
+            if times and tail[0][0] < times[-1]:
+                base = [(times[i], sums[i + 1] - sums[i]) for i in range(len(times))]
+                return cls(base + tail, start)
+            total = sums[-1] if sums else 0
+            for t, n in tail:
+                times.append(t)
+                total += n
+                sums.append(total)
+        obj = cls.__new__(cls)
+        obj.times = times
+        obj.sums = sums
+        obj.start = start
+        obj.version = 0
+        return obj
+
 
 # ---------------------------------------------------------------- view
 
