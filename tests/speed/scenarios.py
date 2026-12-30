@@ -127,6 +127,8 @@ SCENARIOS = [
     dict(name='tail_cats', open='tail_cats', args={'tail': MANY_TAIL}, why='2,060 CATs', steps=MOVE),
     dict(name='cat_price', open='screen', args={'screen': 'screen_cat_price', 'asset': MEMECOIN, 'ticker': None,
                                                 'name': None}, why='43,000 trades', steps=tabs(3)),
+    dict(name='cat_detail', open='screen', args={'screen': 'screen_cat_detail', 'asset': MEMECOIN, 'ticker': None,
+                                                 'name': None}, why='43,000 trades', steps=tabs(1)),
     menu('screen_trading'),
     dict(name='trading_pair', open='pair', args={'base': MEMECOIN, 'quote': 'xch'}, why='43,000 trades', steps=[]),
     # services, offers, storage
