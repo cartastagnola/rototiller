@@ -5343,7 +5343,7 @@
                 "opcode_names": [
                     "ASSERT_SECONDS_RELATIVE"
                 ],
-                "by": "antigravity"
+                "by": "neon"
             },
             "pot_potato": {
                 "label": "pot potato",
@@ -5355,7 +5355,7 @@
                     "--pot_potato-potato (2026-07-18)",
                     "--pot_potato-potato (2026-11-12)"
                 ],
-                "by": "antigravity"
+                "by": "neon"
             },
             "owner_direct_spend": {
                 "label": "owner's direct spend",
@@ -5390,17 +5390,81 @@
                     "--cni-p2_delegated_puzzle_or_hidden_puzzle (2024-10-24)",
                     "--sdk-mips-index_wrapper"
                 ],
-                "by": "antigravity"
+                "by": "neon"
             },
             "revocation_revoked": {
                 "label": "revoked",
                 "prefix": "revoked",
-                "by": "antigravity"
+                "by": "neon"
             },
             "revocation_normal": {
                 "label": "normal",
                 "prefix": "normal",
-                "by": "antigravity"
+                "by": "neon"
+            },
+            "partial_offer_fill_old": {
+                "label": "partial offer fill",
+                "hashes": [
+                    "f1089b7a7afae50397f63966098938b42f9c55f49c094340f03a6f98153a2a20",
+                    "472759ef5afbac95c3e2027385340afa25e34e94affde12ed7dbf3d11a744b03",
+                    "052bdc6058df02eb63369dfac9ac0e8d816cf38ca47a3d897525d9d3f8e7438a",
+                    "b364c86484f1eb22476778d2a2323822fa0ddcf542445c31028a280e8f272fd8",
+                    "d595c98deb966c30962b8236457312f263c974021e712f904eec60b0090090f2",
+                    "5a3875e000ab384ac01cdf8c272509f02845ba0a87fe1b8d267ba7cd7e2c807b",
+                    "8d05845bcd4472d45cec3b5d261e7a08f5cb6eb1562ef9654744ad35ec81c6d1",
+                    "4244a570f2e17a4175f44d54548cdc0947878ef2e7a62412dccc6c192843b729",
+                    "e506255126ce71dccd6b5dac93d8950ecc863ba5f4aa68b123bfed59beccb03a",
+                    "89da88a775535d839785f2ab3f4f61202bcbf939dce12d6109d3196ef2fc4166",
+                    "b34580b25f23427e4d24a3d9f538573da4717a2a52904f7c45822fee63a16897",
+                    "59435712d680853d80bc10440d7c2b9b55b424e8ada383274686d7fddf038923",
+                    "467721d3194a7ba6cbb8b8bcd1fd9d75744cf6876233c5582b32f2c52de20dee",
+                    "af8391a7498456a724b151cdaff2d5670d691582b2a6440ef85c36fed1845bc1",
+                    "91b807960e69360c8b9fe4458cf9426ac6a02fe41ee5bb9d501d1094ea76f99c",
+                    "85cd51da98e194894a7b7cd32b6a3d51c57b79fb2f990294c61ca8a7a96f1486",
+                    "3f99548f5c089cfb1f2b8f8b04a63787b46a0700e74fc926528807fc996d8432",
+                    "2e0446b44e4522c767fd51a03ab39e792bd0a08b04ee65d50af6126ad8142228",
+                    "83dc065cf7f261338123f8ec988d092aa577af1ab3d2ab9dd37edde13e709cd9",
+                    "91fe76d50effb3b2e7079770f3c309d7c0aa8022b5034457121f61ba38df4b12",
+                    "fbae8af65e9a2854376cac792f02fa6b0d6a64ce3edf61a063d815a1db3d9e6c"
+                ],
+                "hash_names": [
+                    "--partial_cli-partial (2024-07-28)",
+                    "--partial_cli-partial (2024-08-02)",
+                    "--partial_cli-partial (2024-08-16)",
+                    "--partial_cli-partial (2024-08-24)",
+                    "--partial_cli-partial (2024-08-24)",
+                    "--partial_cli-partial (2024-08-26)",
+                    "--partial_cli-partial (2024-09-08)",
+                    "--partial_cli-partial (2024-09-16)",
+                    "--partial_cli-partial (2024-09-16)",
+                    "--partial_cli-partial (2024-09-30)",
+                    "--partial_cli-partial (2024-10-01)",
+                    "--partial_cli-partial (2024-10-02)",
+                    "--partial_cli-partial (2024-12-11)",
+                    "--partial_cli-partial (2024-12-16)",
+                    "--partial_cli-partial (2024-12-17)",
+                    "--partial_cli-partial (2024-12-18)",
+                    "--partial-partial (2025-07-20)",
+                    "--partial-partial (2025-07-30)",
+                    "--partial-partial (2025-08-06)",
+                    "--partial-partial (2025-09-30)",
+                    "--partial-partial (2025-09-30)"
+                ],
+                "by": "claude-opus-5-6"
+            },
+            "clawback_return_old": {
+                "label": "clawback return",
+                "hashes": [
+                    "9abc773cdf6f0561bb53637916aa131d23e10d9390ff6ac712be0841f63d658d",
+                    "063d22a844b2cc822876580b79e25ba49c81dff7cf429ef6a20b4485fcba95ec",
+                    "280c4117ee8214d4aab8554f0fbc8ee6fdde2258e35baf4a1b0b17a0a457e44c"
+                ],
+                "hash_names": [
+                    "--chia_blockchain-p2_puzzle_hash (2020-08-27)",
+                    "--chia_blockchain-p2_puzzle_hash (2021-02-16)",
+                    "--chia_blockchain-p2_puzzle_hash (2021-02-22)"
+                ],
+                "by": "claude-opus-5-6"
             }
         },
         "time_opcodes": {
@@ -5443,6 +5507,6 @@
             "--jdid-singlesig (2026-07-27)",
             "--jdid-multisig (2026-07-27)"
         ],
-        "by": "antigravity"
+        "by": "neon"
     }
 }

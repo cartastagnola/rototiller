@@ -223,7 +223,7 @@ def test_the_override_file_of_the_solution_actions():
                 assert h in CONF.KNOWN_PUZZLES, (action_id, h)
         for h in (h for g in e.get('solution_puzzles', []) for h in g):
             assert len(CONF.catalog_bytecode(h)) >= SCAN.SOLUTION_PUZZLE_MIN, (action_id, h)
-        if e.get('by', '').startswith(('claude', 'antigravity')):
+        if e.get('by', '').startswith(('claude', 'neon')):
             assert 'checked' not in e, action_id
     rp = data['revealed_puzzles']
     assert len(rp['augmented_conditions']) == len(rp['augmented_condition_names'])
@@ -234,13 +234,13 @@ def test_the_override_file_of_the_solution_actions():
         assert len(e.get('hashes', [])) == len(e.get('hash_names', [])), name
         for h in e.get('hashes', []):
             assert h in CONF.KNOWN_PUZZLES, (name, h)
-        if e.get('by', '').startswith(('claude', 'antigravity')):
+        if e.get('by', '').startswith(('claude', 'neon')):
             assert 'checked' not in e, name
     ign = data['ignored_solution_puzzles']
     assert len(ign['hashes']) == len(ign['hash_names'])
     for h in ign['hashes']:
         assert h in CONF.KNOWN_PUZZLES, h
-    if ign.get('by', '').startswith(('claude', 'antigravity')):
+    if ign.get('by', '').startswith(('claude', 'neon')):
         assert 'checked' not in ign
     reveals_mods = {h: e['reveals'] for h, e in CONF.KNOWN_PUZZLES.items() if 'reveals' in e}
     assert reveals_mods
