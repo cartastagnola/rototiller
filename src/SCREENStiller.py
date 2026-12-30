@@ -10582,8 +10582,12 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
 
     # status on the title row (rule 1), the pools under it
     title_end = 1 + len(title) + 4 + 2
+    second = int(time.time())
+    kept = data.get('status')  # (trades, second, parts): it goes through all the trades, once a second
+    if kept is None or kept[0] is not by_venue[None] or kept[1] != second:
+        kept = data['status'] = (by_venue[None], second, cat_price_status(by_venue[None], second))
     put_text(win, UIgraph.Point(title_end, 2),
-             fit_parts(cat_price_status(by_venue[None], time.time()), main_win_size.x - 2 - title_end), P_text, True)
+             fit_parts(kept[2], main_win_size.x - 2 - title_end), P_text, True)
     # the pools: dropped in a small terminal (rule 7), the graph and the trades need the rows
     if main_win_size.y >= CAT_PRICE_POOLS_FROM_ROWS:
         texts = [f"{p['venue']} {CANDLE.format_price(p['price'])} ({volume_text(p['xch'])} XCH"
@@ -10623,31 +10627,35 @@ def screen_cat_price(stdscr, keyboardState, screenState, fullNodeState: FullNode
         put_text(win, pos, "no trades in the selected candle" if candles else "", P_text)
         return
     tf = CANDLE.TIME_FRAMES[graph.data['tf_idx']][1]
-    shown = [t for t in trades if candle.start <= t.timestamp < candle.start + tf][::-1]
-    rows = [[UTILS.timestamp_to_date(t.timestamp), VENUE_NAMES.get(t.venue, t.venue or '-'), t.side or '-',
-             amount_text(t.base_amount), amount_text(t.quote_amount), CANDLE.format_price(t.price),
-             f"{t.height:,}" if t.height else '-'] for t in shown]
-    keys = [str(k) for k in range(len(rows))]
-    colors = fresh_table_colors(rows)
-    for k, t in enumerate(shown):
-        if t.quote_amount < PRICE.MIN_PRICE_XCH:  # dust: no part in the prices
-            colors[k] = [screenState.colors["gray"]] * len(CAT_TRADES_LEGEND)
-        elif t.off_scale:  # in the candle's prices only while it is selected (CANDLE.mark_off_scale)
-            colors[k] = [screenState.colors["orange_ee"]] * len(CAT_TRADES_LEGEND)  # the second warning, as the graph
+    kept = data.get('candle_rows')  # (trades, candle start, time frame, rows, keys, colors): made once
+    if kept is None or kept[0] is not trades or kept[1:3] != (candle.start, tf):
+        shown = [t for t in trades if candle.start <= t.timestamp < candle.start + tf][::-1]
+        rows = [[UTILS.timestamp_to_date(t.timestamp), VENUE_NAMES.get(t.venue, t.venue or '-'), t.side or '-',
+                 amount_text(t.base_amount), amount_text(t.quote_amount), CANDLE.format_price(t.price),
+                 f"{t.height:,}" if t.height else '-'] for t in shown]
+        keys = [str(k) for k in range(len(rows))]
+        colors = fresh_table_colors(rows)
+        for k, t in enumerate(shown):
+            if t.quote_amount < PRICE.MIN_PRICE_XCH:  # dust: no part in the prices
+                colors[k] = [screenState.colors["gray"]] * len(CAT_TRADES_LEGEND)
+            elif t.off_scale:  # in the candle's prices only while it is selected (CANDLE.mark_off_scale)
+                colors[k] = [screenState.colors["orange_ee"]] * len(CAT_TRADES_LEGEND)  # the second warning, as the graph
+        kept = data['candle_rows'] = (trades, candle.start, tf, rows, keys, colors)
+    rows, keys, colors = kept[3:]
     tab_name = 'cat_trades'
     full_name = f"{main_scope.id}_{tab_name}"
     if full_name in screenState.scopes:
         tab_scope = screenState.scopes[full_name]
-        rows_key = (tab, candle.start, tf, len(shown))
+        rows_key = (tab, candle.start, tf, len(rows))
         if tab_scope.data.get('rows_key') != rows_key:
             tab_scope.data['rows_key'] = rows_key
             tab_scope.data['column_sizes'] = tab_scope.data['cached_data_table'] = None
             tab_scope.cursor = 0
     legend = list(CAT_TRADES_LEGEND)
     legend[3] = ticker[:CAT_TRADES_WIDTHS[3]]
-    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
-                        UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, scopeAction_nothing,
-                        False, False, legend, column_widths=list(CAT_TRADES_WIDTHS), no_cache=True)
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors, fixed=True),
+                          ELEMENTS.TableLook(legend, list(CAT_TRADES_WIDTHS)), pos,
+                          UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, scopeAction_nothing)
 
 
 def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState,

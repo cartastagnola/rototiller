@@ -18,6 +18,7 @@ WALL_ORIGIN for the summer time changes).
 
 import bisect
 import calendar
+import functools
 import itertools
 import math
 import time
@@ -60,6 +61,7 @@ def to_wall(t: float) -> float:
     return t + time.localtime(t).tm_gmtoff
 
 
+@functools.lru_cache(65536)  # a heat map asks for the same bounds again: 15,000 squares on a screen
 def from_wall(w: float) -> float:
     whole = math.floor(w)
     return time.mktime(time.gmtime(whole)[:8] + (-1,)) + (w - whole)
@@ -89,6 +91,7 @@ def wall_column(w: float, scale_idx: int) -> int:
     return ((d.tm_year - 2024) * 12 + d.tm_mon - 1) // months
 
 
+@functools.lru_cache(8192)
 def column_wall(col: int, scale_idx: int):
     """[w0, w1) of a column on the wall clock"""
     _, seconds, months = COLUMN_SCALES[scale_idx]
@@ -131,6 +134,7 @@ def band_wall(w: float, unit):
     return b0, b0 + unit
 
 
+@functools.lru_cache(8192)
 def column_band(col: int, scale_idx: int) -> int:
     """0 or 1: the background band of a column"""
     return band_id(column_wall(col, scale_idx)[0], COLUMN_BAND[COLUMN_SCALES[scale_idx][0]]) % 2

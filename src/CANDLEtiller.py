@@ -15,6 +15,7 @@ candle, i o change the time frame (shorter, longer), 0 goes back to the newest c
 """
 from __future__ import annotations
 
+import itertools
 import curses
 import math
 import time
@@ -566,11 +567,14 @@ def create_candle_graph(win, screenState: ScreenState, keyboardState: KeyboardSt
 
     # the background of the candles and the volume, and the dashed price lines
     grid_rows = {y_of(t) // 2 for t in ticks} if data.get('grid', True) else set()
+    bands = []  # (first column, columns, shade): a band is drawn in one go
+    for k, band in itertools.groupby(shade):
+        bands.append((bands[-1][0] + bands[-1][1] if bands else 0, len(list(band)), k))
     for r in range(rows + volume_rows):
         line = graph_y + r
-        for x in range(columns):
-            k = shade[x]
-            put(win, line, pos.x + x, GRID_CHAR if r in grid_rows else ' ', P_grid[k] if r in grid_rows else P_axis[k])
+        for x, n, k in bands:
+            put(win, line, pos.x + x, (GRID_CHAR if r in grid_rows else ' ') * n,
+                P_grid[k] if r in grid_rows else P_axis[k])
         put(win, line, pos.x + columns, ' ' * label_w, P_axis[0])
 
     # the price labels, and the prices of the selected candle on their rows (they win the row)

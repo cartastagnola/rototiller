@@ -1,4 +1,5 @@
 from __future__ import annotations
+import functools
 import sys
 import os
 import traceback
@@ -4018,18 +4019,24 @@ HEATMAP_EXTEND_KEYS = {chr(curses.KEY_SLEFT): (-1, 0), chr(curses.KEY_SRIGHT): (
 
 
 def heatmap_band_row(view: HEAT.HeatmapView, unit, fmt: str, day_fmt=None):
+    """The bands of `unit` on the visible columns (heatmap_bands), kept: they are drawn every frame"""
+    return heatmap_bands(view.left_col, view.right_col, view.scale_idx, unit, fmt, day_fmt)
+
+
+@functools.lru_cache(64)
+def heatmap_bands(left_col: int, right_col: int, scale_idx: int, unit, fmt: str, day_fmt=None):
     """The bands of `unit` on the visible columns: [band id, first column from the left, columns,
     text]. The text is '' when it does not fit in its band with a space after it. With day_fmt
     (first, new day): the band at the start of a day has only the day (new day), the first label
     shown has the day too (first), the others use fmt"""
     bands = []
-    for col in range(view.left_col, view.right_col + 1):
-        w0 = HEAT.column_wall(col, view.scale_idx)[0]
+    for col in range(left_col, right_col + 1):
+        w0 = HEAT.column_wall(col, scale_idx)[0]
         b = HEAT.band_id(w0, unit)
         if bands and bands[-1][0] == b:
             bands[-1][2] += 1
         else:
-            bands.append([b, col - view.left_col, 1, time.gmtime(math.floor(w0))])
+            bands.append([b, col - left_col, 1, time.gmtime(math.floor(w0))])
     last_day = None
     for band in bands:
         start, width = band[3], band[2]
@@ -4170,7 +4177,6 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
     counts = scope.data['heat_counts']
     start = series.start
     cells = {}
-    view_max = 0
     for col in range(view.left_col, view.right_col + 1):
         if col not in counts or counts[col][3] > now - 1:
             column = []
@@ -4186,12 +4192,18 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
                      view.column_bounds(col)[1])
             if counts.get(col) != entry:  # the same: the grid is not made again
                 counts[col] = entry
-                scope.data['heat_grid_key'] = None
+                scope.data['heat_grid_key'] = scope.data['heat_top_key'] = None
         cells[col] = counts[col]
-        view_max = max(view_max, max((v for v in counts[col][0] if v is not None), default=0))
     # the value of the last color: the busiest cell, or a quantile of the cells (style.top_quantile)
-    view_top = style.view_top([v for column, *_ in cells.values() for v in column]) \
-        if style.top_quantile else view_max
+    # Kept while no cell changes
+    top_key = (key, id(style), view.left_col, view.right_col)
+    if scope.data.get('heat_top_key') != top_key:
+        view_max = max((v for column, *_ in cells.values() for v in column if v is not None), default=0)
+        view_max = max(view_max, 0)
+        view_top = style.view_top([v for column, *_ in cells.values() for v in column]) \
+            if style.top_quantile else view_max
+        scope.data['heat_top'], scope.data['heat_top_key'] = (view_max, view_top), top_key
+    view_max, view_top = scope.data['heat_top']
     if len(counts) > 4 * view.cols:  # forget the columns far from the view
         for col in [c for c in counts if c not in cells]:
             counts.pop(col)
