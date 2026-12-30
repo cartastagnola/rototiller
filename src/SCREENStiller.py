@@ -9775,13 +9775,24 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
                                           custom_scope_function=scopeAction_search_to_table('tail_cats'),
                                           search=True)
     search = search_scope.data.get('prompt', '')
-    rows, keys, named = tail_cat_rows(tail_cats or [], cats, search, data.get('prices'))
+    # the rows made once: again for a new read of the CATs or of the prices, or another search
+    made_of, made = data.get('rows_made') or (None, None)
+    now_of = (tail_cats, cats, data.get('prices'), search)
+    if made is None or any(a is not b for a, b in zip(made_of[:3], now_of)) or made_of[3] != search:
+        rows, keys, named = tail_cat_rows(tail_cats or [], cats, search, data.get('prices'))
+        # the CATs without a name in gray
+        colors = [[None if ok else screenState.colors["gray"]] * len(TAIL_CATS_LEGEND) for ok in named]
+        with_name = sum(1 for c in tail_cats or [] if c['asset_id'] in cats)
+        data['cat_of'] = {k: cats[k] for k in keys if k in cats}  # the name of a CAT, for its price screen
+        made = rows, keys, colors, with_name
+        data['rows_made'] = (now_of, made)
+    rows, keys, colors, with_name = made
 
     # the TAIL and the counts in tags beside the title (rule 1)
     tags = [(data['label'], 'type')]
     if tail_cats is not None:
         tags += [(f"{len(tail_cats):,} CATs", 'value'),
-                 (f"{sum(1 for c in tail_cats if c['asset_id'] in cats):,} with a name", 'value')]
+                 (f"{with_name:,} with a name", 'value')]
     if search:
         tags.append((f"{len(rows):,} found", 'value'))
     x = 1 + len(title) + 4
@@ -9796,10 +9807,6 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
     pos += UIgraph.Point(0, 3)
     table_labels(win, screenState, pos, width, None, None, 'the CATs of this TAIL')
     pos += UIgraph.Point(0, 1)
-    colors = fresh_table_colors(rows)
-    for i, ok in enumerate(named):  # the CATs without a name in gray
-        if not ok:
-            colors[i] = [screenState.colors["gray"]] * len(TAIL_CATS_LEGEND)
     if not rows:  # an empty table says why in its first row (rule 20)
         empty = data.get('error') or ("loading..." if tail_cats is None else "no CAT found" if tail_cats
                                       else "no CAT of this TAIL in the TAIL scan")
@@ -9815,11 +9822,11 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope and keys != ['-']:
             screenState.footer_text += "| price graph=enter "
-    data['cat_of'] = {k: cats[k] for k in keys if k in cats}  # the name of a CAT, for its price screen
-    ELEMENTS.create_tab(win, screenState, main_scope, 'tail_cats', rows, keys, colors, False, pos,
-                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                        keyboardState, scopeAction_open_cat_price, True, False, list(TAIL_CATS_LEGEND),
-                        column_widths=list(TAIL_CATS_WIDTHS), no_cache=True)
+    ELEMENTS.create_table(win, screenState, main_scope, 'tail_cats',
+                          ELEMENTS.TableSource(rows, keys, colors, fixed=True),
+                          ELEMENTS.TableLook(list(TAIL_CATS_LEGEND), list(TAIL_CATS_WIDTHS)), pos,
+                          UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                          keyboardState, scopeAction_open_cat_price)
 
     # the whole note of the guess selected, over the screen: enter on a guess opens it, ↑↓ go to
     # the next guess, enter again or esc (out of the table) closes it
