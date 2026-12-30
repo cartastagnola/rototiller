@@ -83,3 +83,24 @@ def test_dropdown_columns_align_and_drop_from_the_right():
     assert dropdown_labels(options, options, 30) == ["A / XCH        Apple", "LONGER / XCH"]
     long = [("", ["A / XCH", "a very long name of a cat", "3 trades"], 1)]
     assert dropdown_labels(long, long, 34) == ["A / XCH   a very long…    3 trades"]
+
+
+def test_cat_prices_the_last_trade_worth_enough(tmp_path):
+    import src.PRICEtiller as PRICE
+    db, xch = tmp_path / 'prices.db', PRICE.XCH
+    a, b, c, now = 'aa' * 32, 'bb' * 32, 'cc' * 32, 1_000_000
+    enough = int(PRICE.MIN_PRICE_XCH * PRICE.XCH_MOJOS)
+    conn = PRICE.connect(db)
+    conn.executemany("INSERT INTO trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        (1, now - 200_000, 'old', None, a, xch, 1000, enough, 'buy'),
+        (2, now - 50, 'first', None, a, xch, 1000, 2 * enough, 'buy'),
+        (2, now - 50, 'second', None, a, xch, 1000, 3 * enough, 'buy'),  # the same second: the last written
+        (3, now - 10, 'dust', None, a, xch, 1000, enough - 1, 'buy'),  # too small for a price, in the volume
+        (4, now - 10, 'pair', None, b, a, 1000, 1000, 'buy'),
+        (5, now - 10, 'dust', None, c, xch, 1000, 1, 'buy')])
+    conn.commit()
+    conn.close()
+    prices = PRICE.cat_prices(now, db)
+    assert (prices[a]['venue'], prices[a]['timestamp'], prices[a]['trades']) == ('second', now - 50, 3)
+    assert prices[b]['price'] is None and prices[b]['partners'] == {a: 1} and prices[a]['cat_trades'] == 1
+    assert prices[c]['price'] is None and prices[c]['trades'] == 1

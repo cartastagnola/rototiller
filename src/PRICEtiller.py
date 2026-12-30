@@ -1291,15 +1291,20 @@ def cat_prices(now: float = None, db_path=None) -> dict:
     out = {}
     conn = connect(db_path)
     try:
-        # SQLite: with MAX(), the other columns are those of the row that has the max
+        # by the index (base, quote, timestamp): from one CAT to the next, and for each its trades from the
+        # last one back, to the first worth enough (10 ms; a GROUP BY reads every trade, 0.7 s, more from the
+        # disk). Of two trades of the same second, the last written
         for base, ts, venue, base_mojos, quote_mojos in conn.execute(
-                "SELECT base, MAX(timestamp), venue, base_amount, quote_amount FROM trades "
-                "WHERE quote = ? AND quote_amount >= ? GROUP BY base", (XCH, min_mojos)):
+                "WITH RECURSIVE bases (base) AS (SELECT MIN(base) FROM trades UNION ALL "
+                "SELECT (SELECT MIN(base) FROM trades WHERE base > bases.base) FROM bases WHERE bases.base IS NOT NULL) "
+                "SELECT t.base, t.timestamp, t.venue, t.base_amount, t.quote_amount FROM bases JOIN trades t ON t.rowid = "
+                "(SELECT rowid FROM trades WHERE base = bases.base AND quote = ? AND quote_amount >= ? "
+                "ORDER BY timestamp DESC, rowid DESC LIMIT 1)", (XCH, min_mojos)):
             out[base] = dict(price=units(XCH, quote_mojos) / units(base, base_mojos), venue=venue, timestamp=ts,
                              volume=0.0, trades=0)
         for base, volume, n in conn.execute(
-                "SELECT base, SUM(quote_amount), COUNT(*) FROM trades WHERE quote = ? AND timestamp >= ? GROUP BY base",
-                (XCH, int(now - DAY_SECONDS))):
+                "SELECT base, SUM(quote_amount), COUNT(*) FROM trades INDEXED BY trades_time "
+                "WHERE quote = ? AND timestamp >= ? GROUP BY base", (XCH, int(now - DAY_SECONDS))):
             entry = out.setdefault(base, dict(price=None, venue=None, timestamp=None, volume=0.0, trades=0))
             entry.update(volume=units(XCH, volume), trades=n)
         # the trades of a CAT against another CAT (a CAT that never trades against XCH has no price)

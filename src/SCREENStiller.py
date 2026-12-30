@@ -9731,7 +9731,7 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
 
     if 'cats' not in data:
         data['cats'] = CATNAME.load_cat_names()
-    # the CATs of the TAIL and their prices: in a thread, again every CATS_RELOAD s
+    # the CATs of the TAIL: in a thread, again every CATS_RELOAD s
     def load():
         tail_cats = []
         if os.path.exists(CONF.DB_TAILS):
@@ -9740,12 +9740,14 @@ def screen_tail_cats(stdscr, keyboardState, screenState, fullNodeState: FullNode
                 tail_cats = SCAN.tail_cats(conn, fingerprint)
             finally:
                 conn.close()
-        prices = PRICE.cat_prices()
         guesses = SCAN.guessed_tails().get(mod_hash, []) if unknown else []
-        return dict(tail_cats=tail_cats, prices=prices, guesses=guesses)
+        return dict(tail_cats=tail_cats, guesses=guesses)
 
     reload_in_thread(screenState, data, 'the CATs of the TAIL', load, CATS_RELOAD, ('loading', 'loaded_at', 'error'),
                      error="the CATs not read: {e}")
+    # their prices apart: the CATs show without them until they come
+    reload_in_thread(screenState, data, 'CAT prices', lambda: {'prices': PRICE.cat_prices()}, PRICES_RELOAD,
+                     ('prices_loading', 'prices_time', None))
 
     tail_cats = data.get('tail_cats')
     cats = data['cats']
@@ -10194,29 +10196,42 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
                                           "search: ", prompt_length, P_text, True, False,
                                           custom_scope_function=scopeAction_search_to_cats, search=True)
     search = search_scope.data.get('prompt', '')
+    # the rows and the counts of a tab made once: again for other names, CATs or prices, or another search
+    prices = data.get('prices')
+    made_of, made = data.get(f'{page}_made') or (None, None)
+    now_of = (cats, tail_cats, prices, search)
+    fresh = made is None or any(a is not b for a, b in zip(made_of[:3], now_of)) or made_of[3] != search
     if page == 'known':
-        rows, keys, checked = known_cat_rows(cats, search, data.get('prices'))
         widths = widths_between(KNOWN_CATS_WIDTHS, KNOWN_CATS_WIDTHS_WIDE, KNOWN_CATS_WIDE_FROM, main_win_size.x)
         legend, action = list(KNOWN_CATS_LEGEND), scopeAction_open_cat_price
         empty = "no CAT found" if cats else (job or "no names yet")
-        # the counts in tags beside the title (rule 1)
-        by_source = {}
-        for c in cats.values():
-            for source in c['sources']:
-                by_source[source] = by_source.get(source, 0) + 1
-        tags = [f"{len(cats):,} CATs", f"{sum(c['checked'] for c in cats.values()):,} checked"] + \
-            [f"{source} {n:,}" for source, n in by_source.items()]
+        if fresh:
+            rows, keys, checked = known_cat_rows(cats, search, prices)
+            # the counts in tags beside the title (rule 1)
+            by_source = {}
+            for c in cats.values():
+                for source in c['sources']:
+                    by_source[source] = by_source.get(source, 0) + 1
+            tags = [f"{len(cats):,} CATs", f"{sum(c['checked'] for c in cats.values()):,} checked"] + \
+                [f"{source} {n:,}" for source, n in by_source.items()]
     else:
-        prices = data.get('prices') or {}
-        rows, keys = unknown_cat_rows(tail_cats or [], cats, search, prices)
-        checked = [True] * len(rows)
         legend, widths, action = list(UNKNOWN_CATS_LEGEND), list(UNKNOWN_CATS_WIDTHS), scopeAction_open_cat_price
         empty = "no CAT found" if tail_cats else "no CAT yet: run the TAIL scan in services, TAILS" \
             if tail_cats is not None else "loading..."
-        unnamed = [c['asset_id'] for c in tail_cats or [] if c['asset_id'] not in cats]
-        tags = [f"{len(unnamed):,} CATs without a name", f"of {len(tail_cats):,} found by the TAIL scan",
-                f"{sum(1 for a in unnamed if (prices.get(a) or {}).get('price') is not None):,} with a price"] \
-            if tail_cats else []
+        if fresh:
+            rows, keys = unknown_cat_rows(tail_cats or [], cats, search, prices)
+            checked = [True] * len(rows)
+            unnamed = [c['asset_id'] for c in tail_cats or [] if c['asset_id'] not in cats]
+            priced = sum(1 for a in unnamed if ((prices or {}).get(a) or {}).get('price') is not None)
+            tags = [f"{len(unnamed):,} CATs without a name", f"of {len(tail_cats):,} found by the TAIL scan",
+                    f"{priced:,} with a price"] if tail_cats else []
+    if fresh:
+        colors = [[None if ok else screenState.colors["gray"]] * len(legend) for ok in checked]
+        # the CAT of a row, for its price screen
+        made = rows, keys, colors, tags, {k: cats[k] for k in keys if k in cats}
+        data[f'{page}_made'] = (now_of, made)
+    rows, keys, colors, tags, data['cat_of'] = made
+    tags = list(tags)
     if search:
         tags.append(f"{len(rows):,} found")
     x = 1 + len(title) + 4
@@ -10230,10 +10245,6 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
     tabs_pos = pos + UIgraph.Point(0, 3)
     pos = tabs_pos + UIgraph.Point(0, 2)
 
-    colors = fresh_table_colors(rows)
-    for i, ok in enumerate(checked):
-        if not ok:
-            colors[i] = [screenState.colors["gray"]] * len(legend)
     if not rows:  # an empty table says why in its first row (rule 20)
         rows, keys = [[empty] + [''] * (len(legend) - 1)], ['-']
         colors = fresh_table_colors(rows)
@@ -10249,11 +10260,10 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope:
             screenState.footer_text += "| price graph=enter "
-    # the CAT of a row, for its price screen
-    data['cat_of'] = {k: cats[k] for k in keys if k in cats}
-    ELEMENTS.create_tab(win, screenState, main_scope, tab_name, rows, keys, colors, False, pos,
-                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                        keyboardState, action, False, False, legend, column_widths=widths, no_cache=True)
+    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors, fixed=True),
+                          ELEMENTS.TableLook(legend, widths), pos,
+                          UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                          keyboardState, action)
     # the tabs, after the table: the ▀ under the selected one is its top border (rule 2)
     ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {p.upper()} " for p in CATS_PAGES],
                                main_scope.cursor_x, main_win_size.x - 4)
