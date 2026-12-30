@@ -615,3 +615,32 @@ def test_the_solution_actions_of_a_spend_are_beside_its_puzzle():
         ['puzzle', 'amount'], [24, None], rows[2:])
     spends = [{'coin_id': 'aa'}, {'coin_id': 'bb'}, {'coin_id': 'cc'}]
     assert SCREENS.sb_spend_labels(spends, coins[1:]) == ['Pool aa · add, swap x3', 'unknown bb', 'unknown cc']
+
+
+def test_block_spend_bundles_returns_pattern_name(tmp_path, monkeypatch):
+    import sqlite3
+    from types import SimpleNamespace
+    import src.CONFtiller as CONF
+    import src.SCANtiller as SCAN
+    import src.WDBtiller as WDB
+
+    db = tmp_path / 'sb.db'
+    conn = sqlite3.connect(db)
+    WDB.create_spend_bundle_db(conn)
+    cid = b'\x11' * 32
+    bh = b'\x22' * 32
+    sol = b'\x80'
+    fp = WDB.SB_PLAIN_XCH_FINGERPRINT
+    conn.execute("INSERT INTO spend_bundles (id, spend_bundle_hash, first_seen, status, aggregated_signature, fee, cost) "
+                 "VALUES (1, ?, 1, 'confirmed', ?, 0, 100)", (bh, b'\xc0' + b'\x00' * 95))
+    conn.execute("INSERT INTO coin_spends (spend_bundle_id, spend_index, coin_id, parent_id, puzzle_hash, amount, "
+                 "solution, fingerprint) VALUES (1, 0, ?, ?, ?, 1, ?, ?)",
+                 (cid, b'\x00' * 32, b'\x00' * 32, sol, fp))
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(CONF, 'DB_SB', db)
+    scanner = SimpleNamespace(known_txs=lambda: [])
+    res = SCAN.block_spend_bundles(scanner, {cid.hex(): sol.hex()})
+    assert len(res) == 1 and len(res[0]) == 7
+    assert res[0][0] == bh.hex() and res[0][4] == 'saved' and res[0][6]

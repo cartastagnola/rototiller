@@ -6507,7 +6507,7 @@ BLOCK_TABS = [('DETAILS', 'current_bloc'),
 BLOCK_TABS_WITH_COUNT = ('block_coins_added', 'block_coins_removed', 'block_spend_bundles')
 BLOCK_COINS_LEGEND = {'block_coins_added': ['coin id', 'amount [mojo]', 'origin', 'spent at', 'puzzle hash'],
                       'block_coins_removed': ['coin id', 'amount [mojo]', 'puzzle type', 'created at', 'puzzle hash']}
-BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'coins', 'cost', 'fee', 'seen in']
+BLOCK_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'coins', 'cost', 'fee', 'seen in']
 BLOCK_PUZZLE_TYPES_LEGEND = ['puzzle type', 'coins', 'execution cost', 'condition cost', 'byte cost (estimate)', 'total cost', 'of the block']
 MEMPOOL_BLOCK_TXS_TAB = 'mempool_block_txs'
 # the columns of a mempool block (MEMPOOL_TX_LEGEND with % of block after the cost): the pattern
@@ -6590,8 +6590,8 @@ def block_tab_rows(block: WDB.BlockState) -> dict:
     kinds_links = [puzzle_link(k) for k in kinds]
     # no total row: the split byte cost is rounded, so its sum is a few units off the block cost in DETAILS
 
-    bundles_rows = [[f"0x{b[0]}", b[1], number(b[2]), UTILS.human_amount(b[3]) if b[3] is not None else '-', b[4]]
-                    for b in bundles]
+    bundles_rows = [[f"0x{b[0]}", b[6] or '-', b[1], number(b[2]), UTILS.human_amount(b[3]) if b[3] is not None else '-',
+                     b[4]] for b in bundles]
 
     # a last row says what is missing: the block spends nothing, or some of its spends are in no
     # bundle seen in the mempool (rototiller was not running, or the bundle was never there)
@@ -7330,9 +7330,13 @@ def screen_blocks(stdscr, keyboardState: KeyboardState, screenState: ScreenState
                                                   pos, tab_size, keyboardState, open_link)
             else:
                 activation = open_spend_bundle if table_name == 'block_spend_bundles' else open_block_coin
-                tab_scope = ELEMENTS.create_tab(node_data, screenState, main_scope, table_name, table, keys or None,
-                                                None, False, pos, tab_size, keyboardState, activation, True, False,
-                                                list(legend))
+                widths = (widths_between([None, 18, None, None, None, None], [None, 48, None, None, None, None],
+                                         160, main_win_size.x)
+                          if table_name == 'block_spend_bundles' else None)
+                tab_scope = ELEMENTS.create_table(node_data, screenState, main_scope, table_name,
+                                                  ELEMENTS.TableSource(table, keys or None),
+                                                  ELEMENTS.TableLook(list(legend), widths=widths),
+                                                  pos, tab_size, keyboardState, activation)
 
         # a link to a coin of this block (rule 17, open_block): its row selected, the table active
         coin_to_select = main_scope.data.get('select_coin')
@@ -8759,6 +8763,9 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
         table_labels(win, screenState, pos_labels, tab_size.x, f"{len(rows):,} of {len(txs):,} found",
                      screenState.colorPairs["title"],
                      f"search results: {search_scope.data.get('prompt', '').strip()}")
+    else:
+        table_color_legend(win, screenState, pos_labels.y, pos_labels.x + tab_size.x - 1, pos_labels.x,
+                           [(None, 'pending'), (C_validated, 'validated'), (C_under_minimum, 'under min fee')])
 
 
 # the mempool totals table, its height: the legend (3 rows), its row and the end line of the table
@@ -12664,22 +12671,30 @@ CLASSIFICATION_PAGES = ['flow', 'fields', *PUZZLE_LISTS, 'spend paths']
 # from a puzzle seen on chain to its label (docs/classification.md, "the whole flow"):
 # [part, step, what it does, who runs it, when]; the part only on the first row of its steps
 CLASSIFICATION_FLOW = [
-    ['catalog', '1. build the catalog', "every build of every source, by puzzle hash: the known layers",
+    ['catalog', '1. build the catalog',
+     "every compiled build of every source, by puzzle hash, plus overrides (layer fields, subtype, reveals, spend path rules)",
      'PUZZLECATALOGiller.py', 'by hand, when a source has new code'],
-    ['', '2. scan the chain', "each spend's puzzle peeled into layers: a layered puzzle fingerprint",
-     'the full scan, the live scanner', 'always'],
-    ['', '2.1 spend paths', "spends of a multi-path puzzle split by what their solution does (revealed puzzles and actions)",
-     'the full scan, the live scanner', 'always (old blocks filled by the service)'],
-    ['', '3. refingerprint', "the fingerprints computed again from their example, the same ones merged",
+    ['chain scan', '2. scan the chain',
+     "each spend's puzzle peeled into layers -> layered_puzzle_fingerprint (what the coin is, independent of its solution)",
+     'full scan, live scanner, mempool', 'always'],
+    ['', '2.1 split spend paths',
+     "for puzzles with a 'reveals' layer (1_of_n, m_of_n, revocation) or spend_path_overrides rules, read each spend's solution to record its spend path",
+     'full scan, live scanner', 'always (old blocks backfilled by the service)'],
+    ['', '3. refingerprint',
+     "recompute fingerprints from each puzzle's example reveal and merge duplicates",
      'the service', 'when the catalog changed'],
-    ['recognition', '4. tree index', "the tree of each puzzle, the unknown mods, the catalog code they share",
-     'the tree_index job', 'after 3, or new unknown mods'],
-    ['', '5. classify and name', "the layers' catalog fields + the overrides: the fields, the label",
-     'the screens', 'when a puzzle is shown (not saved)'],
-    ['overrides', '6. human or LLM overrides', "the overrides: a person sets checked, status verified",
+    ['recognition', '4. tree index',
+     "puzzle trees, unknown mods, and the catalog code they share",
+     'tree_index job', 'after 3, or new unknown mods'],
+    ['naming', '5. classify and name',
+     "combine layer fields + overrides into family, puzzle type, custody, project, held by, asset and label; layer 'subtype' ( · 1 of n, · v2r) is appended here",
+     'screens + puzzle_cache job', 'when shown / cached'],
+    ['overrides', '6. human or LLM overrides',
+     "name layers (puzzle_overrides), puzzles (layered_puzzle_overrides), and spend paths (spend_path_overrides); only a person sets checked -> verified",
      'a person or an LLM (never checked)', 'by hand'],
-    ['', '6.1 hints', "where the layers say little: spend output, code guess, recognizer, analysts",
-     'behaviour.py, the tree index, guess.py', 'never saved: a guess to help a person'],
+    ['', '6.1 hints',
+     "where layers say little: spend output, code match, custody recognizer, LLM analysts",
+     'behaviour.py, tree index, guess.py', 'never saved as verified: hints only'],
 ]
 CLASSIFICATION_FIELDS_LIST = {'family': 'family', 'puzzle type': 'puzzle_type', 'custody': 'custody',
                               'project': 'project'}
@@ -12699,70 +12714,165 @@ def classification_list_rows(field: str, seen: dict) -> list:
     return rows
 
 
-def classification_spend_path_rows() -> list:
-    """The spend path rules from spend_path_overrides.json (solution actions and revealed puzzles)"""
-    overrides = CONF.SOLUTION_ACTION_OVERRIDES or {}
-    rows = []
-    for aid, e in sorted((overrides.get('solution_actions') or {}).items(),
-                         key=lambda kv: ((kv[1].get('root') or '').casefold(),
-                                         (kv[1].get('name') or '').casefold(), kv[0])):
-        layers_n = sum(len(g) for g in (e.get('layers') or []))
-        sol_n = sum(len(g) for g in (e.get('solution_puzzles') or []))
-        checked = e.get('checked') or (f"by {e['by']}" if e.get('by') else '-')
-        rows.append([e.get('root') or '-', e.get('name') or aid, aid, 'solution action',
-                     f"{layers_n:,}", f"{sol_n:,}", checked])
-    for key, hashes in sorted((overrides.get('revealed_puzzles') or {}).items()):
-        rows.append(['revealed puzzle', key.replace('_', ' '), key, 'revealed puzzle', '-',
-                     f"{len(hashes):,}", '-'])
-    return rows
+CLASSIFICATION_SPEND_PATHS = [
+    [TYPES.TableSection('what spend paths are'), '', ''],
+    ['definition',
+     'one puzzle can be spent in several ways depending on its solution (e.g. a pool swap vs add liquidity, a '
+     'vault key vs recovery); a spend path says which way a spend took',
+     'shown in [...] in white'],
+    ['vs puzzle / subtype',
+     'the puzzle and its subtype are fixed when the coin is created; the spend path is chosen later in the '
+     'solution, so spends of the same puzzle take different spend paths',
+     'subtype: static · spend path: per spend'],
+    ['where shown',
+     'white sub-rows under multi-path puzzles in all puzzles, the SPEND PATHS tab in puzzle detail, spend '
+     'bundles, and name the unknown',
+     'all puzzles, puzzle detail, spend bundles'],
+    [TYPES.TableSection('how they are detected'), '', ''],
+    ['1. reveals layer',
+     'a layer marked "reveals" in puzzle_overrides.json (1_of_n, m_of_n, revocation) tells the scanner to '
+     'extract and verify the hidden inner puzzle from the solution',
+     'p2_1_of_n, mips 1_of_n / m_of_n, revocation'],
+    ['2. spend path rules',
+     'rules in spend_path_overrides.json match a puzzle\'s layers plus a program hash found in its solution '
+     'to name a contract spend path',
+     'Forge, Circuit, Julia DID'],
+    ['3. auto match',
+     'when a puzzle has spend path rules, no rule matches, and the solution holds a known catalog puzzle '
+     '(>= 32 bytes, not ignored), it is labeled automatically',
+     '[<catalog name> (auto)]'],
+    ['when it runs',
+     'recorded live on every block and during the full scan; when rules change, the service backfills old '
+     'blocks (newest first)',
+     'services -> PUZZLES'],
+    [TYPES.TableSection('labels you can see'), '', ''],
+    ['[<name>]',
+     'a named spend path from a rule or known revealed puzzle; multiple paths in one spend join with +',
+     '[swap], [clawback claim], [collect fees + swap]'],
+    ['[revoked: ...] / [normal: ...]',
+     'a revocable CAT spent via its revocation layer, either revoked by the issuer or spent normally',
+     "[normal: owner's direct spend]"],
+    ['[<name> (auto)]',
+     'unconfigured spend path whose solution contained a known catalog puzzle',
+     '[forge_swap (auto)]'],
+    ['[?<8 hex>]',
+     'a revealed puzzle whose mod hash is not in the catalog yet',
+     '[?58006121]'],
+    ['[no known action]',
+     'a spend of a multi-path puzzle that matched no rule and revealed no known catalog puzzle',
+     'reviewed in name the unknown -> SPEND PATHS'],
+    ['[unreadable]',
+     'the solution could not be parsed or failed Merkle proof / hash verification',
+     'SPEND PATHS tab'],
+    ['not yet scanned',
+     'spends from older blocks still waiting for the service to backfill spend paths',
+     'SPEND PATHS tab'],
+]
+
+
+def selected_classification_row(rows: list, cursor: int):
+    """The selected non-section row for the detail box under a classification table"""
+    if not rows:
+        return None
+    n = cursor % len(rows)
+    for _ in range(len(rows)):
+        if not isinstance(rows[n][0], TYPES.TableSection):
+            return rows[n]
+        n = (n + 1) % len(rows)
+    return None
+
+
+def draw_wrapped_detail(win, pos: UIgraph.Point, max_y: int, max_x: int, title: str, text: str, extra: str, P_text):
+    """Show the full text of the selected row under a table, word-wrapped cleanly inside [pos.y, max_y)"""
+    width = max(max_x - pos.x - 2, 10)
+    if pos.y >= max_y:
+        return
+    put_text(win, pos, fit_text(title, width), P_text, bold=True)
+    y = pos.y + 1
+    for line in textwrap.wrap(text or '', width):
+        if y >= max_y:
+            return
+        put_text(win, UIgraph.Point(pos.x, y), line, P_text)
+        y += 1
+    if extra and y < max_y:
+        for line in textwrap.wrap(f"example / screen: {extra}", width):
+            if y >= max_y:
+                return
+            put_text(win, UIgraph.Point(pos.x, y), line, P_text)
+            y += 1
 
 
 def screen_puzzle_classification(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """How puzzles are classified and recognized, read only, a tab each: the flow from the
-    catalog to the label (its steps grouped by part), the fields, the values of each list
-    (taxonomy_overrides.json) with how many catalog entries and puzzles seen use them"""
+    """Reference on how puzzles are classified and recognized, read only, a tab each: the flow from
+    the catalog to the label, the fields (including subtype, reveals, and spend paths), the taxonomy
+    lists (taxonomy_overrides.json), and how spend paths work"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
+    data = main_scope.data
+    tab = tab_from_arrows(main_scope, data, len(CLASSIFICATION_PAGES))
+    main_scope.update_2d()
+    data['cursor_x'] = main_scope.cursor_x
 
     title = 'classification'
     win, main_win_size, pos = screen_win(stdscr, screenState, title)
     entries, _ = SCAN.CATALOG.snapshot()
-    ELEMENTS.create_tag(win, screenState, 1 + len(title) + 4, 1, f"{len(CONF.KNOWN_PUZZLES):,} catalog puzzles", 'value')
-    ELEMENTS.create_tag(win, screenState, 1 + len(title) + 4 + len(f"{len(CONF.KNOWN_PUZZLES):,} catalog puzzles") + 4,
-                        1, f"{len(entries):,} puzzles seen", 'value')
+    x = 1 + len(title) + 4
+    for text in (f"{len(CONF.KNOWN_PUZZLES):,} catalog puzzles", f"{len(entries):,} puzzles seen"):
+        if x + len(text) + 2 > main_win_size.x - 2:
+            break
+        x = ELEMENTS.create_tag(win, screenState, x, 1, text, 'value')
     pos += UIgraph.Point(0, 1)
 
-    page = CLASSIFICATION_PAGES[main_scope.cursor_x % len(CLASSIFICATION_PAGES)]
+    page = CLASSIFICATION_PAGES[tab]
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
+    screenState.help_notes.append("copy: press y on any row to view or copy its full text")
     table_pos = pos + UIgraph.Point(0, 2)
     height = lambda rows: max(min(len(rows) + 4, main_win_size.y - table_pos.y - 2), 5)
     size = lambda rows: UIgraph.Point(main_win_size.x - 2, height(rows))
 
-    def table(name, rows, legend, widths, at=table_pos):
-        ELEMENTS.create_tab(win, screenState, main_scope, name, rows, [str(n) for n in range(len(rows))],
-                            fresh_table_colors(rows), False, at, size(rows), keyboardState, scopeAction_nothing,
-                            True, False, legend, widths, no_cache=True)
-        return at + UIgraph.Point(0, height(rows) + 1)
+    def table(name, rows, legend, widths, at=table_pos, max_h=None):
+        h = height(rows) if max_h is None else max(min(len(rows) + 4, max_h), 5)
+        return ELEMENTS.create_table(win, screenState, main_scope, name,
+                                     ELEMENTS.TableSource(rows, [str(n) for n in range(len(rows))], None),
+                                     ELEMENTS.TableLook(legend, widths=widths), at,
+                                     UIgraph.Point(main_win_size.x - 2, h), keyboardState,
+                                     scopeAction_nothing, no_cache=True), h
 
     match page:
         case 'flow':
-            table('classification_flow', CLASSIFICATION_FLOW, ['part', 'step', 'what it does', 'who runs it', 'when'],
-                  [None, None, None, None, None])
+            table('classification_flow', CLASSIFICATION_FLOW,
+                  ['part', 'step', 'what it does', 'who runs it', 'when'],
+                  widths_between([11, 20, 34, 18, 18], [12, 22, 74, 28, 34], 180, main_win_size.x))
         case 'fields':
             rows = [[keyword, meaning, f"{len(PUZ.field_values(CLASSIFICATION_FIELDS_LIST[keyword])):,} values"
-                     if keyword in CLASSIFICATION_FIELDS_LIST else '-'] for keyword, meaning in CLASSIFICATION_FIELDS.rows]
-            rows.append(['status', 'how sure: verified (a person), recognized (the layers), unknown',
+                     if keyword in CLASSIFICATION_FIELDS_LIST else 'code only']
+                    for keyword, meaning in CLASSIFICATION_FIELDS.rows]
+            rows.append(['status', 'how sure: verified (checked by a person), recognized (known layers), unknown',
                          f"{len(PUZZLE_STATUSES):,} values"])
-            rows.append(['spend paths', 'what one spend of a multi-path puzzle did, from its solution',
-                         f"{len(classification_spend_path_rows()):,} rules"])
-            table('classification_fields', rows, ['field', 'what it says', 'its list'], [None, None, None])
+            rows.append(['subtype', 'static label on a puzzle mod ( · 1 of n, · pool member, · v2r) appended to the '
+                                    'auto name so similar mods do not collide; display only, never from the solution',
+                         'puzzle_overrides.json'])
+            rows.append(['reveals', 'marks a layer (1_of_n, m_of_n, revocation) whose solution reveals a hidden '
+                                    'inner puzzle; tells the scanner to extract spend paths from its solutions',
+                         'puzzle_overrides.json'])
+            rows.append(['spend paths', 'which branch or contract path one spend took, read from its solution '
+                                        '(see the SPEND PATHS tab)', 'spend_path_overrides.json'])
+            table('classification_fields', rows, ['field', 'what it says', 'where / list'],
+                  widths_between([12, 42, 18], [14, 96, 30], 180, main_win_size.x))
         case 'spend paths':
-            legend = ['root', 'spend path', 'id', 'kind', 'layers', 'solution puzzles', 'checked']
-            widths = [24, 24, 28, 16, None, None, None]
-            table('classification_spend_paths', classification_spend_path_rows(), legend, widths)
+            space = main_win_size.y - table_pos.y - 2
+            detail_reserve = 6 if space >= 12 else 0
+            tab_scope, tab_h = table('classification_spend_paths', CLASSIFICATION_SPEND_PATHS,
+                                     ['topic', 'explanation', 'example / screen'],
+                                     widths_between([18, 38, 18], [28, 94, 42], 180, main_win_size.x),
+                                     max_h=space - detail_reserve if detail_reserve else space)
+            if detail_reserve:
+                row = selected_classification_row(CLASSIFICATION_SPEND_PATHS, tab_scope.cursor)
+                if row is not None:
+                    draw_wrapped_detail(win, table_pos + UIgraph.Point(0, tab_h + 2), main_win_size.y - 1,
+                                        main_win_size.x, row[0], row[1], row[2], screenState.colorPairs["body"])
         case _:
             field = PUZZLE_LISTS[page]
             # the puzzles seen of each value: classified in a thread the first time (the loading line)
@@ -12780,7 +12890,7 @@ def screen_puzzle_classification(stdscr, keyboardState, screenState, fullNodeSta
 
     # the tabs, after the page: the ▀ under the selected one is the top border of the table (rule 2)
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos, [f" {p.upper()} " for p in CLASSIFICATION_PAGES],
-                               main_scope.cursor_x, main_win_size.x - 4)
+                               tab, main_win_size.x - 4)
 
 
 # EXPLORING: UI tests (internal/ui-tests.md): the lists, to edit them (rule 11)

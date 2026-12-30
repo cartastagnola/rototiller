@@ -3424,12 +3424,13 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
     """The bundles known to be in a block: a block keeps the spends but not their bundles, a
     bundle is in the block if the block spends all its coins with the same solutions. Known are
     the ones in memory (scanner) and the ones saved in the spend bundle DB. Returns a list of
-    (bundle hash, coins, cost, fee, source, coin ids), cost and fee None when not known."""
+    (bundle hash, coins, cost, fee, source, coin ids, pattern), cost and fee None when not known."""
     def in_block(solutions: dict):
         # a trimmed bundle can miss solutions (None): it was checked against its block when trimmed
         return solutions and all(coin_id in coin_solutions and (solution is None or coin_solutions[coin_id] == solution)
                                  for coin_id, solution in solutions.items())
 
+    labels = {}
     bundles = {}
     for tx in scanner.known_txs():
         if not any(coin_id in coin_solutions for coin_id in tx.removal_coin_ids):
@@ -3440,11 +3441,17 @@ def block_spend_bundles(scanner: MempoolPuzzleScanner, coin_solutions: dict) -> 
             coin_id = UTILS.calc_coin_id(coin['parent_coin_info'], coin['puzzle_hash'], coin['amount']).hex()
             solutions[coin_id] = strip_0x(spend['solution'])
         if in_block(solutions):
-            bundles[tx.tx_id] = (tx.tx_id, len(solutions), tx.cost, tx.fee, 'mempool', set(solutions))
+            name = (bundle_pattern(CATALOG, mark_fee_spend(tx.layered_puzzle_fingerprints, tx.fee),
+                                   labels=labels, counts=True)
+                    if tx.layered_puzzle_fingerprints else '')
+            bundles[tx.tx_id] = (tx.tx_id, len(solutions), tx.cost, tx.fee, 'mempool', set(solutions), name)
 
-    for bundle_hash, solutions, fee, cost in WDB.saved_bundles_spending_coins(CONF.DB_SB, list(coin_solutions)):
+    for bundle_hash, solutions, fee, cost, fingerprints in WDB.saved_bundles_spending_coins(
+            CONF.DB_SB, list(coin_solutions)):
         if bundle_hash not in bundles and in_block(solutions):
-            bundles[bundle_hash] = (bundle_hash, len(solutions), cost, fee, 'saved', set(solutions))
+            name = (bundle_pattern(CATALOG, mark_fee_spend(fingerprints, fee), labels=labels, counts=True)
+                    if fingerprints else '')
+            bundles[bundle_hash] = (bundle_hash, len(solutions), cost, fee, 'saved', set(solutions), name)
     return list(bundles.values())
 
 

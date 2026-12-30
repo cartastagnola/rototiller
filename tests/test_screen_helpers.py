@@ -239,7 +239,16 @@ def test_puzzles_all_row_colors_marks_sub_puzzle_variants_white():
 
 
 def test_classification_spend_path_rows():
-    rows = SCREENS.classification_spend_path_rows()
-    assert rows and all(len(r) == 7 for r in rows)
-    kinds = {r[3] for r in rows}
-    assert 'solution action' in kinds and 'revealed puzzle' in kinds
+    rows = SCREENS.CLASSIFICATION_SPEND_PATHS
+    assert rows and all(len(r) == 3 for r in rows)
+    topics = {r[0] for r in rows if isinstance(r[0], str)}
+    assert {'definition', 'vs puzzle / subtype', '1. reveals layer', '2. spend path rules', '[no known action]'} <= topics
+    # no leftover "solution action" jargon in classification reference tables
+    for table in (SCREENS.CLASSIFICATION_FLOW, SCREENS.CLASSIFICATION_SPEND_PATHS):
+        for row in table:
+            for cell in row:
+                if isinstance(cell, str):
+                    assert 'solution action' not in cell.lower()
+    # section header at index 0 skips to the first real row ('definition')
+    assert SCREENS.selected_classification_row(rows, 0)[0] == 'definition'
+    assert SCREENS.selected_classification_row(rows, 1)[0] == 'definition'
