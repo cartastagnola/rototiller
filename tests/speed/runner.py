@@ -73,10 +73,13 @@ class prepared:
     def __enter__(self) -> Path:
         shutil.rmtree(WORK, ignore_errors=True)
         snapshot(WORK / 'db')
-        for name in ('src', 'resources', 'tests', 'rototiller', 'config.yaml'):
+        for name in ('resources', 'config.yaml'):  # the code: PYTHONPATH, the saved classifications depend on its path
             if (ROOT / name).exists():
                 (WORK / name).symlink_to(ROOT / name)
         (WORK / 'logs').mkdir()
+        # the classifications of the puzzles for the code as it is now: the service saves them
+        subprocess.run([sys.executable, '-m', 'src.LAUNCHtiller', 'puzzle_cache'], cwd=WORK, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, env={**os.environ, 'PYTHONPATH': str(ROOT)})
         run({'name': 'warm up', 'open': 'screen', 'args': {'screen': 'screen_main_menu'}}, WORK)
         return WORK
 
@@ -121,7 +124,7 @@ def run_probe(scenario: dict, folder: Path, size, timeout) -> dict:
         held.append(lock)
     (folder / 'scenario.json').write_text(json.dumps(scenario))
     env = {k: v for k, v in os.environ.items() if not k.startswith('TMUX')}
-    env.update(TERM='xterm-256color', COLORTERM='truecolor', PYTHONPATH=str(folder))
+    env.update(TERM='xterm-256color', COLORTERM='truecolor', PYTHONPATH=str(ROOT))
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', size[1], size[0], 0, 0))
     out = folder / 'result.json'
@@ -200,6 +203,19 @@ def lines(result: dict) -> list:
     return out
 
 
+def profile_lines(result: dict) -> list:
+    """--profile: for each thread, the functions with the share of its samples they were in (they contain each
+    other), then the lines it was at. A thread that waits (the database, the node) is on the line that waits"""
+    out = []
+    for item in result.get('profile') or []:
+        if item['seconds'] < 0.3:
+            continue
+        out.append(f"  {item['part']} | {item['thread']} | {item['seconds']:.1f} s")
+        out += [f"      {share:>3}%  {name}" for share, name in item['functions'] if share >= 5]
+        out += [f"        at {share:>3}%  {name}" for share, name in item['lines'] if share >= 5]
+    return out
+
+
 def main():
     from tests.speed.scenarios import SCENARIOS
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -207,6 +223,7 @@ def main():
     parser.add_argument('--json', help='save every measure in this file')
     parser.add_argument('--size', default='200x50')
     parser.add_argument('--timeout', type=float, default=90, help='s to wait for the data of a step')
+    parser.add_argument('--profile', action='store_true', help='where the time goes: the functions and the lines')
     a = parser.parse_args()
     chosen = [s for s in SCENARIOS if not a.names or any(s['name'].startswith(n) for n in a.names)]
     if not chosen:
@@ -217,8 +234,8 @@ def main():
     with prepared() as folder:
         print(HEADER, flush=True)
         for scenario in chosen:
-            results.append(run(scenario, folder, size, a.timeout))
-            print('\n'.join(lines(results[-1])), flush=True)
+            results.append(run({**scenario, 'profile': a.profile}, folder, size, a.timeout))
+            print('\n'.join(lines(results[-1]) + profile_lines(results[-1])), flush=True)
             if a.json:
                 Path(a.json).write_text(json.dumps(results))
 

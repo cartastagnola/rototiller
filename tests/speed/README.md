@@ -7,6 +7,7 @@ much CPU it uses. The aim: data as fast as possible, the CPU as low as possible,
 python -m tests.speed.runner                      # every screen, a table (about 20 minutes)
 python -m tests.speed.runner address cats         # the ones whose name starts so
 python -m tests.speed.runner --json speed.json    # every measure, also the final text of each screen
+python -m tests.speed.runner --profile cats       # and where the time goes: functions and lines, for each thread
 pytest --speed tests/test_screen_speed.py         # the same, against the limits
 ```
 

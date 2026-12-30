@@ -70,6 +70,10 @@ class Probe:
         self.keys = []  # of the step, not pressed yet
         self.last_change = time.perf_counter()
         self.first_menu = None
+        self.sampler = None
+        if scenario.get('profile'):
+            self.sampler = Sampler(self)
+            self.sampler.start()
 
     # -- called by roto --
     def frame_done(self):
@@ -211,8 +215,58 @@ class Probe:
     def finish(self, error=None):
         with open(self.out, 'w') as f:
             json.dump({'name': self.scenario['name'], 'start': getattr(self, 'start', None),
-                       'phases': self.results, 'error': error}, f)
+                       'phases': self.results, 'error': error,
+                       'profile': self.sampler.result() if self.sampler else None}, f)
         os._exit(0)  # this copy of roto has nothing to save
+
+
+class Sampler(threading.Thread):
+    """--profile: where the time goes. Every 5 ms it looks at the line each thread is on, and counts it for
+    the phase, loading or at rest: the functions of src/ on its stack, and the line of src/ it is at.
+    The drawing thread counts only inside a frame"""
+    def __init__(self, probe):
+        super().__init__(daemon=True, name='sampler')
+        self.probe, self.counts, self.waiting = probe, {}, set()
+
+    def run(self):
+        main = threading.main_thread().ident
+        while True:
+            time.sleep(0.005)
+            phase = self.probe.phase
+            if phase is None:
+                continue
+            if not self.waiting:  # the threads there before the screen opened
+                self.waiting = {re.sub(r'-\d+', '', t.name) for t in threading.enumerate()
+                                if t.ident in self.probe.known_threads}
+            names = {t.ident: re.sub(r'-\d+', '', t.name) for t in threading.enumerate()}
+            part = f"{phase.name} {'loading' if phase.rest_cpu is None else 'at rest'}"
+            for ident, frame in sys._current_frames().items():
+                if ident == self.ident or (ident == main and self.probe.frame_end is not None):
+                    continue
+                stack = []
+                while frame is not None:
+                    if '/src/' in frame.f_code.co_filename:
+                        stack.append((os.path.basename(frame.f_code.co_filename), frame.f_code.co_name, frame.f_lineno))
+                    frame = frame.f_back
+                if not stack:
+                    continue
+                thread = 'DRAWING' if ident == main else names.get(ident, '?')
+                counts = self.counts.setdefault((part, thread), [0, {}, {}])
+                counts[0] += 1
+                for name in {f'{f}:{fn}' for f, fn, _ in stack}:
+                    counts[1][name] = counts[1].get(name, 0) + 1
+                line = '{0}:{2} {1}'.format(*stack[0])
+                counts[2][line] = counts[2].get(line, 0) + 1
+
+    def result(self):
+        out = []
+        for (part, thread), (n, functions, lines) in list(self.counts.items()):
+            if thread in self.waiting and max(lines.values()) > 0.9 * n:
+                continue  # a job of roto that waits for its next round
+            out.append({'part': part, 'thread': thread, 'seconds': n * 0.005,
+                        'functions': sorted(((round(100 * c / n), k) for k, c in functions.items()), reverse=True)[:22],
+                        'lines': sorted(((round(100 * c / n), k) for k, c in lines.items()), reverse=True)[:8]})
+        return sorted(out, key=lambda x: -x['seconds'])
 
 
 class Clock:

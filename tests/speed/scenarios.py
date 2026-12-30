@@ -17,6 +17,8 @@ BIG_BLOCK = 9743785  # 4,771 coins created
 MEMECOIN = 'ec25b77bc54df637392d6a0f542de65f45020405d0f36ced723bff2870c378b1'  # the CAT with most trades
 BIG_PUZZLE = ("select layered_puzzle_fingerprint from puzzles order by length(example_puzzle_reveal) desc limit 1",
               'db/DBiller_puzzles.db')
+# the pool puzzle: its curried values are puzzle hashes with 87,000 coins
+BUSY_PUZZLE = '24e044101e57b3d8c908b8a38ad57848afd29d3eecc439dba45f4412df4954fd|a8490702e333ddd831a3ac9c22d0fa26d2bfeaf2d33608deb22f0e0123eb0494'
 MANY_TAIL = ("select tail_fingerprint from tails group by 1 order by count(*) desc limit 1", 'db/DBiller_tails.db')
 BIG_BUNDLE = ("select '0x' || lower(hex(b.spend_bundle_hash)) from coin_spends s join spend_bundles b "
               "on b.id = s.spend_bundle_id group by s.spend_bundle_id order by count(*) desc limit 1",
@@ -113,7 +115,9 @@ SCENARIOS = [
     menu('screen_puzzles_unknown_mods', '623 unknown mods'),
     menu('screen_name_the_unknown'),
     menu('screen_puzzle_classification'),
-    dict(name='puzzle_big', open='puzzle', args={'puzzle': BIG_PUZZLE}, why='a reveal of 71,000 bytes', steps=tabs(5)),
+    dict(name='puzzle_big', open='puzzle', args={'puzzle': BIG_PUZZLE}, why='a reveal of 71,000 bytes', steps=tabs(4)),
+    dict(name='puzzle_busy', open='puzzle', args={'puzzle': BUSY_PUZZLE}, why='2,955,000 spends, values with 87,000 coins',
+         steps=tabs(4)),
     dict(name='unknown_mod_big', open='unknown', args={'mod': BIG_UNKNOWN}, why='58,000 bytes of code', steps=tabs(3)),
     # CATs
     menu('screen_cats'),
