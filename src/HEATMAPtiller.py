@@ -344,14 +344,18 @@ class EventSeries:
         self.lines.append(line)
 
     def sort(self):
-        """Lines of different processes can be a little out of order"""
-        times = self.times
-        if all(times[i] <= times[i + 1] for i in range(len(times) - 1)):
+        """Lines of different processes can be a little out of order. With numpy: the warnings of a
+        chia log are millions"""
+        import numpy as np
+        times = np.frombuffer(self.times)
+        if (times[1:] >= times[:-1]).all():
             return
-        order = sorted(range(len(times)), key=times.__getitem__)
+        order = np.argsort(times, kind='stable')
         for name in ('times', 'file_idx', 'offsets', 'lines'):
             old = getattr(self, name)
-            setattr(self, name, array(old.typecode, (old[i] for i in order)))
+            new = array(old.typecode)
+            new.frombytes(np.frombuffer(old, dtype=old.typecode)[order].tobytes())
+            setattr(self, name, new)
 
 
 class TimeSeries:

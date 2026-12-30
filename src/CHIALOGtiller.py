@@ -22,6 +22,7 @@ import re
 import threading
 import time
 import zlib
+import zstd
 from array import array
 from dataclasses import dataclass
 from datetime import datetime
@@ -788,6 +789,8 @@ class LogSearch:
 # ---------------------------------------------------------------- events of the whole log (the heat maps)
 
 EVENTS_LOCAL = 4  # pieces to scan or fewer: in the thread, not in the processes of the search
+EVENTS_LOCAL_PLAIN = 64  # the same when none is of the archive: nothing to unpack, ~2 ms a piece
+EVENTS_SAVE_VERSION = 1  # of the saved events (LogEvents._save): +1 when scan_piece finds other lines
 EVENT_CONTINUATION_MAX = 200  # lines without a time kept after a line of an event (a traceback)
 
 
@@ -818,7 +821,9 @@ class LogEvents:
     heat map: the lines with a time that match a regex. load() and refresh() run in a thread:
     refresh() takes a new LogLoader and scans only the pieces it does not know yet (piece_key and
     the size: the last piece of chia's file grows; the archive never changes), in the processes of
-    the search when they are many. series: a HEAT.EventSeries, file_idx the rank of the piece,
+    the search when they are many. The events of the files that do not change any more (the archive and
+    chia's rotated files) are saved beside the archive (saved_path), so the next roto reads only
+    chia's current file. series: a HEAT.EventSeries, file_idx the rank of the piece,
     lines the line in the piece; replaced, not changed. groups_between() gives the lines of a time"""
 
     def __init__(self, name: str, match: str, paths=CHIA_LOG_PATHS, folder=ARCHIVE_DIR,
@@ -826,6 +831,7 @@ class LogEvents:
         self.name = name
         self.pattern = match.encode()
         self.where = (paths, folder, piece_bytes)  # of the LogLoader
+        self.saved_path = Path(folder) / f"events_{name}.zst"
         self.series = HEAT.EventSeries()
         self.loader = None
         self.pieces = []  # the pieces of the loader, by rank: series.file_idx
@@ -844,6 +850,65 @@ class LogEvents:
     def load(self):
         self.refresh()
 
+    def _save_keys(self, loader, pieces) -> list:
+        """For each piece its name in the saved events, None for a piece of chia's current file. A
+        rotated file is named by its inode, size and time of change: an inode is used again"""
+        files = {}
+        for source, path in enumerate(loader.sources):
+            try:
+                stat = os.stat(path)
+            except OSError:
+                continue
+            if path != self.where[0][0] and stat.st_ino == loader.inodes.get(source, stat.st_ino):
+                files[source] = f"{stat.st_ino} {stat.st_size} {stat.st_mtime_ns}"
+        return [f"{Path(loader.sources[p.source]).name} {p.offset} {p.size}" if p.kind == 'member'
+                else f"{files[p.source]} {p.offset} {p.size}" if p.source in files else None for p in pieces]
+
+    def _read_saved(self, names: list, keys: list) -> int:
+        """Fill the cache with the saved events of these pieces; how many. A file that is missing,
+        broken or of another pattern: 0, all is scanned"""
+        try:
+            text = zstd.decompress(self.saved_path.read_bytes())
+            end = text.index(b'\n')
+            head = json.loads(text[:end])
+            if head['version'] != EVENTS_SAVE_VERSION or head['pattern'] != self.pattern.decode():
+                return 0
+            lines, times = array('L'), array('d')
+            middle = end + 1 + head['events'] * lines.itemsize
+            if len(text) != middle + head['events'] * times.itemsize:
+                return 0
+            lines.frombytes(memoryview(text)[end + 1:middle])
+            times.frombytes(memoryview(text)[middle:])
+            by_name = {name: key for name, key in zip(names, keys) if name}
+            at = found = 0
+            for name, n in head['pieces']:
+                if name in by_name:
+                    self.cache[by_name[name]] = (lines[at:at + n], times[at:at + n])
+                    found += 1
+                at += n
+            return found
+        except FileNotFoundError:
+            return 0
+        except Exception as e:
+            logging(debug_logger, "ERROR", f"saved events of the chia log, {self.name}: {e}")
+            return 0
+
+    def _save(self, names: list, keys: list):
+        """Save the events of the pieces that do not change any more, in one file"""
+        kept = [(name, self.cache[key]) for name, key in zip(names, keys) if name]
+        lines, times = array('L'), array('d')
+        for _, (piece_lines, piece_times) in kept:
+            lines.extend(piece_lines)
+            times.extend(piece_times)
+        head = {'version': EVENTS_SAVE_VERSION, 'pattern': self.pattern.decode(), 'events': len(times),
+                'pieces': [(name, len(found[1])) for name, found in kept]}
+        part = Path(f"{self.saved_path}.{os.getpid()}.part")  # the archive removes the *.part left behind
+        try:
+            part.write_bytes(zstd.compress(json.dumps(head).encode() + b'\n' + lines.tobytes() + times.tobytes(), 3))
+            os.replace(part, self.saved_path)
+        except OSError as e:
+            logging(debug_logger, "ERROR", f"events of the chia log not saved, {self.name}: {e}")
+
     def refresh(self):
         with self.lock:
             try:
@@ -855,9 +920,14 @@ class LogEvents:
                 if not pieces:
                     raise FileNotFoundError(f"no chia log: {', '.join(CHIA_LOG_PATHS)}")
                 keys = [(loader.piece_key(p), p.size) for p in pieces]
+                names = None
+                if not self.loaded:
+                    names = self._save_keys(loader, pieces)
+                    self._read_saved(names, keys)
                 todo = [k for k, key in enumerate(keys) if key not in self.cache]
                 task = lambda p: (loader.sources[p.source], p.kind, p.offset, p.size, loader.inodes.get(p.source))
-                if len(todo) <= EVENTS_LOCAL:
+                if len(todo) <= EVENTS_LOCAL or (len(todo) <= EVENTS_LOCAL_PLAIN
+                                                 and all(pieces[k].kind == 'plain' for k in todo)):
                     for k in todo:
                         self.cache[keys[k]] = scan_piece(task(pieces[k]), self.pattern)
                 else:
@@ -897,6 +967,8 @@ class LogEvents:
                 self.error = None
                 self.loaded = True
                 self.status = 'loaded'
+                if names and any(names[k] for k in todo):  # new since the last save
+                    self._save(names, keys)
             except Exception as e:
                 self.error = f"{self.name}: {e}"
                 self.status = 'error'

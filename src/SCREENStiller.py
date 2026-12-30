@@ -13780,6 +13780,10 @@ def screen_log_heatmap(stdscr, keyboardState, screenState, fullNodeState: FullNo
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch view=←→ "
     heatmap_source_job(screenState, source)
+    if source.loaded:  # the other tabs, before they are opened
+        for name, *_ in LOG_HEATMAP_FILTERS:
+            if not log_heatmap_source(name).loaded and not log_heatmap_source(name).error:
+                heatmap_source_job(screenState, log_heatmap_source(name))
 
     series = source.series
     if source.error:

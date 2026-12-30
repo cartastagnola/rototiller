@@ -285,3 +285,46 @@ def test_log_events_whole_log_and_tracebacks(tmp_path):
         f.write(line("10:00:40.000", "new", "ERROR"))
     events.refresh()  # only the last piece is read again
     assert len(events.series) == 4 and len(events.cache) == n
+
+
+def test_the_events_of_closed_files_are_saved(tmp_path, monkeypatch):
+    import src.CHIALOGtiller as CHIALOG
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    write_archive(io.BytesIO("".join(line(f"09:00:{i:02d}.000", f"old {i}", "ERROR") for i in range(30)).encode()),
+                  archive / "debug_2026-12-03T09-00-00.000.log.gz", piece_bytes=400)
+    rotated, log = tmp_path / "debug.log.1", tmp_path / "debug.log"
+    rotated.write_text("".join(line(f"10:00:{i:02d}.000", f"rotated {i}", "ERROR") for i in range(30)))
+    log.write_text("".join(line(f"11:00:{i:02d}.000", f"now {i}", "ERROR") for i in range(30)))
+    scanned = []
+    real = CHIALOG.scan_piece
+    monkeypatch.setattr(CHIALOG, 'scan_piece', lambda task, pattern: scanned.append(task[0]) or real(task, pattern))
+    monkeypatch.setattr(CHIALOG, 'EVENTS_LOCAL', 1000)  # no processes: every scan is counted
+
+    def load(pattern=r": ERROR "):
+        scanned.clear()
+        events = CHIALOG.LogEvents("errors", pattern, paths=[str(log), str(rotated)], folder=archive, piece_bytes=400)
+        events.load()
+        assert events.error is None
+        return [list(getattr(events.series, name)) for name in ('times', 'file_idx', 'lines')]
+
+    first = load()
+    assert len(first[0]) == 90 and len(set(scanned)) == 3
+    assert load() == first and set(scanned) == {str(log)}  # the others from the saved events
+    assert load(r": WARNING ")[0] == [] and len(set(scanned)) == 3  # another pattern: not these
+    load()
+    rotated.write_text("".join(line(f"10:30:{i:02d}.000", f"other {i}", "ERROR") for i in range(20)))
+    assert len(load()[0]) == 80 and set(scanned) == {str(log), str(rotated)}  # the file is another one
+    (archive / "events_errors.zst").write_bytes(b"broken")
+    assert len(load()[0]) == 80
+
+
+def test_events_out_of_order_are_sorted_together():
+    import src.HEATMAPtiller as HEAT
+    series = HEAT.EventSeries()
+    for k, t in enumerate([1.0, 3.0, 2.0, 3.0, 0.5]):
+        series.append(t, k, k * 10, k * 100)
+    series.sort()
+    assert list(series.times) == [0.5, 1.0, 2.0, 3.0, 3.0] and list(series.file_idx) == [4, 0, 2, 1, 3]
+    assert list(series.offsets) == [40, 0, 20, 10, 30] and list(series.lines) == [400, 0, 200, 100, 300]
+    HEAT.EventSeries().sort()  # empty

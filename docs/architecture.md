@@ -286,7 +286,7 @@ UI tables ask the loader for the visible window; the loader fetches the chunks a
 | `PRICEtiller.py` | CAT trades read from the spends of the node DB, for the prices |
 | `CANDLEtiller.py` | Candles of a pair of assets by time frame, and the candle graph element |
 | `CATNAMEStiller.py` | The names of the CATs, from Dexie and Spacescan, checked when the two agree |
-| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied in gzip members, with an index), the whole log in pieces for a table (`LogLoader`, and the lines of a reorg: `find_reorg`), a filter over the whole log in a pool of `spawn` processes (`LogSearch`, `search_piece`; the pool stops 30 s after the last search), the live log (`LogTail`), the events of a log heat map over the whole log (`LogEvents`, `scan_piece`: each piece read once, in the same pool; a refresh reads only the growing piece) |
+| `CHIALOGtiller.py` | Archive of the chia log (rotated files copied in gzip members, with an index), the whole log in pieces for a table (`LogLoader`, and the lines of a reorg: `find_reorg`), a filter over the whole log in a pool of `spawn` processes (`LogSearch`, `search_piece`; the pool stops 30 s after the last search), the live log (`LogTail`), the events of a log heat map over the whole log (`LogEvents`, `scan_piece`: each piece read once, in the same pool; the events of the files that do not change any more are saved in `db/chia_log/events_<tab>.zst`, so the next roto reads only chia's current file; a refresh reads only the growing piece) |
 | `DEXtiller.py` | Dexie/Spacescan price and order book helpers (debug screens only) |
 | `HARVtiller.py` | Standalone plot-moving harvester tool, not wired into the UI |
 | `DBtiller.py`, `DEBUGtiller.py` | Debug helpers |

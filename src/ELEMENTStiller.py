@@ -4172,7 +4172,7 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
     cells = {}
     view_max = 0
     for col in range(view.left_col, view.right_col + 1):
-        if col not in counts or view.column_bounds(col)[1] > now - 1:
+        if col not in counts or counts[col][3] > now - 1:
             column = []
             for row in range(view.n_rows):
                 t0, t1 = view.cell_bounds(col, row)
@@ -4182,7 +4182,11 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
                     column.append(-1)  # no data
                 else:
                     column.append(value_func(t0, t1))
-            counts[col] = (column, view.square_seconds(col), HEAT.column_band(col, view.scale_idx))
+            entry = (column, view.square_seconds(col), HEAT.column_band(col, view.scale_idx),
+                     view.column_bounds(col)[1])
+            if counts.get(col) != entry:  # the same: the grid is not made again
+                counts[col] = entry
+                scope.data['heat_grid_key'] = None
         cells[col] = counts[col]
         view_max = max(view_max, max((v for v in counts[col][0] if v is not None), default=0))
     # the value of the last color: the busiest cell, or a quantile of the cells (style.top_quantile)
@@ -4199,7 +4203,7 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
     def cell_color(col, row):
         if square_mode and (col, row) == (cursor_col, cursor_row):
             return style.cursor
-        column, seconds, band = cells[col]
+        column, seconds, band, _ = cells[col]
         value = column[row]
         if value is not None and value < 0:
             color = background[band]
@@ -4268,13 +4272,26 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
     for y in (pos.y, pos.y + 1):
         put(y, x_right, '▌' if framed else ' ', P_frame)
 
-    # the grid, closed by the right line
-    for line in range(n_lines):
+    # the grid, closed by the right line. Its cells are kept while nothing in them changes, the ones
+    # of the same colors side by side together: a list of (x, text, pair) a line
+    grid_key = (key, id(style), view.left_col, view.right_col, n_lines, view_top, square_mode and
+                (cursor_col, cursor_row, first_col, first_row, last_col, last_row))
+    if scope.data.get('heat_grid_key') != grid_key:
+        grid = []
+        for line in range(n_lines):
+            runs = []
+            for col in range(view.left_col, view.right_col + 1):
+                cell_pair = pair(cell_color(col, line * 2), cell_color(col, line * 2 + 1))
+                if runs and runs[-1][2] == cell_pair:
+                    runs[-1][1] += '▀'
+                else:
+                    runs.append([col - view.left_col, '▀', cell_pair])
+            grid.append(runs)
+        scope.data['heat_grid'], scope.data['heat_grid_key'] = grid, grid_key
+    for line, runs in enumerate(scope.data['heat_grid']):
         y = pos.y + 2 + line
-        for col in range(view.left_col, view.right_col + 1):
-            top = cell_color(col, line * 2)
-            bottom = cell_color(col, line * 2 + 1)
-            put(y, x0 + col - view.left_col, '▀', pair(top, bottom))
+        for x, text, cell_pair in runs:
+            put(y, x0 + x, text, cell_pair)
         # the selected row is the right line in white, not another character: ncurses compares the
         # lines by their characters only, so a character on one line only (e.g. ◀) moving to the
         # next line looks like the grid moved, and ncurses scrolls it and repaints it (flicker)
