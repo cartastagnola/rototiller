@@ -12,7 +12,13 @@ from src import CONFtiller as CONF, PUZZLEtiller as PUZ, SCANtiller as SCAN, SCR
 
 STANDARD = 'e9aaa49f45bad5c889b86ee3341550c155cfdd10c3a6757de618d20612fffd52'
 P2_PUZZLE_HASH = '13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363'
-AUGMENTED = PUZ.AUGMENTED_CONDITION_MOD_HASHES[0]
+AUGMENTED = CONF.SOLUTION_ACTION_OVERRIDES['revealed_puzzles']['augmented_conditions'][0]
+CLAWBACK_1_OF_N = '07961b36c3dc53f472e06034a391704dff2c0f3088d3b1600f822e834280bfdc'
+MIPS_M_OF_N = 'de27deb2ebc7f1e1b77e1d38cc2f9d90fbd54d4b13dd4e6fa1f659177e36ed4f'
+REVOCATION = '00848115554ea674131f89f311707a959ad3f4647482648f3fe91ba289131f51'
+BLS_MEMBER = '21a3ae8b3ce64d41ca98d6d8df8f465c9e1bfb19ab40284a5da8479ba7fade78'
+SECP_MEMBER = '2b05daf134c9163acc8f2ac05b61f7d8328fca3dcc963154a28e89bcfc4dbfca'
+SINGLESIG = 'afff1fd5e7a0e0d36831c61c41063584816adbf40f0ebda91b47e33a360c9ece'
 
 
 def standard():
@@ -52,6 +58,7 @@ def test_a_puzzle_that_is_not_of_the_root_is_not_read():
     s = spend('clawback return')
     s.solution = Program.to([(0, [b'\x06' * 32]), standard(), []])
     assert SCAN.spend_revealed_puzzle(s) == PUZ.REVEALED_NOT_READ
+    assert PUZ.revealed_label(PUZ.REVEALED_NOT_READ) == 'unreadable'
     s.solution = Program.to(5)
     assert SCAN.spend_revealed_puzzle(s) == PUZ.REVEALED_NOT_READ
 
@@ -120,8 +127,129 @@ def test_the_rows_of_the_screens():
     rows, keys = SCREENS.revealed_sub_rows('fp', [('clawback claim', 1200), ('clawback return', 3)], 11)
     assert [r[0] for r in rows] == ['├ [clawback claim]', '└ [clawback return]'] and rows[0][8] == '1,200'
     assert all(len(r) == 11 for r in rows) and keys == ['fp' + SCREENS.REVEALED_ROW] * 2
-    table = SCREENS.revealed_table([('clawback claim', 3, 10, 12, ['a', 'b'])], 4)
-    assert table == [['[clawback claim]', '3', '75.0%', '10', '12', 'a, b'], ['not read', '1', '25.0%', '', '', '']]
+    table = SCREENS.revealed_table([('clawback claim', 3, 10, 12, ['a', 'b']), ('unreadable', 1, 13, 13, ['?'])], 6)
+    assert table == [['[clawback claim]', '3', '50.0%', '10', '12', 'a, b'],
+                     ['[unreadable]', '1', '16.7%', '13', '13', '?'],
+                     ['not yet scanned', '2', '33.3%', '', '', '']]
+
+
+def test_unknown_revealed_puzzles_keep_separate_short_hashes():
+    h1, h2 = '11' * 32, '22' * 32
+    assert PUZ.revealed_label(h1) == f'?{h1[:8]}'
+    assert PUZ.revealed_label(h2) == f'?{h2[:8]}'
+    assert PUZ.revealed_label(h1) != PUZ.revealed_label(h2)
+    assert PUZ.revealed_label(f'revoked|{h1}') == f'revoked: ?{h1[:8]}'
+    assert PUZ.revealed_label(f'normal|{h1}') == f'normal: ?{h1[:8]}'
+
+
+def test_1_of_n_reversed_arg_order():
+    leaf = LEAVES['clawback return']
+    other = standard()
+    tree = MerkleTree([leaf.get_tree_hash(), other.get_tree_hash()])
+    puzzle = PUZ.catalog_program(CLAWBACK_1_OF_N).curry(tree.calculate_root())
+    path, proof = tree.generate_proof(leaf.get_tree_hash())
+    # clawback_primitive p2_1_of_n takes (puzzle, proof, inner_solution)
+    sol = Program.to([leaf, (path, proof[0] if proof and isinstance(proof[0], list) else proof), []])
+    assert PUZ.revealed_puzzles(CLAWBACK_1_OF_N, bytes(puzzle), bytes(sol)) == [P2_PUZZLE_HASH]
+    assert PUZ.revealed_label(PUZ.revealed_puzzle(bytes(puzzle), bytes(sol))) == 'clawback return'
+
+
+def test_m_of_n_extractor_reveals_all_used_members():
+    m1 = PUZ.catalog_program(BLS_MEMBER).curry(Program.to(b'\x01' * 48))
+    m2 = PUZ.catalog_program(SECP_MEMBER).curry(Program.to(b'\x02' * 33))
+    m3 = standard()
+    from chia.wallet.util.merkle_utils import sha256
+    h1, h2, h3 = (sha256(b'\x01', p.get_tree_hash()) for p in (m1, m2, m3))
+    left_branch = sha256(b'\x02', h1, h2)
+    root = sha256(b'\x02', left_branch, h3)
+    puzzle = PUZ.catalog_program(MIPS_M_OF_N).curry(2, root)
+    # partially revealed merkle tree: reveal m1 and m2, keep h3 as hash
+    leaf1 = Program.to((b'', [m1, []]))
+    leaf2 = Program.to((b'', [m2, []]))
+    member_proof = Program.to(((leaf1, leaf2), h3))
+    sol = Program.to([b'\x09' * 32, member_proof])
+    keys = PUZ.revealed_puzzles(MIPS_M_OF_N, bytes(puzzle), bytes(sol))
+    assert sorted(keys) == sorted([BLS_MEMBER, SECP_MEMBER])
+    assert SCAN.split_label('+'.join(sorted(keys))) == 'bls_member + secp256k1_member'
+    # wrong M (or bad proof) yields unreadable
+    bad_sol = Program.to([b'\x09' * 32, (leaf1, h3)])
+    assert PUZ.revealed_puzzles(MIPS_M_OF_N, bytes(puzzle), bytes(bad_sol)) == [PUZ.REVEALED_NOT_READ]
+
+
+def test_revocation_extractor_normal_and_revoked():
+    hidden = PUZ.catalog_program(P2_PUZZLE_HASH).curry(Program.to(b'\x02' * 32))
+    inner = standard()
+    puzzle = PUZ.catalog_program(REVOCATION).curry(
+        bytes.fromhex(REVOCATION), hidden.get_tree_hash(), inner.get_tree_hash())
+    sol_revoked = Program.to([1, hidden, []])
+    sol_normal = Program.to([0, inner, []])
+    assert PUZ.revealed_puzzles(REVOCATION, bytes(puzzle), bytes(sol_revoked)) == [f'revoked|{P2_PUZZLE_HASH}']
+    assert PUZ.revealed_label(f'revoked|{P2_PUZZLE_HASH}') == 'revoked: clawback return'
+    assert PUZ.revealed_puzzles(REVOCATION, bytes(puzzle), bytes(sol_normal)) == [f'normal|{STANDARD}']
+    assert PUZ.revealed_label(f'normal|{STANDARD}') == "normal: owner's direct spend"
+    # wrong puzzle hash is unreadable
+    sol_bad = Program.to([1, inner, []])
+    assert PUZ.revealed_puzzles(REVOCATION, bytes(puzzle), bytes(sol_bad)) == [PUZ.REVEALED_NOT_READ]
+
+
+def test_revealed_and_solution_actions_compose_without_duplicating_covered_rules(monkeypatch):
+    # 1. clawback_return on p2_1_of_n must NOT be emitted twice
+    s_ret = spend('clawback return')
+    key_ret = SCAN.spend_split_key(PUZ.P2_1_OF_N_MOD_HASH, s_ret)
+    assert key_ret == P2_PUZZLE_HASH
+    assert SCAN.split_label(key_ret) == 'clawback return'
+
+    # 2. A 1_of_n spend whose solution also triggers an unrelated solution_action emits both
+    extra_bytes = b'\x11' * 40
+    extra_hash = Program.to(extra_bytes).get_tree_hash().hex()
+    monkeypatch.setattr(CONF, 'SOLUTION_ACTION_OVERRIDES', {
+        **CONF.SOLUTION_ACTION_OVERRIDES,
+        'solution_actions': {
+            **CONF.SOLUTION_ACTION_OVERRIDES['solution_actions'],
+            'extra_act': dict(root='Extra', name='action', layers=[[PUZ.P2_1_OF_N_MOD_HASH]],
+                              solution_puzzles=[[extra_hash]])
+        }
+    })
+    monkeypatch.setattr(PUZ, 'catalog_generation', lambda: -101)
+    s_combo = spend('clawback return', wrap=lambda sol: Program.to([sol, extra_bytes]))
+    key_combo = SCAN.spend_split_key(PUZ.P2_1_OF_N_MOD_HASH, s_combo)
+    assert key_combo == f'{P2_PUZZLE_HASH}+{SCAN.ACTIONS_KEY}extra_act'
+    assert SCAN.split_label(key_combo) == 'action + clawback return'
+
+
+def test_auto_fallback_and_ignored_solution_puzzles(monkeypatch):
+    monkeypatch.setattr(CONF, 'SOLUTION_ACTION_OVERRIDES', {
+        'solution_actions': {
+            'pool_swap': dict(root='Pool', name='swap', layers=[[STANDARD]],
+                              solution_puzzles=[[Program.to(b'\x07' * 40).get_tree_hash().hex()]])
+        },
+        'ignored_solution_puzzles': {'hashes': [STANDARD, SINGLESIG]}
+    })
+    monkeypatch.setattr(PUZ, 'catalog_generation', lambda: -102)
+    # known non-ignored catalog puzzle (>= 32 bytes) in solution -> (auto)
+    bls = PUZ.catalog_program(BLS_MEMBER)
+    s_auto = SimpleNamespace(coin=Coin(b'\x04' * 32, standard().get_tree_hash(), 1), puzzle_reveal=standard(),
+                             solution=Program.to([bls]))
+    key_auto = SCAN.spend_split_key(STANDARD, s_auto)
+    assert key_auto == f'{SCAN.ACTIONS_KEY}{SCAN.AUTO_PUZZLE_PREFIX}{BLS_MEMBER}'
+    assert SCAN.split_label(key_auto) == 'bls_member (auto)'
+
+    # ignored helper/auth mod only -> no known action (no false (auto))
+    singlesig = PUZ.catalog_program(SINGLESIG)
+    s_ignored = SimpleNamespace(coin=Coin(b'\x04' * 32, standard().get_tree_hash(), 1), puzzle_reveal=standard(),
+                                solution=Program.to([singlesig]))
+    key_ignored = SCAN.spend_split_key(STANDARD, s_ignored)
+    assert key_ignored == SCAN.ACTIONS_KEY
+    assert SCAN.split_label(key_ignored) == SCAN.NO_ACTION_LABEL
+
+
+def test_name_filter_matches_revealed_labels_case_insensitively():
+    entry = SimpleNamespace(layered_puzzle_fingerprint='fp')
+    cls = {'status': 'recognized', 'label': 'Vault', 'project': ('chia',), 'project_dependencies': ([],)}
+    revealed = 'Partial Offer Fill | Clawback Return'.lower()
+    assert SCREENS.puzzle_matches(entry, cls, 'layers', [('name', 'partial')], revealed)
+    assert SCREENS.puzzle_matches(entry, cls, 'layers', [('name', 'clawback')], revealed)
+    assert not SCREENS.puzzle_matches(entry, cls, 'layers', [('name', 'missing')], revealed)
 
 
 # --- the solution actions -----------------------------------------------------------------------
@@ -130,7 +258,7 @@ def rules(monkeypatch, swap='07' * 40, generation=[0]):
     """Two solution actions of the standard transaction, each a program of 40 bytes in the solution"""
     entry = lambda name, program: dict(root='Pool', name=name, layers=[[STANDARD]],
                                        solution_puzzles=[[Program.to(bytes.fromhex(program)).get_tree_hash().hex()]])
-    monkeypatch.setattr(CONF, 'SPEND_BUNDLE_OVERRIDES',
+    monkeypatch.setattr(CONF, 'SOLUTION_ACTION_OVERRIDES',
                         {'solution_actions': {'pool_swap': entry('swap', swap), 'pool_fees': entry('collect fees', '08' * 40)}})
     generation[0] -= 1
     monkeypatch.setattr(PUZ, 'catalog_generation', lambda g=generation[0]: g)
@@ -174,6 +302,6 @@ def test_a_changed_rule_reads_its_puzzle_again(conn, monkeypatch):
     assert todo == {10: [ids[STANDARD]], 11: [ids[STANDARD]]}  # the 1-of-n is not read again
     SCAN.fill_reveals(conn, None, todo, 60)
     assert SCAN.revealed_counts(conn)[STANDARD] == [('no known action', 1), ('swap', 1)]
-    monkeypatch.setattr(CONF, 'SPEND_BUNDLE_OVERRIDES', {})
+    monkeypatch.setattr(CONF, 'SOLUTION_ACTION_OVERRIDES', {})
     monkeypatch.setattr(PUZ, 'catalog_generation', lambda: -999)
     assert SCAN.missing_reveals(conn) == {} and STANDARD not in SCAN.revealed_counts(conn)

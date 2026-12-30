@@ -1068,7 +1068,8 @@ def compare_to_known_puzzles(puzzle_hash):
 
 
 # --- catalog files edited by hand ---------------------------------------------
-# layered_puzzle_overrides.json, taxonomy_overrides.json and spend_bundle_overrides.json are in the
+# layered_puzzle_overrides.json, taxonomy_overrides.json, spend_bundle_overrides.json,
+# solution_action_overrides.json and tail_overrides.json are in the
 # repo and can be edited by hand while roto runs: a change on disk is reloaded
 # (reload_catalog_files), and a save reads the file from disk and changes only its own entry
 # (update_catalog_file), so nothing written by hand is lost. Both need CONF.LAYERED_PUZZLES_LOCK.
@@ -1197,6 +1198,7 @@ def _catalog_files():
     return ((CONF.LAYERED_PUZZLE_OVERRIDES_PATH, CONF.KNOWN_LAYERED_PUZZLES),
             (CONF.TAXONOMY_OVERRIDES_PATH, CONF.TAXONOMY),
             (CONF.SPEND_BUNDLE_OVERRIDES_PATH, CONF.SPEND_BUNDLE_OVERRIDES),
+            (CONF.SOLUTION_ACTION_OVERRIDES_PATH, CONF.SOLUTION_ACTION_OVERRIDES),
             (CONF.TAIL_OVERRIDES_PATH, CONF.TAIL_OVERRIDES))
 
 
@@ -2505,17 +2507,55 @@ def read_partial_offer(offer: str) -> dict:
 
 
 # the puzzles that hold only a hash of what they run: the solution reveals it (docs/glossary.md, revealed puzzle)
-HIDING_MOD_HASHES = (P2_1_OF_N_MOD_HASH,)
-AUGMENTED_CONDITION_MOD_HASHES = ('d303eafa617bedf0bc05850dd014e10fbddf622187dc07891a2aacba9d8a93f6',
-                                  'ae7a146f8b13291d8a863eebabea2720a432364a3f8ca376630262d56481a7fd')
-REVEALED_NOT_READ = '?'  # revealed_puzzle found nothing
+# Extractors are chosen by the 'reveals' field in puzzle_overrides.json; names and opcodes live in
+# solution_action_overrides.json.
+REVEALED_NOT_READ = '?'  # extractor found nothing
 REVEALED_QUOTED = 'quoted'  # a quoted list of conditions: its hash changes with every spend
 REVEALED_SEARCH = 500  # nodes of a solution looked at
+_revealed_rules_cache = (None, None)
 
 
-def hides_puzzle(layered_puzzle_fingerprint: str) -> bool:
-    """Whether a layer of the puzzle holds only a hash of what it runs (HIDING_MOD_HASHES)"""
-    return any(h in layered_puzzle_fingerprint for h in HIDING_MOD_HASHES)
+def _revealed_rules():
+    """Parsed rules from CONF.SOLUTION_ACTION_OVERRIDES:
+    (augmented_hashes, hash_rules, opcode_rules, prefix_rules, time_opcodes).
+    hash_rules: mod_hash -> (label, is_owner)
+    opcode_rules: opcode_int -> label
+    prefix_rules: prefix_str -> label
+    time_opcodes: opcode_name_or_int_str -> text"""
+    global _revealed_rules_cache
+    key = (catalog_generation(), id(CONF.SOLUTION_ACTION_OVERRIDES))
+    if _revealed_rules_cache[0] != key:
+        rp = CONF.SOLUTION_ACTION_OVERRIDES.get('revealed_puzzles', {})
+        aug_hashes = frozenset(rp.get('augmented_conditions', ()))
+        hash_rules, opcode_rules, prefix_rules = {}, {}, {}
+        for entry in rp.get('names', {}).values():
+            label = entry.get('label') or ''
+            is_owner = bool(entry.get('owner'))
+            for h in entry.get('hashes', ()):
+                hash_rules[h] = (label, is_owner)
+            for op in entry.get('opcodes', ()):
+                opcode_rules[int(op)] = label
+            if entry.get('prefix'):
+                prefix_rules[entry['prefix']] = label
+        # Reuse single-group solution_actions rules (clawback_return, partial_offer_fill, etc.)
+        # so each hash-based rule is defined once. Explicit revealed_puzzles entries win if both exist.
+        for action_id, entry in CONF.SOLUTION_ACTION_OVERRIDES.get('solution_actions', {}).items():
+            groups = entry.get('solution_puzzles', ())
+            if len(groups) != 1:
+                continue
+            root = entry.get('root') or ''
+            name = entry.get('name') or action_id
+            label = f"{root} {name}".lower() if root else name
+            for h in groups[0]:
+                hash_rules.setdefault(h, (label, False))
+        time_opcodes = {str(k): v for k, v in rp.get('time_opcodes', {}).items()}
+        _revealed_rules_cache = (key, (aug_hashes, hash_rules, opcode_rules, prefix_rules, time_opcodes))
+    return _revealed_rules_cache[1]
+
+
+def reveals_kind(mod_hash: str):
+    """The extractor name ('1_of_n', 'm_of_n', 'revocation') of a catalog puzzle mod, or None"""
+    return CONF.KNOWN_PUZZLES.get(mod_hash, {}).get('reveals')
 
 
 def _revealed_key(puzzle: PyProgram) -> str:
@@ -2526,69 +2566,291 @@ def _revealed_key(puzzle: PyProgram) -> str:
         return REVEALED_QUOTED
     mod, args = puzzle.uncurry()
     mod_hash = mod.get_tree_hash().hex()
-    if mod_hash in AUGMENTED_CONDITION_MOD_HASHES:
-        return f"{mod_hash}:{args.first().first().as_int()}|{args.at('rf').uncurry()[0].get_tree_hash().hex()}"
+    aug_hashes = _revealed_rules()[0]
+    if mod_hash in aug_hashes:
+        opcode = args.first().first().as_int()
+        inner = args.at('rf')
+        inner_hash = REVEALED_QUOTED if (inner.pair is not None and inner.first().atom == b'\x01') \
+            else inner.uncurry()[0].get_tree_hash().hex()
+        return f"{mod_hash}:{opcode}|{inner_hash}"
     return mod_hash
 
 
-def revealed_puzzle(puzzle_reveal: bytes, solution: bytes) -> str:
-    """The puzzle a 1-of-n runs, revealed in the solution of its spend (_revealed_key), REVEALED_NOT_READ
-    when it is not found. The part of the solution for the 1-of-n, (proof puzzle solution), is
-    searched for by its merkle proof, so the layers around it do not matter"""
-    from chia.wallet.util.merkle_utils import sha256
-    code = CONF.catalog_bytecode(P2_1_OF_N_MOD_HASH)
-    # the 1-of-n curried with its merkle root, as it is serialized
-    before, found, after = puzzle_reveal.partition(bytes(code) + bytes.fromhex('ffff04ffff01a0')) if code else (b'', b'', b'')
-    if not found:
-        return REVEALED_NOT_READ
-    root, nodes, seen = after[:32], [PyProgram.from_bytes(solution)], 0
-    while nodes and seen < REVEALED_SEARCH:
-        node = nodes.pop(0)
+def _find_curried_args(puzzle_reveal: bytes, mod_hash: str) -> list:
+    """The curried argument lists of every layer whose mod has mod_hash, found by walking the
+    curried puzzle tree (handles any outer layers and any curried argument layout)."""
+    found, todo, seen = [], [PyProgram.from_bytes(puzzle_reveal)], 0
+    while todo and seen < REVEALED_SEARCH:
+        prog = todo.pop(0)
         seen += 1
-        if node.pair is None:
+        if prog.pair is None:
             continue
+        mod, args = prog.uncurry()
+        if mod is prog:
+            continue
+        if mod.get_tree_hash().hex() == mod_hash:
+            found.append(args)
+            continue
+        if args.pair is not None:
+            try:
+                for arg in args.as_iter():
+                    if arg.pair is not None:
+                        todo.append(arg)
+            except Exception:
+                pass
+        if mod.pair is not None:
+            todo.append(mod)
+    return found
+
+
+def _verify_merkle_1_of_n(proof: PyProgram, puzzle: PyProgram, root: bytes, sha256) -> bool:
+    if proof.pair is None:
+        return False
+    path = proof.first().as_int()
+    if path < 0:
+        return False
+    steps = [s.atom for s in proof.rest().as_iter()]
+    if len(steps) > 32 or not all(s is not None and len(s) == 32 for s in steps):
+        return False
+    value = sha256(b'\x01', puzzle.get_tree_hash())
+    for step in steps:
+        value = sha256(b'\x02', step, value) if path & 1 else sha256(b'\x02', value, step)
+        path >>= 1
+    return value == root
+
+
+def _extract_1_of_n(puzzle_reveal: bytes, solution: bytes, mod_hash: str) -> list:
+    """Extract revealed puzzle key(s) from a 1-of-n layer, supporting both (proof, puzzle, ...)
+    and (puzzle, proof, ...) argument orders, verified against the curried MERKLE_ROOT."""
+    from chia.wallet.util.merkle_utils import sha256
+    if solution is None:
+        return []
+    out = []
+    sol_prog = PyProgram.from_bytes(solution)
+    for args in _find_curried_args(puzzle_reveal, mod_hash):
         try:
-            proof, puzzle = node.first(), node.at('rf')
-            path, steps = proof.first().as_int(), [s.atom for s in proof.rest().as_iter()]
-            if all(s is not None and len(s) == 32 for s in steps) and len(steps) <= 32:
-                value = sha256(b'\x01', puzzle.get_tree_hash())
-                for step in steps:
-                    value = sha256(b'\x02', step, value) if path & 1 else sha256(b'\x02', value, step)
-                    path >>= 1
-                if value == root:
-                    return _revealed_key(puzzle)
-        except Exception:  # not the part for the 1-of-n (chia's EvalError, a ValueError...)
-            pass
-        nodes += [node.first(), node.rest()]
+            root = args.first().atom
+        except Exception:
+            continue
+        if root is None or len(root) != 32:
+            continue
+        nodes, seen = [sol_prog], 0
+        while nodes and seen < REVEALED_SEARCH:
+            node = nodes.pop(0)
+            seen += 1
+            if node.pair is None:
+                continue
+            try:
+                first, second = node.first(), node.at('rf')
+                if _verify_merkle_1_of_n(first, second, root, sha256):
+                    out.append(_revealed_key(second))
+                    break
+                if _verify_merkle_1_of_n(second, first, root, sha256):
+                    out.append(_revealed_key(first))
+                    break
+            except Exception:
+                pass
+            nodes += [node.first(), node.rest()]
+    return out
+
+
+def _walk_merkle_proof(tree: PyProgram, sha256, budget: list):
+    """Walk a partially revealed m-of-n Merkle proof tree, returning (hash, [member_puzzles]) or None."""
+    budget[0] -= 1
+    if budget[0] < 0 or tree.pair is None:
+        return None
+    left, right = tree.first(), tree.rest()
+    if left.pair is None and left.atom == b'':
+        if right.pair is None:
+            return None
+        puzzle = right.first()
+        return sha256(b'\x01', puzzle.get_tree_hash()), [puzzle]
+    branches = []
+    for branch in (left, right):
+        if branch.pair is not None:
+            res = _walk_merkle_proof(branch, sha256, budget)
+            if res is None:
+                return None
+            branches.append(res)
+        elif branch.atom is not None and len(branch.atom) == 32:
+            branches.append((branch.atom, []))
+        else:
+            return None
+    return sha256(b'\x02', branches[0][0], branches[1][0]), branches[0][1] + branches[1][1]
+
+
+def _extract_m_of_n(puzzle_reveal: bytes, solution: bytes, mod_hash: str) -> list:
+    """Extract revealed member puzzle keys from an m-of-n layer, walking member_proof and verifying
+    against the curried (M, MERKLE_ROOT)."""
+    from chia.wallet.util.merkle_utils import sha256
+    if solution is None:
+        return []
+    out = []
+    sol_prog = PyProgram.from_bytes(solution)
+    for args in _find_curried_args(puzzle_reveal, mod_hash):
+        try:
+            m = args.first().as_int()
+            root = args.at('rf').atom
+        except Exception:
+            continue
+        if m < 1 or root is None or len(root) != 32:
+            continue
+        nodes, seen = [sol_prog], 0
+        while nodes and seen < REVEALED_SEARCH:
+            node = nodes.pop(0)
+            seen += 1
+            if node.pair is None:
+                continue
+            try:
+                res = _walk_merkle_proof(node, sha256, [128])
+                if res is not None and res[0] == root and len(res[1]) == m:
+                    out.extend(_revealed_key(p) for p in res[1])
+                    break
+            except Exception:
+                pass
+            nodes += [node.first(), node.rest()]
+    return out
+
+
+def _extract_revocation(puzzle_reveal: bytes, solution: bytes, mod_hash: str) -> list:
+    """Extract the revealed puzzle from a revocation layer, reading (hidden_flag, puzzle, ...)
+    verified against curried (THIS_MOD_HASH, HIDDEN_PUZZLE_HASH, INNER_PUZZLE_HASH)."""
+    if solution is None:
+        return []
+    out = []
+    sol_prog = PyProgram.from_bytes(solution)
+    for args in _find_curried_args(puzzle_reveal, mod_hash):
+        try:
+            hidden_hash = args.at('rf').atom
+            inner_hash = args.at('rrf').atom
+        except Exception:
+            continue
+        if hidden_hash is None or len(hidden_hash) != 32 or inner_hash is None or len(inner_hash) != 32:
+            continue
+        nodes, seen = [sol_prog], 0
+        while nodes and seen < REVEALED_SEARCH:
+            node = nodes.pop(0)
+            seen += 1
+            if node.pair is None:
+                continue
+            try:
+                flag_node = node.first()
+                if flag_node.pair is None and flag_node.atom is not None and node.rest().pair is not None:
+                    flag = bool(flag_node.atom)
+                    puzzle = node.at('rf')
+                    expected = hidden_hash if flag else inner_hash
+                    if puzzle.get_tree_hash() == expected:
+                        prefix = 'revoked' if flag else 'normal'
+                        out.append(f"{prefix}|{_revealed_key(puzzle)}")
+                        break
+            except Exception:
+                pass
+            nodes += [node.first(), node.rest()]
+    return out
+
+
+REVEAL_EXTRACTORS = {
+    '1_of_n': _extract_1_of_n,
+    'm_of_n': _extract_m_of_n,
+    'revocation': _extract_revocation,
+}
+
+
+def hides_puzzle(layered_puzzle_fingerprint: str) -> bool:
+    """Whether any layer of the puzzle has a 'reveals' extractor in puzzle_overrides.json"""
+    return any(reveals_kind(h) in REVEAL_EXTRACTORS for h in layered_puzzle_fingerprint.split('|'))
+
+
+def revealed_puzzles(fingerprint: str, puzzle_reveal: bytes, solution: bytes) -> list:
+    """All revealed-puzzle keys extracted from a spend's solution across every 'reveals' layer
+    of its fingerprint. Returns [REVEALED_NOT_READ] when the puzzle has 'reveals' layers but none
+    of them yielded a key"""
+    if not fingerprint:
+        return []
+    reveal_layers, seen = [], set()
+    for h in fingerprint.split('|'):
+        kind = reveals_kind(h)
+        if kind in REVEAL_EXTRACTORS and h not in seen:
+            seen.add(h)
+            reveal_layers.append((h, kind))
+    if not reveal_layers:
+        return []
+    results = []
+    for mod_hash, kind in reveal_layers:
+        results.extend(REVEAL_EXTRACTORS[kind](puzzle_reveal, solution, mod_hash))
+    return results or [REVEALED_NOT_READ]
+
+
+def revealed_puzzle(puzzle_reveal: bytes, solution: bytes) -> str:
+    """Convenience wrapper: the first revealed puzzle key of a spend, or REVEALED_NOT_READ"""
+    try:
+        todo, seen, reveal_layers, seen_hashes = [PyProgram.from_bytes(puzzle_reveal)], 0, [], set()
+        while todo and seen < REVEALED_SEARCH:
+            node = todo.pop(0)
+            seen += 1
+            if node.pair is None:
+                continue
+            mod, args = node.uncurry()
+            if mod is node:
+                continue
+            h = mod.get_tree_hash().hex()
+            kind = reveals_kind(h)
+            if kind in REVEAL_EXTRACTORS and h not in seen_hashes:
+                seen_hashes.add(h)
+                reveal_layers.append((h, kind))
+            if args.pair is not None:
+                try:
+                    for arg in args.as_iter():
+                        if arg.pair is not None:
+                            todo.append(arg)
+                except Exception:
+                    pass
+            if mod.pair is not None:
+                todo.append(mod)
+        for mod_hash, kind in reveal_layers:
+            found = REVEAL_EXTRACTORS[kind](puzzle_reveal, solution, mod_hash)
+            if found:
+                return found[0]
+    except Exception:
+        pass
     return REVEALED_NOT_READ
 
 
-REVEALED_NAMES = {'partial': 'partial offer fill', 'p2_puzzle_hash': 'clawback return', 'potato': 'pot potato'}
-REVEALED_OWNER = ('p2_delegated_puzzle_or_hidden_puzzle', 'index_wrapper')  # the owner's own puzzle: a key, a vault's member
-REVEALED_TIMES = {'ASSERT_SECONDS_ABSOLUTE': 'after a date', 'ASSERT_HEIGHT_ABSOLUTE': 'after a height',
-                  'ASSERT_BEFORE_SECONDS_ABSOLUTE': 'before a date', 'ASSERT_BEFORE_HEIGHT_ABSOLUTE': 'before a height'}
-
-
 def revealed_label(revealed: str) -> str:
-    """The name of a revealed puzzle (_revealed_key), the same for all the builds of a puzzle"""
+    """The name of a revealed puzzle (_revealed_key), from CONF.SOLUTION_ACTION_OVERRIDES,
+    the catalog short_name, or ?<hash8> for unknown hashes"""
     if revealed == REVEALED_NOT_READ:
-        return 'not read'
+        return 'unreadable'
     if revealed == REVEALED_QUOTED:
         return 'quoted conditions'
+    _, hash_rules, opcode_rules, prefix_rules, time_opcodes = _revealed_rules()
+    prefix, sep, rest = revealed.partition('|')
+    if sep and prefix in prefix_rules:
+        return f"{prefix_rules[prefix]}: {revealed_label(rest)}"
     first, _, inner = revealed.partition('|')
     mod_hash, _, opcode = first.partition(':')
-    short_name = CONF.KNOWN_PUZZLES.get(inner or mod_hash, {}).get('short_name')
-    name = REVEALED_NAMES.get(short_name, short_name) or 'unknown puzzle'
+    target_hash = inner or mod_hash
+    rule = hash_rules.get(target_hash)
+    if target_hash == REVEALED_QUOTED:
+        name, is_owner, is_named = 'quoted conditions', False, False
+    elif rule:
+        name, is_owner, is_named = rule[0], rule[1], not rule[1]
+    else:
+        short_name = CONF.KNOWN_PUZZLES.get(target_hash, {}).get('short_name')
+        name = short_name or f"?{target_hash[:8]}"
+        is_owner, is_named = False, False
     if not opcode:
-        return "owner's direct spend" if short_name in REVEALED_OWNER else name
-    condition = ConditionOpcode(int(opcode).to_bytes(1, 'big')).name if int(opcode) in range(1, 256) and \
-        int(opcode).to_bytes(1, 'big') in {o.value for o in ConditionOpcode} else f"opcode {opcode}"
-    if condition == 'ASSERT_SECONDS_RELATIVE':  # chia's clawback: only the receiver has to wait
-        return 'clawback claim'
-    if short_name in REVEALED_NAMES:
         return name
-    timed = f"timed: {REVEALED_TIMES.get(condition, condition)}"
-    return timed if short_name in REVEALED_OWNER else f"{name}, {timed}"
+    op_int = int(opcode)
+    if op_int in opcode_rules:
+        return opcode_rules[op_int]
+    if is_named:
+        return name
+    condition = ConditionOpcode(op_int.to_bytes(1, 'big')).name if op_int in range(1, 256) and \
+        op_int.to_bytes(1, 'big') in {o.value for o in ConditionOpcode} else f"opcode {opcode}"
+    timed_text = time_opcodes.get(condition) or time_opcodes.get(opcode) or condition
+    timed = f"timed: {timed_text}"
+    return timed if is_owner else f"{name}, {timed}"
 
 
 def is_partial_fill(solution: bytes):

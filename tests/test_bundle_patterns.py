@@ -88,7 +88,7 @@ def test_a_name_with_xn_shows_the_real_count_of_one_bundle(monkeypatch):
 
 def test_the_solution_actions_of_a_bundle_follow_its_pattern(monkeypatch):
     c = Catalog()
-    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'solution_actions', {'swap': {'name': 'Forge swap'}, 'add': {}})
+    monkeypatch.setitem(SCAN.CONF.SOLUTION_ACTION_OVERRIDES, 'solution_actions', {'swap': {'name': 'Forge swap'}, 'add': {}})
     key = SCAN.pattern_key(['cat', 'std'], {'swap', 'add'})  # no root: the name alone
     assert SCAN.pattern_label(c, key) == 'CAT standard transaction & standard transaction · Forge swap, add'
     assert key == SCAN.pattern_key(['std', 'cat'], ['add', 'swap', 'swap'])  # the order, a repeat
@@ -98,7 +98,7 @@ def test_the_solution_actions_of_a_bundle_follow_its_pattern(monkeypatch):
 
 def test_an_action_is_shown_without_its_root_when_the_pattern_holds_it(monkeypatch):
     c = Catalog()
-    monkeypatch.setitem(SCAN.CONF.SPEND_BUNDLE_OVERRIDES, 'solution_actions', {
+    monkeypatch.setitem(SCAN.CONF.SOLUTION_ACTION_OVERRIDES, 'solution_actions', {
         'swap': {'root': 'CAT standard', 'name': 'swap'}, 'bid': {'root': 'Circuit surplus auction', 'name': 'bid'}})
     assert SCAN.pattern_label(c, SCAN.pattern_key(['cat', 'std'], {'swap', 'bid'})) == \
         'CAT standard transaction & standard transaction · Circuit surplus auction bid, swap'

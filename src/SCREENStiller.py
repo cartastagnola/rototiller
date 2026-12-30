@@ -11393,7 +11393,7 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
             c = classes[e.layered_puzzle_fingerprint]
             layers = ' > '.join(e.sub_puzzle_names())
             revealed = (reveals or {}).get(e.layered_puzzle_fingerprint, [])
-            if filters and not puzzle_matches(e, c, layers.lower(), filters, ' | '.join(label for label, _ in revealed)):
+            if filters and not puzzle_matches(e, c, layers.lower(), filters, ' | '.join(label for label, _ in revealed).lower()):
                 continue
             n = e.seen_count if window == 'all' else counts.get(e.layered_puzzle_fingerprint, 0)
             if window != 'all' and n == 0:
@@ -12915,12 +12915,12 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
 
 def revealed_table(revealed: list, spends: int) -> list:
     """The rows of the spent as page (SCAN.revealed_rows): what the solutions revealed, the spends, their
-    share, the heights and the hashes; last, the spends counted without a revealed puzzle"""
+    share, the heights and the hashes; last, the spends not yet scanned for revealed puzzles"""
     rows = [[f"[{label}]", f"{n:,}", f"{n / max(spends, 1):.1%}", f"{first:,}", f"{last:,}", ', '.join(hashes)]
             for label, n, first, last, hashes in revealed]
     left = spends - sum(r[1] for r in revealed)
     if left > 0:
-        rows.append(['not read', f"{left:,}", f"{left / max(spends, 1):.1%}", '', '', ''])
+        rows.append(['not yet scanned', f"{left:,}", f"{left / max(spends, 1):.1%}", '', '', ''])
     return rows
 
 
