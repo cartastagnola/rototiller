@@ -294,8 +294,13 @@ Being explored: these words can still change.
   **taken** (the taker paid it: its nonce is in a spend of the block
   that spent its coins), **cancelled** (its coins were spent without it, also by another offer of
   the same coins), **closed** (a coin spent, taken or cancelled not found), **expired** (its height
-  or time has passed), **unreadable** (chia can not read it: a partial offer), **unchecked** (not
+  or time has passed), **unreadable** (not an offer that can be read), **unchecked** (not
   read yet). **Ended**: taken, cancelled, closed or expired.
+- **partial offer**: an offer that can be taken in parts (CHIP-0052, its text starts with
+  `partial1`): one asset for one other, at a fixed price, locked in a coin on chain. A **fill**
+  takes a part and makes the coin again with the rest, the **amount left**; a **claw-back** is the
+  maker taking back what is left. It is active until its last coin is spent: taken (a fill took all
+  that was left) or cancelled (a claw-back).
 - **hint**: the gray text inside an empty text field that says what it accepts (the search of the
   full node); it goes away when you go into the field.
 - **asset selector**: the `asset:` field of the offers view: type a ticker, a name or an asset id

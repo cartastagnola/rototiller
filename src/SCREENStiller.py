@@ -679,27 +679,30 @@ SPLASH_STATUS_NOTE = ("active: it can be taken; taking: a bundle in the mempool 
                       "saw it, not in a block yet); taken: the taker paid it (its nonce is in a spend of the block); "
                       "cancelled: its coins were spent without it (also by another offer of the same coins); "
                       "closed: a coin spent, taken or cancelled not found; expired: its time or height has passed; "
-                      "unreadable: chia can not read it (a partial offer); unchecked: not read yet")
+                      "unreadable: not an offer that can be read; unchecked: not read yet")
 
 
 SPLASH_VIEW_STATUSES = ['all', 'active', 'taking', 'taken', 'cancelled', 'closed', 'expired', 'unreadable', 'unchecked']
 
 
-def splash_side_text(sides, cats: dict) -> str:
+def splash_side_text(sides, cats: dict, left: int = None) -> str:
     """What an offer gives or asks (WDB.read_splash_offer: [[asset, kind, amount]]), in units:
-    `97.2 XCH`, `112.012 SBX` (the CAT names), an NFT by its id; '-' when not read yet"""
+    `97.2 XCH`, `112.012 SBX` (the CAT names), an NFT by its id; '-' when not read yet. left: what is left
+    of the amount of a partial offer, in mojos: `1.2 of 3 XCH` once a part is taken"""
     if sides is None:
         return '-'
     parts = []
     for asset, kind, amount in sides:
         if asset == 'xch':
-            parts.append(f"{UTILS.xch_amount(amount)} XCH")
+            part = f"{UTILS.xch_amount(left)} of " if left is not None and left != amount else ''
+            parts.append(f"{part}{UTILS.xch_amount(amount)} XCH")
         elif kind == 'singleton':
             parts.append(f"NFT {encode_puzzle_hash(bytes.fromhex(asset), 'nft')}")
         else:
             cat = CATNAME.cat_name(asset, cats) if cats else None
             ticker = (cat or {}).get('ticker') or asset[:8]
-            parts.append(f"{amount / 1000:g} {ticker}")
+            part = f"{left / 1000:g} of " if left is not None and left != amount else ''
+            parts.append(f"{part}{amount / 1000:g} {ticker}")
     return ' + '.join(parts) or '-'
 
 
@@ -761,6 +764,9 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
     screenState.help_notes.append("search: a ticker (or xch) finds the offers that give or ask it; gives:SBX, asks:XCH "
                                   "one side only, pair:SBX/XCH both ways round (a ticker, xch or an asset id); times "
                                   "in UTC, like the date words after: and before:")
+    screenState.help_notes.append("partial offers (their text starts with partial1, a search finds them): one can be taken "
+                                  "in parts; gives: `1.2 of 3 XCH` is what is left of its amount, asks: the cost of the "
+                                  "whole amount; active until all of it is taken or the maker takes back the rest")
     screenState.help_notes.append("price: XCH per unit of the other asset, for an offer of XCH against one CAT; fee: "
                                   "the fee of the bundle that takes or ended it (the mempool recorder saw it)")
     if 'splash_cats' not in data:
@@ -876,7 +882,7 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
         for offer in offers:
             rows.append([datetime.fromtimestamp(offer["last_seen"], timezone.utc).strftime("%m-%d %H:%M"),
                          offer["status"] or 'unchecked',
-                         splash_side_text(offer["offered"], cats), splash_side_text(offer["requested"], cats),
+                         splash_side_text(offer["offered"], cats, offer["amount_left"]), splash_side_text(offer["requested"], cats),
                          splash_price_text(offer, cats), splash_end_text(offer),
                          splash_fee_text(offer), offer["sightings"],
                          (f"0x{offer['bundle_hash']}" if offer.get("bundle_saved") else "not saved anymore")

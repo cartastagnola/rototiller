@@ -227,8 +227,16 @@ gives it a state (`SERVICES.SplashOfferJob`, a thread, at each new block and at 
   (`[[asset, kind, amount]]`, `xch` or the asset id, amounts in mojos), its expiry in
   `expires_height` and `expires_time` (the smallest of its coins; a relative expiry is not read),
   and the `nonce` of its requested payments.
-  An offer chia can not read (a partial offer, `partial1...`) is `unreadable`. The first time it
+  An offer that can not be read is `unreadable`. The first time it
   reads every offer saved before: about 2 minutes for 17,000 offers;
+- a **partial offer** (CHIP-0052, `partial1...`) is read by `PUZ.read_partial_offer`: its text has the
+  terms and the parent of its coin, and the puzzle hash is computed from them (a 1-of-n of the partial
+  puzzle and the maker's). Its coin goes in `partial_coin`, the whole amount and its cost in `offered`
+  and `requested`. Every fill spends the coin and makes it again with the rest: the check follows
+  the coins (`WDB.follow_partial_offer`) and saves what is left in `amount_left`; the offer is
+  active until the last coin is spent, `taken` when its solution reveals the partial puzzle
+  (`PUZ.is_partial_fill`), `cancelled` when it reveals the maker's (a claw-back). The ones saved
+  as `unreadable` before are read once (`SPLASH_READ_VERSION`, the `user_version` of the DB);
 - **checked** on chain (`WDB.check_splash_offers`), the ones not ended, and the ones that ended in
   the last 32 blocks (`WDB.SPLASH_RECHECK_BLOCKS`: a reorg can undo it): when one of its coins
   was spent before its expiry (`closed_height`), `WDB.splash_close_kind` tells how: `cancelled`

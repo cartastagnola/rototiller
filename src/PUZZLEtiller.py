@@ -307,6 +307,13 @@ HELD_CUSTODIES = ('KEY', 'KEYS', 'OFFER', 'SINGLETON', 'ANYONE')  # someone hold
 CAT_V1_MOD_HASH = '72dec062874cd4d3aab892a0906688a1ae412b0109982e1797a170add88bdcdc'
 CAT_V2_MOD_HASH = '37bef360ee858133b69d595a906dc45d01af50379dad515eb9518abb7c1d2a7a'  # chia's CAT_MOD_HASH
 REVOCATION_LAYER_MOD_HASH = '00848115554ea674131f89f311707a959ad3f4647482648f3fe91ba289131f51'
+# a partial offer (CHIP-0052): the partial puzzle or the maker's, in a 1-of-n; the CAT makers tell it
+# the puzzle hash of a coin of the offered asset
+PARTIAL_OFFER_MOD_HASH = 'e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868'
+P2_1_OF_N_MOD_HASH = '46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780'
+DEFAULT_CAT_MAKER_MOD_HASH = 'd6693f7aacfeb7e6901cd71a00f5e4b318d73234fbffd5b4d84da2c1371b3181'
+REVOCABLE_CAT_MAKER_MOD_HASH = 'f1b280e985d067fa79a86eca600d8fe9ca62bf2eaa5346a6ddaf23c7773ee955'
+XCH_CAT_MAKER_HASH = 'a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222'
 # the MIPS custody of chia's vault: the vault singleton's inner puzzle starts with these two, and
 # the coins it holds are these two around singleton_member (the vault singleton approves)
 MIPS_INDEX_WRAPPER_MOD_HASH = '847d971ef523417d555ea9854b1612837155d34d453298defcd310774305f657'
@@ -2416,6 +2423,93 @@ def catalog_program(puzzle_hash: str):
     """The program of a catalog puzzle (its bytecode), or None for a hashes_only source"""
     bytecode = CONF.catalog_bytecode(puzzle_hash)
     return PyProgram.from_bytes(bytecode) if bytecode else None
+
+
+PARTIAL_OFFER_PREFIX = 'partial'  # the bech32m prefix of a partial offer: partial1...
+
+
+def is_partial_offer(offer: str) -> bool:
+    return offer.startswith(PARTIAL_OFFER_PREFIX + '1')
+
+
+def _curried_hash(mod_hash: str, *arg_hashes) -> bytes32:
+    """The tree hash of a mod curried with arguments given by their tree hashes"""
+    from chia.wallet.util.curry_and_treehash import calculate_hash_of_quoted_mod_hash, curry_and_treehash
+    return curry_and_treehash(calculate_hash_of_quoted_mod_hash(bytes32.fromhex(mod_hash)), *arg_hashes)
+
+
+def _asset_puzzle_hash(asset: bytes, hidden: bytes, inner_hash: bytes32) -> bytes32:
+    """The puzzle hash of a coin of an asset (None: XCH; hidden: the hidden puzzle hash of a revocable
+    CAT, else None) with this inner puzzle hash"""
+    from chia.wallet.util.curry_and_treehash import shatree_atom
+    if asset is None:
+        return inner_hash
+    if hidden is not None:
+        inner_hash = _curried_hash(REVOCATION_LAYER_MOD_HASH, shatree_atom(bytes.fromhex(REVOCATION_LAYER_MOD_HASH)),
+                                   shatree_atom(hidden), shatree_atom(inner_hash))
+    return _curried_hash(CAT_V2_MOD_HASH, shatree_atom(CAT_MOD_HASH), shatree_atom(asset), inner_hash)
+
+
+def read_partial_offer(offer: str) -> dict:
+    """What a partial offer string (CHIP-0052, `partial1...`) says. It is encoded like an offer, but its
+    bundle has one coin that is not real (puzzle hash 0101...): its parent and amount are the ones of
+    the offer's coin, its puzzle is the list of the terms, and the puzzle hash of the real coin is
+    computed from them. Returns coin_id, puzzle_hash, amount (offered, in mojos), offered and requested
+    (the asset id hex, 'xch'), price (offered mojos, for these requested mojos), maker (puzzle hash),
+    expires_height, expires_time (None: never)"""
+    from chia.util.bech32m import bech32_decode, convertbits
+    from chia.wallet.trading.offer import OFFER_MOD_HASH
+    from chia.wallet.util.curry_and_treehash import shatree_atom
+    from chia.wallet.util.merkle_utils import build_merkle_tree
+    from chia.wallet.util.puzzle_compression import decompress_object_with_puzzles
+    from chia_rs import Coin, SpendBundle
+    prefix, data = bech32_decode(offer, max_length=len(offer))
+    if prefix != PARTIAL_OFFER_PREFIX or data is None:
+        raise ValueError("not a partial offer")
+    bundle = SpendBundle.from_bytes(decompress_object_with_puzzles(bytes(convertbits(list(data), 5, 8, False))))
+    hints = [s for s in bundle.coin_spends if bytes(s.coin.puzzle_hash) == b'\x01' * 32]
+    if len(hints) != 1:
+        raise ValueError(f"a partial offer has one coin with its terms, not {len(hints)}")
+    hint = hints[0]
+    _, offered, requested, price, maker, conditions, min_minus_one = \
+        list(PyProgram.from_bytes(bytes(hint.puzzle_reveal)).as_iter())[:7]
+    offered, requested = ([a.atom or None for a in list(side.as_iter())[:2]] for side in (offered, requested))
+    maker = bytes32(maker.atom)
+
+    asset, hidden = offered
+    cat_mod = shatree_atom(CAT_MOD_HASH)
+    if asset is None:
+        cat_maker = bytes32.fromhex(XCH_CAT_MAKER_HASH)
+    elif hidden is None:
+        cat_maker = _curried_hash(DEFAULT_CAT_MAKER_MOD_HASH, cat_mod, shatree_atom(shatree_atom(asset)))
+    else:
+        struct = PyProgram.to((bytes(CAT_MOD_HASH), (bytes.fromhex(REVOCATION_LAYER_MOD_HASH), bytes(shatree_atom(hidden)))))
+        cat_maker = _curried_hash(REVOCABLE_CAT_MAKER_MOD_HASH, struct.get_tree_hash(), shatree_atom(shatree_atom(asset)))
+    partial_hash = _curried_hash(
+        PARTIAL_OFFER_MOD_HASH, cat_maker, shatree_atom(_asset_puzzle_hash(*requested, OFFER_MOD_HASH)),
+        shatree_atom(maker), conditions.get_tree_hash(), min_minus_one.get_tree_hash(), price.get_tree_hash())
+    root, _ = build_merkle_tree([partial_hash, maker])
+    puzzle_hash = _asset_puzzle_hash(asset, hidden, _curried_hash(P2_1_OF_N_MOD_HASH, shatree_atom(root)))
+
+    ends = {ConditionOpcode.ASSERT_BEFORE_HEIGHT_ABSOLUTE.value: [], ConditionOpcode.ASSERT_BEFORE_SECONDS_ABSOLUTE.value: []}
+    if conditions.pair is not None and conditions.first().atom == b'\x01':  # the conditions of every fill, quoted
+        for condition in conditions.rest().as_iter():
+            if condition.first().atom in ends:
+                ends[condition.first().atom].append(condition.at('rf').as_int())
+    heights, times = ends.values()
+    return {'coin_id': bytes(Coin(hint.coin.parent_coin_info, puzzle_hash, hint.coin.amount).name()),
+            'puzzle_hash': bytes(puzzle_hash), 'amount': int(hint.coin.amount),
+            'offered': asset.hex() if asset else 'xch', 'requested': requested[0].hex() if requested[0] else 'xch',
+            'price': (price.first().as_int(), price.rest().as_int()), 'maker': bytes(maker),
+            'expires_height': min(heights, default=None), 'expires_time': min(times, default=None)}
+
+
+def is_partial_fill(solution: bytes):
+    """Whether this solution of the coin of a partial offer fills it: the 1-of-n reveals the puzzle it
+    runs in its solution, the partial one for a fill, else the maker's (a claw-back). None when the
+    catalog does not have the partial puzzle"""
+    code = CONF.catalog_bytecode(PARTIAL_OFFER_MOD_HASH)
+    return bytes(code) in solution if code else None
 
 
 def unroll_puzzle_from_coin_id(coin_record: TYPES.CoinRecordRoto):
