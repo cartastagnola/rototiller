@@ -47,7 +47,7 @@ intro
     │   └── watchlist                       the saved CATs, their ticker and price; enter: the price screen
     ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
     ├── services                            every job beside the screens, a tab each (being explored):
-    │   │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, PRICES
+    │   │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, NODE SCOUT, PRICES
     │   ├── live offers, saved offers       from the SPLASH tab
     │   └── install Splash, uninstall       from the SPLASH tab
     └── storage                             the space roto uses, and its maintenance (being explored)
@@ -84,6 +84,8 @@ Every tab starts with a table, its state in rows; what a tab means is in `?`:
   too; `build N sources` (after a banner) builds them and assembles the catalog, in its own
   process, its output under the buttons and in `logs/catalog.log`; `assemble` when only that is
   needed. Start roto and the service again after a build, to load the new catalog.
+- **NODE SCOUT**: what the [node scout](#node-scout) does now, and the button that starts it (after a
+  banner) or stops it.
 - **SPLASH**: Splash's state (run by the service) and the saved offers; the buttons open
   **live offers** and **saved offers** side by side (or install it), and **uninstall Splash** is
   alone at the bottom of the tab. **saved offers** (also **offers** in
@@ -470,8 +472,8 @@ is not in the log, and the table says so.
 
 **full node → node scout** shows what the
 node scout found about the full nodes of the network. The service runs the scout, off until you
-turn it on: `s` starts it (after a banner) and stops it. While it is on it goes on after roto is closed,
-stops with the service and starts again with it; its state is in services, OVERVIEW too. It connects to other nodes as a full node and only
+turn it on in **services → NODE SCOUT**, where you stop it too. While it is on it goes on after roto is closed,
+stops with the service and starts again with it. It connects to other nodes as a full node and only
 listens: it sends no block and no transaction. `←`/`→` switch the tabs, the `search:` filters the table
 shown (see [Filters](#filters)).
 

@@ -10731,11 +10731,12 @@ def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNod
 # the chain scanners (puzzles, prices, TAILs, new CATs and their names), the puzzle index, the catalog, Splash.
 
 def services_tabs() -> list:
-    """The tabs of the services screen: (title, section). A new job with a screen is a new tab"""
+    """The tabs of the services screen: (title, section). A new job with a screen is a new tab. A section with
+    a banner returns the function that draws it, called after the tab titles"""
     return [('OVERVIEW', services_overview_section), ('CATALOG', catalog_section),
             ('PUZZLES', puzzle_scanner_section), ('PUZZLE INDEX', puzzle_index_section),
             ('TAILS', tail_scanner_section), ('CATS', cat_names_section), ('SPLASH', splash_section),
-            ('PRICES', price_scanner_section)]
+            ('NODE SCOUT', scout_section), ('PRICES', price_scanner_section)]
 
 
 def tab_from_arrows(main_scope: Scope, data: dict, n_tabs: int) -> int:
@@ -10770,11 +10771,13 @@ def screen_services(stdscr, keyboardState, screenState, fullNodeState: FullNodeS
     win, main_win_size, pos = screen_win(stdscr, screenState, 'services')
     title, section = tabs[tab]
     pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
-    section(win, screenState, keyboardState, main_scope, data.setdefault(title, {}), pos_tabs + UIgraph.Point(0, 2),
-            main_win_size)
+    banner = section(win, screenState, keyboardState, main_scope, data.setdefault(title, {}),
+                     pos_tabs + UIgraph.Point(0, 2), main_win_size)
     # the titles after the content (rule 2)
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t for t, _ in tabs], tab,
                                main_win_size.x - 2)
+    if banner is not None:  # over the titles too
+        banner()
 
 
 # the meaning of the PRICES tab, in the keys banner (?)
@@ -14830,25 +14833,27 @@ def catalog_section(win, screenState: ScreenState, keyboardState, main_scope: Sc
                                                  widths=[28, 26, last_column_width(main_win_size, [28, 26])]),
                               pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, None)
 
-    wrap = min(70, main_win_size.x - 12)  # the banner does not wrap its lines
-    lines = [f"Build {len(to_build)} sources of the catalog?"] + [line for paragraph in (
-        f"{', '.join(to_build[:8])}{' and more' if len(to_build) > 8 else ''}: their repos are fetched and "
-        "their new versions compiled (minutes; hours for a source never built), then the catalog is "
-        "assembled: the files of resources/puzzles/catalog/puzzles change in the repo.",
-        "Start roto and the service again after it, to load the new catalog.") for line in textwrap.wrap(paragraph, wrap)]
-    if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'catalog_build_banner', lines, 'build',
-                                      fit=True, C_confirm=screenState.colors['orange_ee'],
-                                      C_cancel=screenState.colors['yellow_bee'],
-                                      C_button_text=screenState.colors['background']):
-        try:
-            job.start('build', to_build)
-            data['job_seen'], data['job_message'] = True, None
-        except Exception as e:
-            data['job_message'] = f"not started: {e}"
+    def banner():
+        wrap = min(70, main_win_size.x - 12)  # the banner does not wrap its lines
+        lines = [f"Build {len(to_build)} sources of the catalog?"] + [line for paragraph in (
+            f"{', '.join(to_build[:8])}{' and more' if len(to_build) > 8 else ''}: their repos are fetched and "
+            "their new versions compiled (minutes; hours for a source never built), then the catalog is "
+            "assembled: the files of resources/puzzles/catalog/puzzles change in the repo.",
+            "Start roto and the service again after it, to load the new catalog.") for line in textwrap.wrap(paragraph, wrap)]
+        if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'catalog_build_banner', lines, 'build',
+                                          fit=True, C_confirm=screenState.colors['orange_ee'],
+                                          C_cancel=screenState.colors['yellow_bee'],
+                                          C_button_text=screenState.colors['background']):
+            try:
+                job.start('build', to_build)
+                data['job_seen'], data['job_message'] = True, None
+            except Exception as e:
+                data['job_message'] = f"not started: {e}"
     screenState.help_notes.append("the service checks the catalog every 10 minutes, and the source repos for "
                                   "new commits once a day; it never builds: a build changes files of the repo")
     screenState.help_notes.append("a source to build: never built, its entry or the engine changed, or new "
                                   "commits in its repo; after a build the catalog is assembled")
+    return banner
 
 
 def scopeAction_open_screen(name: str, screen):
@@ -14896,6 +14901,53 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
                                   "live offers shows them as they come")
 
 
+def scout_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
+                  pos: UIgraph.Point, main_win_size: UIgraph.Point):
+    """The NODE SCOUT tab: what the scout does (a table of properties), and the button that turns it on,
+    after a banner, or off (SCOUT.scout_turn_on, scout_turn_off). What it found has its own screen,
+    screen_node_scout"""
+    def load():
+        return {'status': SCOUT.scout_status(), 'on': SCOUT.scout_wanted()}
+
+    reload_in_thread(screenState, data, 'the node scout', load, SERVICES_RELOAD, ('loading', 'read_at', 'error'),
+                     error="not read: {e}")
+    status, job, job_keys = data.get('status'), data.get('job'), ('job', 'message', 'read_at')
+    turned_on = data.get('on') or status is not None  # also a scout started by hand: the button stops it
+    rows = scout_job_rows(status, turned_on) if 'on' in data else [['scout', 'loading...']]
+    if data.get('error'):
+        rows.append(['error', data['error']])
+    if job or data.get('message'):
+        rows.append(['job', f"{job}..."] if job else ['last action', data['message']])
+    pos = tab_properties(win, screenState, keyboardState, main_scope, 'scout_state', rows, pos, main_win_size)
+    if 'on' in data and not job:
+        button = ELEMENTS.create_button(win, screenState, main_scope, 'stop scout' if turned_on else 'start scout', pos,
+                                        custom_scope_function=ScopeActions.press_enter, button_type='execution')
+        if button.data.get('pressed_enter'):
+            button.data['pressed_enter'] = False
+            if turned_on:
+                _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_turn_off, job_keys, 'SCOUT')
+            else:
+                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scout_banner')
+                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+                screenState.activeScope = banner_scope
+
+    def banner():
+        wrap = min(70, main_win_size.x - 12)  # the banner does not wrap its lines
+        lines = ["Start the node scout?"] + [line for paragraph in (
+            f"It connects to other full nodes from this computer, up to {SCOUT.SCOUT_TARGET + SCOUT.SCOUT_LOOKS} at the same "
+            f"time, for {SCOUT.SCOUT_ROUND_S // 60} minutes every {SCOUT.SCOUT_EVERY_S // 3600} hours: they see your IP address, "
+            "as they do with your node.", "It only listens: it sends no block and no transaction.",
+            "The service runs it, also after roto is closed: it stops with the service and starts again with it, "
+            "until you stop it here.") for line in textwrap.wrap(paragraph, wrap)]
+        if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'scout_banner', lines, 'start', fit=True,
+                                          C_confirm=screenState.colors['orange_ee'], C_cancel=screenState.colors['chia_green'],
+                                          C_button_text=screenState.colors['background']):
+            _start_data_job(screenState, data, 'starting the scout', SCOUT.scout_turn_on, job_keys, 'SCOUT')
+    screenState.help_notes.append(SCOUT_ABOUT)
+    screenState.help_notes.append("what it found: full node, node scout")
+    return banner
+
+
 # --- the node scout screen: what SCOUT.scout_* finds about the nodes of the network ---------------
 
 SCOUT_TABS = ['NODES', 'FARMERS', 'BLOCKS', 'MAP', 'NETWORK']
@@ -14934,9 +14986,8 @@ def ms_text(ms) -> str:
     return '-' if ms is None else f"{ms / 1000:.1f} s" if ms >= 10_000 else f"{ms:,.0f} ms"
 
 
-def scout_state_rows(status: dict, view: dict, message: str, turned_on: bool = False) -> list:
-    """The rows of the NETWORK tab: what the scout does, then the network it found"""
-    now = time.time()
+def scout_job_rows(status: dict, turned_on: bool) -> list:
+    """What the scout does now: the NODE SCOUT tab of services, and the first rows of NETWORK"""
     if status is None:
         rows = [['scout', 'on, not running: the service starts it' if turned_on else 'off']]
     elif not status:
@@ -14953,8 +15004,13 @@ def scout_state_rows(status: dict, view: dict, message: str, turned_on: bool = F
                  ['known addresses', f"{status['addresses']:,}"]]
         if status['error']:
             rows.append(['error', status['error']])
-    if message:
-        rows.append(['last action', message])
+    return rows
+
+
+def scout_state_rows(status: dict, view: dict, turned_on: bool = False) -> list:
+    """The rows of the NETWORK tab: what the scout does, then the network it found"""
+    now = time.time()
+    rows = scout_job_rows(status, turned_on)
 
     nodes = [n for n in view['nodes'] if n['seen'] > now - 2 * 86_400 and not n['ours']]
     ours = next((n for n in view['nodes'] if n['ours']), None)
@@ -15130,8 +15186,8 @@ def scout_rows(tab: str, view: dict, status: dict, search: str, order: str) -> t
 
 
 def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The full nodes of the network, found by the node scout (SCOUT.scout_*, run by the service; s
-    turns it on and off): NODES, the nearest to the farmers and the ones first with new blocks at the top;
+    """The full nodes of the network, found by the node scout (SCOUT.scout_*, run by the service; the
+    NODE SCOUT tab of services turns it on and off): NODES, the nearest to the farmers and the ones first with new blocks at the top;
     FARMERS, who announces their blocks first; BLOCKS, the last ones; NETWORK, the scout and the totals"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
@@ -15150,25 +15206,12 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
 
     reload_in_thread(screenState, data, 'the scouted nodes', load, SCOUT_RELOAD, ('loading', 'read_at', 'error'),
                      error="nodes not read: {e}")
-    view, status, job = data.get('view'), data.get('status'), data.get('job')
-    turned_on = data.get('on') or status is not None  # on without a scout: no service runs, or it starts it soon
+    view, status = data.get('view'), data.get('status')
 
-    # the keys: s, the scout; o, the order of the nodes
+    # o, the order of the nodes
     typing = screenState.activeScope.mode == TYPES.ScopeMode.INSERT
-    banner = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scout_banner')
-    in_banner = screenState.activeScope is banner or screenState.activeScope.parent_scope is banner
-    keys_free = not typing and not in_banner
-    job_keys = ('job', 'message', 'read_at')
-    if view is not None and not job and keys_free:
-        screenState.footer_text += f"| {'stop' if turned_on else 'start'} scout=s "
-        if 's' in keyboardState.keys:
-            if not turned_on:
-                banner.cursor_x = 1  # cancel is selected when the banner opens
-                screenState.activeScope = banner
-            else:
-                _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_turn_off, job_keys, 'SCOUT')
     order = data.setdefault('order', SCOUT_ORDERS[0])
-    if tab == 'NODES' and keys_free:
+    if tab == 'NODES' and not typing:
         following = SCOUT_ORDERS[(SCOUT_ORDERS.index(order) + 1) % len(SCOUT_ORDERS)]
         screenState.footer_text += f"| order by {following}=o "
         if 'o' in keyboardState.keys:
@@ -15190,13 +15233,13 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
     areas = map_columns >= SCOUT.MAP_AREAS_FROM
 
     # the rows, made again when the data, the tab, the order, the search or the map change
-    made_for = (data.get('version'), tab, areas, order, search, data.get('message'), job, data.get('error'))
+    made_for = (data.get('version'), tab, areas, order, search, data.get('error'))
     if data.get('made_for') != made_for:
         data['made_for'] = made_for
         if view is None:
             made = [], [], set(), 0
         elif tab == 'NETWORK':
-            rows = scout_state_rows(status, view, f"{job}..." if job else data.get('message'), data.get('on'))
+            rows = scout_state_rows(status, view, data.get('on'))
             groups = ELEMENTS.parse_filter(search)
             if groups:
                 rows = [row for row in rows if ELEMENTS.filter_match(groups, [str(cell) for cell in row])]
@@ -15209,8 +15252,8 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
     if not rows:  # an empty table says why in its first row (rule 20)
         why = (data.get('error') or 'loading...' if view is None else 'nothing found' if search else
                'nothing yet: the first results come after a few minutes' if status is not None else
-               'nothing yet: the scout is on, the service starts it' if turned_on else
-               'nothing yet: s starts the scout')
+               'nothing yet: the scout is on, the service starts it' if data.get('on') else
+               'nothing yet: start it in services, NODE SCOUT')
         rows, keys = [[why] + [''] * (len(SCOUT_LEGENDS[tab]) - 1)], [None]
 
     # the counts in tags beside the title (rule 1)
@@ -15250,17 +15293,6 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
     tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, SCOUT_TABS, SCOUT_TABS.index(tab), main_win_size.x - 4)
     if tab == 'MAP':
         create_map_legend(win, screenState, pos_tabs.y + 1, tabs_end + 2, main_win_size.x - 2, regions)
-
-    wrap = min(70, main_win_size.x - 12)  # the banner does not wrap its lines
-    lines = ["Start the node scout?"] + [line for paragraph in (
-        f"It connects to other full nodes from this computer, up to {SCOUT.SCOUT_TARGET + SCOUT.SCOUT_LOOKS} at the same "
-        f"time, for {SCOUT.SCOUT_ROUND_S // 60} minutes every {SCOUT.SCOUT_EVERY_S // 3600} hours: they see your IP address, "
-        "as they do with your node.", "It only listens: it sends no block and no transaction.",
-        "The service runs it, also after roto is closed: it stops with the service and starts again with it, until you stop it here.") for line in textwrap.wrap(paragraph, wrap)]
-    if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'scout_banner', lines, 'start', fit=True,
-                                      C_confirm=screenState.colors['orange_ee'], C_cancel=screenState.colors['chia_green'],
-                                      C_button_text=screenState.colors['background']):
-        _start_data_job(screenState, data, 'starting the scout', SCOUT.scout_turn_on, job_keys, 'SCOUT')
 
 
 # the levels of the screens and the items of the menus (see screen_released): ready are the screens

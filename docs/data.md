@@ -306,7 +306,7 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | --- | --- |
 | `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
 | `splash_autostart` | The service starts Splash (set when it is installed from the Splash menu) |
-| `scout_on` | The service runs the node scout (`s` on its screen), default off |
+| `scout_on` | The service runs the node scout (the NODE SCOUT tab of services), default off |
 | `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`) |
 | `splash_offers_keep_days` | The time of the `days` policy: 7, 30 (default) or 365 |
 | `spend_bundles_keep` | What the daily maintenance keeps of the spend bundles: `everything` (default), `never_confirmed_old`, `old` (every bundle), both for `spend_bundles_keep_days` |

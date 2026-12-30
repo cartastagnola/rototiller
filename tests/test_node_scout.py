@@ -385,13 +385,13 @@ def test_the_rows_of_the_screen(tmp_path):
     rows, keys, _, _ = SCREENS.scout_rows('FARMERS', view, None, '', 'best')
     assert rows[0][0].startswith('xch1') and rows[0][3] == 'door 78.0.0.2 100%' and keys[0] == ('address', rows[0][0])
     assert SCREENS.scout_rows('BLOCKS', view, None, '', 'best')[1][0] == ('block', view['blocks'][0]['height'])
-    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view, None))
+    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view))
     assert state['scout'] == 'off' and state['nodes that answer'].startswith('3,') and state['synced'] == '1 of 2 (50%)'
     assert state['left at once'].startswith('1,')
     assert state['addresses'] == '3 IPv4, 0 IPv6' and state['reliable'].startswith('not known yet')
     view['nodes'][0]['uptime'], view['nodes'][1]['uptime'] = (1.0, 0.95, 0.5), (1.0, 0.8, 1.0)
     view['nodes'][2]['host'] = '2a01::1'
-    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view, None))
+    state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view))
     assert state['addresses'] == '2 IPv4, 1 IPv6' and state['reliable'] == '1 of 2 (50%), up 90% of the last week'
 
 

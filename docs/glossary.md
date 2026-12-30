@@ -369,7 +369,7 @@ Being explored: these words can still change.
 
 - **services**: the screen of every job that runs beside the screens (the service's, roto's, the
   jobs in their own process), a tab each: OVERVIEW, the scanners (PUZZLES, TAILS, CATS, PRICES),
-  PUZZLE INDEX, CATALOG, SPLASH.
+  PUZZLE INDEX, CATALOG, SPLASH, NODE SCOUT.
   Not "background" or "jobs" in the UI.
 - **puzzle index**: what keeps the recognition of the puzzles up to date after a new catalog or
   new unknown mods: the fingerprints of the puzzles (`refingerprint`), the trees and code matches

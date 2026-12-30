@@ -186,7 +186,7 @@ installed it from the SPLASH tab of services or pressed `s` in the live offers v
 never one it did not start.
 
 The node scout runs in the service in the same way: `SCOUT.ScoutJob` starts it in a process of its own
-while the user has it on (`scout_on` in `db/settings.json`, `s` on the node scout screen), again after a
+while the user has it on (`scout_on` in `db/settings.json`, the NODE SCOUT tab of services), again after a
 minute when it ended by itself, and stops it when the service stops. The scout gets the pid of the service
 (`--service`) and stops by itself when that process is gone (a crash). A scout started by hand is left alone.
 

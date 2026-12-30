@@ -805,7 +805,7 @@ def scout_status() -> dict:
 
 
 def scout_wanted() -> bool:
-    """Whether the user turned the scout on (s on its screen): the service then runs it"""
+    """Whether the user turned the scout on (services, NODE SCOUT): the service then runs it"""
     return bool(CONF.load_setting(SCOUT_ON, False))
 
 
@@ -872,7 +872,7 @@ class ScoutJob:
             self.status = f"run by hand (pid {self.lock.owner_pid()})"
         elif not wanted:
             self.failed_at = 0
-            self.status = 'off: s on the node scout screen starts it'
+            self.status = 'off: start it in the NODE SCOUT tab'
         elif time.time() - self.failed_at >= self.RETRY:
             try:
                 self.start()
