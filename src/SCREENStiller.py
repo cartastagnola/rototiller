@@ -10002,6 +10002,12 @@ def compact_amount_text(value) -> str:
     return f"{value:,.0f}" if value >= 100 else f"{value:,.2f}" if value >= 1 else CANDLE.format_price(value, 2)
 
 
+def cat_market_cap(supply, price, volume_30d_xch):
+    """The supply at the last price, in XCH; None without a trade in XCH in the last 30 days: an old price
+    of a few coins says nothing of all of them"""
+    return supply * price if supply is not None and price is not None and volume_30d_xch else None
+
+
 def exact_supply_text(value) -> str:
     if value is None:
         return '-'
@@ -10022,7 +10028,8 @@ def cat_trades_cells(price: dict, cats: dict) -> list:
 CAT_TRADES_HELP = TYPES.HelpTable('CAT trades', [
     ('CAT trades', 'the trades against another CAT, not XCH, all time: a CAT that trades only against '
                    'other CATs has no price in XCH'),
-    ('traded with', 'the CAT it traded with the most (its ticker, or the start of its asset id), +N the others')])
+    ('traded with', 'the CAT it traded with the most (its ticker, or the start of its asset id), +N the others'),
+    ('market cap', 'the supply at the last price in XCH; - without a trade in XCH in the last 30 days')])
 
 
 TRADING_PAIR_RELOAD = 60  # s between reads of the distinct pairs and their known CAT names
@@ -10202,8 +10209,8 @@ def screen_trading(stdscr, keyboardState, screenState: ScreenState, fullNodeStat
 
 def known_cat_rows(cats: dict, search: str, prices: dict = None, supplies: dict = None):
     """The rows of the known CATs that match the search (in the ticker, the names of both
-    sources, the asset id), sorted by ticker, with the last price in XCH and the XCH traded in
-    the last 24 h (PRICE.cat_prices), total supply and market cap. Returns (rows, keys, checked flags)"""
+    sources, the asset id), sorted by ticker, with the last price in XCH, the XCH and the most traded
+    other CAT of the last 30 days (PRICE.cat_prices), total supply and market cap (cat_market_cap). Returns (rows, keys, checked flags)"""
     prices = prices or {}
     supplies = supplies or {}
     groups = ELEMENTS.parse_filter(search)  # and, or, not, exact text (ELEMENTS.FILTER_HELP)
@@ -10232,7 +10239,7 @@ def known_cat_rows(cats: dict, search: str, prices: dict = None, supplies: dict 
         sup = supplies.get(asset_id)
         supply_val = sup['supply'] if sup else None
         p = price.get('price')
-        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        mcap_val = cat_market_cap(supply_val, p, price.get('volume_30d_xch'))
         rows.append([c['ticker'] or '-', c['name'] or '-', price_text(p),
                      volume_text(price.get('volume_30d_xch')), volume_30d_cat_text(price, cats),
                      compact_amount_text(supply_val),
@@ -10254,7 +10261,8 @@ CATS_RELOAD = 30  # s between two reads of the CATs of the TAIL scan
 def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = None, supplies: dict = None):
     """The rows of the unknown CATs (found by the TAIL scan, no name in the name sources) that
     match the search (asset id, TAIL, issuance), the last run first, with the last price in XCH,
-    the XCH traded in the last 24 h, total supply and market cap. Returns (rows, keys)"""
+    the XCH and the most traded other CAT of the last 30 days, total supply and market cap
+    (cat_market_cap). Returns (rows, keys)"""
     groups = ELEMENTS.parse_filter(search)
     prices = prices or {}
     supplies = supplies or {}
@@ -10266,7 +10274,7 @@ def unknown_cat_rows(tail_cats: list, cats: dict, search: str, prices: dict = No
         sup = supplies.get(c['asset_id'])
         supply_val = sup['supply'] if sup else None
         p = price.get('price')
-        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        mcap_val = cat_market_cap(supply_val, p, price.get('volume_30d_xch'))
         row = [c['asset_id'], c['versions'], c['tail'], PUZ.value_label('issuance', c['issuance']) or '-',
                price_text(p), volume_text(price.get('volume_30d_xch')), volume_30d_cat_text(price, cats),
                compact_amount_text(supply_val),
@@ -10291,7 +10299,7 @@ def known_cat_sort_keys(rows: list, keys: list, cats: dict, prices: dict = None,
         sup = supplies.get(asset_id)
         supply_val = sup['supply'] if sup else None
         p = price.get('price')
-        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        mcap_val = cat_market_cap(supply_val, p, price.get('volume_30d_xch'))
         out.append((c.get('ticker') or None, c.get('name') or None, p,
                     price.get('volume_30d_xch') or None, price.get('volume_30d_cat') or None,
                     supply_val, mcap_val, price.get('cat_trades') or None,
@@ -10311,7 +10319,7 @@ def unknown_cat_sort_keys(rows: list, keys: list, tail_cats: list, prices: dict 
         sup = supplies.get(asset_id)
         supply_val = sup['supply'] if sup else None
         p = price.get('price')
-        mcap_val = supply_val * p if supply_val is not None and p is not None else None
+        mcap_val = cat_market_cap(supply_val, p, price.get('volume_30d_xch'))
         out.append((asset_id, row[1], row[2], None if row[3] == '-' else row[3], p,
                     price.get('volume_30d_xch') or None, price.get('volume_30d_cat') or None,
                     supply_val, mcap_val, price.get('cat_trades') or None,
@@ -10832,10 +10840,11 @@ def cat_detail_rows(asset: str, cat: dict, tail_rows: list, pairs: list, pools: 
     xch = next((p for p in pairs if p['quote'] == PRICE.XCH), None)
     if xch:
         rows += [['last price XCH', price_text(xch['price'])], ['24h volume XCH', volume_text(xch['volume_24h'])]]
-        if supply and xch['price'] is not None:
-            mcap = supply['supply'] * xch['price']
-            mcap_str = f"{mcap:,.2f}" if mcap >= 1 else CANDLE.format_price(mcap, 2)
-            rows.append(['market cap XCH', mcap_str])
+        mcap = cat_market_cap(supply['supply'] if supply else None, xch['price'], xch.get('volume_30d'))
+        if mcap is not None:
+            rows.append(['market cap XCH', f"{mcap:,.2f}" if mcap >= 1 else CANDLE.format_price(mcap, 2)])
+        elif supply and xch['price'] is not None:
+            rows.append(['market cap XCH', '- (no trade in XCH in the last 30 days)'])
     if pools:
         rows.append(['pools (XCH)', ', '.join(f"{p['venue']} {CANDLE.format_price(p['price'])}" for p in pools)])
     return rows

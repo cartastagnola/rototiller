@@ -175,13 +175,27 @@ def test_cat_supplies_and_supply_columns(tmp_path):
     sk_a = sk[keys.index(a)]
     assert len(sk_a) == len(SCREENS.KNOWN_CATS_LEGEND) and sk_a[3:7] == (12.0, 50.0, 120.0, 60.0)
 
-    detail = SCREENS.cat_detail_rows(
-        a, cats[a], [], [dict(quote='xch', price=0.5, venue='offer', volume_24h=10.0, volume_30d=0.0, volume_1y=0.0,
-                              trades=1, last_timestamp=None, venues=['offer'])], [], supply=supplies[a])
+    pair = dict(quote='xch', price=0.5, venue='offer', volume_24h=10.0, volume_30d=12.0, volume_1y=12.0,
+                trades=1, last_timestamp=None, venues=['offer'])
+    detail = SCREENS.cat_detail_rows(a, cats[a], [], [pair], [], supply=supplies[a])
     assert ['total supply', '120'] in detail
     assert ['minted', '150'] in detail and ['melted', '30'] in detail
     assert ['CAT1 supply', '25'] in detail
     assert ['market cap XCH', '60.00'] in detail
+
+    # no trade in XCH in the last 30 days: the price and the supply, no market cap
+    prices[a]['volume_30d_xch'] = 0.0
+    rows, keys, _ = SCREENS.known_cat_rows(cats, '', prices, supplies)
+    assert rows[keys.index(a)][2] != '-' and rows[keys.index(a)][5:7] == ['120', '-']
+    assert SCREENS.known_cat_sort_keys(rows, keys, cats, prices, supplies)[keys.index(a)][5:7] == (120.0, None)
+    tail_cat = dict(asset_id=a, versions='CAT2', tail='t', issuance=None, revocable=False, runs=1, mints=1, melts=0,
+                    first=1, last=1)
+    rows, keys = SCREENS.unknown_cat_rows([tail_cat], {}, '', prices, supplies)
+    assert rows[0][7:9] == ['120', '-']
+    assert SCREENS.unknown_cat_sort_keys(rows, keys, [tail_cat], prices, supplies)[0][7:9] == (120.0, None)
+    detail = SCREENS.cat_detail_rows(a, cats[a], [], [{**pair, 'volume_24h': 0.0, 'volume_30d': 0.0}], [], supply=supplies[a])
+    assert ['market cap XCH', '- (no trade in XCH in the last 30 days)'] in detail
+    assert ['last price XCH', SCREENS.price_text(0.5)] in detail
 
 
 def test_tab_from_arrows_switches_tabs_on_a_one_element_row():

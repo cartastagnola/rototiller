@@ -154,7 +154,8 @@ searches the tab shown and works as in trading ([Filters](#filters)): the table 
 
 `Enter` on a CAT (all CATs, the watchlist, the CATs of a TAIL) opens its view, with two tabs (←→): **DETAIL**,
 what the name sources say, its TAIL and total supply (from the TAIL scan) and its trading (pairs, trades, last
-price, 24 h volume and market cap in XCH, the pools); **PAIRS**, every asset the CAT traded against (XCH or another CAT) with the last
+price, 24 h volume and market cap in XCH, the pools; no market cap, here and in all CATs, without a trade in XCH
+in the last 30 days); **PAIRS**, every asset the CAT traded against (XCH or another CAT) with the last
 price, the volume of the last 24 hours, 30 days and year, the trades, the last trade and the venues. `Enter` on a pair opens its price graph
 (the candles and trades of that pair).
 
