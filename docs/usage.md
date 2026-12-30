@@ -34,7 +34,7 @@ intro
     │   └── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
     ├── puzzles
     │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name
-    │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend, edit
+    │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend
     │   ├── unknown puzzle mods             puzzle mods not in the catalog, by time window; what each way of recognizing the selected one says
     │   │   └── puzzle mod                  its code beside a catalog puzzle, the layered puzzles it is in, what each strategy says
     │   ├── name the unknown                puzzles, TAILs: the analysts and their guesses; create a pack of the unknowns for an LLM; how much of each pack the analysts answered

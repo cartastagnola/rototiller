@@ -490,26 +490,21 @@ The puzzle detail screen (`screen_puzzle_detail`) says what the puzzle is on the
 switch (`PUZZLE_DETAIL_PAGES`); `y` on a table row copies a value:
 
 - **structure**: the layers (the puzzle uncurried), the data of the selected layer and its
-  whole value. The tables that do not fit on a short terminal are not drawn.
-- **tree**: what the tree system says of it (see Trees above): the tree, the nearest known
-  tree, the puzzles with the same folded tree, and a row per node with the catalog code it
-  shares.
+  whole value; enter on a layer goes to its data. The tables that do not fit on a short terminal are not drawn.
+- **tree**: the layer tree (see Trees above): a row per node, with its position and the catalog
+  code it shares; when a layer is unknown, under it the known puzzles with the closest tree (the
+  layers that change, enter opens one).
 - **spends**: a heat map of the spends in time, each at the time of its block
   (`puzzle_spends_blocks`, `HEAT.CountSeries`, read in a thread: ~4 s for the busiest puzzle),
   then the counts, the example coin and the behaviour of its spends.
 - **example spend**: the example coin's spend asked to the node in a thread
-  (`get_puzzle_and_solution`) and run: the coin, the solution (for a standard coin, the
-  delegated puzzle is in it), the cost, and a table of the conditions it outputs.
-- **edit**: the name and the values, below.
+  (`get_puzzle_and_solution`) and run: one table says what the spend does, in groups
+  (`SPEND_GROUPS`): `coins` (the spent coin, the coins it creates, the fee), `signatures`,
+  `requires`, `announces`, `other`, then `raw data` (the coin, the cost, the solution: for a
+  standard coin, the delegated puzzle is in it). The selected row is whole under the table.
 
-On the edit page: the name is text, and family, puzzle type, custody and project (one column)
-are drop-down buttons (`ELEMENTS.create_button_menu`: enter opens the list, ↑↓ choose, enter
-keeps the value and saves, esc puts back the old one). The lists come from
-`catalog/overrides/taxonomy_overrides.json` (projects: its `projects` plus the project of every source), so a
-new value is added there. The first value of each list is the one the layers give, `CAT (from
-the layers)`: it sets no override, and a value equal to it is not saved either. Enter on the
-name, on save or on a list saves all of them. Or by hand in `catalog/overrides/layered_puzzle_overrides.json` (name, `family`, `puzzle_type`, `custody`,
-`project`); rototiller reloads the file. Saving moves the entry out of
+The name and the values are set by hand in `catalog/overrides/layered_puzzle_overrides.json` (name, `family`, `puzzle_type`, `custody`,
+`project`); rototiller reloads the file. `SCAN.CATALOG.set_classification` (no screen uses it now) writes them too, and moves the entry out of
 `puzzle_harvesting/layered_puzzles.json`. To classify a new kind of puzzle for every
 combination at once, set its field in its entry of `catalog/puzzles/<project>.json` (restart needed).
 

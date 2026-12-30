@@ -8478,6 +8478,19 @@ def scopeAction_nothing(scope: Scope, screenState: ScreenState, *args):
     return scope
 
 
+def scopeAction_to_table(tab_name: str):
+    """enter in a table: the focus goes to another table of the screen, on its selected row"""
+    def to_table(scope: Scope, screenState: ScreenState, *args):
+        main = scope.main_scope
+        tab = screenState.scopes.get(f"{main.id}_{tab_name}")
+        if tab is None or tab.name not in main.sub_scopes:  # no room for it
+            return scope
+        main.select_sub_scope(tab)
+        screenState.activeScope = tab
+        return tab
+    return to_table
+
+
 def scopeAction_search_to_table(tab_name: str):
     """enter in a search prompt: the focus goes to the table below it, on its selected row (↑↓
     move through the results); back to the screen when the table has no rows. The screen keeps
@@ -12508,16 +12521,14 @@ def screen_puzzle_list(field: str, stdscr, keyboardState, screenState, fullNodeS
             screenState.activeScope = main_scope
 
 
-FROM_THE_LAYERS = '(from the layers)'  # the first value of a list: no override
-
-
-PUZZLE_DETAIL_PAGES = ['structure', 'tree', 'spends', 'example spend', 'edit']
+PUZZLE_DETAIL_TITLE = 'puzzle detail'
+PUZZLE_DETAIL_PAGES = ['structure', 'tree', 'spends', 'example spend']
 
 
 def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
     """One layered puzzle fingerprint: what it is on the title row, and a page for each tab
-    (PUZZLE_DETAIL_PAGES, ←→ on the screen): the layers, the spends, the example spend run, the
-    name and the values to edit"""
+    (PUZZLE_DETAIL_PAGES, ←→ on the screen): the layers, the tree, the spends, the example
+    spend run"""
 
     height = screenState.screen_size.y
     width = screenState.screen_size.x
@@ -12543,16 +12554,17 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
         put_text(win, UIgraph.Point(1, 1), "this puzzle is not in the catalog any more: go back (esc)", P_text)
         return
     c = entry.classification()
+    puzzle_detail_load(screenState, main_scope, entry)
 
     ##### title, and what the puzzle is on its row (rule 1)
     pos = UIgraph.Point(1, 1)
-    ELEMENTS.create_text_double_space(win, screenState, pos, 'puzzle', P_title, C_background,
+    ELEMENTS.create_text_double_space(win, screenState, pos, PUZZLE_DETAIL_TITLE, P_title, C_background,
                                       3, True, inv_color=False)
     values = ' · '.join(PUZ.value_label(field, c[field][0]) or '-'
                         for field in ('family', 'puzzle_type', 'custody', 'project'))
     if c.get('held_by', (None,))[0]:
         values += f" · held by {PUZ.value_label('held_by', c['held_by'][0])}"
-    put_text(win, pos + UIgraph.Point(len('puzzle') + 4, 1), f"{c['label']} | {c['status']} | {values}", P_text)
+    put_text(win, pos + UIgraph.Point(len(PUZZLE_DETAIL_TITLE) + 4, 1), f"{c['label']} | {c['status']} | {values}", P_text)
     pos += UIgraph.Point(0, 4)
 
     page = PUZZLE_DETAIL_PAGES[main_scope.cursor_x % len(PUZZLE_DETAIL_PAGES)]
@@ -12560,7 +12572,6 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| switch page=←→ "
     tabs_w = tabs_width(f" {name.upper()} " for name in PUZZLE_DETAIL_PAGES)
-    menu_draws = []
     match page:
         case 'structure':
             puzzle_detail_layers(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
@@ -12571,9 +12582,6 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
                                  pos.x + tabs_w + HEAT_TOP_GAP)
         case 'example spend':
             puzzle_detail_example(win, screenState, keyboardState, main_scope, entry, pos + UIgraph.Point(0, 2), main_win_size)
-        case 'edit':
-            menu_draws = puzzle_detail_edit(win, screenState, keyboardState, main_scope, entry, c,
-                                            pos + UIgraph.Point(0, 4), main_win_size)
 
     ##### the tabs, after the page: the ▀ under the selected one is the top border of the table (rule 2)
     P_tab_title = screenState.colorPairs["title"]
@@ -12596,9 +12604,6 @@ def screen_puzzle_detail(stdscr, keyboardState, screenState, fullNodeState: Full
         for i, fn in screenState.pending_action:
             fn()
         screenState.pending_action = []
-    # last, the open one at the end: its list is drawn over the rest
-    for draw in sorted(menu_draws, key=lambda draw: draw(True) is screenState.activeScope):
-        draw(False)
 
 
 def field_pairs_table(win, screenState: ScreenState, keyboardState, main_scope: Scope, name: str,
@@ -12673,19 +12678,6 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
     table_h = min(table_rows, max(space - GRAPH_MIN - 1, 6))
     graph_h = space - table_h - 1
 
-    # the series, read in a thread when the page is opened (a second for the busiest puzzles)
-    if 'spends_series' not in data:
-        data['spends_series'] = None
-        data['spends_error'] = None
-
-        def load():
-            try:
-                data['spends_series'] = puzzle_spends_series(entry.layered_puzzle_fingerprint, entry.first_seen)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"PUZZLE DETAIL spends not read: {e}")
-                data['spends_error'] = str(e)
-        _start_screen_thread(screenState, None, load)
-
     if graph_h >= 4:
         # the half line under the tabs goes on to the right end of the graph, which starts right under it
         put_text(win, UIgraph.Point(pos.x, graph_top - 1), '▀' * (main_win_size.x - 2), screenState.colorPairs["tab_dark_bg"])
@@ -12709,9 +12701,27 @@ def puzzle_detail_spends(win, screenState: ScreenState, keyboardState, main_scop
                       ['spends', '', 'spend output', ''], table_pos, main_win_size.y - 2)
 
 
+def whole_value(win, pos: UIgraph.Point, name: str, detail: str, value: str, P_text):
+    """The selected row of a table whole, under it: its name, its detail, its value on the lines left"""
+    max_x, max_y = win.getmaxyx()[1], win.getmaxyx()[0] - 1
+    width = max(max_x - pos.x - 3, 10)
+    if pos.y < max_y:
+        put_text(win, pos, f"{name} ({len(value):,} chars):", P_text, bold=True)
+    pos += UIgraph.Point(0, 1)
+    for text in (detail, value):
+        for i in range(0, len(text), width):
+            if pos.y >= max_y:
+                return
+            put_text(win, pos, text[i:i + width], P_text)
+            pos += UIgraph.Point(0, 1)
+
+
+EXAMPLE_SPEND_MAX_COST = 11_000_000_000  # a block
+
+
 def example_spend_job(coin_id: str, height: int) -> dict:
     """The example spend, from the node (run it in a thread): the coin, its solution and the
-    conditions the puzzle outputs with it"""
+    conditions the puzzle outputs with it: [(opcode name, [args: bytes, or the clvm text of a list])]"""
     out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=coin_id, height=height)
     if not out:
         return {'error': 'the node did not answer (is it running?)'}
@@ -12728,48 +12738,138 @@ def example_spend_job(coin_id: str, height: int) -> dict:
             name = PUZ.get_opcode_name(opcode)
         except ValueError:
             name = f"opcode {opcode}"
-        args = [disassemble(arg) for arg in items[1:]]
-        meaning = ''
-        if opcode == 51 and len(items) >= 3:  # CREATE_COIN: puzzle hash, amount, memos
-            meaning = f"{PUZ.puzzle_hash_to_address(items[1].atom)} gets {mojos(items[2].as_int())}"
-        conditions.append([name, ' '.join(args), meaning])
-    # only text and numbers leave the thread: a Program (a chia_rs LazyNode) can not be used in
-    # another thread, the app panics
-    return {'coin': out['coin'], 'solution': disassemble(solution), 'solution_hex': out['solution'].removeprefix('0x'),
-            'cost': int(cost), 'conditions': conditions}
+        conditions.append((name, [bytes(a.atom) if a.atom is not None else PUZ.disassemble_puzzle(bytes(a))
+                                  for a in items[1:]]))
+    asset_id = PUZ.outer_facts(puzzle).get('asset_id')
+    ticker = cat_name = None
+    if asset_id:
+        cats = CATNAME.load_cat_names()
+        ticker = (CATNAME.cat_name(asset_id, cats) or {}).get('ticker') or 'CAT'
+        cat_name = CATNAME.display_names(cats).get(asset_id) or 'no name'
+    # only text, bytes and numbers leave the thread: a Program (a chia_rs LazyNode) can not be used
+    # in another thread, the app panics
+    return {'coin': out['coin'], 'solution': PUZ.disassemble_puzzle(bytes(solution)),
+            'solution_hex': out['solution'].removeprefix('0x'), 'cost': int(cost), 'conditions': conditions,
+            'ticker': ticker, 'asset_id': asset_id, 'cat_name': cat_name}
 
 
-EXAMPLE_SPEND_MAX_COST = 11_000_000_000  # a block
+# the groups of the example spend, in the order of the table, and in each the conditions with what
+# they say in plain words
+SPEND_GROUPS = {
+    'coins': {'CREATE_COIN': 'creates', 'RESERVE_FEE': 'fee'},
+    'signatures': {name: 'signed by' for name in (
+        'AGG_SIG_ME', 'AGG_SIG_UNSAFE', 'AGG_SIG_PARENT', 'AGG_SIG_PUZZLE', 'AGG_SIG_AMOUNT', 'AGG_SIG_PUZZLE_AMOUNT',
+        'AGG_SIG_PARENT_AMOUNT', 'AGG_SIG_PARENT_PUZZLE')},
+    'requires': {
+        'ASSERT_COIN_ANNOUNCEMENT': 'coin announcement', 'ASSERT_PUZZLE_ANNOUNCEMENT': 'puzzle announcement',
+        'RECEIVE_MESSAGE': 'message received', 'ASSERT_CONCURRENT_SPEND': 'coin spent with it',
+        'ASSERT_CONCURRENT_PUZZLE': 'puzzle spent with it',
+        'ASSERT_SECONDS_ABSOLUTE': 'not before', 'ASSERT_HEIGHT_ABSOLUTE': 'not before height',
+        'ASSERT_SECONDS_RELATIVE': 'coin at least old', 'ASSERT_HEIGHT_RELATIVE': 'coin at least old',
+        'ASSERT_BEFORE_SECONDS_ABSOLUTE': 'only before', 'ASSERT_BEFORE_HEIGHT_ABSOLUTE': 'only before height',
+        'ASSERT_BEFORE_SECONDS_RELATIVE': 'coin younger than', 'ASSERT_BEFORE_HEIGHT_RELATIVE': 'coin younger than',
+        'ASSERT_MY_COIN_ID': "this coin's id", 'ASSERT_MY_PARENT_ID': "this coin's parent",
+        'ASSERT_MY_PUZZLEHASH': "this coin's puzzle hash", 'ASSERT_MY_AMOUNT': "this coin's amount",
+        'ASSERT_MY_BIRTH_SECONDS': "this coin's birth", 'ASSERT_MY_BIRTH_HEIGHT': "this coin's birth height",
+        'ASSERT_EPHEMERAL': 'coin created in the same block'},
+    'announces': {'CREATE_COIN_ANNOUNCEMENT': 'from the coin', 'CREATE_PUZZLE_ANNOUNCEMENT': 'from the puzzle',
+                          'SEND_MESSAGE': 'message sent'},
+    'other': {'REMARK': 'remark'},  # and the opcodes with no words here
+}
 
 
-def mojos(amount: int) -> str:
-    return f"{amount:,} {'mojo' if amount == 1 else 'mojos'}"
+def spend_amount(mojos: int, ticker: str = None) -> str:
+    """The exact amount of a coin: of a CAT with its ticker, else in XCH, or in mojos (ω) below 0.001 XCH"""
+    if ticker:
+        return f"{cat_amount(mojos)} {ticker}"
+    return f"{UTILS.xch_amount(mojos)} XCH" if mojos >= CONF.XCH_MOJO // 1000 else f"{mojos:_} \u03C9"
+
+
+def example_condition_row(name: str, args: list, what: str, ticker: str, puzzle_hash: str) -> list:
+    """The row of a condition: [what, value, detail]"""
+    texts = [PUZ.condition_arg_text(a) for a in args]
+    number = int.from_bytes(args[0], 'big', signed=True) if args and isinstance(args[0], bytes) and len(args[0]) <= 8 else None
+    if name == 'CREATE_COIN' and len(args) >= 2 and isinstance(args[0], bytes) and len(args[0]) == 32 \
+            and isinstance(args[1], bytes):
+        again = 'same address, it continues: ' if args[0].hex() == puzzle_hash else ''
+        detail = [again + PUZ.puzzle_hash_to_address(args[0])]
+        # the first memo, when it is 32 bytes, is the hint; for a CAT it goes first: the address people
+        # know, the one of the coin has the CAT layer in it
+        hint = re.match(r'\(0x([0-9a-f]{64})(?: (.*))?\)$', texts[2], re.S) if len(texts) > 2 else None
+        if hint:
+            text = f"hint {PUZ.puzzle_hash_to_address(bytes.fromhex(hint[1]))}"
+            detail = [text, f"coin at {detail[0]}"] if ticker else detail + [text]
+            memos = [hint[2]] * bool(hint[2]) + texts[3:]
+        else:
+            memos = texts[2:]
+        if memos:
+            detail.append(f"memos {' '.join(memos)}")
+        return [what, spend_amount(int.from_bytes(args[1], 'big', signed=True), ticker), ' | '.join(detail)]
+    if name == 'RESERVE_FEE' and number is not None:
+        return [what, spend_amount(number), name]  # always XCH
+    if name == 'ASSERT_MY_AMOUNT' and number is not None:
+        return [what, spend_amount(number, ticker), name]
+    if number is not None and 'SECONDS' in name:
+        if 'RELATIVE' in name:
+            return [what, f"{number:,} seconds", name]
+        try:
+            return [what, UTILS.timestamp_to_date(number), f"{name} {number}"]
+        except (ValueError, OverflowError, OSError):
+            return [what, str(number), name]
+    if number is not None and name.endswith('HEIGHT_RELATIVE'):
+        return [what, f"{number:,} {'block' if number == 1 else 'blocks'}", name]
+    if name.startswith('AGG_SIG') and len(texts) >= 2:
+        return [what, texts[0], f"{name}, message {' '.join(texts[1:])}"]
+    if name in ('SEND_MESSAGE', 'RECEIVE_MESSAGE') and len(texts) >= 2:
+        return [what, texts[1], ' '.join([f"{name}, mode {texts[0]}"] + texts[2:])]
+    return [what, ' '.join(texts), name]
+
+
+def example_spend_rows(spend: dict, coin_id: str, height: int) -> list:
+    """The rows of the example spend page, [what, value, detail]: what the spend does, a section
+    for each group of SPEND_GROUPS that has something, then the raw data"""
+    coin, ticker = spend['coin'], spend['ticker']
+    puzzle_hash = coin['puzzle_hash'].removeprefix('0x')
+    address = PUZ.puzzle_hash_to_address(bytes.fromhex(puzzle_hash))
+    groups = {group: [] for group in SPEND_GROUPS}
+    groups['coins'].append(['spent coin', spend_amount(coin['amount'], ticker), address])
+    for name, args in spend['conditions']:
+        group = next((g for g, names in SPEND_GROUPS.items() if name in names), 'other')
+        what = SPEND_GROUPS[group].get(name, name.lower())
+        groups[group].append(example_condition_row(name, args, what, ticker, puzzle_hash))
+    # in the order of SPEND_GROUPS, the ones of a kind as the puzzle gives them
+    for group, names in SPEND_GROUPS.items():
+        order = ['spent coin', *dict.fromkeys(names.values())]
+        groups[group].sort(key=lambda row: order.index(row[0]) if row[0] in order else len(order))
+    groups['raw data'] = [
+        ['coin', f"0x{coin_id.removeprefix('0x')}", f"{coin['amount']:,} {'mojo' if coin['amount'] == 1 else 'mojos'}"],
+        ['parent', coin['parent_coin_info'], ''],
+        ['puzzle hash', f"0x{puzzle_hash}", ''],
+        ['spent at height', f"{height:,}", ''],
+        ['cost', f"{spend['cost']:,}", f"{len(spend['conditions']):,} conditions"],
+        ['solution', spend['solution'], ''],
+        ['solution hex', spend['solution_hex'], '']]
+    if spend.get('asset_id'):
+        groups['raw data'].insert(3, ['asset id', spend['asset_id'], spend['cat_name']])
+    rows = []
+    for group, group_rows in groups.items():
+        if group_rows:
+            rows += ([[TYPES.TableSection(), '', '']] if rows else []) + [[TYPES.TableSection(group), '', '']] + group_rows
+    return rows
 
 
 # EXPLORING: tree system (internal/tree-system.md)
 def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
                        pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The tree page: what the tree system (PUZ "Trees") says of the puzzle: the layer tree with
-    the position of each layer, the nearest known tree, the puzzles with the same folded tree
-    and, for an unknown layer, the catalog puzzles its code is shared with (SCAN.tree_view, the
-    index in the puzzles DB)"""
+    """The tree page: the layer tree (PUZ "Trees"), a row a layer with its position and, for an
+    unknown layer, the catalog puzzles its code is shared with; under it, when a layer is unknown, the
+    known puzzles with the closest tree (enter opens one) (SCAN.tree_view, the index in the puzzles DB)"""
     P_text = screenState.colorPairs["body"]
     P_error = screenState.colorPairs["error"]
     data = main_scope.data
     if not entry.example_puzzle_reveal:
         put_text(win, pos + UIgraph.Point(0, 1), "no puzzle reveal for this puzzle: no tree", P_text, bold=True)
         return
-    # the tree and the index, in a thread, once (rule 6)
-    if 'tree_view' not in data:
-        data['tree_view'] = None
-
-        def load():
-            try:
-                data['tree_view'] = SCAN.tree_view(entry.example_puzzle_reveal)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"PUZZLE DETAIL tree: {e}")
-                data['tree_view'] = {'failed': str(e)}
-        _start_screen_thread(screenState, None, load)
     view = data['tree_view']
     if view is None:
         put_text(win, pos + UIgraph.Point(0, 1), "building the tree...", P_text, bold=True)
@@ -12778,32 +12878,19 @@ def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope:
         put_text(win, pos + UIgraph.Point(0, 1), f"the tree was not built: {view['failed']}", P_error, bold=True)
         return
 
-    same = view['collapsed_seen']
-    nearest = view['nearest']
-    layers = entry.sub_puzzle_names()
-    left = [['layers', f"{len(layers)}: " + ' | '.join(PUZ.label_name(h) for h in entry.sub_puzzle_hashes)],
-            ['tree', view['collapsed']],
-            ['nearest known', f"{nearest[1] or 'no name'}, {nearest[2]} {'edit' if nearest[2] == 1 else 'edits'} away" if nearest else '-'],
-            ['tree fp', view['tree_fingerprint']]]
-    if view['not_sure']:
-        left.append(['not sure', '; '.join(f"{PUZ.label_name(h)}: {text}" for h, text in view['not_sure'])])
-    right = [['spends', f"{entry.seen_count:,}"],
-             ['nearest tree', nearest[0] if nearest else '-'],
-             ['same tree', f"{same[0]:,} fingerprints, {same[1]:,} spends (any data curried)" if same else '-']]
-    if view['error']:  # the index was not read
-        right.append(['index', view['error']])
     max_y = main_win_size.y - 2
-    used = field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_tree_info", left, right,
-                             ['tree system', '', '', ''], pos, max_y)
-    pos += UIgraph.Point(0, used + 2)
-
-    if pos.y + 7 > max_y:
-        return  # no room for the nodes
+    if pos.y + 6 > max_y:
+        return  # no room for the table
     rows = [[str(n), '  ' * row['depth'] + ('└ ' if row['depth'] else '') + row['name'], row['role'],
              'known' if row['known'] else 'unknown', row['code'] or ('-' if row['known'] else 'no code match'),
              row['label']]
             for n, row in enumerate(view['rows'])]
-    size = UIgraph.Point(main_win_size.x - 2, max(min(len(rows) + 4, max_y - pos.y), 6))
+    if view['error']:  # the index was not read
+        rows.append(['', 'error', '', '', view['error'], ''])
+    nearest, space = view['nearest'], max_y - pos.y
+    if nearest is not None and space >= 14:
+        space = max(space - (max(len(nearest), 1) + 5), space // 2)  # room for the closest puzzles
+    size = UIgraph.Point(main_win_size.x - 2, max(min(len(rows) + 4, space), 6))
     # the layer and the code columns share what the others leave (with the separators)
     free = size.x - 3 - 30 - 7 - 10 - 26
     layer_width = max(free * 45 // 100, 14)
@@ -12813,6 +12900,20 @@ def puzzle_detail_tree(win, screenState: ScreenState, keyboardState, main_scope:
                         pos, size, keyboardState, scopeAction_nothing, True, False,
                         ['#', 'layer', 'where', 'catalog', 'code shared with', 'hash'],
                         column_widths=[None, layer_width, 30, 7, code_width, 10], no_cache=True)
+
+    pos += UIgraph.Point(0, size.y + 1)
+    if nearest is None or pos.y + 6 > max_y:
+        return
+    rows = [[near['label'], str(near['edits']), ', '.join(near['missing']) or '-', ', '.join(near['added']) or '-',
+             f"{near['spends']:,}"] for near in nearest]
+    keys = [near['fingerprint'] for near in nearest]
+    if not rows:
+        rows, keys = [['no known puzzle has a tree like this one', '', '', '', '']], [None]
+    ELEMENTS.create_table(win, screenState, main_scope, "puzzle_tree_nearest",
+                          ELEMENTS.TableSource(rows, keys, None),
+                          ELEMENTS.TableLook(['closest puzzle', 'edits', 'only in this one', 'only in the closest', 'spends']),
+                          pos, UIgraph.Point(main_win_size.x - 2, min(len(rows) + 4, max_y - pos.y)), keyboardState,
+                          scopeAction_open_puzzle)
 
 
 def puzzle_detail_example(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
@@ -12825,17 +12926,6 @@ def puzzle_detail_example(win, screenState: ScreenState, keyboardState, main_sco
     if not entry.example_height:
         put_text(win, pos + UIgraph.Point(0, 1), "the example was seen in the mempool, it is not spent on chain yet", P_text, bold=True)
         return
-    # from the node, in a thread, once (rule 6)
-    if 'example_spend' not in data:
-        data['example_spend'] = None
-
-        def load():
-            try:
-                data['example_spend'] = example_spend_job(entry.example_coin_id, entry.example_height)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"PUZZLE DETAIL example spend: {e}")
-                data['example_spend'] = {'error': str(e)}
-        _start_screen_thread(screenState, None, load)
     spend = data['example_spend']
     if spend is None:
         put_text(win, pos + UIgraph.Point(0, 1), "asking the node for the example spend...", P_text, bold=True)
@@ -12844,119 +12934,123 @@ def puzzle_detail_example(win, screenState: ScreenState, keyboardState, main_sco
         put_text(win, pos + UIgraph.Point(0, 1), f"the example spend was not read: {spend['error']}", P_error, bold=True)
         return
 
-    coin = spend['coin']
-    puzzle_hash = coin['puzzle_hash'].removeprefix('0x')
-    left = [['coin', f"0x{entry.example_coin_id}"],
-            ['parent', coin['parent_coin_info']],
-            ['puzzle hash', f"0x{puzzle_hash}"],
-            ['address', PUZ.puzzle_hash_to_address(bytes.fromhex(puzzle_hash))]]
-    right = [['amount', mojos(coin['amount'])],
-             ['spent at', f"height {entry.example_height:,}"],
-             ['cost', f"{spend['cost']:,}"],
-             ['conditions', f"{len(spend['conditions']):,}"]]
-    left.append(['solution', spend['solution']])
-    right.append(['solution hex', spend['solution_hex']])
-    max_y = main_win_size.y - 2
-    used = field_pairs_table(win, screenState, keyboardState, main_scope, "puzzle_example_info", left, right,
-                             ['spend', '', '', ''], pos, max_y)
-    pos += UIgraph.Point(0, used + 2)
-
-    if pos.y + 7 > max_y:
-        return  # no room for the conditions
-    rows = [[str(n)] + row for n, row in enumerate(spend['conditions'])] or [['', 'no conditions', '', '']]
-    size = UIgraph.Point(main_win_size.x - 2, max(min(len(rows) + 4, max_y - pos.y), 6))
-    # args and meaning share what the number and the condition name leave (with the separators)
-    free = size.x - 3 - 6 - 26 - 3 - 3 - 3 - 3
-    args_width = max(free * 45 // 100, 10)
-    meaning_width = max(free - args_width, 10)
-    ELEMENTS.create_tab(win, screenState, main_scope, "puzzle_example_conditions", rows,
-                        [str(n) for n in range(len(rows))], fresh_table_colors(rows), False,
-                        pos, size, keyboardState, scopeAction_nothing, True, False,
-                        ['#', 'condition', 'args', 'meaning'],
-                        column_widths=[3, 26, args_width, meaning_width], no_cache=True)
+    if 'rows' not in spend:
+        spend['rows'] = example_spend_rows(spend, entry.example_coin_id, entry.example_height)
+    rows = spend['rows']
+    # under the table the selected row whole, 6 lines when there is room for them
+    space = main_win_size.y - pos.y - 2
+    height = min(len(rows) + 4, max(space - 7, 8), space)
+    if height < 5:
+        return
+    widths = [24, max((main_win_size.x - 2 - 24) * 45 // 100, 12)]
+    tab_scope = ELEMENTS.create_table(win, screenState, main_scope, "puzzle_example_spend",
+                                      ELEMENTS.TableSource(rows, [str(n) for n in range(len(rows))], None),
+                                      ELEMENTS.TableLook(['what', 'value', 'detail'],
+                                                         widths=widths + [last_column_width(main_win_size, widths)]),
+                                      pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, None)
+    n = tab_scope.cursor % len(rows)
+    what, value, detail = rows[n + 1 if isinstance(rows[n][0], TYPES.TableSection) else n]  # a title: the row under it
+    whole_value(win, pos + UIgraph.Point(0, height + 1), what, detail, value, P_text)
 
 
-def puzzle_detail_edit(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry, c: dict,
-                       pos: UIgraph.Point, main_win_size: UIgraph.Point) -> list:
-    """The edit page: the name, and the values of the lists of catalog/overrides/taxonomy_overrides.json (edited
-    there, reloaded by rototiller) as drop-down buttons, in one column. Return the draws of the
-    drop-downs: they go last, so an open list is on top of the rest"""
-    P_text = screenState.colorPairs["body"]
-    layered_puzzle_fingerprint = entry.layered_puzzle_fingerprint
-    name = c['name']
+def puzzle_arg_meanings(node: dict, cat_names: dict, chain_lookup: dict) -> list:
+    """(type, meaning) of each curried arg of a layer (PUZ.describe_curried_arg)"""
+    out = []
+    for n in range(len(node['args'])):
+        meaning = ('', '')
+        if n < len(node.get('arg_hex', [])):
+            try:
+                meaning = PUZ.describe_curried_arg(PyProgram.fromhex(node['arg_hex'][n]), cat_names, chain_lookup)
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"PUZZLE DETAIL arg {n} not described: {e}")
+        out.append(meaning)
+    return out
 
-    name_length = 40
-    scope_name = ELEMENTS.create_prompt(win, screenState, keyboardState, main_scope, 'puzzle_name', pos,
-                                        "Name: ", name_length, P_text, True, False,
-                                        custom_scope_function=ScopeActions.press_enter)
-    pos_button = pos + UIgraph.Point(len("Name: ") + name_length + 3, -1)  # buttons are drawn one line up
-    scope_save = ELEMENTS.create_button(win, screenState, main_scope, 'save', pos_button,
-                                        custom_scope_function=ScopeActions.press_enter, button_type='execution')
-    pos += UIgraph.Point(0, 3)
 
-    # drop-down buttons, one a row; the first value of each list is the one the layers give (no override)
-    overrides_now = CONF.KNOWN_LAYERED_PUZZLES.get(layered_puzzle_fingerprint, {})
-    derived = PUZ.classify_fingerprint(layered_puzzle_fingerprint, None, overrides=False)
-    menus = []
-    for field, label in (('family', 'family'), ('puzzle_type', 'puzzle type'), ('custody', 'custody'),
-                         ('project', 'project')):
-        values = PUZ.field_values(field)
-        if overrides_now.get(field) and overrides_now[field] not in values:
-            values = values + [overrides_now[field]]  # set by hand, not in the list: kept
-        # the menu shows the labels, the id is saved
-        values, first = [PUZ.value_label(field, v) for v in values], PUZ.value_label(field, derived[field][0])
-        menus.append((field, label, [f"{first or 'none'} {FROM_THE_LAYERS}"] + values))
-    value_width = max(len(option) for _, _, options in menus for option in options)
-    # 4 rows a button (an empty line between them), 3 on a short terminal (the half blocks of
-    # the borders still leave a line between them); a button past the window is not drawn
-    max_y = main_win_size.y - 1
-    step = 4 if pos.y + 4 * len(menus) - 1 <= max_y else 3
-    menu_scopes, menu_draws = {}, []
-    for n, (field, label, options) in enumerate(menus):
-        point = UIgraph.Point(pos.x, pos.y + step * n)
-        if point.y + 3 > max_y:
-            break
-        draw = lambda only_init, label=label, options=options, point=point: ELEMENTS.create_button_menu(
-            win, screenState, main_scope, label, options, point, only_init, ScopeActions.press_enter, value_width)
-        menu_scopes[field] = (draw(True), options)
-        menu_draws.append(draw)
-    if any(scope.selected() or scope is screenState.activeScope for scope, _ in menu_scopes.values()):
-        screenState.footer_text += "| lists: catalog/overrides/taxonomy_overrides.json "
+def puzzle_detail_load(screenState: ScreenState, main_scope: Scope, entry):
+    """Read what the pages of the puzzle detail show, all when the screen opens, each part in its
+    thread, once (rule 6). A key of data is None until its part is read"""
+    data = main_scope.data
+    if 'nodes' in data:
+        return
+    data.update(nodes=None, clvm=None, cat_names={}, chain_lookup={}, spends_series=None, spends_error=None,
+                tree_view=None, example_spend=None)
+    reveal = bytes(entry.example_puzzle_reveal or b'')
 
-    if not main_scope.data.get('prompts_filled'):
-        main_scope.data['prompts_filled'] = True
-        scope_name.data['prompt'] = name or ''
-        scope_name.data['cursor'] = len(scope_name.data['prompt'])
-    # each list on its saved value when it is made (a button not drawn on a short terminal is
-    # made later, when the terminal is taller)
-    for field, (scope, options) in menu_scopes.items():
-        if not scope.data.get('filled'):
-            scope.data['filled'] = True
-            now = PUZ.value_label(field, overrides_now.get(field))
-            scope.cursor = options.index(now, 1) if now in options[1:] else 0
-
-    # enter on the name, on the button or on a list saves everything
-    save = False
-    for scope in (scope_name, scope_save, *(scope for scope, _ in menu_scopes.values())):
-        if scope.data.get('pressed_enter'):
-            scope.data['pressed_enter'] = False
-            save = True
-    if save:
-        new_name = scope_name.data['prompt'].strip()
-        # the fields without a button (not drawn) keep their saved value
-        overrides = {field: overrides_now.get(field) for field, _, _ in menus}
-        overrides.update({field: PUZ.value_id(field, options[scope.cursor]) if scope.cursor else None
-                          for field, (scope, options) in menu_scopes.items()})
+    def load_layers():
+        nodes, chain_lookup, cat_names = [], {}, {}
         try:
-            SCAN.CATALOG.set_classification(layered_puzzle_fingerprint, new_name, overrides)
-            # a value is saved only when it is not the one the layers give
-            set_fields = [f for f, v in overrides.items() if v and v != derived[f][0]]
-            screenState.footer_message = (f"saved in layered_puzzle_overrides.json: {new_name or '(no name)'}"
-                                          + (f" | set: {', '.join(set_fields)}" if set_fields else ''))
-        except ValueError as e:
-            # a catalog file edited by hand is not valid json, it is not overwritten
-            screenState.footer_message = f"not saved, fix the json in resources/puzzles/catalog first: {e}"
-    return menu_draws
+            nodes = PUZ.unroll_puzzle_to_nodes(PyProgram.from_bytes(reveal))
+            cat_names = CATNAME.display_names()
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE DETAIL unroll error: {e}")
+            UTILS.logging_traceback('PUZZLE DETAIL')
+        # the 32 byte args that are not a known puzzle or CAT: look them up on chain, once (a coin
+        # id, a puzzle hash with coins, a hint). None while it runs, '' if not found
+        for node in nodes:
+            for arg_hex in node.get('arg_hex', []):
+                try:
+                    for h in PUZ.unknown_hashes_in_arg(PyProgram.fromhex(arg_hex), cat_names):
+                        chain_lookup[h] = None
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"PUZZLE DETAIL arg not read: {e}")
+        # nodes last: the page is drawn when it is there
+        data.update(cat_names=cat_names, chain_lookup=chain_lookup)
+        data['nodes'] = nodes
+
+        def lookup_hashes():
+            for h in list(chain_lookup):
+                # the user left the screen (not for one opened from it): opened again, it is a new scope
+                scope = screenState.activeScope
+                while scope is not None and scope.main_scope is not main_scope:
+                    scope = scope.parent_scope
+                if scope is None:
+                    return
+                try:
+                    chain_lookup[h] = PUZ.chain_lookup_hash(h)
+                except Exception as e:
+                    logging(debug_logger, "DEBUG", f"PUZZLE DETAIL chain lookup of {h} failed: {e}")
+                    chain_lookup[h] = ''
+        if chain_lookup:
+            _start_screen_thread(screenState, "puzzle args on chain", lookup_hashes)
+
+    def load_clvm():
+        try:
+            data['clvm'] = PUZ.disassemble_puzzle(reveal)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE DETAIL clvm: {e}")
+            data['clvm'] = f"not read: {e}"
+
+    def load_tree():
+        try:
+            data['tree_view'] = SCAN.tree_view(entry.example_puzzle_reveal)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE DETAIL tree: {e}")
+            data['tree_view'] = {'failed': str(e)}
+
+    def load_spends():
+        try:
+            data['spends_series'] = puzzle_spends_series(entry.layered_puzzle_fingerprint, entry.first_seen)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE DETAIL spends not read: {e}")
+            data['spends_error'] = str(e)
+
+    def load_example():
+        try:
+            data['example_spend'] = example_spend_job(entry.example_coin_id, entry.example_height)
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"PUZZLE DETAIL example spend: {e}")
+            data['example_spend'] = {'error': str(e)}
+
+    if reveal:
+        _start_screen_thread(screenState, "puzzle layers", load_layers)
+        _start_screen_thread(screenState, "puzzle clvm", load_clvm)
+        _start_screen_thread(screenState, "puzzle tree", load_tree)
+    else:
+        data.update(nodes=[], clvm='')
+    _start_screen_thread(screenState, "puzzle spends", load_spends)
+    if entry.example_height:
+        _start_screen_thread(screenState, "puzzle example spend", load_example)
 
 
 def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scope: Scope, entry,
@@ -12966,15 +13060,11 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
     P_text = screenState.colorPairs["body"]
 
     ##### layers: the puzzle uncurried
-    if 'nodes' not in main_scope.data:
-        try:
-            puzzle = PyProgram.from_bytes(entry.example_puzzle_reveal)
-            main_scope.data['nodes'] = PUZ.unroll_puzzle_to_nodes(puzzle)
-        except Exception as e:
-            logging(debug_logger, "DEBUG", f"PUZZLE DETAIL unroll error: {e}")
-            UTILS.logging_traceback('PUZZLE DETAIL')
-            main_scope.data['nodes'] = []
-    nodes = main_scope.data['nodes']
+    data = main_scope.data
+    nodes = data['nodes']
+    if nodes is None:
+        put_text(win, pos + UIgraph.Point(0, 1), "reading the layers...", P_text, bold=True)
+        return
 
     # a table that does not fit is not drawn (a short terminal): its title, its 6 rows and the
     # frame under it; curses can not make a window past the screen
@@ -13004,7 +13094,7 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
                                     pos,
                                     tab_size,
                                     keyboardState,
-                                    scopeAction_nothing,
+                                    scopeAction_to_table("puzzle_layer_data"),
                                     True,
                                     False,
                                     legend)
@@ -13016,36 +13106,14 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
         return
     node = nodes[tab_scope.cursor % len(nodes)]
     reveal = bytes(entry.example_puzzle_reveal or b'')
-    if 'clvm' not in main_scope.data:
-        main_scope.data['clvm'] = PUZ.rs_disassemble(reveal) if reveal else ''
+    chain_lookup = data['chain_lookup']
 
-    if 'cat_names' not in main_scope.data:
-        main_scope.data['cat_names'] = CATNAME.display_names()
-    cat_names = main_scope.data['cat_names']
-
-    # the 32 byte args that are not a known puzzle or CAT: look them up on chain, once, in a
-    # thread (a coin id, a puzzle hash with coins, a hint). None while it runs, '' if not found
-    if 'chain_lookup' not in main_scope.data:
-        chain_lookup = {}
-        for n_node in nodes:
-            for arg_hex in n_node.get('arg_hex', []):
-                try:
-                    for h in PUZ.unknown_hashes_in_arg(PyProgram.fromhex(arg_hex), cat_names):
-                        chain_lookup[h] = None
-                except Exception as e:
-                    logging(debug_logger, "DEBUG", f"PUZZLE DETAIL arg not read: {e}")
-        main_scope.data['chain_lookup'] = chain_lookup
-
-        def lookup_hashes():
-            for h in list(chain_lookup):
-                try:
-                    chain_lookup[h] = PUZ.chain_lookup_hash(h)
-                except Exception as e:
-                    logging(debug_logger, "DEBUG", f"PUZZLE DETAIL chain lookup of {h} failed: {e}")
-                    chain_lookup[h] = ''
-        if chain_lookup:
-            _start_screen_thread(screenState, None, lookup_hashes)
-    chain_lookup = main_scope.data['chain_lookup']
+    # what each arg is: again only when a lookup of the chain ended (the hash of a long arg is slow)
+    answers = sum(found is not None for found in chain_lookup.values())
+    meanings = data.setdefault('arg_meanings', {})
+    n_node = tab_scope.cursor % len(nodes)
+    if meanings.get(n_node, (None,))[0] != answers:
+        meanings[n_node] = (answers, puzzle_arg_meanings(node, data['cat_names'], chain_lookup))
 
     # columns: field, type, meaning, value
     puzzle_hash = node.get('puzzle_hash') or ''
@@ -13059,17 +13127,11 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
          puzzle_hash],
     ]
     for n, arg in enumerate(node['args']):
-        arg_type, meaning = '', ''
-        if n < len(node.get('arg_hex', [])):
-            try:
-                arg_type, meaning = PUZ.describe_curried_arg(
-                    PyProgram.fromhex(node['arg_hex'][n]), cat_names, chain_lookup)
-            except Exception as e:
-                logging(debug_logger, "DEBUG", f"PUZZLE DETAIL arg {n} not described: {e}")
+        arg_type, meaning = meanings[n_node][1][n]
         data_rows.append([f"arg {n}", arg_type, meaning, arg])
     data_rows.append(['mod clvm', '', '', node['disassembly'] or ''])
     data_rows.append(['whole puzzle hex', '', '', reveal.hex()])
-    data_rows.append(['whole puzzle clvm', '', '', main_scope.data['clvm']])
+    data_rows.append(['whole puzzle clvm', '', '', data['clvm'] or 'reading...'])
     data_keys = [str(n) for n in range(len(data_rows))]
 
     if not fits(pos.y):
@@ -13109,18 +13171,7 @@ def puzzle_detail_layers(win, screenState: ScreenState, keyboardState, main_scop
 
     ##### the whole value of the selected row
     field, arg_type, meaning, value = data_rows[data_scope.cursor % len(data_rows)]
-    max_y = main_win_size.y - 1
-    put_text(win, pos, f"{field} ({len(value):,} chars):", P_text, bold=True)
-    pos += UIgraph.Point(0,1)
-    if meaning:
-        put_text(win, pos, f"{arg_type} | {meaning}", P_text)
-        pos += UIgraph.Point(0,1)
-    text_width = max(main_win_size.x - pos.x - 3, 10)
-    for i in range(0, len(value), text_width):
-        if pos.y >= max_y:
-            break
-        put_text(win, pos, value[i:i + text_width], P_text)
-        pos += UIgraph.Point(0,1)
+    whole_value(win, pos, field, f"{arg_type} | {meaning}" if meaning else '', value, P_text)
 
 
 REORG_VIEWS = ['forks', 'depth', 'by depth']

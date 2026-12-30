@@ -219,7 +219,7 @@ Example: `create_tab` (`| copy=y`), `screen_cache_db` (`| delete address=d`), `s
 - A text field's error (`valid_data` false: its short message at the end of the field) stays
   until its text changes, also while the cursor is in it (`create_prompt`).
 
-Example: `screen_cache_db` (button + table), `screen_puzzle_detail` (prompts + button),
+Example: `screen_cache_db` (button + table),
 `screen_known_cats` and `screen_trading` (search prompt + table), `screen_live_log` (a column
 drop-down and a `search:` prompt on one row, the drop-down 3 columns after the right line of
 the prompt, `update_2d`, + table).

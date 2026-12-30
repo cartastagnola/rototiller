@@ -1,11 +1,13 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import contextlib
+import functools
 import hashlib
 import json
 import math
 import os
 import re  # clvm formatter
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -37,6 +39,23 @@ from chia.wallet.did_wallet.did_wallet_puzzles import DID_INNERPUZ_MOD_HASH
 from clvm_tools_rs import binutils as binutils_rs
 
 rs_disassemble = binutils_rs.disassemble_generic
+
+DISASSEMBLE_APART = 8_000  # bytes: about 20 ms (twice the size takes four times as long)
+
+
+@functools.lru_cache(maxsize=16)
+def disassemble_puzzle(code: bytes) -> str:
+    """rs_disassemble, a long code in a process of its own: it holds the GIL until it ends (3 s for
+    70,000 bytes), so in a thread it stops the drawing too"""
+    if len(code) >= DISASSEMBLE_APART:
+        script = ("import sys; from clvm_tools_rs import binutils; "
+                  "sys.stdout.buffer.write(binutils.disassemble_generic(sys.stdin.buffer.read()).encode())")
+        try:
+            return subprocess.run([sys.executable, '-I', '-c', script], input=code, capture_output=True,
+                                  check=True).stdout.decode()
+        except (OSError, subprocess.SubprocessError) as e:
+            CONF.logging(CONF.debug_logger, "DEBUG", f"PUZZLE disassembled here, not in a process: {e}")
+    return rs_disassemble(code)
 
 try:
     from chia.types.spend_bundle import SpendBundle
@@ -1363,9 +1382,9 @@ CHAIN_CHECKING = 'checking the chain...'
 
 
 def chain_lookup_hash(hash_hex: str) -> str:
-    """What 32 bytes are on chain: a coin id, a puzzle hash with coins, a hint of coins.
-    Empty if the node knows nothing about them (or does not answer). Slow: run it in a thread.
-    A popular puzzle hash returns all its coin records, it can take long."""
+    """What 32 bytes are on chain: a coin id (asked to the node), the puzzle hash or the hint
+    of some coin (looked up in the node DB: the node answers with every coin record, 87,000 for a pool).
+    Empty if nothing is known about them. Run it in a thread"""
     found = []
     try:
         record = RPC.call_rpc_node('get_coin_record_by_name', name='0x' + hash_hex)
@@ -1376,19 +1395,17 @@ def chain_lookup_hash(hash_hex: str) -> str:
                  else 'unspent')
         found.append(f"coin id: {UTILS.xch_amount(record['coin']['amount'])} XCH, created at height "
                      f"{record['confirmed_block_index']:,}, {spent}")
-    for method, label in (('get_coin_records_by_puzzle_hash', 'puzzle hash'),
-                          ('get_coin_records_by_hint', 'hint')):
-        key = 'puzzle_hash' if label == 'puzzle hash' else 'hint'
-        try:
-            records = RPC.call_rpc_node(method, **{key: '0x' + hash_hex, 'include_spent_coins': True})
-        except Exception:
-            records = None
-        if records:
-            if label == 'puzzle hash':
-                found.append(f"address: {puzzle_hash_to_address(bytes.fromhex(hash_hex))}, "
-                             f"{len(records):,} coin{'s' * (len(records) != 1)}")
-            else:
-                found.append(f"hint of {len(records):,} coin{'s' * (len(records) != 1)}")
+    value = bytes.fromhex(hash_hex)
+    conn = sqlite3.connect(CONF.DB_BLOCKCHAIN_RO, uri=True, timeout=CONF.SQL_TIMEOUT)
+    try:
+        coins = conn.execute("SELECT 1 FROM coin_record WHERE puzzle_hash = ? LIMIT 1", (value,)).fetchone()
+        hinted = conn.execute("SELECT 1 FROM hints WHERE hint = ? LIMIT 1", (value,)).fetchone()
+    finally:
+        conn.close()
+    if coins:
+        found.append(f"address: {puzzle_hash_to_address(value)}")
+    if hinted:
+        found.append("hint")
     return ' | '.join(found)
 
 
@@ -1533,7 +1550,7 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
         node['is_curried'] = True
         node['hash'] = mod_hash
         node['puzz_name'] = mod_name
-        node['disassembly'] = rs_disassemble(bytes(mod))  # should we put the disassembly of the mod?
+        node['disassembly'] = disassemble_puzzle(bytes(mod))  # should we put the disassembly of the mod?
         base_hash = known_base_of(mod) if mod_name == CONF.UNKNOWN_PUZZLE else None
         if base_hash is not None:
             # a known puzzle curried again: not an unknown puzzle, it is not saved
@@ -1544,7 +1561,7 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
             save_unknown_puzzle(
                 mod_hash,
                 mod,
-                example=rs_disassemble(bytes(puzzle))
+                example=disassemble_puzzle(bytes(puzzle))
             )
 
         # Recursively capture arguments and store in the node
@@ -1562,7 +1579,7 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
                     sub_mod_name = compare_to_known_puzzles(sub_mod_hash)
                     node["args"].append(sub_mod_name)
                 else:
-                    node["args"].append(rs_disassemble(bytes(arg)))
+                    node["args"].append(disassemble_puzzle(bytes(arg)))
             count += 1
 
         array.append(node)
@@ -1598,7 +1615,7 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
         node['is_curried'] = False
         node['hash'] = puzzle_hash
         node['puzz_name'] = puzzle_name
-        node['disassembly'] = rs_disassemble(bytes(puzzle))
+        node['disassembly'] = disassemble_puzzle(bytes(puzzle))
 
         array.append(node)
 
@@ -1607,7 +1624,7 @@ def unroll_puzzle_to_nodes(puzzle: PyProgram, level: int = 0, array: list = None
         node['is_curried'] = False
         node['hash'] = puzzle_hash
         node['puzz_name'] = puzzle_name
-        node['disassembly'] = rs_disassemble(bytes(puzzle))
+        node['disassembly'] = disassemble_puzzle(bytes(puzzle))
 
         array.append(node)
         save_unknown_puzzle(puzzle_hash, puzzle)

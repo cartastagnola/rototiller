@@ -805,45 +805,57 @@ def tree_node_role(position, parent, compiled=None, notes=None) -> str:
     return f"argument {position}"
 
 
+NEAREST_TREES = 10
+
+
+def nearest_known_trees(conn, collapsed, limit: int = NEAREST_TREES) -> list:
+    """The known trees nearest to a folded tree with an unknown layer, the fewest edits first, then the
+    most spent: [{edits, spends, fingerprint (layered, of its most spent puzzle), label, missing and
+    added (the layers of the tree that are not in this one, and the other way round)}]. They have at
+    least a layer in common: fewer edits than the nodes of the smaller tree"""
+    size, found = sum(1 for _ in PUZ.nodes(collapsed)), []
+    for key, spends in conn.execute(
+            "SELECT m.collapsed_fingerprint, sum(t.seen_count) FROM tree_folds m JOIN trees t "
+            "ON t.tree_fingerprint = m.tree_fingerprint WHERE m.known = 1 GROUP BY 1").fetchall():
+        other = PUZ.parse_tree_fingerprint(key)
+        smaller = min(size, sum(1 for _ in PUZ.nodes(other)))
+        if smaller < 2 or set(PUZ.flat(other)).isdisjoint(PUZ.flat(collapsed)):
+            continue
+        edits = PUZ.tree_distance(collapsed, other)
+        if edits < smaller:
+            found.append((edits, -spends, key, other))
+    out = []
+    for edits, spends, key, other in sorted(found, key=lambda f: f[:3])[:limit]:
+        fingerprint, reveal = conn.execute(
+            "SELECT t.layered_puzzle_fingerprint, t.example_puzzle_reveal FROM tree_folds m JOIN trees t "
+            "ON t.tree_fingerprint = m.tree_fingerprint WHERE m.collapsed_fingerprint = ? "
+            "ORDER BY t.seen_count DESC LIMIT 1", (key,)).fetchone()
+        here, there = Counter(PUZ.flat(collapsed)), Counter(PUZ.flat(other))
+        out.append(dict(edits=edits, spends=-spends, fingerprint=fingerprint,
+                        label=catalog_classification(fingerprint, reveal, example=True)['label'] or 'no name',
+                        missing=[PUZ.label_name(h) for h in (here - there).elements()],
+                        added=[PUZ.label_name(h) for h in (there - here).elements()]))
+    return out
+
+
 def tree_view(puzzle_reveal: bytes) -> dict:
-    """What the tree system says of a puzzle, for the screens (reads the puzzles DB: run it in a
-    thread): tree, tree_fingerprint, collapsed (the tree as text), rows (a row per node:
-    depth, position, label, known, code matches), seen (spends of the puzzles with this tree, None
-    when the tree is not in the DB), nearest (text, label, edits), not_sure
-    (the notes of its compiled or curried mods, compiled_mods: [(mod hash, text)]), error"""
-    puzzle = PyProgram.from_bytes(bytes(puzzle_reveal))
-    tree = PUZ.tree_of_puzzle(puzzle)
-    tree_fp = PUZ.tree_fingerprint(tree)
+    """The layer tree of a puzzle, for the screens (reads the puzzles DB: run it in a thread): rows (a
+    row per node: depth, role, label, name, known, code matches), nearest (nearest_known_trees when a
+    layer is unknown, else None), error (the index was not read)"""
+    tree = PUZ.tree_of_puzzle(PyProgram.from_bytes(bytes(puzzle_reveal)))
     compiled, notes = compiled_mods()
     collapsed = PUZ.collapse_curried_mods(tree, compiled)
-    out = dict(tree=tree, tree_fingerprint=tree_fp, collapsed=PUZ.tree_text(collapsed), seen=None,
-               nearest=None, error=None, collapsed_seen=None,
-               not_sure=[(h, notes[h][1]) for h in dict.fromkeys(PUZ.flat(tree)) if h in notes])
+    out = dict(rows=None, nearest=None, error=None)
     matches, subtrees = {}, {}
     try:
         conn = sqlite3.connect(f"file:{CONF.DB_PUZZLES}?mode=ro", uri=True, timeout=5)
         try:
-            row = conn.execute("SELECT seen_count FROM trees WHERE tree_fingerprint = ?", (tree_fp,)).fetchone()
-            out['seen'] = row[0] if row else None
             for mod_hash, rank, other, share, jaccard in conn.execute(
                     "SELECT mod_hash, rank, other_hash, share, jaccard FROM unknown_mod_matches ORDER BY mod_hash, rank"):
                 matches.setdefault(mod_hash, []).append((other, share, jaccard))
             subtrees = mod_subtree_counts(conn)
-            key = PUZ.tree_fingerprint(collapsed)
-            row = conn.execute("SELECT count(*), sum(t.seen_count) FROM tree_folds m JOIN trees t "
-                               "ON t.tree_fingerprint = m.tree_fingerprint WHERE m.collapsed_fingerprint = ?", (key,)).fetchone()
-            out['collapsed_seen'] = row if row and row[0] else None
-            row = conn.execute("SELECT nearest_fingerprint, edits FROM unknown_tree_matches "
-                               "WHERE collapsed_fingerprint = ?", (key,)).fetchone()
-            if row:
-                example = conn.execute("SELECT t.tree_fingerprint, t.example_puzzle_reveal FROM tree_folds m JOIN trees t "
-                                       "ON t.tree_fingerprint = m.tree_fingerprint WHERE m.collapsed_fingerprint = ? "
-                                       "ORDER BY t.seen_count DESC LIMIT 1", (row[0],)).fetchone()
-                label = ''
-                if example:
-                    fingerprint = '|'.join(PUZ.flat(PUZ.parse_tree_fingerprint(example[0])))
-                    label = catalog_classification(fingerprint, example[1], example=True)['label'] or ''
-                out['nearest'] = (PUZ.tree_text(PUZ.parse_tree_fingerprint(row[0])), label, row[1])
+            if not tree_is_known(collapsed):
+                out['nearest'] = nearest_known_trees(conn, collapsed)
         finally:
             conn.close()
     except sqlite3.Error as e:

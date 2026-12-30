@@ -80,8 +80,10 @@ the unknown puzzle mods view (its closest match is in the table of the selected 
 ## The nearest known tree
 
 A tree with an unknown layer is compared with the trees whose layers are all known: the nearest
-one 1 or 2 edits away (`tree_distance`), sharing a layer, is shown on the TREE page
-(`unknown_tree_matches`). It says what the puzzle looks like around its unknown part: an NFT
+one 1 or 2 edits away (`tree_distance`), sharing a layer, is saved in the index
+(`unknown_tree_matches`). The TREE page lists the 10 closest, at any distance, when the puzzle has an
+unknown layer (`SCAN.nearest_known_trees`, computed when the page is read), with the layers that
+change; enter opens one. It says what the puzzle looks like around its unknown part: an NFT
 with an unknown owner puzzle is next to the NFT with a known one.
 
 ## Known limits
