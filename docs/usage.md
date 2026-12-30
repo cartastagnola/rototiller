@@ -32,7 +32,7 @@ intro
     │   │       └── event selector          enter on a cell (the heatmap selector, like the reorg selector): its errors or warnings; a row: an event, with the lines without a time after it (a traceback)
     │   │           └── live log            enter on an event: the whole log on it, the events of the cell on white
     │   ├── live log                        the chia log as it is written, like tail -F; enter stops it: the whole log and its archive
-    │   └── node scout                      a `preview` screen: the full nodes of the network, the ones that hear the new blocks first (NODES, FARMERS, BLOCKS, MAP, NETWORK)
+    │   └── node scout                      the full nodes of the network, the ones that hear the new blocks first (NODES, FARMERS, BLOCKS, MAP, NETWORK)
     ├── puzzles
     │   ├── all puzzles                     every layered puzzle seen, with its classification and auto name; under a puzzle whose solution says what is done (a 1-of-n, a pool...), its spends by it (enter: spent as)
     │   │   └── puzzle                      one layered puzzle: structure, tree, spends, example spend; spent as (only for those: its spends by revealed puzzle or solution actions)
@@ -468,7 +468,7 @@ is not in the log, and the table says so.
 
 ## Node scout
 
-A `preview` screen for now ([UI rules](ui-rules.md), rule 23). **full node → node scout** shows what the
+**full node → node scout** shows what the
 node scout found about the full nodes of the network. The scout is a process of its own, off until you
 start it: `s` starts it (after a banner) and stops it. It goes on after roto is closed. It connects to other nodes as a full node and only
 listens: it sends no block and no transaction. `←`/`→` switch the tabs, the `search:` filters the table
