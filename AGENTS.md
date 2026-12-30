@@ -5,6 +5,8 @@ A terminal UI for a Chia full node (see `README.md`). Rules for anyone working o
 - **Screens:** before creating or changing a screen (a view in `src/SCREENStiller.py` or an
   element in `src/ELEMENTStiller.py`), read [docs/ui-rules.md](docs/ui-rules.md) and check the
   screen against it before saying it is done.
+- **Services:** before adding or changing a job of the service (what runs in the background, also
+  after roto is closed), read [docs/service-rules.md](docs/service-rules.md) and check the job against it.
 - **Words:** the words for puzzles are in [docs/glossary.md](docs/glossary.md). Use them in
   code, screens and docs; when a new word is named or one changes meaning, update the glossary
   in the same change.

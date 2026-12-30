@@ -1,6 +1,6 @@
 """The node scout: which nodes are up, and which hear the new blocks first
 
-A process of its own (LAUNCHtiller scout). It connects to full nodes as a full node (only those are
+A process of its own (LAUNCHtiller scout), which the service runs while the user has it on (ScoutJob). It connects to full nodes as a full node (only those are
 told of the unfinished blocks), listens, and notes when each one announces each block. It never sends
 a block or a transaction: only the handshake, pings, and a request for addresses to the nodes it times.
 
@@ -55,11 +55,13 @@ from chia_rs.sized_ints import uint8, uint16
 
 import src.CONFtiller as CONF
 import src.RPCtiller as RPC
+import src.SERVICEStiller as SERVICES
 import src.UTILStiller as UTILS
 import src.WDBtiller as WDB
 
 
 SCOUT_LOCK = 'scout'  # db/scout.lock: one scout at a time
+SCOUT_ON = 'scout_on'  # CONF setting: the user turned the scout on, the service runs it (ScoutJob)
 SCOUT_TARGET = 100  # nodes timed at the same time
 SCOUT_LOOKS = 32  # looks at the same time
 SCOUT_ROUND_S, SCOUT_EVERY_S = 3600, 5 * 3600  # a round, and from the start of one to the start of the next
@@ -758,11 +760,22 @@ def scout_ssl_context():
     return ssl_context_for_client(ca_crt, ca_key, crt, key, check_permissions=False)
 
 
-async def scout_run(s: Scout, round_s: float = SCOUT_ROUND_S, every_s: float = SCOUT_EVERY_S, once: bool = False):
-    """Rounds until SIGTERM (or one). every_s not longer than round_s: a round without an end"""
+async def scout_follow_service(service: int, stop: asyncio.Event):
+    """Stop the scout when its parent is no longer the service"""
+    while os.getppid() == service:
+        await asyncio.sleep(2)
+    stop.set()
+
+
+async def scout_run(s: Scout, round_s: float = SCOUT_ROUND_S, every_s: float = SCOUT_EVERY_S, once: bool = False,
+                    service: int = None):
+    """Rounds until SIGTERM (or one). every_s not longer than round_s: a round without an end. service: the
+    pid of the service that started it: when that one is gone (killed, a crash) the scout stops too"""
     stop = asyncio.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(signum, stop.set)
+    if service is not None:
+        follower = asyncio.create_task(scout_follow_service(service, stop))  # kept: a task without a name can be collected
     scout_load(s)
     while not stop.is_set():
         started = time.time()
@@ -791,36 +804,114 @@ def scout_status() -> dict:
         return {}  # it is starting
 
 
-def scout_start() -> str:
-    """Start the scout: it goes on after roto is closed"""
+def scout_wanted() -> bool:
+    """Whether the user turned the scout on (s on its screen): the service then runs it"""
+    return bool(CONF.load_setting(SCOUT_ON, False))
+
+
+def scout_turn_on() -> str:
+    """Turn the scout on: the service starts it at its next round, and at each start of the service"""
+    CONF.save_setting(SCOUT_ON, True)
     lock = UTILS.OwnerLock(SCOUT_LOCK)
-    if lock.held():
-        return f"the scout already runs (pid {lock.owner_pid()})"
-    CONF.SCOUT_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with open(CONF.SCOUT_LOG, 'ab') as log:
-        process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'scout'], stdin=subprocess.DEVNULL,
-                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True, cwd=os.getcwd())
+    if not UTILS.OwnerLock(SERVICES.SERVICE_LOCK).held():
+        return "the scout is on: it starts with the service"
     for _ in range(100):  # until it has its lock: the screen then shows it running
         if lock.held():
-            return f"scout started (pid {process.pid})"
-        if process.poll() is not None:
-            break
+            return f"scout started (pid {lock.owner_pid()})"
         time.sleep(0.2)
-    return f"the scout did not start, see {CONF.SCOUT_LOG}"
+    try:
+        status = json.loads(Path(CONF.SERVICES_STATUS).read_text())['jobs'].get('scout')
+    except (OSError, ValueError, KeyError):
+        status = None
+    return f"the scout did not start: {status or 'the service that runs is an older one, restart it'}"
 
 
-def scout_stop() -> str:
-    """Stop the scout: it leaves its nodes and saves"""
+def scout_turn_off() -> str:
+    """Turn the scout off and stop the one that runs: it leaves its nodes and saves"""
+    CONF.save_setting(SCOUT_ON, False)  # first: the service does not start it again
     lock = UTILS.OwnerLock(SCOUT_LOCK)
     pid = lock.owner_pid()
     if not lock.held() or pid is None:
-        return "no scout runs"
+        return "the scout is off"
     os.kill(pid, signal.SIGTERM)
     for _ in range(100):
         if not lock.held():
             return "scout stopped"
         time.sleep(0.2)
     return f"the scout (pid {pid}) is still stopping"
+
+
+class ScoutJob:
+    """The scout in the service, one round every few seconds (LAUNCHtiller services): it runs in a process
+    of its own while the user has it on (SCOUT_ON), and stops with the service. A scout started by hand
+    is left alone: the job starts none beside it, and does not stop it"""
+
+    RETRY = 60  # s before a new start after one that ended by itself
+    STOP_WAIT = 8  # s for it to leave its nodes, then it is killed: less than SERVICES.ServiceProcess.STOP_WAIT
+
+    def __init__(self):
+        self.lock = UTILS.OwnerLock(SCOUT_LOCK)
+        self.process = None
+        self.failed_at = 0
+        self.status = 'waiting for its first check'
+
+    def round(self):
+        wanted = scout_wanted()
+        if self.process is not None and self.process.poll() is not None:
+            code, self.process = self.process.returncode, None
+            if wanted:
+                self.failed_at = time.time()
+                self.status = f"error: the scout ended (exit {code}), see {CONF.SCOUT_LOG}"
+        if self.process is not None:
+            if wanted:
+                self.status = self.running_status()
+            else:
+                self.process.terminate()  # collected at a next round
+                self.status = 'stopping'
+        elif self.lock.held():
+            self.status = f"run by hand (pid {self.lock.owner_pid()})"
+        elif not wanted:
+            self.failed_at = 0
+            self.status = 'off: s on the node scout screen starts it'
+        elif time.time() - self.failed_at >= self.RETRY:
+            try:
+                self.start()
+            except OSError as e:
+                self.failed_at = time.time()
+                self.status = f"error: {e}"
+
+    def start(self):
+        CONF.SCOUT_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONF.SCOUT_LOG, 'ab') as log:
+            self.process = subprocess.Popen(
+                [sys.executable, '-m', 'src.LAUNCHtiller', 'scout', '--service', str(os.getpid())],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, cwd=os.getcwd())
+        self.status = f"starting (pid {self.process.pid})"
+
+    def running_status(self) -> str:
+        state, pid = scout_status(), self.process.pid
+        if not state or state.get('pid') != pid:
+            return f"starting (pid {pid})"
+        if state['next_round']:
+            return f"waiting (pid {pid}): the next round at {time.strftime('%H:%M', time.localtime(state['next_round']))}"
+        return f"running (pid {pid}) | {state['timing']} nodes timed now, {state['addresses']:,} addresses"
+
+    def terminate(self):
+        """Ask it to stop, without waiting"""
+        if self.process is not None and self.process.poll() is None:
+            self.process.terminate()
+
+    def stop(self):
+        """Stop the scout this job started"""
+        if self.process is None:
+            return
+        self.terminate()
+        try:
+            self.process.wait(self.STOP_WAIT)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        self.process = None
 
 
 def scout_view(db_path=None) -> dict:

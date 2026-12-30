@@ -14476,7 +14476,7 @@ SERVICE_JOB_LABELS = [('live_scan', 'live puzzle scanner'), ('mempool_record', '
                       ('maintenance', 'maintenance'), ('tree_index', 'puzzle index'),
                       ('sb_refingerprint', 'spend bundle fingerprints'), ('puzzle_cache', 'puzzle cache'),
                       ('catalog', 'catalog check'),
-                      ('splash_offers', 'Splash offers')]
+                      ('splash_offers', 'Splash offers'), ('scout', 'node scout')]
 SERVICE_STATUS_FRESH = 30  # s: an older status file is a service that is gone
 SERVICES_OVERVIEW_LEGEND = ['job', 'runs in', 'status']
 SERVICES_RELOAD = 2  # s between two reads of the status file
@@ -14934,11 +14934,11 @@ def ms_text(ms) -> str:
     return '-' if ms is None else f"{ms / 1000:.1f} s" if ms >= 10_000 else f"{ms:,.0f} ms"
 
 
-def scout_state_rows(status: dict, view: dict, message: str) -> list:
+def scout_state_rows(status: dict, view: dict, message: str, turned_on: bool = False) -> list:
     """The rows of the NETWORK tab: what the scout does, then the network it found"""
     now = time.time()
     if status is None:
-        rows = [['scout', 'not running']]
+        rows = [['scout', 'on, not running: the service starts it' if turned_on else 'off']]
     elif not status:
         rows = [['scout', 'starting...']]
     elif status['next_round']:
@@ -15130,8 +15130,8 @@ def scout_rows(tab: str, view: dict, status: dict, search: str, order: str) -> t
 
 
 def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The full nodes of the network, found by the node scout (SCOUT.scout_*, a process of its own; s
-    starts and stops it): NODES, the nearest to the farmers and the ones first with new blocks at the top;
+    """The full nodes of the network, found by the node scout (SCOUT.scout_*, run by the service; s
+    turns it on and off): NODES, the nearest to the farmers and the ones first with new blocks at the top;
     FARMERS, who announces their blocks first; BLOCKS, the last ones; NETWORK, the scout and the totals"""
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
@@ -15145,11 +15145,13 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
     screenState.help_notes.extend([SCOUT_ABOUT] + SCOUT_HELP[tab])
 
     def load():
-        return {'view': SCOUT.scout_view(), 'status': SCOUT.scout_status(), 'version': data.get('version', 0) + 1}
+        return {'view': SCOUT.scout_view(), 'status': SCOUT.scout_status(), 'on': SCOUT.scout_wanted(),
+                'version': data.get('version', 0) + 1}
 
     reload_in_thread(screenState, data, 'the scouted nodes', load, SCOUT_RELOAD, ('loading', 'read_at', 'error'),
                      error="nodes not read: {e}")
     view, status, job = data.get('view'), data.get('status'), data.get('job')
+    turned_on = data.get('on') or status is not None  # on without a scout: no service runs, or it starts it soon
 
     # the keys: s, the scout; o, the order of the nodes
     typing = screenState.activeScope.mode == TYPES.ScopeMode.INSERT
@@ -15158,13 +15160,13 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
     keys_free = not typing and not in_banner
     job_keys = ('job', 'message', 'read_at')
     if view is not None and not job and keys_free:
-        screenState.footer_text += f"| {'start' if status is None else 'stop'} scout=s "
+        screenState.footer_text += f"| {'stop' if turned_on else 'start'} scout=s "
         if 's' in keyboardState.keys:
-            if status is None:
+            if not turned_on:
                 banner.cursor_x = 1  # cancel is selected when the banner opens
                 screenState.activeScope = banner
             else:
-                _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_stop, job_keys, 'SCOUT')
+                _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_turn_off, job_keys, 'SCOUT')
     order = data.setdefault('order', SCOUT_ORDERS[0])
     if tab == 'NODES' and keys_free:
         following = SCOUT_ORDERS[(SCOUT_ORDERS.index(order) + 1) % len(SCOUT_ORDERS)]
@@ -15194,7 +15196,7 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
         if view is None:
             made = [], [], set(), 0
         elif tab == 'NETWORK':
-            rows = scout_state_rows(status, view, f"{job}..." if job else data.get('message'))
+            rows = scout_state_rows(status, view, f"{job}..." if job else data.get('message'), data.get('on'))
             groups = ELEMENTS.parse_filter(search)
             if groups:
                 rows = [row for row in rows if ELEMENTS.filter_match(groups, [str(cell) for cell in row])]
@@ -15207,6 +15209,7 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
     if not rows:  # an empty table says why in its first row (rule 20)
         why = (data.get('error') or 'loading...' if view is None else 'nothing found' if search else
                'nothing yet: the first results come after a few minutes' if status is not None else
+               'nothing yet: the scout is on, the service starts it' if turned_on else
                'nothing yet: s starts the scout')
         rows, keys = [[why] + [''] * (len(SCOUT_LEGENDS[tab]) - 1)], [None]
 
@@ -15253,11 +15256,11 @@ def screen_node_scout(stdscr, keyboardState, screenState, fullNodeState: FullNod
         f"It connects to other full nodes from this computer, up to {SCOUT.SCOUT_TARGET + SCOUT.SCOUT_LOOKS} at the same "
         f"time, for {SCOUT.SCOUT_ROUND_S // 60} minutes every {SCOUT.SCOUT_EVERY_S // 3600} hours: they see your IP address, "
         "as they do with your node.", "It only listens: it sends no block and no transaction.",
-        "It goes on after roto is closed, until you stop it here.") for line in textwrap.wrap(paragraph, wrap)]
+        "The service runs it, also after roto is closed: it stops with the service and starts again with it, until you stop it here.") for line in textwrap.wrap(paragraph, wrap)]
     if ELEMENTS.create_confirm_banner(win, screenState, main_scope, 'scout_banner', lines, 'start', fit=True,
                                       C_confirm=screenState.colors['orange_ee'], C_cancel=screenState.colors['chia_green'],
                                       C_button_text=screenState.colors['background']):
-        _start_data_job(screenState, data, 'starting the scout', SCOUT.scout_start, job_keys, 'SCOUT')
+        _start_data_job(screenState, data, 'starting the scout', SCOUT.scout_turn_on, job_keys, 'SCOUT')
 
 
 # the levels of the screens and the items of the menus (see screen_released): ready are the screens

@@ -159,7 +159,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Jobs (processes) | the services screen, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
-| Node scout (process) | the node scout screen, `python -m src.LAUNCHtiller scout` | `SCOUT.scout_run`: rounds of connections to the full nodes of the network, one asyncio loop; goes on after roto is closed; its output in `logs/scout.log` |
+| Node scout (process) | the service (`SCOUT.ScoutJob`), while the user has it on | `SCOUT.scout_run` (`python -m src.LAUNCHtiller scout`): rounds of connections to the full nodes of the network, one asyncio loop; stops with the service; its output in `logs/scout.log` |
 | The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
 | Screen threads | the puzzle views and others | Slow reads (rule 6 of [UI rules](ui-rules.md)), in `screenState.running_threads` |
 
@@ -185,11 +185,16 @@ installed it from the SPLASH tab of services or pressed `s` in the live offers v
 `db/settings.json`; uninstalling turns it off). The service stops its own Splash when it stops,
 never one it did not start.
 
+The node scout runs in the service in the same way: `SCOUT.ScoutJob` starts it in a process of its own
+while the user has it on (`scout_on` in `db/settings.json`, `s` on the node scout screen), again after a
+minute when it ended by itself, and stops it when the service stops. The scout gets the pid of the service
+(`--service`) and stops by itself when that process is gone (a crash). A scout started by hand is left alone.
+
 ### The service (being explored)
 
 `python -m src.LAUNCHtiller services` runs the chain puzzle scanner, the mempool recorder,
-the price and TAIL live scanners, the chia log archive, the catalog file watcher and Splash
-without the UI; `--unit` prints a systemd user unit for the checkout. Every 10 minutes it asks
+the price and TAIL live scanners, the chia log archive, the catalog file watcher, Splash and the
+node scout without the UI; `--unit` prints a systemd user unit for the checkout. Every 10 minutes it asks
 `SCAN.refingerprint_reason` whether the fingerprints of the puzzles are to compute again (the
 catalog changed: they go first, when no scanner would write the old ones back) and
 `SCAN.tree_index_reason` whether the code index of the trees is to be made again (new puzzles
@@ -212,7 +217,7 @@ in `db/catalog_status.json`; it never builds (a build changes files of the repo)
 (`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
 an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its
 environment and the service writes `started_by_roto` in `db/services_status.json`), the quit
-banner has a third button, `turn everything off`, that stops it too (and the Splash it runs). A
+banner has a third button, `turn everything off`, that stops it too (and the Splash and the node scout it runs). A
 service started by systemd or by hand is not stopped by roto. Each of these jobs takes an owner lock
 (`UTILS.OwnerLock`, `db/<job>.lock`): one process does it, the others show who does
 (`scanned by the service (pid N): ...`, read from `db/services_status.json`) and take it over

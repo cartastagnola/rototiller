@@ -201,7 +201,7 @@ cut with `<...>` (`y` copies them whole).
 Quitting asks first: a banner with `quit` and `cancel` (selected). `y` quits, `n` or `Esc`
 cancels. If a screen still has a job running (a load, a refresh), the banner names it. When a
 roto started the running service (being explored), this one or an earlier one, the banner has a third button, `turn everything off`:
-it quits and stops the service and the Splash it runs; `quit` (and `y`) leaves them running. When the
+it quits and stops the service, with the Splash and the node scout it runs; `quit` (and `y`) leaves them running. When the
 terminal is too small, or there is no node, roto quits without asking. Rototiller turns off the
 terminal's flow control (`ctrl-q` and `ctrl-s`) while it runs, so `ctrl-q` reaches it.
 
@@ -469,8 +469,9 @@ is not in the log, and the table says so.
 ## Node scout
 
 **full node → node scout** shows what the
-node scout found about the full nodes of the network. The scout is a process of its own, off until you
-start it: `s` starts it (after a banner) and stops it. It goes on after roto is closed. It connects to other nodes as a full node and only
+node scout found about the full nodes of the network. The service runs the scout, off until you
+turn it on: `s` starts it (after a banner) and stops it. While it is on it goes on after roto is closed,
+stops with the service and starts again with it; its state is in services, OVERVIEW too. It connects to other nodes as a full node and only
 listens: it sends no block and no transaction. `←`/`→` switch the tabs, the `search:` filters the table
 shown (see [Filters](#filters)).
 

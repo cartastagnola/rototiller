@@ -409,7 +409,7 @@ Being explored: these words can still change.
 
 ## The node scout
 
-- **node scout**: the process that connects to the full nodes of the network, listens, and saves which
+- **node scout**: the process, run by the service while it is on, that connects to the full nodes of the network, listens, and saves which
   are up and which hear the new blocks first. It works in **rounds** (1 hour every 5).
 - **look**: a short connection to an address: does it answer, its version, height and ping.
 - **timing**: a connection that lasts 12 new blocks, to know the node's delay. A node is **timed** when it had one.

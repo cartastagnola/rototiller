@@ -21,6 +21,7 @@ screens ([UI rules](ui-rules.md), rule 23).
 | [Usage](usage.md) | Screens, navigation, key bindings, the address, coin and CAT watchlists |
 | [Architecture](architecture.md) | Startup sequence, main loop, scopes, threads, module map |
 | [UI rules](ui-rules.md) | How screens are built: titles, tabs, footer shortcuts, focus, confirmations, threads |
+| [Service rules](service-rules.md) | How a job of the service is made: thread or process, owner, status, stop, errors, the agreement of the user |
 | [Data and storage](data.md) | Data sources, local databases, cache schema, configuration constants |
 | [How puzzles are classified](classification.md) | The approach: what we try to tell, layers, recognized and verified, the review page, the hints |
 | [The tree system](tree-system.md) | How a puzzle is peeled into a layer tree, the folds, the code index that names unknown layers, its limits |

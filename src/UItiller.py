@@ -273,8 +273,8 @@ def quit_banner_lines(screenState: ScreenState, service_pid=None) -> list:
     if running:
         lines.append(f"still running, it stops: {', '.join(running)}")
     if service_pid:
-        lines.append(f"quit: the service (pid {service_pid}) goes on recording, with Splash")
-        lines.append(f"{QUIT_EVERYTHING}: it stops too, and the Splash it runs")
+        lines.append(f"quit: the service (pid {service_pid}) goes on recording, with Splash and the node scout if they are on")
+        lines.append(f"{QUIT_EVERYTHING}: it stops too, with the Splash and the node scout it runs")
     return lines
 
 

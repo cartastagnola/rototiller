@@ -2,7 +2,11 @@
 nodes stay, the DB, and the rows of its screen"""
 import asyncio
 import gzip
+import os
 import sqlite3
+import subprocess
+import sys
+import threading
 import time
 
 import pytest
@@ -18,6 +22,7 @@ from chia_rs.sized_ints import uint8, uint16, uint32, uint128
 import src.CONFtiller as CONF
 import src.SCREENStiller as SCREENS
 import src.SCOUTtiller as SCOUT
+import src.UTILStiller as UTILS
 from src.SCOUTtiller import Scout, ScoutBlock, ScoutLink, ScoutNode
 
 FARMER = 'ab' * 32
@@ -381,10 +386,115 @@ def test_the_rows_of_the_screen(tmp_path):
     assert rows[0][0].startswith('xch1') and rows[0][3] == 'door 78.0.0.2 100%' and keys[0] == ('address', rows[0][0])
     assert SCREENS.scout_rows('BLOCKS', view, None, '', 'best')[1][0] == ('block', view['blocks'][0]['height'])
     state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view, None))
-    assert state['scout'] == 'not running' and state['nodes that answer'].startswith('3,') and state['synced'] == '1 of 2 (50%)'
+    assert state['scout'] == 'off' and state['nodes that answer'].startswith('3,') and state['synced'] == '1 of 2 (50%)'
     assert state['left at once'].startswith('1,')
     assert state['addresses'] == '3 IPv4, 0 IPv6' and state['reliable'].startswith('not known yet')
     view['nodes'][0]['uptime'], view['nodes'][1]['uptime'] = (1.0, 0.95, 0.5), (1.0, 0.8, 1.0)
     view['nodes'][2]['host'] = '2a01::1'
     state = dict((str(row[0]), row[1]) for row in SCREENS.scout_state_rows(None, view, None))
     assert state['addresses'] == '2 IPv4, 1 IPv6' and state['reliable'] == '1 of 2 (50%), up 90% of the last week'
+
+
+# -- the scout in the service --
+
+HOLDS_THE_LOCK = """
+import fcntl, os, sys, time
+f = open(sys.argv[1], 'a+')
+fcntl.flock(f, fcntl.LOCK_EX)
+f.truncate(0); f.write(f'{os.getpid()} roto'); f.flush()
+time.sleep(30)
+"""
+
+
+@pytest.fixture
+def scout_job(tmp_path, monkeypatch):
+    """A ScoutJob on files of its own, with a process that only holds the lock in place of the scout"""
+    settings, real_popen = {}, subprocess.Popen
+
+    def fake_scout(args=None, **kw):
+        if args is not None:
+            assert args[1:] == ['-m', 'src.LAUNCHtiller', 'scout', '--service', str(os.getpid())]
+        process = real_popen([sys.executable, '-c', HOLDS_THE_LOCK, str(tmp_path / 'scout.lock')], **kw)
+        wait_for(lambda: UTILS.OwnerLock('scout', tmp_path).held())
+        started.append(process)
+        return process
+
+    started = []
+    monkeypatch.setattr(SCOUT.subprocess, 'Popen', fake_scout)
+    monkeypatch.setattr(SCOUT.CONF, 'load_setting', lambda name, default=None: settings.get(name, default))
+    monkeypatch.setattr(SCOUT.CONF, 'save_setting', settings.__setitem__)
+    monkeypatch.setattr(SCOUT.CONF, 'DB_FOLDER', tmp_path)
+    monkeypatch.setattr(SCOUT.CONF, 'SCOUT_STATUS', tmp_path / 'scout_status.json')
+    monkeypatch.setattr(SCOUT.CONF, 'SCOUT_LOG', tmp_path / 'scout.log')
+    yield SCOUT.ScoutJob(), settings, started, fake_scout
+    for process in started:
+        process.kill()
+        process.wait()
+
+
+def wait_for(check):
+    end = time.time() + 10
+    while not check():
+        assert time.time() < end
+        time.sleep(0.02)
+
+
+def test_the_service_runs_the_scout_only_while_it_is_on_and_stops_it(scout_job):
+    job, settings, started, _ = scout_job
+    job.round()
+    assert not started and job.status.startswith('off')  # never without the user
+    settings[SCOUT.SCOUT_ON] = True
+    job.round()
+    job.round()
+    assert len(started) == 1 and job.status == f"starting (pid {started[0].pid})"
+    settings[SCOUT.SCOUT_ON] = False  # turned off on the screen
+    job.round()
+    started[0].wait(5)
+    job.round()
+    assert job.process is None and job.status.startswith('off')
+    settings[SCOUT.SCOUT_ON] = True
+    job.round()
+    job.stop()  # the service stops
+    assert len(started) == 2 and started[1].poll() is not None and settings[SCOUT.SCOUT_ON]
+
+
+def test_a_scout_that_ended_by_itself_is_started_again_after_a_while(scout_job):
+    job, settings, started, _ = scout_job
+    settings[SCOUT.SCOUT_ON] = True
+    job.round()
+    started[0].kill()
+    started[0].wait()
+    job.round()
+    assert len(started) == 1 and job.status.startswith('error: the scout ended')
+    job.failed_at -= job.RETRY
+    job.round()
+    assert len(started) == 2
+
+
+def test_the_service_leaves_a_scout_started_by_hand_alone(scout_job):
+    job, settings, started, fake_scout = scout_job
+    by_hand = fake_scout()
+    settings[SCOUT.SCOUT_ON] = True
+    job.round()
+    job.stop()
+    assert started == [by_hand] and by_hand.poll() is None
+    assert job.status == f"run by hand (pid {by_hand.pid})"
+
+
+def test_the_screen_turns_the_scout_on_and_off(scout_job):
+    _, settings, _, fake_scout = scout_job
+    assert SCOUT.scout_turn_on() == "the scout is on: it starts with the service" and settings[SCOUT.SCOUT_ON]
+    scout = fake_scout()
+    threading.Thread(target=scout.wait, daemon=True).start()
+    assert SCOUT.scout_turn_off() == "scout stopped" and not settings[SCOUT.SCOUT_ON]
+
+
+def test_the_scout_stops_when_its_service_is_gone():
+    async def run(service):
+        stop = asyncio.Event()
+        task = asyncio.create_task(SCOUT.scout_follow_service(service, stop))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        return stop.is_set()
+    assert not asyncio.run(run(os.getppid()))
+    assert asyncio.run(run(1 if os.getppid() != 1 else 2))

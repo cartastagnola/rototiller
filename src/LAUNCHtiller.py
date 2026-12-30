@@ -221,7 +221,7 @@ def ip_areas(a):
 
 def scout(a):
     import asyncio
-    import src.SCOUTtiller as SCOUT  # only this job needs it
+    import src.SCOUTtiller as SCOUT  # only this job and the service need it
     lock = UTILS.OwnerLock(SCOUT.SCOUT_LOCK)
     if not any(lock.take() or time.sleep(0.2) for _ in range(5)):  # a screen that looks at the lock holds it for an instant
         sys.exit(f"a scout already runs (pid {lock.owner_pid()})")
@@ -231,7 +231,7 @@ def scout(a):
 
     log(f"scout started, pid {os.getpid()}: {a.target} nodes timed at once, {a.round:g} min every {a.every:g} min")
     s = SCOUT.Scout(target=a.target, network=CONF.chain_network, log=log)
-    asyncio.run(SCOUT.scout_run(s, a.round * 60, a.every * 60, a.once))
+    asyncio.run(SCOUT.scout_run(s, a.round * 60, a.every * 60, a.once, a.service))
     log("scout stopped")
 
 
@@ -371,6 +371,7 @@ def services(a):
     import src.CHIALOGtiller as CHIALOG
     import src.PRICEtiller as PRICE
     import src.PUZZLEtiller as PUZ
+    import src.SCOUTtiller as SCOUT
     import src.SERVICEStiller as SERVICES
     import src.TYPEStiller as TYPES
     import src.UTILStiller as UTILS
@@ -417,6 +418,7 @@ def services(a):
                      daemon=True, name='daemon websocket').start()
 
     splash = SERVICES.SplashJob(SERVICES.SPLASH_MANAGER)  # Splash and its offer hook, in this process
+    node_scout = SCOUT.ScoutJob()  # in a process of its own, while the user has it on
 
     events = SERVICES.EventServer()
     try:
@@ -435,6 +437,7 @@ def services(a):
                                                                 if archive.last_run else ''))
         jobs['splash'] = splash.status
         jobs['splash_offers'] = splash_offers.status
+        jobs['scout'] = node_scout.status
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
         jobs['maintenance'] = maintenance_state['status']
         jobs['tree_index'] = tree_index_state['status']
@@ -639,6 +642,10 @@ def services(a):
             splash.round()
         except Exception as e:
             splash.status = f"error: {e}"
+        try:
+            node_scout.round()
+        except Exception as e:
+            node_scout.status = f"error: {e}"
         tree_index_round()
         sb_refingerprint_round()
         puzzle_cache_round()
@@ -663,10 +670,12 @@ def services(a):
             maintenance_state['thread'].start()
         stop.wait(SERVICES_STATUS_EVERY)
 
+    node_scout.terminate()  # it leaves its nodes while the others stop
     if events is not None:
         events.stop()
     splash_offers.stop()
     SERVICES.SPLASH_MANAGER.stop()  # only the Splash this service started
+    node_scout.stop()
     print("rototiller services stopped", flush=True)
     UTILS.exit_now(0)  # its scanner threads can be inside chia_rs: no finalization (it aborts)
 
@@ -730,6 +739,7 @@ def main():
     p.add_argument('--round', type=float, default=60, help='minutes of a round')
     p.add_argument('--every', type=float, default=300, help='minutes from the start of a round to the next, 0: no pause')
     p.add_argument('--once', action='store_true', help='one round, then stop')
+    p.add_argument('--service', type=int, help='the pid of the service that starts it: the scout stops when it is gone')
     p.set_defaults(run=scout)
 
     p = jobs.add_parser('ip_areas', help='where the IP addresses are, for the node map, from the table of db-ip.com')
