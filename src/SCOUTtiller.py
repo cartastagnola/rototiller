@@ -77,6 +77,7 @@ SCOUT_HEARD_S = 7 * 86_400  # an address no node saw for this long is not dialed
 SCOUT_MAX_ADDRESSES = 40_000
 SCOUT_WARMUP_S = 3.0  # a node says its current state after the handshake: that is not news
 SCOUT_SETTLE_S = 20.0  # from the first announcement of a block to its scoring: the slower ones arrive
+SCOUT_OURS_S = 300.0  # how long a block waits for our node to have it
 SCOUT_WITNESSES = 3  # a block announced by fewer nodes is not scored: one node could make it up
 SCOUT_MIN_SAMPLES = 5  # below this a median means nothing
 SCOUT_SAMPLES = 64  # the newest delays kept for a node
@@ -601,6 +602,7 @@ def scout_score(s: Scout, block: ScoutBlock, record: dict):
 async def scout_score_blocks(s: Scout):
     """Score the blocks whose announcements have all arrived, with what our node says of them"""
     now = time.monotonic()
+    ours = next((node for node in s.linked.values() if node.ours and node.peak), None)
     for key in [key for key, at in s.scored.items() if now - at > 1200]:
         del s.scored[key]
     for key, block in list(s.blocks.items()):
@@ -612,6 +614,11 @@ async def scout_score_blocks(s: Scout):
             if block.header_hash is None:
                 if age < 120:
                     continue  # not finished yet
+            elif ours is not None and ours.peak < block.height:  # asking now is a warning in the log of our node
+                if age < SCOUT_OURS_S:
+                    continue
+                s.error = "our node is behind the others"
+                scout_score(s, block, None)
             else:
                 try:
                     answer = await asyncio.wait_for(RPC.fetch_rpc_node('get_block_record', header_hash=block.header_hash), 10)

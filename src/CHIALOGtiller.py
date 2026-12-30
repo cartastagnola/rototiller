@@ -660,19 +660,9 @@ def search_pool():
             import multiprocessing as mp
             from concurrent.futures import ProcessPoolExecutor
             _search_pool = ProcessPoolExecutor(SEARCH_WORKERS, mp_context=mp.get_context('spawn'),
-                                               initializer=_search_worker_init, initargs=(os.getpid(),))
+                                               initializer=UTILS.end_with_parent, initargs=(os.getpid(),))
         _search_running += 1
         return _search_pool
-
-
-def _search_worker_init(parent: int):
-    """In each process of the search: it ends when roto is gone. roto ends with os._exit
-    (UTILS.exit_now), which does not stop the pool: the processes would stay, waiting"""
-    def watch():
-        while os.getppid() == parent:
-            time.sleep(1)
-        os._exit(0)
-    threading.Thread(target=watch, daemon=True, name="the end of roto").start()
 
 
 def _search_ended():

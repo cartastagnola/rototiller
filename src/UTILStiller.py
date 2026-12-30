@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import time
 import traceback
 from datetime import datetime, timedelta
@@ -39,6 +40,17 @@ def exit_now(code: int = 0, logger=None, wait: float = 2):
     the atexit functions do not run: call what they do before"""
     flush_log(logger, wait)
     os._exit(code)
+
+
+def end_with_parent(parent: int):
+    """In a worker process (the initializer of a pool, with os.getpid() of the process that makes it): it
+    ends when that process is gone. roto and the service end with os._exit (exit_now), or killed, which
+    does not stop a pool: its processes would stay, waiting"""
+    def watch():
+        while os.getppid() == parent:
+            time.sleep(1)
+        os._exit(0)
+    threading.Thread(target=watch, daemon=True, name="the end of the parent").start()
 
 
 def flush_log(logger=None, wait: float = 2):

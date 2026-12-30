@@ -603,6 +603,25 @@ def test_exit_now_ends_at_once_with_daemon_threads(tmp_path):
     assert time.time() - started < 30
 
 
+def test_the_worker_of_a_pool_ends_with_its_process():
+    import subprocess
+    import sys
+    code = ("import multiprocessing as mp, os\n"
+            "from concurrent.futures import ProcessPoolExecutor\n"
+            "import src.UTILStiller as U\n"
+            "if __name__ == '__main__':\n"
+            "    pool = ProcessPoolExecutor(1, mp_context=mp.get_context('spawn'),\n"
+            "                               initializer=U.end_with_parent, initargs=(os.getpid(),))\n"
+            "    print(pool.submit(os.getpid).result(), flush=True)\n"
+            "    U.exit_now(0)\n")
+    result = subprocess.run([sys.executable, '-c', code], cwd=os.getcwd(), stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=60)
+    worker, end = int(result.stdout), time.time() + 10
+    while os.path.exists(f'/proc/{worker}'):  # it would wait forever for the next piece of work
+        assert time.time() < end
+        time.sleep(0.1)
+
+
 # --- the services screen and the catalog check -----------------------------------------------------
 
 def test_a_job_runs_where_its_status_says():
