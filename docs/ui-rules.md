@@ -259,6 +259,9 @@ Example: `screen_cache_db` (clear cache, delete address); the quit banner (`UI.i
 Anything that can take more than a frame (DB queries on big tables, RPC calls, deletes,
 VACUUM) runs in a daemon thread, added to `screenState.running_threads`:
 
+- show first whatever is available, then do the heavy work, which has to be as fast as possible too: the first
+  coins of an address before their count (`WDB.DataChunkLoader`, `count_later`), the names of the CATs before
+  their prices (`screen_cats`);
 - while it runs, do not draw the element that started it (so it can not start twice) and say
   `doing X...` in the screen's table of properties (a row `job`, rule 20);
 - when it ends, show the result (or the error) there too (a row `last action`), and reload the

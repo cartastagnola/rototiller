@@ -72,6 +72,7 @@ Schema version 0, created by `WDB.create_cache_blockchain_db()`.
 | `cached_coin_record` | `coin_name` | Coin fields from the node (`confirmed_index`, `spent_index`, `coinbase`, `puzzle_hash`, `coin_parent`, `amount`, `timestamp`) plus `parent_puzzle_hash`, `child_count`, `coin_type`, `coin_type_metadata` (for example a CAT tail), `full_memo`, `hint`, `record_type` |
 | `cached_memo_progress` | `puzzle_hash` | `last_confirmed_index` reached by the memo fetcher |
 | `cached_followed` | `puzzle_hash` | The addresses kept up to date by `WDB.CacheUpdater` |
+| `cached_hint_addresses` | `puzzle_hash` | `hints`: the puzzle hashes the coins of the address are hinted to (32 bytes each, joined), read up to `height`; only for an address where reading them all takes over a second (`SCREENS.load_hint_addresses`), then only its new coins are read |
 | `cached_hinted_puzzle_type` | `puzzle_hash` | A puzzle hash that coins hinted to an address use, read once from the node: `puzzle_reveal` (its own puzzle, or with `reveal_of_parent` 1 a coin parent's until a coin of it is spent), `metadata` (the CAT tail or NFT launcher id), `verified` (the CAT hint checked); its type and label are computed when shown (`WDB.classify_hinted_reveal`). `puzzle_type` and `layered_name`: as classified when saved, for older rotos; a row without a reveal (before 2026-12-04) is read again |
 | `cached_sync_state` | `id` (one row) | The last block the updater processed (height, header hash) |
 | `cached_sync_history` | `height` | The last 200 processed blocks, to find where a reorg forked |
@@ -111,7 +112,8 @@ An address goes through three stages (`CacheStage`), newest coins first:
    (one query per coin took an hour on a million coins; this takes minutes). A coin without
    details has `child_count` empty. Then the children it sent are read again
    (`rescan_children`), the address is **followed** (`cached_followed`, not for a link) and its
-   balance and counts are stored (`refresh_cache_address_info`).
+   balance and counts are stored (`refresh_cache_address_info`): each new block changes them
+   (`CacheUpdater.apply_deltas`), so the viewer does not ask the node for them again.
 3. **Memos** (`FetchMaker.memo_chunk`, about 2,000 coins a chunk, whole heights): each coin's
    memos come from its parent's spend (the `CREATE_COIN` with its puzzle hash and amount,
    `WDB.memos_from_spend`). The spends come from the node DB (`WDB.block_spends`: each block

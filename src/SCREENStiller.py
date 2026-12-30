@@ -3245,39 +3245,83 @@ HINTS_SINCE_SQL = ("SELECT DISTINCT h.hint FROM coin_record cr INDEXED BY coin_c
                    "WHERE cr.confirmed_index > ? AND cr.puzzle_hash = ? AND h.hint != cr.puzzle_hash")
 
 
+HINTS_SAVE_FROM = 1  # s: the hints of an address that took longer to read are saved in the cache DB
+HINTS_SINCE_BLOCKS = 5_000  # more new blocks than these (3 s): all the coins of the address again
+HINTS_REORG_BLOCKS = 100  # blocks read again under the last height: a reorg can have changed them
+
+
 def load_hint_addresses(screenState: ScreenState, main_scope: Scope, puzzle_hash: bytes):
     """The addresses the coins of a puzzle hash are hinted to (a CAT, an NFT): one, or more when a
-    wallet hinted something wrong. First one coin hinted (the flag of the title), then all of
-    them; after that, at a new block, only the coins of the new blocks (an address with many coins
-    takes seconds). Into main_scope.data['hints']: {'addresses': [...], 'done': bool, 'height'}"""
-    def addresses(rows):
-        return [encode_puzzle_hash(bytes32(bytes(r[0])), CONF.ADD_PREFIX) for r in rows if UTILS.is_bytes32(r[0])]
+    wallet hinted something wrong. First one coin hinted (the flag of the title), then all of them
+    (up to a minute for millions of coins: then saved in the cache DB, WDB.save_hint_hashes); after that,
+    at a new block or with the saved ones, only the new coins. One read at a time: a block that comes
+    meanwhile is read after it. Into main_scope.data['hints']: {'addresses': [...], 'hashes', 'done':
+    bool, 'height'}"""
+    data = main_scope.data
+    with screenState.lock:
+        if data.get('hints_loading'):
+            data['hints_again'] = True
+            return
+        data['hints_loading'] = True
+    while True:
+        try:
+            read_hint_addresses(screenState, data, bytes(puzzle_hash))
+        except Exception as e:
+            logging(debug_logger, "DEBUG", f"hint addresses: {e}")
+        with screenState.lock:
+            if not data.pop('hints_again', False):
+                data['hints_loading'] = False
+                return
 
+
+def read_hint_addresses(screenState: ScreenState, data: dict, ph: bytes):
+    """One read of load_hint_addresses"""
     def put(found, done, height=None):
         with screenState.lock:
-            main_scope.data['hints'] = {'addresses': found, 'done': done, 'height': height}
+            data['hints'] = {'addresses': [encode_puzzle_hash(bytes32(h), CONF.ADD_PREFIX) for h in found],
+                             'hashes': found, 'done': done, 'height': height}
+
+    def hashes(rows):
+        return [bytes(r[0]) for r in rows if UTILS.is_bytes32(r[0])]
 
     with screenState.lock:
-        known = main_scope.data.get('hints') or {}
-    ph = bytes(puzzle_hash)
+        known = data.get('hints') or {}
+    conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
+    cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
     try:
-        conn = WDB.get_connection(CONF.DB_BLOCKCHAIN_RO)
-        try:
-            height = conn.execute("SELECT MAX(confirmed_index) FROM coin_record").fetchone()[0] or 0
-            if known.get('done') and known.get('height') is not None:  # a new block
-                new = addresses(conn.execute(HINTS_SINCE_SQL, (known['height'], ph)).fetchall())
-                put(known['addresses'] + [a for a in new if a not in known['addresses']], True, height)
+        saved = WDB.load_hint_hashes(cache_conn, ph)
+        found, height = (known['hashes'], known['height']) if known.get('done') else saved or (None, None)
+        peak = conn.execute("SELECT MAX(confirmed_index) FROM coin_record").fetchone()[0] or 0
+        if found is not None:
+            put(found, True, height)
+            above = height - HINTS_REORG_BLOCKS
+            followed = WDB.followed_height(cache_conn, ph)
+            if followed is not None and followed >= height:
+                new, peak = WDB.new_coin_hints(conn, cache_conn, ph, above), followed
+            elif peak - height <= HINTS_SINCE_BLOCKS:
+                new = hashes(conn.execute(HINTS_SINCE_SQL, (above, ph)).fetchall())
+            else:
+                new = None  # too many blocks: all of them again, the ones known shown meanwhile
+            if new is not None:
+                found = found + [h for h in new if UTILS.is_bytes32(h) and h not in found]
+                put(found, True, peak)
+                if saved is not None:
+                    WDB.save_hint_hashes(cache_conn, ph, found, peak)
                 return
-            first = addresses(conn.execute(HINTS_SQL + " LIMIT 1", (ph,)).fetchall())
-            if not first:
-                put([], True, height)
-                return
-            put(first, False)
-            put(addresses(conn.execute(HINTS_SQL, (ph,)).fetchall()), True, height)
-        finally:
-            conn.close()
-    except Exception as e:
-        logging(debug_logger, "DEBUG", f"hint addresses: {e}")
+        started = time.time()
+        first = None
+        if found is None:
+            first = conn.execute(HINTS_SQL + " LIMIT 1", (ph,)).fetchall()
+            if first:
+                put(hashes(first), False)
+        # none: every coin was read, there is nothing more to look for
+        found = hashes(conn.execute(HINTS_SQL, (ph,)).fetchall()) if first != [] else []
+        put(found, True, peak)
+        if time.time() - started > HINTS_SAVE_FROM:
+            WDB.save_hint_hashes(cache_conn, ph, found, peak)
+    finally:
+        cache_conn.close()
+        conn.close()
 
 
 def start_hint_addresses_load(screenState: ScreenState, main_scope: Scope, puzzle_hash: bytes):
@@ -3512,6 +3556,23 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
     if update_cache:
         # basic address stats
         def main_info_puzzle():
+            # a followed address: the cache keeps its balance and counts at every block (WDB.CacheUpdater.
+            # apply_deltas); from the node they take 18 s for millions of coins. Only the hinted ones here
+            cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+            try:
+                kept = WDB.followed_height(cache_conn, bytes(search_value)) is not None \
+                    and WDB.retrive_cache_address_info(cache_conn, search_value) is not None
+                if kept:
+                    unspent, total = WDB.FetchMaker.get_hinted_amount_and_type_count_from_puzzle_hash(DB_BLOCKCHAIN_RO, search_value)
+                    with address_loaders.lock:
+                        address_loaders.unspent_hinted_coin_count = unspent
+                        address_loaders.total_hinted_coin_count = total
+                    with cache_conn:
+                        cache_conn.execute("UPDATE cached_address_info SET total_hinted_count = ?, "
+                                           "unspent_hinted_count = ? WHERE puzzle_hash = ?", (total, unspent, search_value))
+                    return
+            finally:
+                cache_conn.close()
             balance, unspent_coin_count, total_coin_count, peak_height = WDB.FetchMaker.get_total_amount_and_count_from_puzzle_hash(DB_BLOCKCHAIN_RO, search_value)
             with address_loaders.lock:
                 address_loaders.balance = balance
@@ -3569,6 +3630,11 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
     finally:
         cache_conn.close()
 
+    # the first time the coins show before they are counted (count_later: the count of millions takes a
+    # second); a reload counts first, the table keeps the loader before it meanwhile
+    with address_loaders.lock:
+        first_time = address_loaders.address_loader is None
+
     # Inbound from cache
     def inbound_call():
         fetcher = WDB.FetchMaker.CACHE_puzzle_hash_fetcher(search_value, sorting_column, start_height, end_height, remove_spent_coins, remove_self_transactions)
@@ -3581,7 +3647,8 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
         try:
             add_loader = WDB.DataChunkLoader(
                 CONF.DB_CACHED_BLOCKCHAIN, table_name, chunk_size, fetcher, fetcher_first_last, offset,
-                filters=filters, sorting_column=sorting_column, data_struct=TYPES.CoinRecordRoto.to_list_inbound)
+                filters=filters, sorting_column=sorting_column, data_struct=TYPES.CoinRecordRoto.to_list_inbound,
+                count_later=first_time)
             with address_loaders.lock:
                 address_loaders.address_loader = add_loader
         except Exception as e:
@@ -3607,7 +3674,8 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
         try:
             add_loader_out: WDB.DataChunkLoader = WDB.DataChunkLoader(
                 CONF.DB_CACHED_BLOCKCHAIN, table_name, chunk_size, fetcher, fetcher_first_last, offset,
-                filters=filters, sorting_column=sorting_column, data_struct=TYPES.CoinRecordRoto.to_list_outbound)
+                filters=filters, sorting_column=sorting_column, data_struct=TYPES.CoinRecordRoto.to_list_outbound,
+                count_later=first_time)
             with address_loaders.lock:
                 address_loaders.address_loader_outbound = add_loader_out
         except Exception as e:
@@ -3629,6 +3697,13 @@ def load_the_loaders_cache_mode(screenState: ScreenState, address_loaders: Addre
     else:
         outbound_call()
         inbound_call()
+
+    if first_time:
+        with address_loaders.lock:
+            loaders = [address_loaders.address_loader, address_loaders.address_loader_outbound]
+        for loader in loaders if inbound else loaders[::-1]:
+            if loader is not None:
+                loader.count()
 
     logging(debug_logger, "DEBUG", "LOAD the loader PUTPUTPUTPUTPUTPUTPTU")
 

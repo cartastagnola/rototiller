@@ -865,6 +865,14 @@ def create_cache_blockchain_db(conn):
             "puzzle_hash BLOB PRIMARY KEY);"
         )
 
+        # the puzzle hashes the coins of an address are hinted to (hints: 32 bytes each, joined), as
+        # read up to height: only for an address where reading them all takes long
+        # (SCREENS.load_hint_addresses), then only its new coins are read
+        cursor.execute(
+            "CREATE TABLE IF NOT EXISTS cached_hint_addresses ("
+            "puzzle_hash BLOB PRIMARY KEY, height INT, hints BLOB);"
+        )
+
         # a puzzle hash that coins hinted to an address use (a CAT, an NFT...), read once from the
         # node (one RPC call): the facts of the chain, its type and label are computed when shown
         # (classify_hinted_reveal), so they follow the catalog. puzzle_reveal: the puzzle of a
@@ -1094,7 +1102,41 @@ def retrive_cache_db_stats(conn, db_path: Path):
 
 
 CACHE_DATA_TABLES = ("cached_coin_record", "cached_address_info", "cached_memo_progress",
-                     "cached_sync_state", "cached_followed", "cached_hinted_puzzle_type")
+                     "cached_sync_state", "cached_followed", "cached_hinted_puzzle_type", "cached_hint_addresses")
+
+
+def load_hint_hashes(conn, puzzle_hash):
+    """(the puzzle hashes the coins of an address are hinted to, the height they were read at), None
+    when they are not saved"""
+    row = conn.execute("SELECT hints, height FROM cached_hint_addresses WHERE puzzle_hash = ?", (puzzle_hash,)).fetchone()
+    return ([bytes(row[0][i:i + 32]) for i in range(0, len(row[0]), 32)], row[1]) if row else None
+
+
+def save_hint_hashes(conn, puzzle_hash, hashes: list, height: int):
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO cached_hint_addresses VALUES (?, ?, ?)", (puzzle_hash, height, b''.join(hashes)))
+
+
+def followed_height(cache_conn, puzzle_hash):
+    """The height an address is up to date at in the cache, None when it is not followed"""
+    row = cache_conn.execute("SELECT s.height FROM cached_sync_state s, cached_followed f WHERE f.puzzle_hash = ?",
+                             (puzzle_hash,)).fetchone()
+    return row[0] if row else None
+
+
+def new_coin_hints(db_conn, cache_conn, puzzle_hash, above: int) -> list:
+    """The hints of the coins of a followed address confirmed above a height: the coins from the cache,
+    by its index, their hints from the node DB"""
+    coins = [row[0] for row in cache_conn.execute(
+        "SELECT coin_name FROM cached_coin_record INDEXED BY idx_cache_inbound WHERE puzzle_hash = ? "
+        "AND confirmed_index > ?", (puzzle_hash, above))]
+    hints = set()
+    for i in range(0, len(coins), 500):
+        part = coins[i:i + 500]
+        hints.update(bytes(row[0]) for row in db_conn.execute(
+            f"SELECT DISTINCT hint FROM hints WHERE coin_id IN ({','.join('?' * len(part))}) AND hint != ?",
+            (*part, puzzle_hash)))
+    return list(hints)
 
 
 def load_hinted_puzzle_types(conn) -> dict:
@@ -1208,7 +1250,7 @@ def delete_cache_address(conn, puzzle_hash, vacuum=True):
         "DELETE FROM cached_coin_record INDEXED BY idx_cache_outbound WHERE parent_puzzle_hash = ? "
         f"AND (puzzle_hash IS NULL OR puzzle_hash NOT IN ({others}));",
         (puzzle_hash, puzzle_hash))
-    for table in ("cached_address_info", "cached_memo_progress", "cached_followed"):
+    for table in ("cached_address_info", "cached_memo_progress", "cached_followed", "cached_hint_addresses"):
         conn.execute(f"DELETE FROM {table} WHERE puzzle_hash = ?;", (puzzle_hash,))
     # no address followed anymore: the next followed one starts the sync from its own build
     if conn.execute("SELECT COUNT(*) FROM cached_followed;").fetchone()[0] == 0:
@@ -5429,12 +5471,14 @@ REORG_SCANNER = ReorgScanner()
 class DataChunkLoader:
     def __init__(self, db_path: str, table_name: str, chunk_size: int, fetch_fun: callable,
                  fetch_first_last_count_fun: callable, offset: int = 0, sorting_column=None,
-                 row_offset=False, filters={}, data_struct=None):
+                 row_offset=False, filters={}, data_struct=None, count_later=False):
         """offset = distance from the beging of the array of elements
            filters = a dic with filter and value. EG. {'pk_state_id': 2, 'other_filter': 'yellow'}
            row_offset: bool; use the row number to select item, instead of the value of the sorting column (NOT IMPLEMENTED: at the moment
            this behaviour is granted by soting_column=None)
-           it is supposed that the chunk is small enough to not degrade performance using not indexed filters"""
+           it is supposed that the chunk is small enough to not degrade performance using not indexed filters
+           count_later: the first rows are ready at once (1 ms), total_row_count is only theirs until the
+           caller runs count() (a second for millions of rows)"""
 
         self.db_path = db_path
         conn = self.create_sql_conneciton()
@@ -5460,9 +5504,8 @@ class DataChunkLoader:
 
         self.update_loader_thread = None
 
-        self.update_total_row_count(conn)
-        #self.update_idx_last_item(conn)
-        self.update_last_item(conn)
+        if not count_later:
+            self.count(conn)
 
         # fetch_main chunk
         self.chunk_arena[self.main_chunk_pointer] = self.fetch_chunk(conn, self.current_offset)
@@ -5471,8 +5514,24 @@ class DataChunkLoader:
             self.chunk_arena[pre_chunk_pointer] = self.fetch_chunk(conn, self.current_offset - self.chunk_size)
         post_chunk_pointer = (self.main_chunk_pointer + 1) % self.chunk_arena_size
         self.chunk_arena[post_chunk_pointer] = self.fetch_chunk(conn, self.current_offset + self.chunk_size)
+        if count_later:
+            self.total_row_count = self.get_current_chunk().first_idx + sum(
+                item is not None for i in (self.main_chunk_pointer, post_chunk_pointer) for item in self.chunk_arena[i].data)
 
         conn.close()
+
+    def count(self, conn=None):
+        """The rows of the table and the last one, in one read"""
+        own = conn is None
+        conn = self.create_sql_conneciton() if own else conn
+        try:
+            total_row_count, _, last_item = self.fetcher_first_last_count(conn)
+        finally:
+            if own:
+                conn.close()
+        with self.lock:
+            self.total_row_count = total_row_count
+            self.last_item = last_item or None
 
     def create_sql_conneciton(self):
         return sqlite3.connect(self.db_path, uri=True, timeout=SQL_TIMEOUT)
