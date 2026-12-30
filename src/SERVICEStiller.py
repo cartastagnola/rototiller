@@ -626,15 +626,22 @@ class SplashOfferJob:
             import src.SCANtiller as SCAN  # not at the top: SCANtiller imports TYPEStiller, which imports this module
             blocks, refs = {}, {}
 
-            def block_solutions(height):
+            def block_spends(height):  # coin id -> solution, None when the block can not be read
                 if height not in blocks:
                     try:
-                        blocks[height] = [bytes(s.solution) for s in SCAN.spends_at_height(node, height, refs).values()]
+                        blocks[height] = {c: bytes(s.solution) for c, s in SCAN.spends_at_height(node, height, refs).items()}
                     except Exception as e:
                         logging(debug_logger, "DEBUG", f"SPLASH OFFERS block {height} not read: {e}")
                         blocks[height] = None
                 return blocks[height]
-            counts = WDB.check_splash_offers(conn, node, block_solutions, sb)
+
+            def block_solutions(height):
+                spends = block_spends(height)
+                return None if spends is None else list(spends.values())
+
+            def coin_solution(height, coin_id):
+                return (block_spends(height) or {}).get(coin_id)
+            counts = WDB.check_splash_offers(conn, node, block_solutions, sb, coin_solution)
             by_status = WDB.splash_storage_stats(conn)['by_status']
             self.status = (f"checked at {time.strftime('%H:%M')}: " +
                            ', '.join(f"{by_status.get(s, 0):,} {s}" for s in WDB.SPLASH_STATUSES[:4] + ('expired',)) +

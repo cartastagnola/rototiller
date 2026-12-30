@@ -402,3 +402,89 @@ def test_asset_list_and_the_uses_filter(tmp_path, monkeypatch):
     assert WDB.splash_offer_assets(db) == {'xch': 3, sbx: 2}  # not the NFT
     used = WDB.load_splash_offers(db_path=db, sides=[('uses', [sbx])])
     assert sorted(o['offer'] for o in used) == ['buy_sbx', 'sell_sbx']
+
+
+# two partial offers seen on mainnet: XCH for a CAT, and a CAT for XCH
+PARTIAL_XCH = (
+    'partial1qqr83wcuu2rykcmqvpste4meatsct72wxd77wzffc4hp2yfmdw4m50xkshamtm7ddkelxt6dzaszgqqcrqvfss4cnucg'
+    'pjs3kr8l7tmc5watm74gaumhxj7a9nlppht87xhyct9vzulw00pdktl275tshp3zxkz49dvf0a0lq54z2n6v6sfkym78nmclryek'
+    'fe6vknhed96rwaljhyxhyhsay4zahcl7gwdcvpccdq9sqmhrgsxsxpgwjk')
+PARTIAL_CAT = (
+    'partial1qqr83wcuu2rykcmqvps0cfrs6an6nukpfhzm4a2uaw6892h8tj0hqv90trl04mxwqhvkzzm9tsvqjqqxprs04lmlc8l2'
+    'memez7tna7l4x0g5xl4llwzcpzwdhl32ahlx6z6ndl8vjx58av0vlupfty38ym4qnvdhv08l37zfrvnm5ed8ls6t4xeml8wqvwd0'
+    '36f29mt3uqg9nuxtfwpwhvx6kwayt8fmxg0mkdy904du7k3ytlea8e85fnr9mjak47wqkrjywq507emvkx08tz5ppzp6rmwtqdgw'
+    '05s2qqqt88mgvvcmhdtg')
+
+
+def test_a_partial_offer_is_read_with_the_coin_it_has_on_chain():
+    xch, cat = WDB.read_splash_offer(PARTIAL_XCH), WDB.read_splash_offer(PARTIAL_CAT)
+    assert xch['partial_coin'].hex() == '01f30d12778c20c30f54c8b78aa3bb33d5adf108fd4bcaff9c5a6e503ab0d330'
+    assert xch['offered'] == [['xch', 'XCH', 10**10]]
+    assert xch['requested'] == [['ec25b77bc54df637392d6a0f542de65f45020405d0f36ced723bff2870c378b1', 'CAT', 59]]
+    assert cat['partial_coin'].hex() == '3b1f6ea89b5ed8d9ad83abd4c7d109e928468271612f66b796ca0a87e43dc3a7'
+    assert cat['offered'][0][1:] == ['CAT', 10] and cat['requested'] == [['xch', 'XCH', 10**10]]
+    assert cat['nonce'] is None and cat['expires_time'] is None and cat['coins'] == [cat['partial_coin']]
+    with pytest.raises(ValueError):
+        WDB.read_splash_offer(PARTIAL_XCH[:-1] + 'q')  # a wrong checksum
+
+
+def test_a_partial_offer_is_followed_from_fill_to_fill(tmp_path):
+    import sqlite3
+    import src.CONFtiller as CONF
+    import src.PUZZLEtiller as PUZ
+    db = tmp_path / 'offers.db'
+    WDB.save_splash_offer(PARTIAL_XCH, db)
+    conn = WDB.splash_connection(db)
+    # saved before the partial offers were read: read again, once
+    conn.execute("UPDATE splash_offers SET status = 'unreadable', offered = '[]', requested = '[]'")
+    conn.commit()
+    assert WDB.read_new_splash_offers(conn) == 1 and WDB.read_new_splash_offers(conn) == 0
+    offer = lambda: WDB.load_splash_offers(db_path=db)[0]
+    first, second = WDB.read_splash_offer(PARTIAL_XCH)['partial_coin'], b'2' * 32
+
+    node = sqlite3.connect(tmp_path / 'node.db')
+    node.execute("CREATE TABLE coin_record (coin_name BLOB PRIMARY KEY, confirmed_index BIGINT, spent_index BIGINT, "
+                 "timestamp BIGINT, puzzle_hash BLOB, coin_parent BLOB, amount BLOB)")
+    add = lambda name, height, parent=b'', amount=0, puzzle_hash=b'p' * 32: node.execute(
+        "INSERT INTO coin_record VALUES (?, ?, 0, ?, ?, ?, ?)",
+        (name, height, height * 10, puzzle_hash, parent, amount.to_bytes(8, 'big')))
+    spend = lambda name, height: node.execute("UPDATE coin_record SET spent_index = ? WHERE coin_name = ?", (height, name))
+    fill = b'..' + CONF.catalog_bytecode(PUZ.PARTIAL_OFFER_MOD_HASH) + b'..'
+    solutions = {}
+    check = lambda: WDB.check_splash_offers(conn, node, coin_solution=lambda height, coin: solutions.get((height, coin)))
+
+    add(b'z' * 32, 100)  # the tip; the offer's coin is not on chain yet
+    assert check() == {'active': 1} and offer()['amount_left'] is None
+    add(first, 100, b'm' * 32, 10**10)
+    assert check() == {'active': 1} and offer()['amount_left'] == 10**10
+
+    # a fill: a new coin with the rest (the taker's coin has another puzzle hash)
+    sb = _sb_db(tmp_path / 'sb.db', [(1, b'F' * 32, 'pending', None, [(second, fill)]),
+                                     (2, b'C' * 32, 'pending', None, [(b'c' * 32, b'cancel')])])
+    assert WDB.mark_splash_takings(conn, sb) == {'taking': 0, 'active again': 0}  # that coin is not known yet
+    spend(first, 101)
+    add(second, 101, first, 4 * 10**9)
+    add(b't' * 32, 101, first, 6 * 10**9, b't' * 32)
+    assert check() == {'active': 1}
+    assert (offer()['status'], offer()['amount_left'], offer()['partial']) == ('active', 4 * 10**9, True)
+    assert WDB.mark_splash_takings(conn, sb) == {'taking': 1, 'active again': 0}  # the second fill, in the mempool
+    sb.execute("UPDATE coin_spends SET solution = ? WHERE coin_id = ?", (b'claw-back', second))
+    assert WDB.mark_splash_takings(conn, sb) == {'taking': 0, 'active again': 1}  # a claw-back is not a taking
+
+    spend(second, 102)
+    add(b'y' * 32, 102)
+    solutions[(102, second)] = b'the puzzle of the maker'
+    assert check() == {'cancelled': 1} and offer()['amount_left'] == 4 * 10**9  # what the maker took back
+    spend(second, 0)  # a reorg, then another end: a fill of all that was left
+    assert check() == {'active': 1}
+    spend(second, 102)
+    solutions[(102, second)] = fill
+    assert check() == {'taken': 1} and offer()['amount_left'] == 0 and offer()['closed_height'] == 102
+
+
+def test_what_is_left_of_a_partial_offer_is_shown():
+    import src.SCREENStiller as SCREENS
+    side = [['xch', 'XCH', 3 * 10**12]]
+    assert SCREENS.splash_side_text(side, {}, 12 * 10**11) == '1.2 of 3 XCH'
+    assert SCREENS.splash_side_text(side, {}, 3 * 10**12) == SCREENS.splash_side_text(side, {}) == '3 XCH'
+    assert SCREENS.splash_side_text([['ab' * 32, 'CAT', 5000]], {'ab' * 32: {'ticker': 'SBX'}}, 0) == '0 of 5 SBX'

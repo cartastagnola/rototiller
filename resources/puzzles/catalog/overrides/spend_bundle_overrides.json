@@ -5271,6 +5271,58 @@
                 ]
             ],
             "by": "claude-opus-5-5"
+        },
+        "clawback_return": {
+            "root": "Clawback",
+            "name": "return",
+            "layers": [
+                [
+                    "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--cni-p2_1_of_n"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "13e29a62b42cd2ef72a79e4bacdc59733ca6310d65af83d349360d36ec622363"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--cni-p2_puzzle_hash"
+                ]
+            ],
+            "by": "claude-opus-5-6"
+        },
+        "partial_offer_fill": {
+            "root": "Partial offer",
+            "name": "fill",
+            "layers": [
+                [
+                    "46b29fd87fbeb6737600c4543931222a6c1ed3db6fa5601a3ca284a9f4efe780"
+                ]
+            ],
+            "layer_names": [
+                [
+                    "--cni-p2_1_of_n"
+                ]
+            ],
+            "solution_puzzles": [
+                [
+                    "0962ad16fcb5e9a609ac22f8c80b55976c86ef96d7c82291e1d7edcf99def8d8",
+                    "e8b38a9da89c523f3a1e4b2679d893e1f565d800ecd4e37b25ef644ae84fe868"
+                ]
+            ],
+            "solution_puzzle_names": [
+                [
+                    "--partial-partial (2025-09-23)",
+                    "--partial_rue-partial"
+                ]
+            ],
+            "by": "claude-opus-5-6"
         }
     },
     "patterns": {

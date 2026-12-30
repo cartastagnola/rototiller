@@ -132,7 +132,11 @@ SPLASH_OFFER_COLUMNS = (
     ('bundle_hash', 'BLOB'),        # the bundle of the spend bundle DB that ended it (confirmed), or takes it (pending)
     ('ended_at', 'REAL'),           # when it stopped being active (the time of that block, or of the expiry)
     ('checked_height', 'INTEGER'),  # the chain tip of its last check
+    ('partial_coin', 'BLOB'),       # a partial offer: the coin its text names (NULL: a normal offer)
+    ('amount_left', 'INTEGER'),     # a partial offer: what is left of the offered amount, in mojos
 )
+SPLASH_READ_VERSION = 1  # user_version of the DB; 1: the partial offers are read
+PARTIAL_MAX_FILLS = 10_000  # follow_partial_offer: no offer is followed longer
 
 
 def splash_connection(db_path=None):
@@ -318,7 +322,7 @@ def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_
         where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
         rows = conn.execute(
             "SELECT offer_digest, offer, first_seen, last_seen, sightings, status, offered, requested, "
-            "expires_height, expires_time, closed_height, ended_at, bundle_hash "
+            "expires_height, expires_time, closed_height, ended_at, bundle_hash, partial_coin, amount_left "
             f"FROM splash_offers {where}"
             "ORDER BY last_seen DESC LIMIT ?",
             (*params, int(limit)),
@@ -329,7 +333,8 @@ def load_splash_offers(groups=(), after=None, before=None, limit: int = 200, db_
              "offered": json.loads(row[6]) if row[6] else None,
              "requested": json.loads(row[7]) if row[7] else None,
              "expires_height": row[8], "expires_time": row[9], "closed_height": row[10], "ended_at": row[11],
-             "bundle_hash": bytes(row[12]).hex() if row[12] else None}
+             "bundle_hash": bytes(row[12]).hex() if row[12] else None,
+             "partial": row[13] is not None, "amount_left": row[14]}
             for row in rows
         ]
     finally:
@@ -349,7 +354,19 @@ def read_splash_offer(offer: str) -> dict:
     Offer.get_cancellation_coins), what it offers and requests ([[asset, kind, amount]], asset 'xch'
     or the asset id hex, kind CAT, singleton (an NFT), ...) and its expiry: the smallest absolute
     max_height and max_time of its coins (a relative one, after the coin's creation, is not read), and
-    the nonce of its requested payments (one per offer: Offer.notarize_payments), None when it asks nothing"""
+    the nonce of its requested payments (one per offer: Offer.notarize_payments), None when it asks nothing.
+    A partial offer (PUZ.read_partial_offer): its coin (also in partial_coin), its whole amount and what
+    that costs, no nonce (PUZ.is_partial_fill tells its fills)"""
+    if PUZ.is_partial_offer(offer):
+        partial = PUZ.read_partial_offer(offer)
+        given, asked = partial['price']
+        cost = -(-partial['amount'] * asked // given)  # rounded up, as the taker pays
+
+        def side(asset, amount):
+            return [[asset, 'XCH' if asset == 'xch' else 'CAT', amount]]
+        return {'coins': [partial['coin_id']], 'partial_coin': partial['coin_id'], 'nonce': None,
+                'offered': side(partial['offered'], partial['amount']), 'requested': side(partial['requested'], cost),
+                'expires_height': partial['expires_height'], 'expires_time': partial['expires_time']}
     from chia.wallet.trading.offer import Offer
     parsed = Offer.from_bech32(offer)
     try:
@@ -379,7 +396,14 @@ def read_splash_offer(offer: str) -> dict:
 def read_new_splash_offers(conn, limit: int = 500) -> int:
     """Read the offers not read yet (read_splash_offer), the oldest first: their coins in
     splash_offer_coins, what they offer and request, their expiry. An offer that can not be read is
-    `unreadable` (a partial offer, `partial1...`, is not an offer chia can read). Returns how many were read"""
+    `unreadable`. Returns how many were read"""
+    if conn.execute("PRAGMA user_version").fetchone()[0] < SPLASH_READ_VERSION:
+        # a partial offer saved before they were read is unreadable: read it now. Here and not in
+        # splash_connection: only the service reads, so an older one still running can not undo it
+        conn.execute("UPDATE splash_offers SET status = NULL, offered = NULL, requested = NULL, ended_at = NULL "
+                     "WHERE status = 'unreadable' AND offer LIKE 'partial1%'")
+        conn.execute(f"PRAGMA user_version = {SPLASH_READ_VERSION}")
+        conn.commit()
     rows = conn.execute("SELECT offer_digest, offer FROM splash_offers WHERE status IS NULL AND offered IS NULL "
                         "ORDER BY first_seen LIMIT ?", (int(limit),)).fetchall()
     for digest, offer in rows:
@@ -393,9 +417,9 @@ def read_new_splash_offers(conn, limit: int = 500) -> int:
         conn.executemany("INSERT OR IGNORE INTO splash_offer_coins (coin_id, offer_digest) VALUES (?, ?)",
                          [(coin_id, digest) for coin_id in info['coins']])
         conn.execute("UPDATE splash_offers SET offered = ?, requested = ?, expires_height = ?, expires_time = ?, "
-                     "nonce = ? WHERE offer_digest = ?",
+                     "nonce = ?, partial_coin = ? WHERE offer_digest = ?",
                      (json.dumps(info['offered']), json.dumps(info['requested']), info['expires_height'],
-                      info['expires_time'], info.get('nonce'), digest))
+                      info['expires_time'], info.get('nonce'), info.get('partial_coin'), digest))
     conn.commit()
     return len(rows)
 
@@ -452,18 +476,51 @@ def splash_close_kind(coins: list, spent: dict, nonce, block_solutions) -> str:
     return 'taken' if any(bytes(nonce) in s for s in solutions) else 'cancelled'
 
 
-def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> dict:
+def follow_partial_offer(node_conn, coin_id: bytes) -> tuple:
+    """The coins of a partial offer on chain: every fill spends its coin and makes it again (the same
+    puzzle hash) with the amount left, until all of it is taken or the maker claws it back. Returns
+    (its coins, the amount left in the last one in mojos, the height that spent the last one). The amount
+    is None when its first coin is not on chain, the height None while the last one is unspent"""
+    coins, amount = [bytes(coin_id)], None
+    for _ in range(PARTIAL_MAX_FILLS):
+        row = node_conn.execute("SELECT puzzle_hash, amount, spent_index FROM coin_record WHERE coin_name = ?",
+                                (coins[-1],)).fetchone()
+        if row is None:
+            return coins, amount, None
+        puzzle_hash, amount, spent_index = row[0], int.from_bytes(row[1], 'big'), row[2]
+        if not spent_index or spent_index < 0:
+            return coins, amount, None
+        child = next((bytes(name) for name, left in node_conn.execute(
+            "SELECT coin_name, amount FROM coin_record WHERE coin_parent = ? AND puzzle_hash = ?",
+            (coins[-1], puzzle_hash)) if any(left)), None)  # (a coin of 0 mojos is no offer)
+        if child is None:
+            return coins, amount, spent_index
+        coins.append(child)
+    return coins, amount, None
+
+
+def partial_close_kind(solution) -> str:
+    """How the last coin of a partial offer was spent (its solution, None: not read): taken (a fill took
+    all that was left), cancelled (the maker clawed it back) or closed (not found)"""
+    fill = PUZ.is_partial_fill(solution) if solution is not None else None
+    return 'closed' if fill is None else 'taken' if fill else 'cancelled'
+
+
+def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None, coin_solution=None) -> dict:
     """The state of the read offers not ended yet (status NULL, active or taking), and of the ones that
     ended in the last SPLASH_RECHECK_BLOCKS (a reorg can undo it), at the node's tip:
     - taken, cancelled (splash_close_kind with block_solutions, else closed): one of its coins was
       spent before it expired;
     - expired: the tip reached its expiry height or time, without a spend before;
     - active (or taking, as mark_splash_takings left it): else, also when its coins are not on chain yet.
+    A partial offer is followed from fill to fill (follow_partial_offer): it is active, with its
+    amount_left, until its last coin is spent (partial_close_kind, with coin_solution(height, coin id): the
+    solution of that spend, None when it can not be read).
     With sb_conn (the spend bundle DB), the ended ones get the bundle that ended them (link_splash_bundles).
     Returns {status: count} of the offers checked, without the ended ones that did not change"""
     tip_height, tip_time = node_tip(node_conn)
     recheck_from = max(tip_height - SPLASH_RECHECK_BLOCKS, 0)
-    rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status, closed_height "
+    rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status, closed_height, partial_coin "
                         "FROM splash_offers WHERE offered IS NOT NULL AND (status IS NULL "
                         "OR status IN ('active', 'taking') "
                         "OR (status IN ('taken', 'cancelled', 'closed') AND closed_height >= ?) "
@@ -491,8 +548,13 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> 
             if spent_index and spent_index > 0:
                 spent[bytes(coin_id)] = spent_index
     times, counts, updates = {}, {}, []
-    for digest, expires_height, expires_time, nonce, current, was_closed in rows:
-        heights = [spent[c] for c in coins.get(digest, []) if c in spent]
+    for digest, expires_height, expires_time, nonce, current, was_closed, partial_coin in rows:
+        left = None
+        if partial_coin is not None:
+            chain, left, end = follow_partial_offer(node_conn, partial_coin)
+            heights = [end] if end is not None else []
+        else:
+            heights = [spent[c] for c in coins.get(digest, []) if c in spent]
         if was_closed is not None and heights and min(heights) == was_closed:
             continue  # ended, still at that block (its solutions are not read again)
         status, closed_height, ended_at = 'taking' if current == 'taking' else 'active', None, None
@@ -502,8 +564,12 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> 
             before_height = expires_height is None or closed_height < expires_height
             before_time = expires_time is None or closed_time is None or closed_time < expires_time
             if before_height and before_time:
-                kind = (splash_close_kind(coins.get(digest, []), spent, nonce, block_solutions)
-                        if block_solutions else 'closed')
+                if partial_coin is not None:
+                    kind = partial_close_kind(coin_solution(closed_height, chain[-1]) if coin_solution else None)
+                    left = 0 if kind == 'taken' else left
+                else:
+                    kind = (splash_close_kind(coins.get(digest, []), spent, nonce, block_solutions)
+                            if block_solutions else 'closed')
                 status, ended_at = kind, closed_time
         if status in ('active', 'taking') and expires_height is not None and tip_height >= expires_height:
             status, ended_at = 'expired', node_height_time(node_conn, expires_height, times) or tip_time
@@ -513,10 +579,14 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None) -> 
             closed_height = None
         if status == current == 'expired':
             continue
+        if partial_coin is not None:  # the coins of its fills too: the mempool and its bundle are found by them
+            conn.executemany("INSERT OR IGNORE INTO splash_offer_coins (coin_id, offer_digest) VALUES (?, ?)",
+                             [(c, digest) for c in chain])
         counts[status] = counts.get(status, 0) + 1
-        updates.append((status, closed_height, ended_at, tip_height, digest))
+        updates.append((status, closed_height, ended_at, tip_height, digest, left))
     # the bundle of a taking offer was pending: link_splash_bundles gives an ended one its confirmed bundle
     conn.executemany("UPDATE splash_offers SET status = ?1, closed_height = ?2, ended_at = ?3, checked_height = ?4, "
+                     "amount_left = ?6, "
                      "bundle_hash = CASE WHEN ?1 = 'taking' THEN bundle_hash END WHERE offer_digest = ?5", updates)
     conn.commit()
     if sb_conn is not None:
@@ -561,27 +631,31 @@ def link_splash_bundles(conn, sb_conn, ended: list, tip_height: int) -> int:
 
 def mark_splash_takings(conn, sb_conn) -> dict:
     """The offers being taken now: active offers with a coin spent by a pending bundle of the spend
-    bundle DB that carries their nonce (the taker's settlement payment) are `taking`, with that
-    bundle; a taking offer whose bundle left the mempool without a block (replaced, conflict,
-    expired) is active again. A pending cancel leaves the offer active: the block tells. Returns
+    bundle DB that carries their nonce (the taker's settlement payment; for a partial offer, that fills
+    its coin: PUZ.is_partial_fill) are `taking`, with that bundle; a taking offer whose bundle left the
+    mempool without a block (replaced, conflict, expired) is active again. A pending cancel leaves the offer active: the block tells. Returns
     {'taking': n, 'active again': n}"""
-    rows = conn.execute("SELECT o.offer_digest, o.status, o.nonce, c.coin_id FROM splash_offers o "
+    rows = conn.execute("SELECT o.offer_digest, o.status, o.nonce, c.coin_id, o.partial_coin FROM splash_offers o "
                         "JOIN splash_offer_coins c ON c.offer_digest = o.offer_digest "
                         "WHERE o.status IN ('active', 'taking')").fetchall()
     offers, by_coin = {}, {}
-    for digest, status, nonce, coin_id in rows:
-        offers[digest] = (status, nonce)
+    for digest, status, nonce, coin_id, partial_coin in rows:
+        offers[digest] = (status, nonce, partial_coin is not None)
         by_coin.setdefault(bytes(coin_id), []).append(digest)
     solutions, taking = {}, {}
     for coin_id, bundle_id, bundle_hash in _sb_bundles_spending(sb_conn, list(by_coin), "b.status = 'pending'"):
         if bundle_id not in solutions:
-            solutions[bundle_id] = [bytes(r[0]) for r in sb_conn.execute(
-                "SELECT solution FROM coin_spends WHERE spend_bundle_id = ? AND solution IS NOT NULL", (bundle_id,))]
+            solutions[bundle_id] = {bytes(r[0]): bytes(r[1]) for r in sb_conn.execute(
+                "SELECT coin_id, solution FROM coin_spends WHERE spend_bundle_id = ? AND solution IS NOT NULL",
+                (bundle_id,))}
         for digest in by_coin[coin_id]:
-            nonce = offers[digest][1]
-            if nonce and any(bytes(nonce) in s for s in solutions[bundle_id]):
+            _, nonce, partial = offers[digest]
+            if partial:
+                if PUZ.is_partial_fill(solutions[bundle_id].get(coin_id, b'')):
+                    taking[digest] = bundle_hash
+            elif nonce and any(bytes(nonce) in s for s in solutions[bundle_id].values()):
                 taking[digest] = bundle_hash
-    again = [d for d, (status, _) in offers.items() if status == 'taking' and d not in taking]
+    again = [d for d, (status, _, _) in offers.items() if status == 'taking' and d not in taking]
     conn.executemany("UPDATE splash_offers SET status = 'taking', bundle_hash = ? WHERE offer_digest = ?",
                      [(h, d) for d, h in taking.items() if offers[d][0] != 'taking'])
     conn.executemany("UPDATE splash_offers SET status = 'active', bundle_hash = NULL WHERE offer_digest = ?",
