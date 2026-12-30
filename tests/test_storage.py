@@ -218,3 +218,29 @@ def test_daily_maintenance_trims_the_splash_log_of_its_folder(tmp_path, monkeypa
     lines = WDB.daily_maintenance(folder=tmp_path / 'db', report=lambda t: None)
     assert len(lines) == 1 and lines[0].startswith('Splash log: trimmed')
     assert log.stat().st_size <= 1_000
+
+
+def test_the_sizes_first_then_what_is_reclaimable_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(CONF, 'MAINTENANCE_FILE', tmp_path / 'maintenance.json')
+    monkeypatch.setattr(WDB, 'STORAGE_FOLDERS', ())
+    path = tmp_path / 'a.db'
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)")
+    conn.execute("CREATE INDEX i ON t (v)")
+    conn.executemany("INSERT INTO t (v) VALUES (?)", [('x' * (n % 700),) for n in range(3000)])
+    conn.execute("DELETE FROM t WHERE id % 3 = 0")
+    conn.commit()
+    whole = conn.execute("SELECT SUM(unused) FROM dbstat WHERE aggregate = 1").fetchone()[0]
+    assert WDB.unused_bytes(path) == whole > 0  # by table and index, the same as in one read
+
+    shown, measured = [], []
+    real = WDB.db_space
+    monkeypatch.setattr(WDB, 'db_space', lambda p, deep=True: (measured.append(1) if deep else None) or real(p, deep))
+    rows = WDB.storage_rows(tmp_path, show=lambda r: shown.append(r))
+    assert shown[0][0]['measuring'] and shown[0][0]['size'] == rows[0]['size'] and 'waste' not in shown[0][0]
+    assert rows[0]['waste'] == real(path)['waste'] and 'measuring' not in rows[0]
+    WDB.storage_rows(tmp_path)
+    assert len(measured) == 1  # not again
+    WDB.storage_rows(tmp_path, fresh=True)
+    assert len(measured) == 2  # r on the screen
+    conn.close()

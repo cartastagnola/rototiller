@@ -8,6 +8,7 @@ import time
 import hashlib
 import re
 from datetime import datetime, timezone, timedelta
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import List, Tuple, Dict, Union, Callable
@@ -6752,9 +6753,54 @@ def delete_spend_bundles(conn, kind: str, keep_days: float = None) -> int:
         deleted += len(ids)
 
 
+WASTE_THREADS = 4  # tables and indexes of a DB read together by unused_bytes
+WASTE_KEEP = 600  # s a measure of a DB that changed since is still good (db_waste)
+_db_waste = {}  # path -> (its files then, when, (waste, share)), see db_waste
+
+
+def unused_bytes(path) -> int:
+    """The empty space inside the pages of a DB (dbstat: it reads every page), its tables and indexes
+    in WASTE_THREADS threads (sqlite reads without the GIL): 1 s for 4.6 GB in memory, a third of one read"""
+    def one(name):
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
+        try:
+            return conn.execute("SELECT SUM(unused) FROM dbstat WHERE name = ? AND aggregate = 1;",
+                                (name,)).fetchone()[0] or 0
+        finally:
+            conn.close()
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=CONF.SQL_TIMEOUT)
+    try:
+        names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE rootpage > 0;")]
+    finally:
+        conn.close()
+    with ThreadPoolExecutor(WASTE_THREADS) as pool:
+        return sum(pool.map(one, names + ['sqlite_schema']))
+
+
+def db_files_state(path) -> tuple:
+    """The size and the time of change of a DB file and of its WAL: the same, the DB did not change"""
+    return tuple((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else None
+                 for p in (Path(path), Path(f"{path}-wal")))
+
+
+def db_waste(path, measure: bool = True, fresh: bool = False):
+    """(waste, its share) of a DB for the storage screens (db_space), kept while the DB does not change,
+    and WASTE_KEEP seconds when it does (the holes change slowly). measure False: only what is kept,
+    None without it; fresh: measured now"""
+    key, state = str(path), db_files_state(path)
+    kept = _db_waste.get(key)
+    if kept is not None and not fresh and (kept[0] == state or time.time() - kept[1] < WASTE_KEEP):
+        return kept[2]
+    if not measure:
+        return None
+    space = db_space(path)
+    _db_waste[key] = (state, time.time(), (space['waste'], space['waste_share']))
+    return _db_waste[key][2]
+
+
 def db_space(path, deep: bool = True) -> dict:
     """The size of a DB file (with its WAL) and its waste: free pages, and with deep the empty
-    space inside the pages too (dbstat: it reads every page, ~2 s for 1 GB)"""
+    space inside the pages too (unused_bytes)"""
     path = Path(path)
     wal = Path(f"{path}-wal")
     out = {'file_size': path.stat().st_size, 'wal_size': wal.stat().st_size if wal.exists() else 0}
@@ -6764,7 +6810,7 @@ def db_space(path, deep: bool = True) -> dict:
         size = page_size * conn.execute("PRAGMA page_count;").fetchone()[0]
         waste = page_size * conn.execute("PRAGMA freelist_count;").fetchone()[0]
         if deep:
-            waste += conn.execute("SELECT SUM(unused) FROM dbstat WHERE aggregate = 1;").fetchone()[0] or 0
+            waste += unused_bytes(path)
     finally:
         conn.close()
     out['waste'] = waste
@@ -6788,6 +6834,7 @@ def compact_db(path) -> tuple:
     finally:
         conn.close()
     after = path.stat().st_size
+    _db_waste.pop(str(path), None)
     record_maintenance(path, compacted_at=time.time(), before=before, after=after)
     return before, after
 
@@ -6908,18 +6955,24 @@ STORAGE_FOLDERS = (
 )
 
 
-def storage_rows(folder=None) -> list:
+def storage_rows(folder=None, fresh: bool = False, show=None) -> list:
     """The rows of the disk use screen: a dict per DB (with its waste and last compacting) and per
-    folder of STORAGE_FOLDERS, biggest first in each group"""
+    folder of STORAGE_FOLDERS, biggest first in each group. show(rows): called with the sizes (a few ms),
+    then after each DB measured (db_waste, the small ones first; fresh: all again); a DB still to
+    measure has 'measuring'"""
     folder = Path(folder or CONF.DB_FOLDER)
     compacted = load_maintenance().get('dbs', {})
     rows = []
     for path in sorted(folder.glob('*.db')):
         row = {'group': 'db', 'name': path.name, 'path': str(path), 'is_db': True}
         try:
-            space = db_space(path)
-            row.update(size=space['file_size'] + space['wal_size'], waste=space['waste'],
-                       waste_share=space['waste_share'])
+            space = db_space(path, deep=False)
+            row['size'] = space['file_size'] + space['wal_size']
+            waste = db_waste(path, measure=False, fresh=fresh)
+            if waste is None:
+                row['measuring'] = True
+            else:
+                row['waste'], row['waste_share'] = waste
         except (OSError, sqlite3.Error) as e:
             row.update(size=folder_size(path), error=str(e))
         row['compacted_at'] = compacted.get(str(path), {}).get('compacted_at')
@@ -6929,4 +6982,13 @@ def storage_rows(folder=None) -> list:
                      'size': folder_size(path)})
     order = {'db': 0, 'logs': 1, 'catalog': 2}
     rows.sort(key=lambda r: (order[r['group']], -r['size']))
+    for i in sorted((i for i, r in enumerate(rows) if r.get('measuring')), key=lambda i: rows[i]['size']):
+        if show is not None:
+            show(list(rows))
+        row = {k: v for k, v in rows[i].items() if k != 'measuring'}
+        try:
+            row['waste'], row['waste_share'] = db_waste(row['path'], fresh=fresh)
+        except (OSError, sqlite3.Error) as e:
+            row['error'] = str(e)
+        rows[i] = row
     return rows

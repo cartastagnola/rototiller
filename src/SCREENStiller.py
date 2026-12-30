@@ -4531,9 +4531,12 @@ def _storage_job(screenState: ScreenState, data: dict, job: str, fn, *args):
 
 
 def _storage_load(screenState: ScreenState, data: dict, name: str, fn, every: float = 60):
-    """Load data['storage'] with fn in a thread, again after a job or every few seconds"""
+    """Load data['storage'] with fn in a thread, again after a job or every few seconds. fn(show):
+    what it gives to show(value) is on the screen while it goes on"""
+    def show(value):
+        data['storage'] = value
     if not data.get('storage_job'):
-        reload_in_thread(screenState, data, name, lambda: {'storage': fn()}, every,
+        reload_in_thread(screenState, data, name, lambda: {'storage': fn(show)}, every,
                          ('storage_loading', 'storage_loaded_at', 'storage_error'), error=name + ": error: {e}")
 
 
@@ -4558,7 +4561,8 @@ def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeSta
                                   "keep policy, the compacting of the DBs with enough reclaimable space, the trim of "
                                   "the Splash log")
 
-    _storage_load(screenState, data, "measuring the disk use", WDB.storage_rows)
+    _storage_load(screenState, data, "measuring the disk use",
+                  lambda show: WDB.storage_rows(fresh=data.pop('measure_again', False), show=show))
     rows = data.get('storage')
     # the state, a table of one row (rule 20)
     state = []
@@ -4587,7 +4591,8 @@ def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeSta
         return datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M') if t else '-'
 
     table = [[r['group'], r['name'], r['size'],
-              f"{UTILS.human_bytes(r['waste'])} ({r['waste_share']:.0%})" if 'waste' in r else '-',
+              f"{UTILS.human_bytes(r['waste'])} ({r['waste_share']:.0%})" if 'waste' in r
+              else 'measuring...' if r.get('measuring') else '-',
               when(r.get('compacted_at')) if r['is_db'] else '-', r['path']] for r in rows]
     legend = ['group', 'name', 'size', 'reclaimable', 'last compacted', 'path']
     formatters = [None, None, UTILS.human_bytes, None, None, None]
@@ -4603,6 +4608,7 @@ def screen_disk_use(stdscr, keyboardState, screenState: ScreenState, fullNodeSta
             if 'c' in keyboardState.keys:
                 _storage_job(screenState, data, f"compacting {selected['name']}", _compact, selected['path'])
         if 'r' in keyboardState.keys:
+            data['measure_again'] = True
             data['storage_loaded_at'] = 0
 
 
@@ -4719,17 +4725,27 @@ def _storage_state(data: dict, state: list) -> list:
 
 def _space_state(space: dict) -> list:
     return [['file', UTILS.human_bytes(space['file_size'] + space.get('wal_size', 0))],
-            ['reclaimable', f"{UTILS.human_bytes(space['waste'])} ({space['waste_share']:.0%})"]]
+            ['reclaimable', f"{UTILS.human_bytes(space['waste'])} ({space['waste_share']:.0%})"
+             if 'waste' in space else 'measuring...']]
 
 
-def _sb_storage_load():
+def _storage_with_space(stats: dict, path, show) -> dict:
+    """The stats of a storage screen with the space of its DB: shown before the reclaimable part is measured"""
+    space = WDB.db_space(path, deep=False)
+    space = {'file_size': space['file_size'], 'wal_size': space['wal_size']}
+    if WDB.db_waste(path, measure=False) is None:
+        show(dict(stats, space=space))
+    waste, share = WDB.db_waste(path)
+    return dict(stats, space=dict(space, waste=waste, waste_share=share))
+
+
+def _sb_storage_load(show):
     conn = sqlite3.connect(DB_SB, timeout=SQL_TIMEOUT)
     try:
         stats = WDB.sb_storage_stats(conn, WDB.sb_keep_days())
     finally:
         conn.close()
-    stats['space'] = WDB.db_space(DB_SB)
-    return stats
+    return _storage_with_space(stats, DB_SB, show)
 
 
 def _sb_delete(kind, days):
@@ -4798,15 +4814,14 @@ def screen_storage_spend_bundles(stdscr, keyboardState, screenState: ScreenState
             _storage_job(screenState, data, f"deleting the spend bundles: {what}", _sb_delete, kind, days)
 
 
-def _splash_storage_load():
+def _splash_storage_load(show):
     keep = CONF.load_setting(CONF.SPLASH_OFFERS_KEEP, 'everything')
     conn = WDB.splash_connection()
     try:
         stats = WDB.splash_storage_stats(conn, keep, WDB.splash_keep_days())
     finally:
         conn.close()
-    stats['space'] = WDB.db_space(CONF.DB_SPLASH)
-    return stats
+    return _storage_with_space(stats, CONF.DB_SPLASH, show)
 
 
 def _splash_delete(keep, days):

@@ -276,8 +276,10 @@ are deleted, the spend bundles by age when the user turned it on, the Splash off
 policy, then every DB of `db/` that
 has more than 25% and more than 50 MB of reclaimable space (`COMPACT_SHARE`, `COMPACT_MIN_BYTES`) is compacted with
 a VACUUM (`WDB.compact_db`). The reclaimable space is the free pages plus the empty space inside the pages
-(`WDB.db_space`, from `dbstat`): a trimmed spend bundle row is rewritten smaller in place and
-leaves a hole. The cache DB is never compacted by the service (a VACUUM of 4 GB takes about a
+(`WDB.db_space`, from `dbstat`, which reads every page: the tables and indexes of a DB in 4 threads):
+a trimmed spend bundle row is rewritten smaller in place and leaves a hole. The storage screens show the
+sizes at once and this space when it is measured; it is measured again only when the DB changed, at
+most every 10 minutes (`WDB.db_waste`), or with `r` in disk use. The cache DB is never compacted by the service (a VACUUM of 4 GB takes about a
 minute and as much free disk again): `c` in storage → disk use does it by hand. A VACUUM holds the
 write lock while it runs; a writer waits up to `SQL_TIMEOUT`. Last, the Splash log
 (`db/splash/splash.log`, all that Splash prints, never read by roto) past 10 MB keeps only its last
