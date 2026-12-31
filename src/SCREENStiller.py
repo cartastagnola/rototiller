@@ -12607,8 +12607,8 @@ READERS_HELP = TYPES.HelpTable('name the unknown', [
 
 # the line above the tabs, by kind of guess: what is under it
 NAME_UNKNOWN_BANNERS = {
-    'mods': 'below: guesses from LLMs about the unknown puzzles, not verified by a person',
-    'tails': 'below: guesses from LLMs about the unknown TAILs, not verified by a person'}
+    'mods': 'guesses from LLMs about the unknown puzzles',
+    'tails': 'guesses from LLMs about the unknown TAILs'}
 NAME_UNKNOWN_NOUNS = {'mods': 'puzzles', 'tails': 'TAILs'}
 
 
@@ -12629,13 +12629,13 @@ def name_unknown_banner(win, screenState: ScreenState, pos: UIgraph.Point, main_
                         kind: str) -> UIgraph.Point:
     """The line above the tabs of name the unknown, dark on white; the same rows on every tab, so the tabs
     stay in place. Returns the place of the tabs. Not drawn in a low terminal (24 rows): the tables
-    and the buttons need its rows"""
+    and the buttons need its row"""
     pos = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
-    if main_win_size.y - pos.y - 3 < 16:  # 14 rows under the tabs (compact), and the 2 of the line
+    if main_win_size.y - pos.y - 3 < 16:  # 14 rows under the tabs (compact), the one of the line, one more for the table
         return pos
     put_text(win, pos, fit_text(f" {NAME_UNKNOWN_BANNERS[kind]} ", main_win_size.x - 2),
              screenState.colorPairs["filter_match"], bold=True)
-    return pos + UIgraph.Point(0, 2)
+    return pos + UIgraph.Point(0, 1)  # the tabs right under it
 
 
 NAME_UNKNOWN_RELOAD = 10  # s between two reads of the analysts and the packs of name the unknown

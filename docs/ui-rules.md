@@ -645,8 +645,8 @@ elements.
   (what it does, then done or failed with the line that says why; the whole output in the debug
   log): `screen_name_the_unknown` (create pack).
 - `screen_name_the_unknown` has two more lines of text, asked for by the user for this screen only:
-  a line above the tabs, dark on white (`filter_match`), that says what is under it (guesses from
-  LLMs, not verified), and the steps to get guesses from an LLM, white on the panel of create pack.
+  a line above the tabs, dark on white (`filter_match`), with no empty row under it, that says what
+  is under the tabs (guesses from LLMs), and the steps to get guesses from an LLM, white on the panel of create pack.
   Both are left out in a terminal too low for them; the steps are always in the keys banner (`?`).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
