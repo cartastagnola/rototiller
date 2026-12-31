@@ -15986,19 +15986,19 @@ def screen_services_setup(stdscr, keyboardState, screenState: ScreenState, fullN
     if 'selected_scans' not in data:
         data['selected_scans'] = {key: False for key, *_ in SETUP_SCANS}
 
-    # Draw the parent screen underneath (services menu or intro) without forwarding keys to it
-    bg_scope = main_scope.parent_scope
-    if bg_scope is not None and bg_scope.screen is not None and bg_scope.screen is not screen_services_setup:
+    # behind the window: the green intro at the first start (without forwarding keys to it), else the
+    # color of the banners, so the dark blue window has its edges (rule 15)
+    if first_start and main_scope.parent_scope is not None:
         saved_active = screenState.activeScope
-        screenState.activeScope = bg_scope
-        bg_scope.screen(stdscr, KeyboardState(), screenState, fullNodeState)
+        screenState.activeScope = main_scope.parent_scope
+        main_scope.parent_scope.screen(stdscr, KeyboardState(), screenState, fullNodeState)
         screenState.activeScope = saved_active
         screenState.footer_text = ''
         screenState.help_notes.clear()
         screenState.pending_action.clear()
     else:
         bg_win = createFullSubWin(stdscr, screenState, screenState.screen_size.y, screenState.screen_size.x)
-        bg_win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+        bg_win.bkgd(' ', curses.color_pair(screenState.colorPairs["copy_banner"]))
 
     screenState.scope_exec_args = [screenState]
     main_scope.update_2d()
@@ -16010,8 +16010,8 @@ def screen_services_setup(stdscr, keyboardState, screenState: ScreenState, fullN
     pop_y = 1 + max(0, (avail_h - pop_h) // 2)
     pop_x = max(0, (scr_w - pop_w) // 2)
     popup = stdscr.subwin(pop_h, pop_w, pop_y, pop_x)
-    P_banner = screenState.colorPairs["copy_banner"]
-    C_popup = screenState.colors['tab_softer']
+    C_popup = screenState.colors['background']
+    P_banner = UIgraph.addCustomColorTuple((screenState.colors['white'], C_popup), screenState.cursesColors)
     popup.bkgd(' ', curses.color_pair(P_banner))
     for i in range(pop_h - 1):
         try:

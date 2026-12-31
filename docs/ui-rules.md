@@ -715,6 +715,7 @@ color in a new role, is a decision of the user: ask first.
 | Tab titles, labels on a table background | white on `tab_soft` (`title`) |
 | Selection frame (rule 9) | `gray` (204, 205, 200: it reads as white) while selected, green while active |
 | Banners, buttons in them | white on `tab_softer` (`copy_banner`) |
+| The setup wizard | white on `background`; behind it the green intro at the first start, `tab_softer` from the services menu |
 | Text field | green on `dark_green` (`text_field`); in a banner on `tab_even_softer` |
 | Panel of a button (rule 12) | `dark_green` |
 | Not available, not checked | `gray` text; `mid_gray` in a table whose rows also flash white (a mempool transaction under the node's minimum fee) |
