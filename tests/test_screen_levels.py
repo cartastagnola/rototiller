@@ -2,6 +2,10 @@ import src.CONFtiller as CONF
 import src.SCREENStiller as SCREENS
 
 
+def screen_preview(*args):
+    """A screen not in SCREEN_LEVELS"""
+
+
 def _shown(items):
     return [item[0] for item in items if SCREENS.screen_visible(item[1])]
 
@@ -33,14 +37,15 @@ def test_without_a_flag_only_the_ready_screens_and_their_menus(monkeypatch):
     assert SCREENS.screen_visible(SCREENS.screen_splash_install)
     assert SCREENS.screen_visible(SCREENS.screen_splash_uninstall)
     assert SCREENS.screen_visible(SCREENS.screen_transaction)  # the spend bundle, from the mempool
-    assert not SCREENS.screen_visible(SCREENS.screen_coin_record)  # a link to it: not in this version
+    assert SCREENS.screen_visible(SCREENS.screen_coin_record)  # from the search, a block, the address viewer
+    assert not SCREENS.screen_visible(screen_preview)  # a link to it: not in this version
     assert not SCREENS.screen_visible(SCREENS.screen_colors)  # dev
     assert SCREENS.screen_visible(SCREENS.screen_intro) and SCREENS.screen_visible(SCREENS.screen_main_menu)
 
 
 def test_dev_adds_the_preview_screens_not_the_dev_ones(monkeypatch):
     monkeypatch.setattr(CONF, 'SHOW_LEVEL', 'preview')
-    assert SCREENS.screen_visible(SCREENS.screen_coin_record)  # preview
+    assert SCREENS.screen_visible(screen_preview)  # preview
     assert not SCREENS.screen_visible(SCREENS.screen_colors)  # dev
     assert not SCREENS.screen_visible(SCREENS.screen_dex)
     assert not SCREENS.screen_visible(SCREENS.screen_trading)
@@ -50,8 +55,8 @@ def test_dev_adds_the_preview_screens_not_the_dev_ones(monkeypatch):
 def test_deep_dev_every_screen(monkeypatch):
     monkeypatch.setattr(CONF, 'SHOW_LEVEL', 'dev')
     assert _shown(SCREENS.main_menu_items()) == [item[0] for item in SCREENS.main_menu_items()]
-    assert SCREENS.screen_visible(SCREENS.screen_coin_record) and SCREENS.screen_visible(SCREENS.screen_colors)
-    assert SCREENS.screen_level(SCREENS.screen_coin_record) == 'preview'  # the ! in a menu
+    assert SCREENS.screen_visible(screen_preview) and SCREENS.screen_visible(SCREENS.screen_colors)
+    assert SCREENS.screen_level(screen_preview) == 'preview'  # the ! in a menu
     assert SCREENS.screen_level(SCREENS.screen_colors) == 'dev'  # the ##
     assert SCREENS.screen_released(SCREENS.screen_full_node)
 
@@ -59,7 +64,7 @@ def test_deep_dev_every_screen(monkeypatch):
 def test_a_menu_takes_the_lowest_level_of_its_items(monkeypatch):
     def menu(*args):
         pass
-    items = [('coin record', SCREENS.screen_coin_record), ('colors', SCREENS.screen_colors)]
+    items = [('preview', screen_preview), ('colors', SCREENS.screen_colors)]
     monkeypatch.setitem(SCREENS.MENU_ITEMS, menu, lambda: items)
     monkeypatch.setattr(CONF, 'SHOW_LEVEL', 'ready')
     assert SCREENS.screen_level(menu) == 'preview' and not SCREENS.screen_visible(menu)  # nothing ready

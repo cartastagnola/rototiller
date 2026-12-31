@@ -261,7 +261,7 @@
         },
         {
             "name": "solslot",
-            "note": "Solslot (Sols Lot): tokenized real world assets on Chia, by Matthew S. Hintz. On testnet11 in 2026-11, mainnet expected. The puzzles are in solslot_puzzles/ (populis_puzzles/ until the rename to Solslot, 2026-07-12); release-manifests/ has copies of old versions. They change often (13 versions of vault_singleton_inner), so every version of the history is built. The repo is public but its LICENSE is proprietary, all rights reserved (no copying, no disassembling). The catalog has its code for now (2026-11-15): what to do about the license is decided later (\"hashes_only\": True takes the code out again). sgt_tail (pgt_tail before) is genesis_by_coin_id and eip712_member_v2 is the sdk eip712_member: those two entries keep project \"chia\" (set by hand). test_fixture_bls_member is excluded: the same puzzle hash as the cni bls_member (the older source keeps it); test_fixture_eip712_member is built",
+            "note": "Solslot (Sols Lot): tokenized real world assets on Chia, by Matthew S. Hintz. On testnet11 in 2026-11, mainnet expected. The puzzles are in solslot_puzzles/ (populis_puzzles/ until the rename to Solslot, 2026-07-12); release-manifests/ has copies of old versions. They change often (13 versions of vault_singleton_inner), so every version of the history is built. sgt_tail (pgt_tail before) is genesis_by_coin_id and eip712_member_v2 is the sdk eip712_member: those two entries keep project \"chia\" (set by hand). test_fixture_bls_member is excluded: the same puzzle hash as the cni bls_member (the older source keeps it); test_fixture_eip712_member is built",
             "url": "https://github.com/MattHintz/solslot-protocol.git",
             "subdir": "",
             "exclude": [
@@ -271,7 +271,7 @@
         },
         {
             "name": "xkv8",
-            "note": "XKV8 (by trgarrett): a mineable CAT. The \"lode\" coin holds the whole 21M supply and pays a reward to who finds a proof of work nonce, then recreates itself; 3 halvings, genesis height 8,521,888. The puzzle is the inner puzzle of the CAT and wraps no inner puzzle. The repo has no LICENSE file. Only puzzle.clsp is built: the rest of clsp/ is its include files and .sym files",
+            "note": "XKV8 (by trgarrett): a mineable CAT. The \"lode\" coin holds the whole 21M supply and pays a reward to who finds a proof of work nonce, then recreates itself; 3 halvings, genesis height 8,521,888. The puzzle is the inner puzzle of the CAT and wraps no inner puzzle. Only puzzle.clsp is built: the rest of clsp/ is its include files and .sym files",
             "url": "https://github.com/trgarrett/xkv8.git",
             "subdir": "clsp",
             "files": [
@@ -280,7 +280,7 @@
         },
         {
             "name": "pot_potato",
-            "note": "Pot Potato (by Cameron Cooper): a hot potato game on mainnet, one coin is the pot. Before a 24 h deadline anyone can snatch it by adding 1 XCH and paying a royalty to every earlier holder. The next potato is a ClawbackV2 (cni p2_1_of_n and augmented_condition), the royalty coins are quoted conditions. One puzzle, potato.rue: the CLI compiles it when it starts (rue-compiler 0.4.0 in Cargo.lock), the repo has no .rue.hex. 2 versions: d9787a5d (2026-07-18, on mainnet) and 85c2a1c6 (2026-11-12, new_owner must be 32 bytes). PR #1 (refs/pull/1, not in the clone) only hardcodes the bytecode of the first one. License 0BSD",
+            "note": "Pot Potato (by Cameron Cooper): a hot potato game on mainnet, one coin is the pot. Before a 24 h deadline anyone can snatch it by adding 1 XCH and paying a royalty to every earlier holder. The next potato is a ClawbackV2 (cni p2_1_of_n and augmented_condition), the royalty coins are quoted conditions. One puzzle, potato.rue: the CLI compiles it when it starts (rue-compiler 0.4.0 in Cargo.lock), the repo has no .rue.hex. 2 versions: d9787a5d (2026-07-18, on mainnet) and 85c2a1c6 (2026-11-12, new_owner must be 32 bytes). PR #1 (refs/pull/1, not in the clone) only hardcodes the bytecode of the first one.",
             "url": "https://github.com/cameroncooper/pot-potato.git",
             "subdir": "",
             "language": "rue"
@@ -315,14 +315,14 @@
         },
         {
             "name": "xchannuity",
-            "note": "DIG Network xchannuity.app's Rue streaming puzzle for transferable CHIP-0041 streamed-CAT annuities. The repo has no LICENSE file (license left to decide).",
+            "note": "DIG Network xchannuity.app's Rue streaming puzzle for transferable CHIP-0041 streamed-CAT annuities.",
             "url": "https://github.com/DIG-Network/xchannuity.app.git",
             "subdir": "core",
             "language": "rue"
         },
         {
             "name": "parallel_voting",
-            "note": "DIG Network's scaled parallel voting: the Rue puzzles of an election (election, ballot, registration, voting and ceremony coins), built on slot-machine's action layer. One Rue project (Rue.toml: compiler 0.8.4, entrypoint puzzles); the committed hex is in puzzles/compiled/, in the same folders as the files. Its copies of slot-machine's action and finalizer have the slot_machine_rue puzzle hashes. Cargo.toml says MIT; the repo has no LICENSE file. Its CAT finalizer is ?63fff50f, an unknown mod seen on chain (2026-11-24). Its files are Rue modules (super): one at a time they do not compile, the catalog takes the committed hex.",
+            "note": "DIG Network's scaled parallel voting: the Rue puzzles of an election (election, ballot, registration, voting and ceremony coins), built on slot-machine's action layer. One Rue project (Rue.toml: compiler 0.8.4, entrypoint puzzles); the committed hex is in puzzles/compiled/, in the same folders as the files. Its copies of slot-machine's action and finalizer have the slot_machine_rue puzzle hashes. Its CAT finalizer is ?63fff50f, an unknown mod seen on chain (2026-11-24). Its files are Rue modules (super): one at a time they do not compile, the catalog takes the committed hex.",
             "url": "https://github.com/DIG-Network/chia-scaled-parallel-voting.git",
             "subdir": "puzzles",
             "language": "rue",
@@ -344,7 +344,7 @@
         },
         {
             "name": "auction",
-            "note": "Yakuhito's auction puzzles: auction, auction_distribution and the bid programs (initial, linear, static); include/auction_truths.clsp is an include file. The repo has no license (no LICENSE file, none in Cargo.toml). Its include files (sha256tree.clib, condition_codes.clib) are chia's: include_dirs cni puzzles.",
+            "note": "Yakuhito's auction puzzles: auction, auction_distribution and the bid programs (initial, linear, static); include/auction_truths.clsp is an include file. Its include files (sha256tree.clib, condition_codes.clib) are chia's: include_dirs cni puzzles.",
             "url": "https://github.com/Yakuhito/auction-clsp.git",
             "subdir": "puzzles",
             "include_dirs": [
@@ -368,7 +368,7 @@
         },
         {
             "name": "forge_campaign",
-            "note": "Forge's campaign and bond puzzles (flpcr: bond_launcher, claim, create, delegate, dispute, init, post_root, reclaim, resolve, rotate, veto). One Rue project (contracts/Rue.toml: compiler 0.8.4, entrypoint puzzles); the committed hex is in contracts/compiled/<name>.hex. contracts/puzzles/upstream/ is slot-machine copied (the slot_machine_rue puzzle hashes). No license found (no LICENSE file).",
+            "note": "Forge's campaign and bond puzzles (flpcr: bond_launcher, claim, create, delegate, dispute, init, post_root, reclaim, resolve, rotate, veto). One Rue project (contracts/Rue.toml: compiler 0.8.4, entrypoint puzzles); the committed hex is in contracts/compiled/<name>.hex. contracts/puzzles/upstream/ is slot-machine copied (the slot_machine_rue puzzle hashes).",
             "url": "https://github.com/awizardxch/forge-campaign.git",
             "subdir": "contracts",
             "language": "rue",
@@ -396,7 +396,7 @@
         },
         {
             "name": "greenwood",
-            "note": "Greenwood (awizardxch): timed and hashlock rotate, eip712_check (Rue), eth_member (hex only). Its own Rue project (chia/Rue.toml: entrypoint puzzles, dist_dir compiled, no compiler version: the catalog takes the committed hex). No license found.",
+            "note": "Greenwood (awizardxch): timed and hashlock rotate, eip712_check (Rue), eth_member (hex only). Its own Rue project (chia/Rue.toml: entrypoint puzzles, dist_dir compiled, no compiler version: the catalog takes the committed hex).",
             "url": "https://github.com/awizardxch/greenwood-puzzles.git",
             "subdir": "chia",
             "language": "rue",
@@ -418,7 +418,7 @@
         },
         {
             "name": "nightspire",
-            "note": "Nightspire Market (awizardxch): HTLC puzzles (htlc, htlc_noarb; htlc_common is shared code). The hex is <name>.hex. No license found.",
+            "note": "Nightspire Market (awizardxch): HTLC puzzles (htlc, htlc_noarb; htlc_common is shared code). The hex is <name>.hex.",
             "url": "https://github.com/awizardxch/Nightspire-Market.git",
             "subdir": "contracts/chia"
         },
@@ -460,7 +460,7 @@
         },
         {
             "name": "passkey_wallet",
-            "note": "MintGarden's passkey wallet demo: p2_delegated_or_hidden_passkey, a standard-like puzzle signed by a passkey (secp256r1); p2_conditions.clsp.hex is chia's. No license found. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
+            "note": "MintGarden's passkey wallet demo: p2_delegated_or_hidden_passkey, a standard-like puzzle signed by a passkey (secp256r1); p2_conditions.clsp.hex is chia's. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
             "url": "https://github.com/mintgarden-io/passkey-wallet-demo.git",
             "subdir": "puzzles",
             "include_dirs": [
@@ -472,13 +472,13 @@
         },
         {
             "name": "partial_cli",
-            "note": "dexie's partial offers CLI (beta): partial, standard_partial_clawback, fee, fns. No license found.",
+            "note": "dexie's partial offers CLI (beta): partial, standard_partial_clawback, fee, fns.",
             "url": "https://github.com/dexie-space/partial-cli-beta.git",
             "subdir": "partial_cli/puzzles"
         },
         {
             "name": "chialisp_puzzles",
-            "note": "Richard Kiss's chialisp_puzzles: copies of chia's canonical puzzles (calculate_synthetic_public_key, p2_conditions, p2_delegated_puzzle_or_hidden_puzzle) for his chialisp_loader. Its LICENSE file is a copyright of Richard Kiss. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
+            "note": "Richard Kiss's chialisp_puzzles: copies of chia's canonical puzzles (calculate_synthetic_public_key, p2_conditions, p2_delegated_puzzle_or_hidden_puzzle) for his chialisp_loader. Its include files (condition_codes.clib...) are chia's: include_dirs cni puzzles.",
             "url": "https://github.com/richardkiss/chialisp_puzzles.git",
             "subdir": "chialisp_puzzles/puzzles",
             "include_dirs": [
@@ -496,7 +496,7 @@
         },
         {
             "name": "zeros_token",
-            "note": "DrakoPensulo's ZerosToken: the TAIL of one CAT, \"0000... Zeros\" (asset id 00000000024e1fb9..., a vanity id): anyone could mint before height 6,100,281, melting is allowed from height 7,771,033. On chain as the unknown TAIL mod d94cad9a before 2026-11-25. src/ is the mainnet TAIL, Testnet/ the testnet one (the same code, other heights). Its include files (cat_truths.clib, condition_codes.clib) are chia's and not in the repo: include_dirs cni puzzles. No license found.",
+            "note": "DrakoPensulo's ZerosToken: the TAIL of one CAT, \"0000... Zeros\" (asset id 00000000024e1fb9..., a vanity id): anyone could mint before height 6,100,281, melting is allowed from height 7,771,033. On chain as the unknown TAIL mod d94cad9a before 2026-11-25. src/ is the mainnet TAIL, Testnet/ the testnet one (the same code, other heights). Its include files (cat_truths.clib, condition_codes.clib) are chia's and not in the repo: include_dirs cni puzzles.",
             "url": "https://github.com/DrakoPensulo/ZerosToken.git",
             "subdir": "",
             "include_dirs": [

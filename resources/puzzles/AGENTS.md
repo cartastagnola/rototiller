@@ -46,11 +46,8 @@ every puzzle file in the repo's history.
   `-`, the prefix of the catalog names. A second source in the same repo sets `repo` to the
   first one's name (one clone).
 - **Say why in `note`:** what the puzzles are, where they are used (mainnet, testnet), why each
-  option is set, and the repo's license (or that it has none). JSON has no comments: `note` is
-  the comment.
-- **A license that does not allow copying the code, or no license:** write it in `note` and
-  build the source as any other. Do not set `hashes_only` yourself: it is the maintainer's
-  decision.
+  option is set. JSON has no comments: `note` is the comment.
+- **Do not set `hashes_only` yourself:** it is the maintainer's decision.
 - **Keep every puzzle, used or not:** old versions, unused ones, puzzles never seen on chain.
   `exclude` only what is not the puzzle of a coin: front ends, tools, programs run off chain
   (e.g. factories that build a game's parameters), and copies of another source's puzzle (see

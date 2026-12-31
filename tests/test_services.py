@@ -5,6 +5,7 @@ import os
 import socket
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -812,3 +813,19 @@ def test_puzzle_index_symbols_present():
     assert SCREENS.PUZZLE_INDEX_LEGEND == ['job', 'state', 'last run', 'result']
     assert callable(SCREENS.puzzle_index_rows)
     assert 'the service: puzzle cache' in SCREENS.INDEX_ROW_JOBS
+
+
+def test_the_scanned_puzzles_are_loaded_with_the_live_scanners_off(monkeypatch):
+    """all puzzles was empty when the user turned the live scanners off, with the puzzles in the DB"""
+    import src.SCANtiller as SCAN
+    calls = []
+    monkeypatch.setattr(SERVICES, 'service_enabled', lambda key, default=True: False)
+    monkeypatch.setattr(SCAN, 'CATALOG', SimpleNamespace(load=lambda: calls.append('load')))
+    watcher = SimpleNamespace(thread=None)
+    watcher.start = lambda: setattr(watcher, 'thread', 'started')
+    monkeypatch.setattr(SCAN, 'CATALOG_WATCHER', watcher)
+    monkeypatch.setattr(SCAN, 'start_scanners', lambda: calls.append('scanners'))
+    monkeypatch.setattr(SERVICES.WDB.REORG_SCANNER, 'start', lambda: None)
+    SERVICES.start_enabled_services()
+    SCAN.open_catalog()  # once
+    assert calls == ['load']

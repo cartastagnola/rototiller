@@ -57,8 +57,9 @@ flowchart LR
    if they are missing, and starts the background jobs: the cache queue (brings the
    followed addresses to the peak, builds the watchlist ones and every address opened, a chunk
    at a time, see [Data and storage](data.md)), the chia log archive
-   (`CHIALOG.start_archive_thread`), the puzzle scanners (`SCAN.start_scanners`: the live
-   chain scanner, the mempool scanner, the catalog file watcher), the live CAT trade
+   (`CHIALOG.start_archive_thread`), the puzzles of the DB and the catalog
+   file watcher (`SCAN.open_catalog`, also with the live scanners off), the puzzle scanners
+   (`SCAN.start_scanners`: the live chain scanner, the mempool scanner), the live CAT trade
    scanner (`PRICE.LIVE_SCANNER`), the CAT names update (`CATNAME.UPDATER`: it downloads the
    names when the DB has none and asks the sources again when they are over an hour old) and
    the reorg preload (`WDB.REORG_SCANNER`: loads the saved forks from `DBiller_full_node.db`
@@ -158,7 +159,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Reorg glitch | `interFace()` | `UI.glitch_on_reorg`: every 2 s reads the new events (`WDB.events_after`); a `reorg` starts the déjà vu effect (`screenState.glitch_start`) |
 | Chia log archive | `interFace()` | Copies chia's rotated log files to `db/chia_log/`, gzip members of 1 MB with an index (`<name>.idx`), so a part can be read alone |
 | Live log | the live log screen | `CHIALOG.LIVE_LOG`: reads the new lines of `debug.log` every 0.5 s, stops 5 s after the screen is closed |
-| Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
+| Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner; the catalog file watcher starts with `SCAN.open_catalog()` |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
 | Reorgs | `interFace()`; `screen_reorgs` | `WDB.REORG_SCANNER`: loads saved forks from `DBiller_full_node.db` and scans new blocks out of the main chain |

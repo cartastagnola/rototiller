@@ -118,6 +118,11 @@ def start_enabled_services():
             CHIALOG.start_archive_thread()
         except Exception as e:
             logging(debug_logger, "ERROR", f"chia log archive failed to start: {e}")
+    try:
+        SCAN.open_catalog()  # the puzzles already scanned: also with the live scanners off
+    except Exception as e:
+        logging(debug_logger, "ERROR", f"the puzzles of the DB are not loaded: {e}")
+        UTILS.logging_traceback("start_enabled_services")
     if service_enabled(SERVICE_LIVE_SCANNERS, True):
         try:
             SCAN.start_scanners()
