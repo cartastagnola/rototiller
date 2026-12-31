@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Start rototiller from any folder. The first time it makes the virtualenv (.venv, Python 3.12)
+# and installs requirements.txt in it; again only when requirements.txt changes (an update).
+# The flags go to rototiller. How it is installed by hand: docs/installation.md
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+python=.venv/bin/python
+installed=.venv/roto_requirements.txt  # requirements.txt as it was installed, written at the end
+
+fail() {
+    echo "roto: $*" >&2
+    exit 1
+}
+
+if [ ! -x "$python" ] || ! cmp -s requirements.txt "$installed"; then
+    echo "roto: installing the Python packages in .venv (about 350 MB, only the first time and after some updates)"
+    if [ -e .venv ] && [ ! -x "$python" ]; then
+        fail "the virtualenv $PWD/.venv is broken: delete it and start roto again"
+    fi
+    if command -v uv >/dev/null; then
+        [ -x "$python" ] || uv venv --python 3.12 .venv  # uv downloads Python 3.12 when there is none
+        uv pip install --python "$python" -r requirements.txt
+    elif [ -x "$python" ] || command -v python3.12 >/dev/null; then
+        [ -x "$python" ] || python3.12 -m venv .venv || {
+            rm -rf .venv  # made by the line above, not finished
+            fail "python3.12 can not make a virtualenv (Ubuntu, Debian: sudo apt install python3.12-venv)"
+        }
+        "$python" -m pip install -r requirements.txt
+    else
+        fail "it needs uv (https://docs.astral.sh/uv/getting-started/installation/) or Python 3.12.
+      With uv there is nothing else to install: it downloads Python 3.12 by itself."
+    fi
+    "$python" -c 'import curses, sqlite3' || fail "this Python has no curses or sqlite3: delete .venv, install uv and start roto again"
+    cp requirements.txt "$installed"
+fi
+
+exec "$python" rototiller "$@"

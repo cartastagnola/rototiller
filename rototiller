@@ -28,7 +28,16 @@ def main():
     """roto in the terminal. Called only when this script runs, not when a process of a pool
     (multiprocessing 'spawn') imports it as its __main__: it would start a second roto (and the UI
     is imported here, not at the top: a process of a pool does not need it)"""
+    from src import __version__
+    if '--version' in sys.argv[1:]:
+        print(f"rototiller {__version__}")
+        return
+    # every path is relative to the folder of roto: it starts from any folder
+    sys.argv[0] = os.path.abspath(__file__)  # ctrl-r starts it again
+    os.chdir(os.path.dirname(sys.argv[0]))
     import src.CONFtiller as CONF
+    CONF.logging(CONF.debug_logger, "DEBUG", f"ROTOTILLER {__version__}, Python {sys.version.split()[0]}, "
+                                             f"TERM {os.environ.get('TERM')}")
     args = sys.argv[1:]  # hidden flags: --dev adds the preview screens, --deep-dev shows every screen
     CONF.SHOW_LEVEL = 'dev' if '--deep-dev' in args else 'preview' if '--dev' in args else 'ready'
     from src.UItiller import curses_main_loop

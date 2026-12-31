@@ -33,6 +33,7 @@ from chia.types.condition_opcodes import ConditionOpcode
 from clvm_tools.binutils import assemble, disassemble
 from clvm.EvalError import EvalError
 
+from src import __version__
 import src.UIgraph as UIgraph
 import src.COLORStiller as COLORS
 import src.KEYBOARDtiller as KEYBOARD
@@ -1033,6 +1034,7 @@ def screen_intro(stdscr, keyboardState, screenState: ScreenState, fullNodeState:
         y = (height - s_height) // 2
         for n, line in enumerate(s):
             stdscr.addstr(y + n, x, line, curses.A_BOLD)
+        y += s_height
 
     else:
         textLength = len(text)
@@ -1040,6 +1042,10 @@ def screen_intro(stdscr, keyboardState, screenState: ScreenState, fullNodeState:
         y = height // 2
 
         stdscr.addstr(y, x, text, curses.A_BOLD)
+        y += 1
+
+    version = f"v{__version__}"
+    stdscr.addstr(y + 1, (width - len(version)) // 2, version)
 
 
 def menu_select_s(stdscr, screenState: ScreenState, name: str, menu_list: list, point: UIgraph.Point,
