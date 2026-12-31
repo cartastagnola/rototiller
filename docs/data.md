@@ -224,7 +224,7 @@ taking it out of its last group (`WDB.remove_spend_bundle_from_group`) clears `k
 
 Every offer Splash posts to roto's hook is saved once (`WDB.save_splash_offer`, the key is a
 SHA-256 of the offer string; a repeat counts in `sightings` and moves `last_seen`). The service then
-gives it a state (`SERVICES.SplashOfferJob`, a thread, at each new block and at least every minute):
+gives it a state (`SERVICES.SplashOfferJob`, a thread: reads and checks newly arrived offers as they come in, and re-checks open/recent ones at each new block and at least every minute):
 
 - **read** once (`WDB.read_new_splash_offers`, in a worker process: chia's offer code panics in a
   thread): its coins in `splash_offer_coins` (the coins whose spend ends it,
@@ -305,7 +305,12 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | Setting | Meaning |
 | --- | --- |
 | `block_band_palette` | Palette of the block band (`ELEMENTS.BLOCK_FULLNESS_PALETTES`), default `light mint` |
-| `splash_autostart` | The service starts Splash (set when it is installed from the Splash menu) |
+| `services_configured` | Set to `true` after confirming the 2-page services setup wizard |
+| `service_background` | Run the detached background service (`LAUNCHtiller services`), default on |
+| `service_live_scanners` | Run the live puzzle, TAIL, price, mempool, and Splash offer scanners, default on |
+| `service_chia_log_archive` | Compress rotated Chia `debug.log` files into `db/chia_log/`, default on |
+| `service_online_metadata` | Fetch CAT names (1 h) and check upstream catalog repos (24 h), default on |
+| `splash_autostart` | The service starts Splash (set in setup wizard, SPLASH tab, or install) |
 | `scout_on` | The service runs the node scout (the NODE SCOUT tab of services), default off |
 | `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`) |
 | `splash_offers_keep_days` | The time of the `days` policy: 7, 30 (default) or 365 |

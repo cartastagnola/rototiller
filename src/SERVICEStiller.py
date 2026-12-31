@@ -79,6 +79,67 @@ def splash_user_data_dir(system=None, environ=None, home=None):
 
 SPLASH_NAMES = {'splash', 'splash.exe'}  # the program names of Splash, besides the release assets (splash-linux-amd64, ...)
 SPLASH_AUTOSTART = 'splash_autostart'  # CONF setting: the user agreed to run Splash with roto (install, or start in the live view)
+SERVICES_CONFIGURED = 'services_configured'  # CONF setting: the user confirmed the first-start services setup
+SERVICE_BACKGROUND = 'service_background'  # CONF setting: run the background service (LAUNCHtiller services)
+SERVICE_LIVE_SCANNERS = 'service_live_scanners'  # CONF setting: live puzzle/TAIL/price/mempool scanners
+SERVICE_LOG_ARCHIVE = 'service_chia_log_archive'  # CONF setting: archive rotated chia logs
+SERVICE_ONLINE_METADATA = 'service_online_metadata'  # CONF setting: CAT names (1 h) & upstream catalog checks (24 h)
+_EXISTING_SERVICE_DBS = ('DBiller_puzzles.db', 'DBiller_prices.db', 'DBiller_tails.db', 'DBiller_splash_offers.db')
+
+
+def service_enabled(key: str, default: bool = True) -> bool:
+    """Whether a service group is enabled in db/settings.json."""
+    return bool(CONF.load_setting(key, default))
+
+
+def needs_first_start_setup(db_folder=None, settings_file=None) -> bool:
+    """True only for a brand-new unconfigured install (no settings.json, no services_configured,
+    and no existing service DBs)."""
+    if CONF.load_setting(SERVICES_CONFIGURED, False):
+        return False
+    sf = Path(CONF.SETTINGS_FILE if settings_file is None else settings_file)
+    if sf.exists():
+        return False
+    folder = Path(CONF.DB_FOLDER if db_folder is None else db_folder)
+    if any((folder / name).exists() for name in _EXISTING_SERVICE_DBS):
+        return False
+    return True
+
+
+def start_enabled_services():
+    """Start the background jobs enabled in db/settings.json (plus the lightweight reorg preload)."""
+    import src.CHIALOGtiller as CHIALOG
+    import src.SCANtiller as SCAN
+    import src.PRICEtiller as PRICE
+    import src.CATNAMEStiller as CATNAME
+
+    if service_enabled(SERVICE_LOG_ARCHIVE, True):
+        try:
+            CHIALOG.start_archive_thread()
+        except Exception as e:
+            logging(debug_logger, "ERROR", f"chia log archive failed to start: {e}")
+    if service_enabled(SERVICE_LIVE_SCANNERS, True):
+        try:
+            SCAN.start_scanners()
+        except Exception as e:
+            CONF.logging(CONF.debug_logger, "DEBUG", f'start_enabled_services: puzzle scanners failed to start: {e}')
+            UTILS.logging_traceback("start_enabled_services")
+        try:
+            PRICE.LIVE_SCANNER.start()  # the CAT trades of the new blocks
+        except Exception as e:
+            CONF.logging(CONF.debug_logger, "DEBUG", f'start_enabled_services: price scanner failed to start: {e}')
+            UTILS.logging_traceback("start_enabled_services")
+    if service_enabled(SERVICE_BACKGROUND, True):
+        try:
+            SERVICE.ensure()
+        except Exception as e:
+            logging(debug_logger, "ERROR", f"SERVICES not started: {e}")
+    if service_enabled(SERVICE_ONLINE_METADATA, True):
+        try:
+            CATNAME.UPDATER.start()
+        except Exception as e:
+            logging(debug_logger, "ERROR", f"CAT names updater failed to start: {e}")
+    WDB.REORG_SCANNER.start()  # preload saved forks and catch up so reorgs opens ready
 
 
 def is_splash_name(path: str) -> bool:
@@ -132,6 +193,7 @@ class SplashManager:
         self.server_thread = None
         self.log_file = None
         self.process_binary = None
+        self.on_offer = None
         self.lock = threading.RLock()
 
     def managed_binary(self):
@@ -275,7 +337,7 @@ class SplashManager:
                     offer = payload.get("offer") if isinstance(payload, dict) else None
                     if not isinstance(offer, str) or not offer.strip():
                         raise ValueError("missing offer")
-                    WDB.save_splash_offer(offer, self.server.db_path)
+                    WDB.save_splash_offer(offer, self.server.db_path, on_unchecked=getattr(self.server, "on_offer", None))
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError, sqlite3.Error):
                     self.send_error(400, "invalid offer payload")
                     return
@@ -296,6 +358,14 @@ class SplashManager:
         port = self.server.server_address[1] if self.server is not None else self.hook_port
         return f"http://{CONF.SPLASH_HOOK_HOST}:{port}/offers"
 
+    def _notify_offer(self):
+        callback = self.on_offer
+        if callback is not None:
+            try:
+                callback()
+            except Exception as e:
+                logging(debug_logger, "DEBUG", f"Splash offer notify error: {e}")
+
     def start_receiver(self):
         """Start the localhost-only receiver of the offers (CONF.SPLASH_HOOK_PORT), once. It also
         receives the offers of a Splash started outside roto with --offer-hook hook_url"""
@@ -306,6 +376,7 @@ class SplashManager:
             self.server = ThreadingHTTPServer((CONF.SPLASH_HOOK_HOST, self.hook_port), self._offer_handler())
             self.server.daemon_threads = True
             self.server.db_path = self.db_path
+            self.server.on_offer = self._notify_offer
             self.server_thread = threading.Thread(
                 target=self.server.serve_forever, name="Splash offer receiver", daemon=True
             )
@@ -496,8 +567,144 @@ class ServiceProcess:
         logging(debug_logger, "DEBUG", f"SERVICES stopped the service {pid}")
         return True
 
+    def start_service(self) -> str:
+        """Start the background service if it is not running."""
+        pid = self.ensure()
+        if pid is not None:
+            return f"service started (pid {pid})"
+        return f"service already running (pid {self.lock.owner_pid()})"
+
+    def stop_service(self) -> str:
+        """Stop the background service if a roto started it."""
+        if not self.running():
+            return "service is not running"
+        if self.roto_started_pid() is None:
+            return "started outside roto (systemd or hand): stop it there"
+        self.stop_started()
+        return "service stopped"
+
+    def restart(self) -> str:
+        """Restart the background service if a roto started it (or start it if stopped)."""
+        if self.running():
+            if self.roto_started_pid() is None:
+                return "started outside roto (systemd or hand): restart it there"
+            self.stop_started()
+        pid = self.ensure()
+        if pid is not None:
+            return f"service restarted (pid {pid})"
+        return f"service running (pid {self.lock.owner_pid()})"
+
 
 SERVICE = ServiceProcess()
+
+
+def splash_wanted() -> bool:
+    """Whether the user enabled Splash autostart."""
+    return bool(CONF.load_setting(SPLASH_AUTOSTART, False))
+
+
+def _read_service_job_status(job_key: str):
+    try:
+        state = json.loads(Path(CONF.SERVICES_STATUS).read_text())
+    except (OSError, ValueError):
+        return None
+    if time.time() - state.get('at', 0) > 30:
+        return None
+    return (state.get('jobs') or {}).get(job_key)
+
+
+def splash_turn_on() -> str:
+    """Enable Splash autostart and wait briefly for the service to start it."""
+    if SPLASH_MANAGER.find_binary() is None:
+        return "Splash is not installed"
+    CONF.save_setting(SPLASH_AUTOSTART, True)
+    if service_enabled(SERVICE_BACKGROUND, True):
+        SERVICE.ensure()
+    if not SERVICE.running():
+        return "Splash enabled: it starts with the service"
+    for _ in range(50):
+        status = _read_service_job_status('splash') or ''
+        if status.startswith(('running', 'using')):
+            return status
+        time.sleep(0.2)
+    status = _read_service_job_status('splash')
+    return status or "Splash enabled: waiting for the service"
+
+
+def splash_turn_off() -> str:
+    """Disable Splash autostart and wait briefly for the service to stop it."""
+    CONF.save_setting(SPLASH_AUTOSTART, False)
+    if not SERVICE.running():
+        return "Splash turned off"
+    for _ in range(50):
+        status = _read_service_job_status('splash') or ''
+        if status and not status.startswith('running'):
+            return "Splash stopped"
+        time.sleep(0.2)
+    return "Splash turned off"
+
+
+def splash_restart() -> str:
+    """Stop and start Splash via the service."""
+    splash_turn_off()
+    return splash_turn_on()
+
+
+def _index_job_spec(job: str):
+    import src.SCANtiller as SCAN
+    specs = {
+        'tree_index': (SCAN.TREE_INDEX_JOB, Path('logs') / 'tree_index.log'),
+        'sb_refingerprint': (SCAN.SB_REFINGERPRINT_JOB, Path('logs') / 'sb_refingerprint.log'),
+        'puzzle_cache': (SCAN.PUZZLE_CACHE_JOB, Path('logs') / 'puzzle_cache.log'),
+    }
+    if job not in specs:
+        raise ValueError(f"unknown index job: {job}")
+    return specs[job]
+
+
+def index_job_running(job: str) -> bool:
+    """True when the index/cache job holds its owner lock."""
+    lock_name, _ = _index_job_spec(job)
+    return UTILS.OwnerLock(lock_name).held()
+
+
+def index_job_start(job: str) -> str:
+    """Start an index/cache subprocess detached at low priority."""
+    lock_name, log_path = _index_job_spec(job)
+    if UTILS.OwnerLock(lock_name).held():
+        return f"{job} is already running"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(log_path, 'ab') as out:
+        out.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} started from services screen\n".encode())
+        out.flush()
+        subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', job],
+                         stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                         preexec_fn=lambda: os.nice(10))
+    return f"{job} started"
+
+
+def index_job_stop(job: str) -> str:
+    """Stop a running index/cache subprocess via SIGTERM."""
+    lock_name, _ = _index_job_spec(job)
+    lock = UTILS.OwnerLock(lock_name)
+    pid = lock.owner_pid()
+    if not lock.held() or pid is None:
+        return f"{job} is not running"
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return f"{job} is not running"
+    for _ in range(25):
+        if not lock.held():
+            return f"{job} stopped"
+        time.sleep(0.2)
+    return f"{job} (pid {pid}) is still stopping"
+
+
+def index_job_restart(job: str) -> str:
+    """Stop (if running) and start an index/cache subprocess."""
+    index_job_stop(job)
+    return index_job_start(job)
 
 
 class SplashJob:
@@ -532,6 +739,10 @@ class SplashJob:
         beside = (f" | beside the Splash outside roto (pid {', '.join(str(p['pid']) for p in others)})"
                   if others else '')
         if m.is_running():
+            if not others and not CONF.load_setting(SPLASH_AUTOSTART, False):
+                m.stop_process()
+                self.status = 'waiting: start it in services, network services'
+                return
             self.status = f"running (pid {m.process.pid}) | {WDB.splash_offer_count():,} saved offers{beside}"
             return
         if posting:
@@ -539,10 +750,10 @@ class SplashJob:
                            f"{WDB.splash_offer_count():,} saved offers")
             return
         if not others and not CONF.load_setting(SPLASH_AUTOSTART, False):
-            self.status = 'waiting: open the Splash screen to start it'
+            self.status = 'waiting: start it in services, network services'
             return
         if m.find_binary() is None:
-            self.status = 'not installed: install it from services, SPLASH'
+            self.status = 'not installed: install it in services, network services'
             return
         if time.time() - self.failed_at < self.RETRY:
             return
@@ -554,8 +765,27 @@ class SplashJob:
             self.status = f"error: {e}"
 
 
+class _WakeEvent:
+    """Flag event that also signals a shared wakeup Event so block wakes and new-offer wakes never mask each other."""
+
+    def __init__(self, shared: threading.Event):
+        self._flag = threading.Event()
+        self._shared = shared
+
+    def set(self):
+        self._flag.set()
+        self._shared.set()
+
+    def clear(self):
+        self._flag.clear()
+
+    def is_set(self) -> bool:
+        return self._flag.is_set()
+
+
 class SplashOfferJob:
-    """The state of the saved Splash offers, in a thread of the service: at each new block (wake,
+    """The state of the saved Splash offers, in a thread of the service: when a new offer arrives
+    (wake_new_offers), it reads and checks the new offers right away; at each new block (wake,
     set by SCAN.wake_on_block) or every CONF.SERVICE_FALLBACK_DELAY, it reads the offers not read
     yet (WDB.read_new_splash_offers: the first time, every offer saved before, a few minutes), then
     checks the ones not ended on chain (WDB.check_splash_offers: taken, cancelled, expired) and links
@@ -568,12 +798,17 @@ class SplashOfferJob:
 
     def __init__(self, db_path=None):
         self.db_path = db_path
-        self.wake = threading.Event()
+        self._wakeup = threading.Event()
+        self.wake = _WakeEvent(self._wakeup)
+        self.new_offers = _WakeEvent(self._wakeup)
         self.stopping = threading.Event()
         self.delay = CONF.SERVICE_FALLBACK_DELAY
         self.status = 'waiting for its first round'
         self.thread = None
         self.pool = None  # the worker process that reads the offers, made at the first round
+
+    def wake_new_offers(self):
+        self.new_offers.set()
 
     def start(self):
         self.thread = threading.Thread(target=self.run, name='splash offers', daemon=True)
@@ -581,7 +816,7 @@ class SplashOfferJob:
 
     def stop(self):
         self.stopping.set()
-        self.wake.set()
+        self._wakeup.set()
         if self.pool is not None:
             self.pool.shutdown(wait=False, cancel_futures=True)
 
@@ -610,10 +845,10 @@ class SplashOfferJob:
             conn.close()
             sb.close()
 
-    def round(self):
+    def round(self, only_new: bool = False):
         conn = WDB.splash_connection(self.db_path)
-        node = sqlite3.connect(CONF.DB_BLOCKCHAIN_RO, uri=True, timeout=60)
-        sb = self.sb_connection()
+        node = None
+        sb = None
         try:
             read = 0
             while not self.stopping.is_set():
@@ -624,6 +859,11 @@ class SplashOfferJob:
                 left = conn.execute("SELECT COUNT(*) FROM splash_offers WHERE status IS NULL AND offered IS NULL").fetchone()[0]
                 if left:
                     self.status = f"reading the saved offers: {read:,} read, {left:,} to read"
+            if only_new and not read:
+                if conn.execute("SELECT 1 FROM splash_offers WHERE offered IS NOT NULL AND status IS NULL LIMIT 1").fetchone() is None:
+                    return {}
+            node = sqlite3.connect(CONF.DB_BLOCKCHAIN_RO, uri=True, timeout=60)
+            sb = self.sb_connection()
             import src.SCANtiller as SCAN  # not at the top: SCANtiller imports TYPEStiller, which imports this module
             blocks, refs = {}, {}
 
@@ -642,7 +882,7 @@ class SplashOfferJob:
 
             def coin_solution(height, coin_id):
                 return (block_spends(height) or {}).get(coin_id)
-            counts = WDB.check_splash_offers(conn, node, block_solutions, sb, coin_solution)
+            counts = WDB.check_splash_offers(conn, node, block_solutions, sb, coin_solution, only_new=only_new)
             by_status = WDB.splash_storage_stats(conn)['by_status']
             self.status = (f"checked at {time.strftime('%H:%M')}: " +
                            ', '.join(f"{by_status.get(s, 0):,} {s}" for s in WDB.SPLASH_STATUSES[:4] + ('expired',)) +
@@ -650,26 +890,32 @@ class SplashOfferJob:
             return counts
         finally:
             conn.close()
-            node.close()
+            if node is not None:
+                node.close()
             if sb is not None:
                 sb.close()
 
     def run(self):
         last_round = 0
         while not self.stopping.is_set():
+            self._wakeup.clear()
             full = self.wake.is_set() or time.time() - last_round >= self.delay
+            has_new = self.new_offers.is_set()
             self.wake.clear()
+            self.new_offers.clear()
             try:
                 if full:
                     last_round = time.time()
                     self.round()
+                elif has_new:
+                    self.round(only_new=True)
                 self.mempool_round()
             except BaseException as e:  # also a panic of chia_rs: the job goes on at the next round
                 UTILS.logging_traceback("SPLASH OFFERS")
                 self.status = f"error: {e}"
                 if self.pool is not None and isinstance(e, BrokenProcessPool):
                     self.pool = None
-            self.wake.wait(self.MEMPOOL_EVERY)
+            self._wakeup.wait(self.MEMPOOL_EVERY)
 
 
 class EventServer:

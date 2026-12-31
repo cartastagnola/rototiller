@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re  # clvm formatter
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -1172,6 +1173,26 @@ class CatalogJob:
         if self.process is not None and self.returncode is None:
             self.returncode = self.process.poll()
         return self.returncode
+
+    def stop(self) -> str:
+        """Stop the running catalog build or assemble process."""
+        if not self.running():
+            return "not running"
+        try:
+            pgid = os.getpgid(self.process.pid)
+            os.killpg(pgid, signal.SIGTERM)
+        except Exception:
+            self.process.terminate()
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
+            except Exception:
+                self.process.kill()
+            self.process.wait(timeout=2)
+        self.returncode = self.process.poll()
+        return "catalog job stopped"
 
     @staticmethod
     def output(lines: int) -> list:

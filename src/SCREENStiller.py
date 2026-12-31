@@ -517,6 +517,7 @@ def _start_screen_thread(screenState, name, target, *args, kwargs=None, track=Tr
     """Run target(*args, **kwargs) in a daemon thread (ui rule 6). track: add it to
     screenState.running_threads, so the header shows its name while it runs"""
     thread = threading.Thread(target=target, args=args, kwargs=kwargs, name=name, daemon=True)
+    thread._started_at = time.monotonic()
     thread.start()
     if track:
         with screenState.lock:
@@ -781,11 +782,6 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
                     aliases.setdefault(ticker.strip().casefold(), []).append(asset_id)
         data['splash_aliases'] = aliases
 
-    # the assets of the saved offers (XCH and the CATs), for the asset selector: loaded in a thread,
-    # again every 5 minutes (new offers)
-    reload_in_thread(screenState, data, "Splash offer assets", lambda: {'splash_assets': WDB.splash_offer_assets()},
-                     300, ('splash_assets_loading', 'splash_assets_at', None), clock=time.monotonic)
-
     # the status list, the asset selector and the filter (rule 4): and, or, not, exact text, the date
     # words; side by side, the next row when the window is narrow (rule 7), the text fields on the
     # text row of the button (one row for the 2d selection)
@@ -859,10 +855,22 @@ def screen_splash_saved(stdscr, keyboardState, screenState: ScreenState,
         for o in offers:
             o['fee'] = fees.get(o['bundle_hash'])
             o['bundle_saved'] = o['bundle_hash'] in fees
-        return {'splash_saved_offers': offers}
+        result = {'splash_saved_offers': offers}
+        # the assets of the saved offers (XCH and the CATs), loaded in the same thread every 5 min
+        need_assets = 'splash_assets' not in data or time.monotonic() - data.get('splash_assets_at', 0) >= 300
+        if need_assets:
+            with screenState.lock:
+                data['splash_saved_offers'] = offers
+            try:
+                result['splash_assets'] = WDB.splash_offer_assets()
+            except Exception as e:
+                CONF.logging(CONF.debug_logger, "DEBUG", f"Splash offer assets ERROR {e}")
+                UTILS.logging_traceback("Splash offer assets")
+            result['splash_assets_at'] = time.monotonic()
+        return result
 
     # a new search: filter again now (a search typed meanwhile differs again when this one ends)
-    if reload_in_thread(screenState, data, "filter Splash offers", refresh_saved, 2,
+    if reload_in_thread(screenState, data, "Splash offers", refresh_saved, 2,
                         ('splash_saved_loading', 'splash_saved_refresh', 'splash_saved_error'),
                         due=data.get("splash_saved_query") != query, clock=time.monotonic):
         data["splash_saved_query"] = query
@@ -2573,8 +2581,8 @@ def screen_sb_archive(stdscr, keyboardState, screenState, fullNodeState: FullNod
 SB_VIEW_MAX_ROWS = 5_000  # bundles in the table: the newest that match; filter to find older ones
 SB_PATTERNS_LEGEND = ['pattern', 'bundles', 'share', 'never confirmed', 'median fee', 'first seen', 'last seen']
 # what the bundle is first (its id, what it does), then when and where, then its numbers
-SB_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'spend paths', 'first seen', 'status', 'height', 'fee',
-                     'spends', 'cost']
+SB_BUNDLES_LEGEND = ['bundle hash/tx_id', 'pattern', 'spend paths', 'first seen', 'status', 'height', 'spends',
+                     'fee', 'fee/cost', 'cost']
 SB_ACTIONS_WIDTH = 24  # the solution actions of a spend, in the coins tables of a bundle ('add liquidity, swap x3')
 SB_WATCH_LATER_LEGEND = ['name'] + SB_BUNDLES_LEGEND  # the name given when it was saved
 
@@ -2751,8 +2759,10 @@ def sb_bundle_rows(bundles: list, pattern_of: dict, names: dict, with_name: bool
     for b in bundles:
         rows.append(([b.get('name') or '-'] if with_name else []) + [f"0x{b['hash']}", pattern_of.get(b['pattern_id'], '-'),
                      _sb_solution_actions_text(b, names), _sb_time(b['first_seen']), b['status'],
-                     f"{b['block_height']:,}" if b['block_height'] else '-', _sb_fee(b['fee']),
-                     '-' if b['spends'] is None else b['spends'], f"{b['cost']:,}" if b['cost'] else '-'])
+                     f"{b['block_height']:,}" if b['block_height'] else '-',
+                     '-' if b['spends'] is None else b['spends'], _sb_fee(b['fee']),
+                     f"{b['fee'] / b['cost']:.2f}" if b['fee'] is not None and b['cost'] else '-',
+                     f"{b['cost']:,}" if b['cost'] else '-'])
         keys.append(f"0x{b['hash']}")
     return rows, keys
 
@@ -2968,7 +2978,8 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         legend = list(SB_PATTERNS_LEGEND)
         found = len(rows)
         shown = f"{found:,} found"
-        widths = [max(24, main_win_size.x - 125), None, None, None, None, None, None]
+        widths = None
+        max_widths = [max(24, main_win_size.x // 3)] + [None] * (len(legend) - 1)
     else:
         filters_snapshot = list(filters)
         page_signature = (mode, search, tuple(filters_snapshot), loaded['generation'])
@@ -2995,9 +3006,10 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         else:
             shown = f"{found:,} found" + (f", the newest {len(rows):,} shown" if found > len(rows) else '')
         legend = list(SB_WATCH_LATER_LEGEND if watched else SB_BUNDLES_LEGEND)
-        widths = [None, 30, 28, 16, 9, None, None, None, None]
+        widths = [None, 30, 28, 16, 9, None, None, None, None, None]
         if watched:
             widths = [24] + widths
+        max_widths = None
     data['sb_view_rows'] = len(rows)
     # the labels on top of the table, as in the live log (rule 2): at the left what it shows when it
     # is not every bundle (the search, the column filters), at the right how many it found
@@ -3030,7 +3042,8 @@ def _screen_spend_bundles_view(stdscr, keyboardState, screenState, title: str, m
         # the words the search found, highlighted in the cells (rule 19)
         table_scope = ELEMENTS.create_table(win, screenState, main_scope, tab_name,
                                             ELEMENTS.TableSource(rows, keys, None, fixed=mode != 'patterns'),
-                                            ELEMENTS.TableLook(legend, widths, highlight=ELEMENTS.filter_words(groups)),
+                                            ELEMENTS.TableLook(legend, widths, highlight=ELEMENTS.filter_words(groups),
+                                                               max_widths=max_widths),
                                             pos, UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
                                             keyboardState, on_enter)
         if data.pop('select_table', False):  # opened from a pattern: once its rows are there
@@ -7892,26 +7905,29 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
     pos += UIgraph.Point(0,2)
     tab_size = UIgraph.Point(width - 2, max(height - pos.y - 3, 5))
     selected_id = None
+    active_table_scope = None
 
     if tab_selected == 0:
         rows = sb_properties_rows(spend_bundle_hash, tx, tx_cache, main_scope.data['watch_later'],
                                   main_scope.data.get('watch_later_name', ''))
         table_h = min(len(rows) + 4, height - pos.y - 3)
         if table_h >= 5:
-            ELEMENTS.create_table(tx_win, screenState, main_scope, "bundle_properties",
-                                  ELEMENTS.TableSource(rows, [r[0] for r in rows], None),
-                                  ELEMENTS.TableLook(['property', 'value'],
-                                                     widths=[TAB_PROPERTY_WIDTH, max(width - TAB_PROPERTY_WIDTH - 10, 10)]),
-                                  pos, UIgraph.Point(width - 2, table_h), keyboardState, None)
+            active_table_scope = ELEMENTS.create_table(
+                tx_win, screenState, main_scope, "bundle_properties",
+                ELEMENTS.TableSource(rows, [r[0] for r in rows], None),
+                ELEMENTS.TableLook(['property', 'value'],
+                                   widths=[TAB_PROPERTY_WIDTH, max(width - TAB_PROPERTY_WIDTH - 10, 10)]),
+                pos, UIgraph.Point(width - 2, table_h), keyboardState, None)
     elif tab_selected == 4:
         rows = sb_asset_rows(tx_cache["coin_rows"], tx.fee)
         screenState.help_notes.append("assets: in, the coins spent; out, the coins created; the difference "
                                       "of XCH is the fee, of a CAT what is melted (more in) or minted (more out)")
-        ELEMENTS.create_table(tx_win, screenState, main_scope, "bundle_assets",
-                              ELEMENTS.TableSource(rows, [r[-1] for r in rows], None),
-                              ELEMENTS.TableLook(['asset', 'in', 'out', 'difference', 'coins in/out', 'what',
-                                                  'asset id'], widths=[16, None, None, None, 12, 24, None]),
-                              pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, None)
+        active_table_scope = ELEMENTS.create_table(
+            tx_win, screenState, main_scope, "bundle_assets",
+            ELEMENTS.TableSource(rows, [r[-1] for r in rows], None),
+            ELEMENTS.TableLook(['asset', 'in', 'out', 'difference', 'coins in/out', 'what',
+                                'asset id'], widths=[16, None, None, None, 12, 24, None]),
+            pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, None)
     elif tab_selected == 8:
         # the saved bundles that spend some of the same coins, read once in a thread (rule 6)
         if 'related' not in tx_cache and not tx_cache.get('related_running'):
@@ -7946,12 +7962,13 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         on_enter = _open_related_bundle
         if any(keys) and screenState.activeScope is not main_scope and not banner_open:
             screenState.footer_text += "| open bundle=enter "
-        ELEMENTS.create_table(tx_win, screenState, main_scope, "bundle_related",
-                              ELEMENTS.TableSource(rows, keys, None),
-                              ELEMENTS.TableLook(legend, [24, 10, None, None, 12, 16, None], cell_attrs={
-                                  (i, c): curses.A_BOLD for i, r in enumerate(rows) if r[0] == 'this bundle'
-                                  for c in range(len(legend))}),
-                              pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, on_enter)
+        active_table_scope = ELEMENTS.create_table(
+            tx_win, screenState, main_scope, "bundle_related",
+            ELEMENTS.TableSource(rows, keys, None),
+            ELEMENTS.TableLook(legend, [24, 10, None, None, 12, 16, None], cell_attrs={
+                (i, c): curses.A_BOLD for i, r in enumerate(rows) if r[0] == 'this bundle'
+                for c in range(len(legend))}),
+            pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, on_enter)
     elif tab_selected in (5, 6, 7):
         spends = _bundle_conditions(screenState, tx, tx_cache)
         legend = {5: ['opcode', 'arguments'], 6: ['announcement', 'asserted by', 'message'],
@@ -7985,9 +8002,10 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                               "with its solution; spends: how many output at least one")
         if on_enter and any(keys) and screenState.activeScope is not main_scope and not banner_open:
             screenState.footer_text += "| open coin=enter "
-        ELEMENTS.create_table(tx_win, screenState, main_scope, f"bundle_tab_{tab_selected}",
-                              ELEMENTS.TableSource(rows, keys, colors), ELEMENTS.TableLook(legend, widths),
-                              pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, on_enter)
+        active_table_scope = ELEMENTS.create_table(
+            tx_win, screenState, main_scope, f"bundle_tab_{tab_selected}",
+            ELEMENTS.TableSource(rows, keys, colors), ELEMENTS.TableLook(legend, widths),
+            pos, UIgraph.Point(width - 2, min(len(rows) + 4, tab_size.y)), keyboardState, on_enter)
     else:
         C_gray = screenState.colors["gray"]
         # fixed widths, the most useful columns first: at 80 columns the last ones come with ←→;
@@ -8014,7 +8032,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
 
         if tab_selected in (1, 2):
             tab_key, coin_rows = ('add', added) if tab_selected == 1 else ('remove', removed)
-            _, selected_id = coin_table(tx_win, f"coins_selection_{tab_key}", coin_rows, pos, tab_size)
+            active_table_scope, selected_id = coin_table(tx_win, f"coins_selection_{tab_key}", coin_rows, pos, tab_size)
         else:
             # one table in three sections: the coins spent that were there before the bundle, the
             # ephemeral ones (created and spent in it), the coins created that stay; on its right
@@ -8061,7 +8079,7 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                       for c in coins]
             table_win = tx_win.derwin(tab_size.y + 1, width - gutter - gutter_left, pos.y, gutter_left)
             table_h = min(len(rows) + 4, tab_size.y)
-            flow_scope = ELEMENTS.create_table(
+            active_table_scope = flow_scope = ELEMENTS.create_table(
                 table_win, screenState, main_scope, "coins_flow", ELEMENTS.TableSource(rows, keys, colors),
                 ELEMENTS.TableLook(flow_legend, flow_widths, cell_attrs=bold),
                 UIgraph.Point(pos.x, 0), UIgraph.Point(width - gutter - gutter_left - 2, table_h), keyboardState,
@@ -8076,14 +8094,6 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
                                           [g for g in groups if g[0] == 'announcements'])
             else:
                 hidden = draw_flow_links(tx_win, screenState, width - gutter, gutter, table_at, groups)
-            # the legend of the colors, on the row of the screen title (rule 1: a short status)
-            legend_x = 1 + len('spend bundle') + 4 + 2
-            for kind, text in (('creation', '─ creation'), ('announcements', '─ announcements')):
-                if legend_x + len(text) < width - 1:
-                    P_line = UIgraph.addCustomColorTuple((screenState.colors[LINK_COLORS[kind]],
-                                                          screenState.colors['background']), screenState.cursesColors)
-                    put_text(tx_win, UIgraph.Point(legend_x, 2), text, P_line, True)
-                legend_x += len(text) + 3
             if hidden:
                 screenState.help_notes.append(f"{hidden} lines are not drawn: no room on the right of the table")
             if spends is None:
@@ -8099,8 +8109,12 @@ def screen_transaction(stdscr, keyboardState, screenState, fullNodeState: FullNo
         if selected_id and screenState.activeScope is not main_scope and not banner_open:
             screenState.footer_text += "| open coin=enter "
 
+    flow_legend_items = ([(screenState.colors[LINK_COLORS['creation']], 'creation'),
+                          (screenState.colors[LINK_COLORS['announcements']], 'announcements')]
+                         if tab_selected == 3 else None)
     ELEMENTS.create_tab_titles(tx_win, screenState, main_scope, pos_tab_title, tab_titles, tab_selected,
-                               width - pos_tab_title.x - 1)
+                               width - pos_tab_title.x - 1, color_legend=flow_legend_items,
+                               table_scope=active_table_scope)
 
 
     if banner_open:
@@ -8756,16 +8770,17 @@ def screen_mempool(stdscr, keyboardState, screenState, fullNodeState: FullNodeSt
 
     # an element of the main scope (not the only one): enter goes into it
     tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 1)
-    ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors),
-                          ELEMENTS.TableLook(legend, highlight=ELEMENTS.filter_words(groups)), pos, tab_size,
-                          keyboardState, ScopeActions.open_transaction)
+    table_scope = ELEMENTS.create_table(win, screenState, main_scope, tab_name, ELEMENTS.TableSource(rows, keys, colors),
+                                        ELEMENTS.TableLook(legend, highlight=ELEMENTS.filter_words(groups)), pos, tab_size,
+                                        keyboardState, ScopeActions.open_transaction)
     if groups:
         table_labels(win, screenState, pos_labels, tab_size.x, f"{len(rows):,} of {len(txs):,} found",
                      screenState.colorPairs["title"],
                      f"search results: {search_scope.data.get('prompt', '').strip()}")
     else:
-        table_color_legend(win, screenState, pos_labels.y, pos_labels.x + tab_size.x - 1, pos_labels.x,
-                           [(None, 'pending'), (C_validated, 'validated'), (C_under_minimum, 'under min fee')])
+        ELEMENTS.create_table_color_legend(win, screenState, table_scope,
+                                           [(None, 'pending'), (C_validated, 'validated'),
+                                            (C_under_minimum, 'under min fee')])
 
 
 # the mempool totals table, its height: the legend (3 rows), its row and the end line of the table
@@ -10495,17 +10510,16 @@ def screen_cats(stdscr, keyboardState, screenState, fullNodeState: FullNodeState
             tab_scope.cursor = 0
         if screenState.activeScope is tab_scope:
             screenState.footer_text += "| details=enter "
-    ELEMENTS.create_table(win, screenState, main_scope, tab_name,
-                          ELEMENTS.TableSource(rows, keys, colors, fixed=True, sort_keys=sort_keys),
-                          ELEMENTS.TableLook(legend, widths), pos,
-                          UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
-                          keyboardState, action)
+    table_scope = ELEMENTS.create_table(win, screenState, main_scope, tab_name,
+                                        ELEMENTS.TableSource(rows, keys, colors, fixed=True, sort_keys=sort_keys),
+                                        ELEMENTS.TableLook(legend, widths), pos,
+                                        UIgraph.Point(main_win_size.x - 2, max(main_win_size.y - pos.y - 2, 5)),
+                                        keyboardState, action)
     # the tabs, after the table: the ▀ under the selected one is its top border (rule 2)
-    tabs_end = ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {p.upper()} " for p in CATS_PAGES],
-                                          main_scope.cursor_x, main_win_size.x - 4)
+    cats_legend = [(None, '2 sources'), (screenState.colors["gray"], '1 source')] if page == 'known' else None
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, tabs_pos, [f" {p.upper()} " for p in CATS_PAGES],
+                               main_scope.cursor_x, color_legend=cats_legend, table_scope=table_scope)
     if page == 'known':  # in the unknown tab every row has the same color
-        table_color_legend(win, screenState, tabs_pos.y + 1, tabs_pos.x + main_win_size.x - 3, tabs_end + 2,
-                           [(None, '2 sources'), (screenState.colors["gray"], '1 source')])
         screenState.help_notes.append("2 sources: both name sources agree on the ticker; gray: 1 source, differing "
                                       "ticker, or shared ticker (another CAT has it too)")
     save_cat_banner(win, screenState, keyboardState, screenState.scopes.get(full_name), keys, cats)
@@ -11033,16 +11047,101 @@ def screen_trading_pair(stdscr, keyboardState, screenState: ScreenState, fullNod
 
 
 # --- the services screen (EXPLORING: services, internal/services.md) ---------------------------------
-# Every job that runs beside the screens, in one screen with a tab each: the overview of all of them,
-# the chain scanners (puzzles, prices, TAILs, new CATs and their names), the puzzle index, the catalog, Splash.
+# Submenu grouping every job that runs beside the screens: overview, network services (Splash,
+# node scout), chain scanners (puzzles, TAILs, prices), catalog & index, and the 2-page setup wizard.
 
-def services_tabs() -> list:
-    """The tabs of the services screen: (title, section). A new job with a screen is a new tab. A section with
-    a banner returns the function that draws it, called after the tab titles"""
-    return [('OVERVIEW', services_overview_section), ('CATALOG', catalog_section),
-            ('PUZZLES', puzzle_scanner_section), ('PUZZLE INDEX', puzzle_index_section),
-            ('TAILS', tail_scanner_section), ('CATS', cat_names_section), ('SPLASH', splash_section),
-            ('NODE SCOUT', scout_section), ('PRICES', price_scanner_section)]
+def services_menu_items() -> list:
+    """The items of the services submenu."""
+    return [
+        ('overview', screen_services_overview),
+        ('network services', screen_services_network),
+        ('chain scanners', screen_services_scanners),
+        ('catalog & index', screen_services_index),
+        ('setup wizard', screen_services_setup),
+    ]
+
+
+def screen_services(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """The services submenu: overview, network services, chain scanners, catalog & index, setup wizard."""
+    submenu(stdscr, keyboardState, screenState, fullNodeState, services_menu_items())
+
+
+def _tabbed_services_screen(stdscr, keyboardState, screenState, title: str, tabs: list):
+    """Shared tabbed screen for services groups: ←→ switch tabs (or buttons on a row), ↑↓ navigate."""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    data = main_scope.data
+    if 'initial_tab' in data:
+        data['tab'] = data.pop('initial_tab')
+    tab = tab_from_arrows(main_scope, data, len(tabs))
+    main_scope.update_2d()  # the buttons of a row side by side (rule 4)
+    data['cursor_x'] = main_scope.cursor_x
+
+    win, main_win_size, pos = screen_win(stdscr, screenState, title)
+    tab_title, section = tabs[tab]
+    pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
+    banner = section(win, screenState, keyboardState, main_scope, data.setdefault(tab_title, {}),
+                     pos_tabs + UIgraph.Point(0, 2), main_win_size)
+    # the titles after the content (rule 2)
+    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t for t, _ in tabs], tab,
+                               main_win_size.x - 2)
+    if banner is not None:  # over the titles too
+        banner()
+
+
+def screen_services_network(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """Network services: Splash and node scout."""
+    _tabbed_services_screen(stdscr, keyboardState, screenState, 'network services',
+                            [('SPLASH', splash_section), ('NODE SCOUT', scout_section)])
+
+
+def screen_services_scanners(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """Historical & live chain scanners: puzzles, TAILs, prices."""
+    _tabbed_services_screen(stdscr, keyboardState, screenState, 'chain scanners',
+                            [('PUZZLES', puzzle_scanner_section), ('TAILS', tail_scanner_section),
+                             ('PRICES', price_scanner_section)])
+
+
+def screen_services_index(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
+    """Catalog, puzzle index/cache, and CAT names."""
+    _tabbed_services_screen(stdscr, keyboardState, screenState, 'catalog & index',
+                            [('CATALOG', catalog_section), ('PUZZLE INDEX', puzzle_index_section),
+                             ('CATS', cat_names_section)])
+
+
+def _service_buttons(win, screenState: ScreenState, main_scope: Scope, pos: UIgraph.Point,
+                     main_win_size: UIgraph.Point, buttons: list, gap: int = 3) -> UIgraph.Point:
+    """Draw a fixed row of action buttons that stay visible and gray out when inactive.
+    Each entry is (label, enabled, on_press) or (label, enabled, on_press, open_exec)."""
+    widths = [len(entry[0]) + 8 for entry in buttons]
+    places = flow_places(widths, pos, main_win_size.x - 2, gap=gap)
+    for entry, place in zip(buttons, places):
+        if place.y + 2 >= main_win_size.y - 1:
+            continue
+        label, enabled, on_press = entry[0], entry[1], entry[2]
+        exec_fn = entry[3] if len(entry) > 3 else ScopeActions.press_enter
+        btn = ELEMENTS.create_button(win, screenState, main_scope, label, place,
+                                     custom_scope_function=exec_fn, button_type='execution',
+                                     disabled=not enabled)
+        if enabled and on_press is not None and btn.data.pop('pressed_enter', False):
+            on_press()
+    return UIgraph.Point(pos.x, places[-1].y + 4)
+
+
+def _service_note(win, screenState: ScreenState, pos: UIgraph.Point,
+                  main_win_size: UIgraph.Point, text: str) -> UIgraph.Point:
+    """White note/warning right under a services button row (not in a table)."""
+    P_white = UIgraph.addCustomColorTuple((screenState.colors["white"], screenState.colors["background"]),
+                                          screenState.cursesColors)
+    lines = textwrap.wrap(text, max(20, main_win_size.x - pos.x - 3))
+    drawn = 0
+    for i, line in enumerate(lines):
+        if pos.y + i >= main_win_size.y - 2:
+            break
+        put_text(win, pos + UIgraph.Point(0, i), line, P_white)
+        drawn += 1
+    return pos + UIgraph.Point(0, drawn + 1) if drawn else pos
 
 
 def tab_from_arrows(main_scope: Scope, data: dict, n_tabs: int) -> int:
@@ -11059,31 +11158,6 @@ def tab_from_arrows(main_scope: Scope, data: dict, n_tabs: int) -> int:
         data['tab'] = data.get('tab', 0) + moved
         main_scope.cursor_x = 0
     return data.get('tab', 0) % n_tabs
-
-
-def screen_services(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
-    """The jobs that run beside the screens, one tab each (services_tabs): ←→ switch the tab (on a
-    row of buttons they move between them), ↑↓ go through its buttons and tables. Each tab keeps
-    its own data, and only the tab shown reads its DB"""
-    active_scope: Scope = screenState.activeScope
-    main_scope: Scope = active_scope.main_scope
-    screenState.scope_exec_args = [screenState]
-    data = main_scope.data
-    tabs = services_tabs()
-    tab = tab_from_arrows(main_scope, data, len(tabs))
-    main_scope.update_2d()  # the buttons of a row side by side (rule 4)
-    data['cursor_x'] = main_scope.cursor_x
-
-    win, main_win_size, pos = screen_win(stdscr, screenState, 'services')
-    title, section = tabs[tab]
-    pos_tabs = pos + UIgraph.Point(0, 1)  # an empty line under the title (rule 7)
-    banner = section(win, screenState, keyboardState, main_scope, data.setdefault(title, {}),
-                     pos_tabs + UIgraph.Point(0, 2), main_win_size)
-    # the titles after the content (rule 2)
-    ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t for t, _ in tabs], tab,
-                               main_win_size.x - 2)
-    if banner is not None:  # over the titles too
-        banner()
 
 
 # the meaning of the PRICES tab, in the keys banner (?)
@@ -11140,32 +11214,23 @@ def price_scanner_section(win, screenState: ScreenState, keyboardState, main_sco
     rows += scan_job_rows(data, data.get('scan_job_message') or PRICE.FULL_SCAN.message)
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'price_scan_state', rows, pos, main_win_size)
 
-    # the buttons: not drawn while their job runs (it can not start twice; the job is in the table)
-    if not data.get('scan_job'):
-        if full['running']:
-            stop_button = ELEMENTS.create_button(win, screenState, main_scope, 'stop price scan', pos,
-                                                 custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if stop_button.data.get('pressed_enter'):
-                stop_button.data['pressed_enter'] = False
-                start_scan_job(screenState, data, 'stopping the price scan', PRICE.FULL_SCAN.stop)
-        else:
-            scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
-                                                 custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if scan_button.data.get('pressed_enter'):
-                scan_button.data['pressed_enter'] = False
-                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'price_scan_banner')
-                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
-                screenState.activeScope = banner_scope
-            if gaps:
-                resume_button = ELEMENTS.create_button(win, screenState, main_scope, 'resume price scan',
-                                                       pos + UIgraph.Point(len('scan everything') + 12, 0),
-                                                       custom_scope_function=ScopeActions.press_enter,
-                                                       button_type='execution')
-                if resume_button.data.get('pressed_enter'):
-                    resume_button.data['pressed_enter'] = False
-                    start_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
-                                   False, CONF.PUZZLE_SCAN_WORKERS)
-        pos += UIgraph.Point(0, 4)
+    busy = bool(data.get('scan_job'))
+
+    def open_price_banner():
+        banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'price_scan_banner')
+        banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+        screenState.activeScope = banner_scope
+
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('resume', not busy and not full['running'] and bool(gaps),
+         lambda: start_scan_job(screenState, data, 'starting the price scan', PRICE.FULL_SCAN.start,
+                                False, CONF.PUZZLE_SCAN_WORKERS)),
+        ('stop', not busy and full['running'],
+         lambda: start_scan_job(screenState, data, 'stopping the price scan', PRICE.FULL_SCAN.stop)),
+        ('rescan all', not busy and not full['running'], open_price_banner),
+    ])
+    pos = _service_note(win, screenState, pos, main_win_size,
+                        "full scan: ~1-2 hours (~400-600 MB, high CPU) | live scan: ~10-30 MB/mo")
 
     # the singletons spent with an offer that are no known pool: a pool of a new version would
     # be one of them (its trades would be missing); their count is in the table above
@@ -11248,32 +11313,23 @@ def tail_scanner_section(win, screenState: ScreenState, keyboardState, main_scop
     rows += scan_job_rows(data, data.get('scan_job_message') or SCAN.TAIL_FULL_SCAN.message)
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'tail_scan_state', rows, pos, main_win_size)
 
-    # the buttons: not drawn while their job runs (it can not start twice; the job is in the table)
-    if not data.get('scan_job'):
-        if full['running']:
-            stop_button = ELEMENTS.create_button(win, screenState, main_scope, 'stop TAIL scan', pos,
-                                                 custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if stop_button.data.get('pressed_enter'):
-                stop_button.data['pressed_enter'] = False
-                start_scan_job(screenState, data, 'stopping the TAIL scan', SCAN.TAIL_FULL_SCAN.stop)
-        else:
-            scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
-                                                 custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if scan_button.data.get('pressed_enter'):
-                scan_button.data['pressed_enter'] = False
-                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'tail_scan_banner')
-                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
-                screenState.activeScope = banner_scope
-            if gaps:
-                resume_button = ELEMENTS.create_button(win, screenState, main_scope, 'resume TAIL scan',
-                                                       pos + UIgraph.Point(len('scan everything') + 12, 0),
-                                                       custom_scope_function=ScopeActions.press_enter,
-                                                       button_type='execution')
-                if resume_button.data.get('pressed_enter'):
-                    resume_button.data['pressed_enter'] = False
-                    start_scan_job(screenState, data, 'starting the TAIL scan', SCAN.TAIL_FULL_SCAN.start,
-                                   False, CONF.PUZZLE_SCAN_WORKERS)
-        pos += UIgraph.Point(0, 4)
+    busy = bool(data.get('scan_job'))
+
+    def open_tail_banner():
+        banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'tail_scan_banner')
+        banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+        screenState.activeScope = banner_scope
+
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('resume', not busy and not full['running'] and bool(gaps),
+         lambda: start_scan_job(screenState, data, 'starting the TAIL scan', SCAN.TAIL_FULL_SCAN.start,
+                                False, CONF.PUZZLE_SCAN_WORKERS)),
+        ('stop', not busy and full['running'],
+         lambda: start_scan_job(screenState, data, 'stopping the TAIL scan', SCAN.TAIL_FULL_SCAN.stop)),
+        ('rescan all', not busy and not full['running'], open_tail_banner),
+    ])
+    pos = _service_note(win, screenState, pos, main_win_size,
+                        "full scan: ~30-60 min (~15-30 MB) | live scan: <2 MB/mo")
 
     # the TAILs by kind, the most CATs first; their count is in the table above
     kinds = cov['kinds']
@@ -11385,13 +11441,11 @@ def cat_names_section(win, screenState: ScreenState, keyboardState, main_scope: 
     rows.append(['live TAIL scan', SCAN.TAIL_LIVE_SCANNER.status])
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'cat_names_state', rows, pos, main_win_size)
 
-    # the button: not drawn while the names are checked (the check is in the table)
-    if not CATNAME.UPDATER.job:
-        check_button = ELEMENTS.create_button(win, screenState, main_scope, 'check names', pos,
-                                              custom_scope_function=ScopeActions.press_enter, button_type='execution')
-        if check_button.data.pop('pressed_enter', False):
-            CATNAME.UPDATER.start(force=True)
-        pos += UIgraph.Point(0, 4)
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('refresh', not CATNAME.UPDATER.job, lambda: CATNAME.UPDATER.start(force=True)),
+    ])
+    pos = _service_note(win, screenState, pos, main_win_size,
+                        "space & time: <1 MB/mo | refreshes every 1 h from Dexie and Spacescan (HTTPS).")
 
     # the newest CATs first
     table_h = main_win_size.y - pos.y - 2
@@ -11483,31 +11537,24 @@ def puzzle_scanner_section(win, screenState: ScreenState, keyboardState, main_sc
     rows += scan_job_rows(data, data.get('scan_job_message') or SCAN.FULL_SCAN.message)
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'puzzle_scan_state', rows, pos, main_win_size)
 
-    # the buttons: not drawn while their job runs (it can not start twice; the job is in the table)
-    if not data.get('scan_job'):
-        if full['running']:
-            stop_button = ELEMENTS.create_button(win, screenState, main_scope, 'stop full scan', pos,
-                                                 custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if stop_button.data.get('pressed_enter'):
-                stop_button.data['pressed_enter'] = False
-                start_scan_job(screenState, data, 'stopping the full scan', SCAN.FULL_SCAN.stop, SCAN.CATALOG)
-        else:
-            scan_button = ELEMENTS.create_button(win, screenState, main_scope, 'scan everything', pos,
-                                                 custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if scan_button.data.get('pressed_enter'):
-                scan_button.data['pressed_enter'] = False
-                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scan_everything_banner')
-                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
-                screenState.activeScope = banner_scope
-            if full['end'] is not None and full['chunks_done'] < full['chunks_total']:
-                resume_button = ELEMENTS.create_button(win, screenState, main_scope, 'resume full scan',
-                                                       pos + UIgraph.Point(len('scan everything') + 12, 0),
-                                                       custom_scope_function=ScopeActions.press_enter,
-                                                       button_type='execution')
-                if resume_button.data.get('pressed_enter'):
-                    resume_button.data['pressed_enter'] = False
-                    start_scan_job(screenState, data, 'starting the full scan', SCAN.FULL_SCAN.start,
-                                   SCAN.CATALOG, False, CONF.PUZZLE_SCAN_WORKERS)
+    busy = bool(data.get('scan_job'))
+    has_gaps = full['end'] is not None and full['chunks_done'] < full['chunks_total']
+
+    def open_puzzle_banner():
+        banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scan_everything_banner')
+        banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+        screenState.activeScope = banner_scope
+
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('resume', not busy and not full['running'] and has_gaps,
+         lambda: start_scan_job(screenState, data, 'starting the full scan', SCAN.FULL_SCAN.start,
+                                SCAN.CATALOG, False, CONF.PUZZLE_SCAN_WORKERS)),
+        ('stop', not busy and full['running'],
+         lambda: start_scan_job(screenState, data, 'stopping the full scan', SCAN.FULL_SCAN.stop, SCAN.CATALOG)),
+        ('rescan all', not busy and not full['running'], open_puzzle_banner),
+    ])
+    _service_note(win, screenState, pos, main_win_size,
+                  "full scan: ~1-2 hours (~250-350 MB, high CPU) | live scan: ~150-300 MB/mo (with mempool)")
 
     lines = ["Scan the whole chain again?",
              f"The counts of {cov['puzzles']:,} puzzles ({cov['spends']:,} spends) are deleted and counted again from "
@@ -11757,12 +11804,12 @@ def screen_puzzles_all(stdscr, keyboardState, screenState, fullNodeState: FullNo
             tab_scope.data['cached_data_table'] = tab_scope.data['column_sizes'] = None
             tab_scope.data['rows_key'] = data.get('rows_key')
         tab_size = UIgraph.Point(main_win_size.x - 2, main_win_size.y - pos.y - 2)
-        ELEMENTS.create_tab(win, screenState, main_scope, 'all_puzzles', rows, keys,
-                            colors if rows else fresh_table_colors(rows),
-                            False, pos, tab_size, keyboardState, scopeAction_open_puzzle_row, True, False,
-                            legend, column_widths)
-        table_color_legend(win, screenState, pos.y - 1, pos.x + main_win_size.x - 3, pos.x,
-                           [(None, 'puzzle'), (screenState.colors["white"], 'spend path')])
+        table_scope = ELEMENTS.create_tab(win, screenState, main_scope, 'all_puzzles', rows, keys,
+                                          colors if rows else fresh_table_colors(rows),
+                                          False, pos, tab_size, keyboardState, scopeAction_open_puzzle_row, True, False,
+                                          legend, column_widths)
+        ELEMENTS.create_table_color_legend(win, screenState, table_scope,
+                                           [(None, 'puzzle'), (screenState.colors["white"], 'spend path')])
         screenState.help_notes.append("spend path: split by the solution (enter opens SPEND PATHS)")
     else:
         put_text(win, pos + UIgraph.Point(0, 1),
@@ -14211,7 +14258,7 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
 
     # the first scan reads the whole node DB, the next ones only the last blocks
     scanner = WDB.REORG_SCANNER
-    if not scanner.lock.locked() and time.time() - scanner.last_scan > REORG_REFRESH:
+    if not scanner.is_running() and time.time() - scanner.last_scan > REORG_REFRESH:
         _start_screen_thread(screenState, "scanning reorgs", scanner.refresh)
 
     # the state of the scan: a table of one row (rule 20), the explanation in the keys banner
@@ -14229,7 +14276,7 @@ def screen_reorgs(stdscr, keyboardState, screenState, fullNodeState: FullNodeSta
             ['forks', f"{len(forks):,}"],
             ['deepest fork', f"{deepest} block{'s' if deepest != 1 else ''}"],
             ['scanned up to height', f"{scanner.scanned_height:,}"]]
-    if scanner.lock.locked():
+    if scanner.is_running():
         rows.append(['job', "scanning..."])
     if scanner.error:
         rows.append(['error', scanner.error])
@@ -14610,25 +14657,6 @@ def table_labels(win, screenState: ScreenState, pos: UIgraph.Point, width: int, 
     text = fit_text(f" {state} ", room)
     x = right - len(text)
     put_text(win, UIgraph.Point(x, pos.y), text, P_state)
-
-
-def table_color_legend(win, screenState: ScreenState, y: int, right: int, x_min: int, items: list):
-    """What the colors of the rows of a table mean, on the row y above it, ending before the column
-    right, as in the heat maps: a ■ in the color (None: the usual one of a table) and its label in
-    white. items: [(color, label)]. Not drawn when it would start before x_min (the end of the tabs)"""
-    P_label, P_table = screenState.colorPairs["title"], screenState.colorPairs["tab_soft"]
-    C_usual, C_back = curses.pair_content(P_table)
-    gap = ' ' * ELEMENTS.HEATMAP_LEGEND_SPACE
-    x = right - (2 + sum(len(label) + 2 for _, label in items) + len(gap) * (len(items) - 1))
-    if x < x_min:
-        return
-    put_text(win, UIgraph.Point(x, y), ' ' * (right - x), P_label)
-    x += 1
-    for color, label in items:
-        P_square = UIgraph.addCustomColorTuple((C_usual if color is None else color, C_back), screenState.cursesColors)
-        put_text(win, UIgraph.Point(x, y), '■', P_square)
-        put_text(win, UIgraph.Point(x + 2, y), label, P_label)
-        x += len(label) + 2 + len(gap)
 
 
 def screen_live_log(stdscr, keyboardState, screenState, fullNodeState: FullNodeState, figlet=False):
@@ -15027,8 +15055,37 @@ SERVICE_JOB_LABELS = [('live_scan', 'live puzzle scanner'), ('mempool_record', '
                       ('catalog', 'catalog check'),
                       ('splash_offers', 'Splash offers'), ('scout', 'node scout')]
 SERVICE_STATUS_FRESH = 30  # s: an older status file is a service that is gone
-SERVICES_OVERVIEW_LEGEND = ['job', 'runs in', 'status']
+SERVICES_OVERVIEW_LEGEND = ['job', 'state', 'runs in', 'status']
 SERVICES_RELOAD = 2  # s between two reads of the status file
+
+SERVICE_TAG_COLORS = {
+    'ok': ('white', 'chia_green'),
+    'working': ('white', 'azure_up'),
+    'update': ('white', 'orange_ee'),
+    'waiting': ('white', 'tab_softer'),
+    'off': ('white', None),
+    'error': ('white', 'red'),
+}
+SERVICE_TAG_WIDTH = max(len(t) for t in SERVICE_TAG_COLORS) + 2
+
+
+def service_status_tag(status: str) -> str:
+    """Short state tag for a service job row: error, off, update, working, waiting, or ok."""
+    s = (status or '').strip().lower()
+    if (s.startswith(('error', 'not connected', 'did not run', 'failed')) or 'error:' in s):
+        return 'error'
+    if s.startswith(('no service running', 'not running', 'disabled', 'off', 'not installed',
+                     'stopped', 'waiting: start', 'waiting: open')):
+        return 'off'
+    if 'to build' in s or 'to assemble' in s or s.startswith('to make'):
+        return 'update'
+    if (s.startswith(('scanning', 'filling', 'reading', 'starting', 'stopping', 'updating',
+                      'checking', 'building', 'assembling', 'running since'))
+            or (s.startswith('running (') and not s.startswith('running (pid'))):
+        return 'working'
+    if s.startswith(('waiting', 'not checked')):
+        return 'waiting'
+    return 'ok'
 
 
 def service_job_place(status: str, service_pid, own_pid: int = None) -> str:
@@ -15172,27 +15229,120 @@ def scan_job_rows(data: dict, message: str) -> list:
     return rows
 
 
+OVERVIEW_JOB_DESTINATIONS = {
+    'Splash': ('network', 0),
+    'Splash offers': ('network', 0),
+    'node scout': ('network', 1),
+    'live puzzle scanner': ('scanners', 0),
+    'mempool recorder': ('scanners', 0),
+    'TAIL live scanner': ('scanners', 1),
+    'price live scanner': ('scanners', 2),
+    'catalog check': ('index', 0),
+    'puzzle index': ('index', 1),
+    'spend bundle fingerprints': ('index', 1),
+    'puzzle cache': ('index', 1),
+    'CAT names': ('index', 2),
+}
+
+
+def scopeAction_open_service_job(scope: Scope, screenState: ScreenState, key: str = None):
+    """Enter on a job row of services overview: open its group screen on the matching tab."""
+    dest = OVERVIEW_JOB_DESTINATIONS.get(key)
+    if dest is None:
+        return scope
+    group, tab = dest
+    screen = {'network': screen_services_network, 'scanners': screen_services_scanners,
+              'index': screen_services_index}[group]
+    return open_child_screen(scope.main_scope, screenState, f"services_from_overview_{group}", screen, initial_tab=tab)
+
+
+def screen_services_overview(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState,
+                             figlet=False):
+    """Overview of the background service and every job: start/stop/restart controls + table."""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    screenState.scope_exec_args = [screenState]
+    main_scope.update_2d()
+    win, main_win_size, pos = screen_win(stdscr, screenState, 'services overview')
+    data = main_scope.data
+    services_overview_section(win, screenState, keyboardState, main_scope, data, pos, main_win_size)
+
+
 def services_overview_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
                               pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The OVERVIEW tab: every job, where it runs (the service, this roto, another roto, its own
-    process) and its status: the service's status file and the jobs of this roto; the service
-    itself is the first row"""
+    """The OVERVIEW screen: background service state + start/stop/restart buttons + every job table."""
     if time.time() - data.get('read_at', 0) > SERVICES_RELOAD:
         data['read_at'] = time.time()
         data['service'] = read_service_status()
     service = data.get('service')
     fresh = service is not None and time.time() - service.get('at', 0) <= SERVICE_STATUS_FRESH
-    first = (['the service', f"pid {service.get('pid')}",
-              'running, started by a roto' if service.get('started_by_roto') else 'running, started by hand or systemd']
-             if fresh else ['the service', '-', 'not running: roto starts it when it opens'])
-    rows = [first] + services_overview_rows(service, roto_job_rows(screenState))
+    running = SERVICES.SERVICE.running() or fresh
+    roto_owned = SERVICES.SERVICE.roto_started_pid() is not None
+    state_text = ('running, started by a roto' if (running and (roto_owned or (service or {}).get('started_by_roto')))
+                  else 'running, started by hand or systemd' if running
+                  else 'not running')
+    job, job_keys = data.get('job'), ('job', 'message', 'read_at')
+    service_value = f"{state_text} (pid {service.get('pid')})" if (fresh and service.get('pid')) else state_text
+    state_rows = [['background service', service_value]]
+    if job or data.get('message'):
+        state_rows.append(['job', f"{job}..."] if job else ['last action', data['message']])
+    pos = tab_properties(win, screenState, keyboardState, main_scope, 'services_service_state', state_rows, pos,
+                         main_win_size)
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('start services', not job and not running,
+         lambda: _start_data_job(screenState, data, 'starting the service', SERVICES.SERVICE.start_service,
+                                 job_keys, 'SERVICE')),
+        ('stop services', not job and running and roto_owned,
+         lambda: _start_data_job(screenState, data, 'stopping the service', SERVICES.SERVICE.stop_service,
+                                 job_keys, 'SERVICE')),
+        ('restart services', not job and running and roto_owned,
+         lambda: _start_data_job(screenState, data, 'restarting the service', SERVICES.SERVICE.restart,
+                                 job_keys, 'SERVICE')),
+    ])
+
+    first = (['the service', f"pid {service.get('pid')}", state_text] if fresh else ['the service', '-', state_text])
+    raw_rows = [first] + services_overview_rows(service, roto_job_rows(screenState))
+    rows, colors, cell_attrs = [], [], {}
+    counts = {}
+    for i, (name, place, status) in enumerate(raw_rows):
+        tag = service_status_tag(status)
+        counts[tag] = counts.get(tag, 0) + 1
+        fg_name, bg_name = SERVICE_TAG_COLORS[tag]
+        rows.append([name, tag.center(SERVICE_TAG_WIDTH), place, status])
+        tag_color = screenState.colors[fg_name] if bg_name is None else (screenState.colors[fg_name], screenState.colors[bg_name])
+        colors.append([None, tag_color, None, None])
+        cell_attrs[(i, 1)] = curses.A_BOLD
+
+    title_tags = [('running', 'type') if running else ('stopped', 'not known')]
+    for key, label, kind in (
+        ('ok', f"{counts.get('ok', 0)} ok", 'value'),
+        ('working', f"{counts.get('working', 0)} working", 'held by'),
+        ('update', f"{counts.get('update', 0)} update", 'flag'),
+        ('off', f"{counts.get('off', 0)} off", 'not known'),
+        ('error', f"{counts.get('error', 0)} error{'s' if counts.get('error', 0) != 1 else ''}", 'flag'),
+    ):
+        if counts.get(key):
+            title_tags.append((label, kind))
+    x = 1 + len('services overview') + 4
+    for text, kind in title_tags:
+        if x + len(text) + 4 > main_win_size.x - 2:
+            break
+        x = ELEMENTS.create_tag(win, screenState, x, 1, text, kind)
+
     height = main_win_size.y - pos.y - 2
     if height >= 5:
-        ELEMENTS.create_table(win, screenState, main_scope, "services_overview",
-                              ELEMENTS.TableSource(rows, [r[0] for r in rows], None),
-                              ELEMENTS.TableLook(SERVICES_OVERVIEW_LEGEND,
-                                                 widths=[25, 12, last_column_width(main_win_size, [25, 12])]),
-                              pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, None)
+        table_scope = ELEMENTS.create_table(
+            win, screenState, main_scope, "services_overview",
+            ELEMENTS.TableSource(rows, [r[0] for r in rows], colors),
+            ELEMENTS.TableLook(SERVICES_OVERVIEW_LEGEND,
+                               widths=[25, 11, 12, last_column_width(main_win_size, [25, 11, 12])],
+                               cell_attrs=cell_attrs),
+            pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState,
+            scopeAction_open_service_job)
+        if screenState.activeScope is table_scope and rows:
+            selected_key = rows[table_scope.cursor % len(rows)][0]
+            if selected_key in OVERVIEW_JOB_DESTINATIONS:
+                screenState.footer_text += "| open tab=enter "
     screenState.help_notes.append("the jobs of the service come from its status file, written every 5 s; "
                                   "a job another roto owns runs there")
 
@@ -15242,12 +15392,21 @@ def puzzle_index_rows() -> list:
     return rows
 
 
+INDEX_ROW_JOBS = {
+    'puzzle fingerprints': 'tree_index',
+    'trees and code matches': 'tree_index',
+    'spend bundle fingerprints': 'sb_refingerprint',
+    'puzzle cache': 'puzzle_cache',
+    'the service: index': 'tree_index',
+    'the service: bundles': 'sb_refingerprint',
+    'the service: puzzle cache': 'puzzle_cache',
+}
+
+
 def puzzle_index_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
                          pos: UIgraph.Point, main_win_size: UIgraph.Point):
     """The PUZZLE INDEX tab: what keeps the recognition of the puzzles up to date after a new catalog
-    or new unknown mods: the fingerprints of the puzzles and of the saved spend bundles, the trees and
-    the code matches, and what the service is doing with them. The service makes them again by
-    itself (tree_index, sb_refingerprint)"""
+    or new unknown mods, with uniform run now / stop controls for the selected job."""
     reload_in_thread(screenState, data, 'puzzle index', lambda: {'rows': puzzle_index_rows()}, PUZZLE_INDEX_RELOAD,
                      ('loading', 'read_at', 'error'), error="not read: {e}")
     jobs = (read_service_status() or {}).get('jobs', {})
@@ -15257,12 +15416,38 @@ def puzzle_index_section(win, screenState: ScreenState, keyboardState, main_scop
     rows += [['the service: index', jobs.get('tree_index', 'not running'), '-', '-'],
              ['the service: bundles', jobs.get('sb_refingerprint', 'not running'), '-', '-'],
              ['the service: puzzle cache', jobs.get('puzzle_cache', 'not running'), '-', '-']]
-    height = min(main_win_size.y - pos.y - 2, len(rows) + 4)
-    if height >= 5:
-        ELEMENTS.create_table(win, screenState, main_scope, "puzzle_index",
-                              ELEMENTS.TableSource(rows, [r[0] for r in rows], None),
-                              ELEMENTS.TableLook(PUZZLE_INDEX_LEGEND, widths=[26, 24, 19, None]),
-                              pos, UIgraph.Point(main_win_size.x - 2, height), keyboardState, None)
+    job, job_keys = data.get('job'), ('job', 'message', 'read_at')
+    state_rows = [['job', f"{job}..."]] if job else ([['last action', data['message']]] if data.get('message') else [])
+    if state_rows:
+        pos = tab_properties(win, screenState, keyboardState, main_scope, 'puzzle_index_action_state', state_rows,
+                             pos, main_win_size)
+    table_h = min(main_win_size.y - pos.y - 8, len(rows) + 4)
+    selected_job = None
+    if table_h >= 5:
+        table_scope = ELEMENTS.create_table(win, screenState, main_scope, "puzzle_index",
+                                            ELEMENTS.TableSource(rows, [r[0] for r in rows], None),
+                                            ELEMENTS.TableLook(PUZZLE_INDEX_LEGEND, widths=[26, 24, 19, None]),
+                                            pos, UIgraph.Point(main_win_size.x - 2, table_h), keyboardState, None)
+        selected_row = rows[table_scope.cursor % len(rows)][0] if rows else None
+        selected_job = INDEX_ROW_JOBS.get(selected_row)
+        pos += UIgraph.Point(0, table_h + 1)
+    is_running = bool(selected_job) and SERVICES.index_job_running(selected_job)
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('start', bool(selected_job) and not job and not is_running,
+         lambda j=selected_job: _start_data_job(screenState, data, f'starting {j}',
+                                                lambda job_name=j: SERVICES.index_job_start(job_name),
+                                                job_keys, 'INDEX')),
+        ('stop', bool(selected_job) and not job and is_running,
+         lambda j=selected_job: _start_data_job(screenState, data, f'stopping {j}',
+                                                lambda job_name=j: SERVICES.index_job_stop(job_name),
+                                                job_keys, 'INDEX')),
+        ('restart', bool(selected_job) and not job and is_running,
+         lambda j=selected_job: _start_data_job(screenState, data, f'restarting {j}',
+                                                lambda job_name=j: SERVICES.index_job_restart(job_name),
+                                                job_keys, 'INDEX')),
+    ])
+    _service_note(win, screenState, pos, main_win_size,
+                  "space & time: ~120 MB cache | ~10-45 s, runs automatically every 5-10 m after catalog or puzzle changes.")
     screenState.help_notes.append("the service makes the puzzle index again by itself: after a new catalog "
                                   "(roto and the service started again) or when new puzzles have unknown mods")
 
@@ -15328,36 +15513,33 @@ def catalog_section(win, screenState: ScreenState, keyboardState, main_scope: Sc
         rows.append(['last action', message])
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'catalog_state', rows, pos, main_win_size)
 
-    # the buttons, not drawn while a job runs (rule 6: the job is in the table above)
-    if not job.running() and not data.get('checking'):
-        x = 0
-        check = ELEMENTS.create_button(win, screenState, main_scope, 'check now', pos,
-                                       custom_scope_function=ScopeActions.press_enter, button_type='execution')
-        x += len('check now') + 12
-        if check.data.get('pressed_enter'):
-            check.data['pressed_enter'] = False
-            start_catalog_check(screenState, data, True)
-        if to_build:
-            label = f"build {len(to_build)} sources"
-            build = ELEMENTS.create_button(win, screenState, main_scope, label, pos + UIgraph.Point(x, 0),
-                                           custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            x += len(label) + 12
-            if build.data.get('pressed_enter'):
-                build.data['pressed_enter'] = False
-                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'catalog_build_banner')
-                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
-                screenState.activeScope = banner_scope
-        if status and status.get('assemble') and not to_build:
-            assemble = ELEMENTS.create_button(win, screenState, main_scope, 'assemble', pos + UIgraph.Point(x, 0),
-                                              custom_scope_function=ScopeActions.press_enter, button_type='execution')
-            if assemble.data.get('pressed_enter'):
-                assemble.data['pressed_enter'] = False
-                try:
-                    job.start('assemble')
-                    data['job_seen'], data['job_message'] = True, None
-                except Exception as e:
-                    data['job_message'] = f"not started: {e}"
-        pos += UIgraph.Point(0, 4)
+    job_action = data.get('job')
+    job_keys = ('job', 'message', 'checked_at')
+    idle = not job_action and not job.running() and not data.get('checking')
+
+    def open_catalog_banner():
+        banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'catalog_build_banner')
+        banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+        screenState.activeScope = banner_scope
+
+    def start_assemble():
+        try:
+            job.start('assemble')
+            data['job_seen'], data['job_message'] = True, None
+        except Exception as e:
+            data['job_message'] = f"not started: {e}"
+
+    build_label = f"build {len(to_build)} sources" if to_build else 'build'
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('refresh', idle, lambda: start_catalog_check(screenState, data, True)),
+        (build_label, idle and bool(to_build), open_catalog_banner),
+        ('assemble', idle and bool(status and status.get('assemble') and not to_build), start_assemble),
+        ('stop', not job_action and job.running(),
+         lambda: _start_data_job(screenState, data, 'stopping the catalog job', job.stop, job_keys, 'CATALOG')),
+    ])
+    pos = _service_note(win, screenState, pos, main_win_size,
+                        "space & time: <1 MB/mo | checks every 10 m (repos every 24 h); "
+                        "builds compile source repos (minutes to hours).")
 
     # the job's output while it runs and after it, then the sources, the ones to build first
     if job.running() or data.get('job_message'):
@@ -15411,10 +15593,10 @@ def scopeAction_open_screen(name: str, screen):
 
 def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
                    pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The SPLASH tab: Splash (the offers of the network, run by the service): its state and the
-    saved offers (a table of properties), the buttons to its views (live offers, saved offers) or
-    to install it on a row, and uninstall alone at the bottom of the tab (another subject)"""
+    """The SPLASH tab: Splash (the offers of the network, run by the service): uniform controls
+    (install / start / stop / restart / uninstall)."""
     manager = SERVICES.SPLASH_MANAGER
+
     def load():
         try:
             return {'offers': WDB.splash_offer_count()}
@@ -15423,35 +15605,77 @@ def splash_section(win, screenState: ScreenState, keyboardState, main_scope: Sco
 
     reload_in_thread(screenState, data, 'splash offers', load, SERVICES_RELOAD, ('loading', 'read_at', None))
     binary, managed = manager.find_binary(), manager.managed_binary()
-    state = (read_service_status() or {}).get('jobs', {}).get('splash', 'no service running: roto starts it when it opens')
+    state = (read_service_status() or {}).get('jobs', {}).get('splash', 'no service running')
+    external = state.startswith('using the Splash outside')
+    running = state.startswith('running')
+    wanted = SERVICES.splash_wanted()
+    job, job_keys = data.get('job'), ('job', 'message', 'read_at')
     offers = data.get('offers')
-    rows = [['Splash', state], ['saved offers', f"{offers:,}" if offers is not None else '-'],
-            ['binary', str(binary) if binary else 'not installed']]
+    if main_win_size.y <= 24:
+        rows = [['Splash', f"{state} (autostart {'on' if wanted else 'off'})"],
+                ['saved offers', f"{offers:,}" if offers is not None else '-']]
+    else:
+        rows = [['Splash', state],
+                ['autostart', 'on' if wanted else 'off'],
+                ['saved offers', f"{offers:,}" if offers is not None else '-']]
+    if job or data.get('message'):
+        rows.append(['job', f"{job}..."] if job else ['last action', data['message']])
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'splash_state', rows, pos, main_win_size)
-    buttons = ([('live offers', screen_splash_live), ('saved offers', screen_splash_saved)] if binary else
-               [('install Splash', screen_splash_install)])
-    widths = [len(label) + 8 for label, _ in buttons]  # an execution button: ███label > ██
-    places = flow_places(widths, pos, main_win_size.x - 2, gap=3)
-    for (label, screen), place in zip(buttons, places):
-        ELEMENTS.create_button(win, screenState, main_scope, label, place,
-                               custom_scope_function=scopeAction_open_screen(f"services_{label}", screen),
-                               button_type='execution')
-    if managed is not None:
-        # at the bottom of the tab, under the others even in a short window
-        y = max(places[-1].y + 4, main_win_size.y - 4)
-        label = 'uninstall Splash'
-        ELEMENTS.create_button(win, screenState, main_scope, label, UIgraph.Point(pos.x, y),
-                               custom_scope_function=scopeAction_open_screen(f"services_{label}", screen_splash_uninstall),
-                               button_type='execution')
+    can_control = bool(binary) and not job and not external
+    service_btns = [
+        ('start', can_control and not (running or wanted),
+         lambda: _start_data_job(screenState, data, 'starting Splash', SERVICES.splash_turn_on,
+                                 job_keys, 'SPLASH')),
+        ('stop', can_control and (running or wanted),
+         lambda: _start_data_job(screenState, data, 'stopping Splash', SERVICES.splash_turn_off,
+                                 job_keys, 'SPLASH')),
+        ('restart', can_control and (running or wanted),
+         lambda: _start_data_job(screenState, data, 'restarting Splash', SERVICES.splash_restart,
+                                 job_keys, 'SPLASH')),
+    ]
+    install_btns = [
+        ('install', not job and not binary, None,
+         scopeAction_open_screen("services_install Splash", screen_splash_install)),
+        ('uninstall', not job and managed is not None, None,
+         scopeAction_open_screen("services_uninstall Splash", screen_splash_uninstall)),
+    ]
+    install_text = (f"{binary} (managed by roto)" if managed is not None
+                    else f"{binary} (system PATH)" if binary
+                    else 'not installed')
+    note_text = "space & network: ~30-100 MB/mo | P2P + binary — Splash peers see your IP address."
+    short_screen = (main_win_size.y - pos.y) < 16
+    g1_w = sum(len(b[0]) + 8 for b in service_btns) + 2 * (len(service_btns) - 1)
+    g2_w = sum(len(b[0]) + 8 for b in install_btns) + 2 * (len(install_btns) - 1)
+    side_by_side = short_screen and (pos.x + g1_w + 5 + g2_w <= main_win_size.x - 2)
+    if side_by_side:
+        _service_buttons(win, screenState, main_scope, pos, main_win_size, service_btns, gap=2)
+        x_sep = pos.x + g1_w + 2
+        P_sep = UIgraph.addCustomColorTuple((screenState.colors["mid_gray"], screenState.colors["background"]),
+                                            screenState.cursesColors)
+        for r in range(3):
+            if pos.y + r < main_win_size.y - 1:
+                put_text(win, UIgraph.Point(x_sep, pos.y + r), '┃', P_sep, bold=True)
+        _service_buttons(win, screenState, main_scope, UIgraph.Point(x_sep + 3, pos.y), main_win_size,
+                         install_btns, gap=2)
+        pos = UIgraph.Point(pos.x, pos.y + 4)
+        _service_note(win, screenState, pos, main_win_size, f"{note_text}  installation: {install_text}")
+    else:
+        pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, service_btns)
+        pos = _service_note(win, screenState, pos, main_win_size, note_text)
+        if main_win_size.y - pos.y >= 10:
+            pos = state_row(win, screenState, keyboardState, main_scope, 'splash_install_state',
+                            [['installation', install_text]], pos, main_win_size)
+        else:
+            screenState.help_notes.append(f"installation: {install_text}")
+        _service_buttons(win, screenState, main_scope, pos, main_win_size, install_btns)
     screenState.help_notes.append("Splash: the offers of the network, received by the service and saved; "
-                                  "live offers shows them as they come")
+                                  "view them from the main menu: offers")
 
 
 def scout_section(win, screenState: ScreenState, keyboardState, main_scope: Scope, data: dict,
                   pos: UIgraph.Point, main_win_size: UIgraph.Point):
-    """The NODE SCOUT tab: what the scout does (a table of properties), and the button that turns it on,
-    after a banner, or off (SCOUT.scout_turn_on, scout_turn_off). What it found has its own screen,
-    screen_node_scout"""
+    """The NODE SCOUT tab: what the scout does (a table of properties), and uniform start (after
+    a confirm banner) / stop / restart controls."""
     def load():
         return {'status': SCOUT.scout_status(), 'on': SCOUT.scout_wanted()}
 
@@ -15465,17 +15689,23 @@ def scout_section(win, screenState: ScreenState, keyboardState, main_scope: Scop
     if job or data.get('message'):
         rows.append(['job', f"{job}..."] if job else ['last action', data['message']])
     pos = tab_properties(win, screenState, keyboardState, main_scope, 'scout_state', rows, pos, main_win_size)
-    if 'on' in data and not job:
-        button = ELEMENTS.create_button(win, screenState, main_scope, 'stop scout' if turned_on else 'start scout', pos,
-                                        custom_scope_function=ScopeActions.press_enter, button_type='execution')
-        if button.data.get('pressed_enter'):
-            button.data['pressed_enter'] = False
-            if turned_on:
-                _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_turn_off, job_keys, 'SCOUT')
-            else:
-                banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scout_banner')
-                banner_scope.cursor_x = 1  # cancel is selected when the banner opens
-                screenState.activeScope = banner_scope
+    ready = 'on' in data and not job
+
+    def open_scout_banner():
+        banner_scope = ELEMENTS.confirm_banner_scope(screenState, main_scope, 'scout_banner')
+        banner_scope.cursor_x = 1  # cancel is selected when the banner opens
+        screenState.activeScope = banner_scope
+
+    pos = _service_buttons(win, screenState, main_scope, pos, main_win_size, [
+        ('start', ready and not turned_on, open_scout_banner),
+        ('stop', ready and turned_on,
+         lambda: _start_data_job(screenState, data, 'stopping the scout', SCOUT.scout_turn_off, job_keys, 'SCOUT')),
+        ('restart', ready and turned_on,
+         lambda: _start_data_job(screenState, data, 'restarting the scout', SCOUT.scout_restart, job_keys, 'SCOUT')),
+    ])
+    _service_note(win, screenState, pos, main_win_size,
+                  "space & network: ~5-15 MB/mo | runs 1 h every 5 h (~100 peers, listen-only) — "
+                  "peers see your IP address.")
 
     def banner():
         wrap = min(70, main_win_size.x - 12)  # the banner does not wrap its lines
@@ -15492,6 +15722,264 @@ def scout_section(win, screenState: ScreenState, keyboardState, main_scope: Scop
     screenState.help_notes.append(SCOUT_ABOUT)
     screenState.help_notes.append("what it found: full node, node scout")
     return banner
+
+
+# --- the 2-page services setup wizard -------------------------------------------------------------
+
+SETUP_SERVICES = [
+    (SERVICES.SERVICE_BACKGROUND, 'background service', 'local process', '~0 MB/mo',
+     'keeps running after roto quits', True,
+     "Runs a detached background process (db/services.lock) so enabled scanners, Splash, and the node scout "
+     "keep collecting data even after you close rototiller. Required for Splash offers and node scout. "
+     "You can start, stop, or restart it anytime in services -> overview."),
+    (SERVICES.SERVICE_LIVE_SCANNERS, 'live chain & mempool', 'local node DB', '~150-300 MB/mo',
+     'puzzles, TAILs, prices, mempool tx', True,
+     "Follows every new block and mempool transaction from your local Chia full node (read-only). Updates "
+     "live puzzle counts, TAIL mints/melts, CAT trade prices, and spend bundles. No external network traffic. "
+     "Uses roughly 150-300 MB per month depending on chain activity; retention is managed in storage."),
+    (SERVICES.SERVICE_LOG_ARCHIVE, 'chia log archive', 'local disk', '~20-50 MB/mo',
+     'compresses rotated chia logs', True,
+     "Compresses rotated Chia debug.log files into indexed gzip chunks under db/chia_log/ so live log search "
+     "and error/warning heatmaps can query historical logs quickly. Local disk only; no network activity."),
+    (SERVICES.SERVICE_ONLINE_METADATA, 'CAT names & catalog', 'HTTPS (1h / 24h)', '<1 MB/mo',
+     'Dexie, Spacescan, GitHub checks', True,
+     "Periodically fetches CAT tickers and names from Dexie and Spacescan (every hour) and checks puzzle "
+     "catalog upstream repositories for new commits (once a day). Only makes outbound HTTPS requests; never "
+     "builds or modifies catalog files automatically."),
+    (SERVICES.SPLASH_AUTOSTART, 'Splash offers', 'P2P + binary', '~30-100 MB/mo',
+     'live offers, exposes IP', False,
+     "Connects to the Splash peer-to-peer network to receive live Chia offers and check their on-chain status. "
+     "Downloads the official Splash binary from GitHub into your user data directory (no sudo required). "
+     "Peers will see your IP address. Offers are stored in db/DBiller_splash_offers.db."),
+    (SCOUT.SCOUT_ON, 'node scout', 'P2P (~100 peers)', '~5-15 MB/mo',
+     'peer timing, exposes IP', False,
+     "Connects to other Chia full nodes (~100 peers for 1 hour every 5 hours) to measure block propagation "
+     "delay and identify nodes closest to farmers. Listen-only: sends no blocks or transactions. Other nodes "
+     "will see your IP address. Results are stored in db/DBiller_nodes.db."),
+]
+
+SETUP_SCANS = [
+    ('puzzles', 'puzzles full scan', '~1-2 hours', '~250-350 MB',
+     'all puzzle counts & spend heatmaps',
+     "Scans historical blocks from height 0 to the current tip using worker processes (PUZZLE_SCAN_WORKERS) "
+     "to populate complete puzzle counts and spend heatmaps. High CPU usage while running. Can be stopped "
+     "and resumed anytime from services -> chain scanners -> PUZZLES."),
+    ('tails', 'TAILs full scan', '~30-60 min', '~15-30 MB',
+     'complete CAT list & supplies',
+     "Scans historical blocks for CAT eve spends and TAIL runs to build the complete CAT registry and total "
+     "supply numbers. Moderate-to-high CPU usage while running. Can be stopped and resumed anytime from "
+     "services -> chain scanners -> TAILS."),
+    ('prices', 'prices full scan', '~1-2 hours', '~400-600 MB',
+     'CAT price history & 30d/1y volume',
+     "Scans historical blocks for TibetSwap, Forge, and offer CAT trades to build full price history, candle "
+     "charts, and 30d/1y trading volumes. High CPU usage while running. Can be stopped and resumed anytime "
+     "from services -> chain scanners -> PRICES."),
+]
+
+
+def setup_toggle_service(selected: dict, key: str) -> dict:
+    """Toggle a service key in the setup wizard selection, enforcing dependencies with background service."""
+    updated = dict(selected)
+    new_val = not bool(updated.get(key, False))
+    updated[key] = new_val
+    if new_val and key in (SERVICES.SPLASH_AUTOSTART, SCOUT.SCOUT_ON):
+        updated[SERVICES.SERVICE_BACKGROUND] = True
+    elif not new_val and key == SERVICES.SERVICE_BACKGROUND:
+        updated[SERVICES.SPLASH_AUTOSTART] = False
+        updated[SCOUT.SCOUT_ON] = False
+    return updated
+
+
+def _apply_services_setup(screenState: ScreenState, main_scope: Scope, selected_services: dict,
+                          selected_scans: dict, first_start: bool):
+    """Persist setup choices, start/stop enabled services and selected full scans, then navigate."""
+    for key, *_ in SETUP_SERVICES:
+        CONF.save_setting(key, bool(selected_services.get(key, False)))
+    CONF.save_setting(SERVICES.SERVICES_CONFIGURED, True)
+
+    def start_all():
+        if first_start:
+            SERVICES.start_enabled_services()
+        else:
+            if selected_services.get(SERVICES.SERVICE_BACKGROUND):
+                SERVICES.SERVICE.ensure()
+            elif SERVICES.SERVICE.roto_started_pid() is not None:
+                SERVICES.SERVICE.stop_started()
+            if not selected_services.get(SCOUT.SCOUT_ON):
+                SCOUT.scout_turn_off()
+        if selected_scans.get('puzzles') and not SCAN.FULL_SCAN.state()['running']:
+            SCAN.FULL_SCAN.start(SCAN.CATALOG, False, CONF.PUZZLE_SCAN_WORKERS)
+        if selected_scans.get('tails') and not SCAN.TAIL_FULL_SCAN.state()['running']:
+            SCAN.TAIL_FULL_SCAN.start(False, CONF.PUZZLE_SCAN_WORKERS)
+        if selected_scans.get('prices') and not PRICE.FULL_SCAN.state()['running']:
+            PRICE.FULL_SCAN.start(False, CONF.PUZZLE_SCAN_WORKERS)
+
+    _start_screen_thread(screenState, 'applying services setup', start_all)
+
+    dest = main_scope.data.get('next_scope') if first_start else main_scope.parent_scope
+    if selected_services.get(SERVICES.SPLASH_AUTOSTART) and SERVICES.SPLASH_MANAGER.find_binary() is None:
+        install_parent = dest if dest is not None else main_scope
+        open_child_screen(install_parent, screenState, 'setup_install_splash', screen_splash_install)
+        return
+    if dest is not None:
+        screenState.activeScope = dest
+
+
+def screen_services_setup(stdscr, keyboardState, screenState: ScreenState, fullNodeState: FullNodeState, figlet=False):
+    """Two-page services setup wizard popup (1/2: background services, 2/2: optional historical chain scans)."""
+    active_scope: Scope = screenState.activeScope
+    main_scope: Scope = active_scope.main_scope
+    data = main_scope.data
+    first_start = bool(data.get('first_start'))
+    page = data.setdefault('page', 0)
+
+    if 'selected_services' not in data:
+        data['selected_services'] = {
+            key: SERVICES.service_enabled(key, default)
+            for key, _, _, _, _, default, _ in SETUP_SERVICES
+        }
+    if 'selected_scans' not in data:
+        data['selected_scans'] = {key: False for key, *_ in SETUP_SCANS}
+
+    # Draw the parent screen underneath (services menu or intro) without forwarding keys to it
+    bg_scope = main_scope.parent_scope
+    if bg_scope is not None and bg_scope.screen is not None and bg_scope.screen is not screen_services_setup:
+        saved_active = screenState.activeScope
+        screenState.activeScope = bg_scope
+        bg_scope.screen(stdscr, KeyboardState(), screenState, fullNodeState)
+        screenState.activeScope = saved_active
+        screenState.footer_text = ''
+        screenState.help_notes.clear()
+        screenState.pending_action.clear()
+    else:
+        bg_win = createFullSubWin(stdscr, screenState, screenState.screen_size.y, screenState.screen_size.x)
+        bg_win.bkgd(' ', curses.color_pair(screenState.colorPairs["body"]))
+
+    screenState.scope_exec_args = [screenState]
+    main_scope.update_2d()
+
+    scr_w, scr_h = screenState.screen_size.x, screenState.screen_size.y
+    avail_h = max(10, scr_h - 2)
+    pop_w = min(max(76, min(116, int(scr_w * 0.84))), scr_w - 2)
+    pop_h = min(27 if page == 0 else 24, avail_h)
+    pop_y = 1 + max(0, (avail_h - pop_h) // 2)
+    pop_x = max(0, (scr_w - pop_w) // 2)
+    popup = stdscr.subwin(pop_h, pop_w, pop_y, pop_x)
+    P_banner = screenState.colorPairs["copy_banner"]
+    C_popup = screenState.colors['tab_softer']
+    popup.bkgd(' ', curses.color_pair(P_banner))
+    for i in range(pop_h - 1):
+        try:
+            ELEMENTS.create_text(popup, UIgraph.Point(0, i), ' ' * pop_w, P_banner, False)
+        except curses.error:
+            pass
+
+    title = ('services setup (1/2) — background services' if page == 0
+             else 'services setup (2/2) — historical chain scans')
+    pop_size = UIgraph.Point(pop_w, pop_h)
+    pos = UIgraph.Point(2, 1)
+    inner_w = pop_w - 4
+    max_bottom = pop_h - 1
+    ELEMENTS.create_text_double_space(popup, screenState, pos, fit_text(title, inner_w - 2),
+                                      screenState.colorPairs["xch"], C_popup, 3, True, inv_color=False)
+    pos += UIgraph.Point(0, 3)
+
+    if page == 0:
+        table_name = 'setup_services_table'
+        selected = data['selected_services']
+        rows = [['[x]' if selected.get(key) else '[ ]', label, scope, space, summary]
+                for key, label, scope, space, summary, _, _ in SETUP_SERVICES]
+        keys = [key for key, *_ in SETUP_SERVICES]
+        legend = ['on', 'service', 'scope / network', 'space / month', 'summary']
+        fixed = [5, 22, 18, 16]
+        widths = fixed + [last_column_width(pop_size, fixed)]
+        details = {key: (label, space, detail) for key, label, _, space, _, _, detail in SETUP_SERVICES}
+        buttons_spec = [('next: chain scans', 'next'),
+                        ('start with none' if first_start else 'save', 'none' if first_start else 'save')]
+
+        def on_toggle(scope: Scope, _ss: ScreenState, key: str = None):
+            if key in keys:
+                data['selected_services'] = setup_toggle_service(data['selected_services'], key)
+            return scope
+    else:
+        table_name = 'setup_scans_table'
+        selected = data['selected_scans']
+        running_map = {}
+        try:
+            running_map = {
+                'puzzles': SCAN.FULL_SCAN.state().get('running', False),
+                'tails': SCAN.TAIL_FULL_SCAN.state().get('running', False),
+                'prices': PRICE.FULL_SCAN.state().get('running', False),
+            }
+        except Exception:
+            pass
+        rows = [['[x]' if selected.get(key) else '[ ]', label, est_time, disk,
+                 f"{summary} (running)" if running_map.get(key) else summary]
+                for key, label, est_time, disk, summary, _ in SETUP_SCANS]
+        keys = [key for key, *_ in SETUP_SCANS]
+        legend = ['on', 'scan', 'est. time', 'disk space', 'what it fills']
+        fixed = [5, 20, 14, 14]
+        widths = fixed + [last_column_width(pop_size, fixed)]
+        details = {key: (label, disk, detail) for key, label, _, disk, _, detail in SETUP_SCANS}
+        buttons_spec = [('back', 'back'), ('save and start', 'save')]
+
+        def on_toggle(scope: Scope, _ss: ScreenState, key: str = None):
+            if key in keys:
+                data['selected_scans'][key] = not bool(data['selected_scans'].get(key, False))
+            return scope
+
+    table_h = min(len(rows) + 4, max(5, max_bottom - pos.y - 8))
+    table_scope = ELEMENTS.create_table(popup, screenState, main_scope, table_name,
+                                        ELEMENTS.TableSource(rows, keys, None),
+                                        ELEMENTS.TableLook(legend, widths=widths, C_outside=C_popup),
+                                        pos, UIgraph.Point(inner_w, table_h), keyboardState, on_toggle)
+    if screenState.activeScope is table_scope:
+        screenState.footer_text += "| toggle=space/enter "
+        if ' ' in keyboardState.keys and keys:
+            on_toggle(table_scope, screenState, keys[table_scope.cursor % len(keys)])
+    pos += UIgraph.Point(0, table_h + 1)
+
+    # Dynamic explanation block for the selected row
+    if keys:
+        sel_key = keys[table_scope.cursor % len(keys)]
+        sel_label, sel_space, sel_detail = details[sel_key]
+        detail_space = max(0, max_bottom - pos.y - 4)
+        if detail_space >= 2:
+            header = f"{sel_label}  ({sel_space})"
+            put_text(popup, pos, fit_text(header, inner_w - 2), P_banner, bold=True)
+            wrap_w = max(20, inner_w - 4)
+            wrapped = textwrap.wrap(sel_detail, wrap_w)[:max(0, detail_space - 1)]
+            for i, line in enumerate(wrapped, start=1):
+                put_text(popup, pos + UIgraph.Point(2, i), line, P_banner)
+            pos += UIgraph.Point(0, 1 + len(wrapped) + 1)
+
+    # Action buttons row
+    btn_y = min(pos.y, max(0, max_bottom - 3))
+    widths_btn = [len(label) + 8 for label, _ in buttons_spec]
+    places = flow_places(widths_btn, UIgraph.Point(pos.x, btn_y), pop_w - 2, gap=3)
+    for (label, action), place in zip(buttons_spec, places):
+        btn = ELEMENTS.create_button(popup, screenState, main_scope, label, place,
+                                     custom_scope_function=ScopeActions.press_enter, button_type='execution',
+                                     C_background=C_popup, C_button=screenState.colors['chia_green'],
+                                     C_text=screenState.colors['white'], C_selection=screenState.colors['gray'])
+        if btn.data.pop('pressed_enter', False):
+            if action == 'next':
+                data['page'] = 1
+                screenState.activeScope = main_scope
+            elif action == 'back':
+                data['page'] = 0
+                screenState.activeScope = main_scope
+            elif action == 'none':
+                empty = {key: False for key, *_ in SETUP_SERVICES}
+                _apply_services_setup(screenState, main_scope, empty, {}, first_start)
+            elif action == 'save':
+                _apply_services_setup(screenState, main_scope, data['selected_services'],
+                                      data['selected_scans'], first_start)
+
+    if first_start:
+        screenState.help_notes.append("choose the services to run on startup; nothing starts until you confirm")
+    else:
+        screenState.help_notes.append("changes are saved to db/settings.json and applied right away")
 
 
 # --- the node scout screen: what SCOUT.scout_* finds about the nodes of the network ---------------
@@ -15858,7 +16346,9 @@ SCREEN_LEVELS.update({
     screen_full_node_search: 'ready', screen_address_viewer: 'ready', screen_splash_saved: 'ready',
     screen_disk_use: 'ready', screen_cache_db: 'ready', screen_storage_spend_bundles: 'ready',
     screen_storage_splash_offers: 'ready',
-    screen_services: 'ready', screen_splash_live: 'ready', screen_splash_install: 'ready',
+    screen_services_overview: 'ready', screen_services_network: 'ready',
+    screen_services_scanners: 'ready', screen_services_index: 'ready', screen_services_setup: 'ready',
+    screen_splash_live: 'ready', screen_splash_install: 'ready',
     screen_splash_uninstall: 'ready',
     screen_trading: 'dev', screen_trading_pair: 'dev',
     screen_menu_test: 'dev', screen_candle_test: 'dev', screen_glitch_test: 'dev', screen_colors: 'dev',
@@ -15869,5 +16359,5 @@ MENU_ITEMS.update({
     screen_full_node: full_node_menu_items, screen_spend_bundles_menu: spend_bundles_menu_items,
     screen_watchlist_menu: watchlist_menu_items, screen_heatmaps_menu: heatmaps_menu_items,
     screen_storage: storage_menu_items, screen_puzzles: puzzles_menu_items,
-    screen_cats_menu: cats_menu_items,
+    screen_cats_menu: cats_menu_items, screen_services: services_menu_items,
 })

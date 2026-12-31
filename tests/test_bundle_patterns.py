@@ -294,6 +294,10 @@ def test_the_rows_of_the_view():
     assert keys == ['0xaa'] and len(rows[0]) == len(SCREENS.SB_BUNDLES_LEGEND)
     assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('pattern')] == 'standard transaction xN'
     assert rows[0][SCREENS.SB_BUNDLES_LEGEND.index('spend paths')] == 'Forge swap'
+    assert SCREENS.SB_BUNDLES_LEGEND[-4:] == ['spends', 'fee', 'fee/cost', 'cost']
+    assert rows[0][-4:] == [2, SCREENS._sb_fee(50), '-', '-']
+    rows2, _ = SCREENS.sb_bundle_rows([dict(page[0], cost=25)], {7: 'standard transaction xN'}, {'forge_swap': 'Forge swap'})
+    assert rows2[0][-4:] == [2, SCREENS._sb_fee(50), '2.00', '25']
     rows, _ = SCREENS.sb_bundle_rows([dict(page[0], name='my swap')], {}, {}, with_name=True)
     assert len(rows[0]) == len(SCREENS.SB_WATCH_LATER_LEGEND) and rows[0][0] == 'my swap'
 

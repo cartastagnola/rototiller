@@ -79,7 +79,9 @@ buttons and other tables come under it.
   `search results: <text>` and `N of M found` (`SCREENS.table_labels`).
 - when the rows of a table have more than one color, a legend above its right end says what they mean: a `■` in
   the color and its label in white, as in the heat maps, on the text row of the tabs; not drawn when it
-  does not fit beside them (`SCREENS.table_color_legend`; the CATs: `■ 2 sources   ■ 1 source`).
+  does not fit beside them (`ELEMENTS.create_table_color_legend`, or `color_legend` + `table_scope` on
+  `ELEMENTS.create_tab_titles`; both align automatically to the table's drawn right edge, also when the
+  table is in a `derwin` with gutters; the CATs: `■ 2 sources   ■ 1 source`).
 
 Example: `screen_address_viewer` (inbound / outbound / puzzle / CAT / NFT / other, details and
 lineage for a singleton, scrolls at 80 columns), `screen_puzzle_detail` (pages), `screen_coin_record` (coin / puzzle / solution),
@@ -262,7 +264,8 @@ VACUUM) runs in a daemon thread, added to `screenState.running_threads`:
 - show first whatever is available, then do the heavy work, which has to be as fast as possible too: the first
   coins of an address before their count (`WDB.DataChunkLoader`, `count_later`), the names of the CATs before
   their prices (`screen_cats`);
-- while it runs, do not draw the element that started it (so it can not start twice) and say
+- while it runs, do not let the element start it again: keep action buttons in place grayed out
+  (`create_button(..., disabled=True)`) so buttons never appear/disappear or shift layout, and say
   `doing X...` in the screen's table of properties (a row `job`, rule 20);
 - when it ends, show the result (or the error) there too (a row `last action`), and reload the
   data it changed;
@@ -500,7 +503,8 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
   row (one per column; numbers, texts or `None`, which always goes last). While the table is active,
   `s` moves to the next column (numbers start from the biggest, texts A to Z), `S` reverses the
   direction; `▲` / `▼` marks the sorted column in the legend and the footer says `| sort=s | reverse=S `.
-- `TableLook`: `legend`, `widths` (fixed or None per column), `formatters`, `background_like`,
+- `TableLook`: `legend`, `widths` (fixed or None per column), `max_widths` (hard upper cap in characters per
+  column that never expands even when space is left), `formatters`, `background_like`,
   `P_frame` and `P_row_select` (rule 11), `cycle` (rule 4), `row_height` (the lines of a row, its
   text on the middle one), `half_rows` (a row 2 lines tall: its text line with half a line above
   and half below, `▄` and `▀` in the row's color, one line more after the last row; the rows start

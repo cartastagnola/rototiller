@@ -848,6 +848,13 @@ def scout_turn_off() -> str:
     return f"the scout (pid {pid}) is still stopping"
 
 
+def scout_restart() -> str:
+    """Stop and restart the scout via the service."""
+    scout_turn_off()
+    result = scout_turn_on()
+    return "scout restarted" if result.startswith("scout started") else result
+
+
 class ScoutJob:
     """The scout in the service, one round every few seconds (LAUNCHtiller services): it runs in a process
     of its own while the user has it on (SCOUT_ON), and stops with the service. A scout started by hand

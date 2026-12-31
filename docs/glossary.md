@@ -313,7 +313,7 @@ Being explored: these words can still change.
 - **Splash**: the peer-to-peer network for sharing Chia offers, and its command-line node. It
   forwards incoming offers to Rototiller's local HTTP hook; Rototiller keeps the searchable
   history because Splash itself does not index offers.
-- **offer status**: the state of a saved offer, checked on chain by the service at each block:
+- **offer status**: the state of a saved offer, checked on chain by the service when it arrives and at each block:
   **active** (it can be taken), **taking** (a bundle in the mempool takes it, not in a block yet),
   **taken** (the taker paid it: its nonce is in a spend of the block
   that spent its coins), **cancelled** (its coins were spent without it, also by another offer of

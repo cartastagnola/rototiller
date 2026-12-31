@@ -169,14 +169,16 @@ def splash_connection(db_path=None):
     return conn
 
 
-def save_splash_offer(offer: str, db_path=None, seen_at=None) -> str:
-    """Save an offer received from Splash; repeated offers update sightings and last_seen."""
+def save_splash_offer(offer: str, db_path=None, seen_at=None, on_unchecked=None) -> str:
+    """Save an offer received from Splash; repeated offers update sightings and last_seen.
+    on_unchecked: optional callback called after commit/close when the offer is new or still unchecked."""
     if not isinstance(offer, str) or not offer.strip():
         raise ValueError("offer must be a non-empty string")
     offer = offer.strip()
     offer_digest = hashlib.sha256(offer.encode("utf-8")).hexdigest()
     seen_at = time.time() if seen_at is None else float(seen_at)
     conn = splash_connection(db_path)
+    status = None
     try:
         conn.execute(
             "INSERT INTO splash_offers (offer_digest, offer, first_seen, last_seen, sightings) "
@@ -186,8 +188,12 @@ def save_splash_offer(offer: str, db_path=None, seen_at=None) -> str:
             (offer_digest, offer, seen_at, seen_at),
         )
         conn.commit()
+        row = conn.execute("SELECT status FROM splash_offers WHERE offer_digest = ?", (offer_digest,)).fetchone()
+        status = row[0] if row is not None else None
     finally:
         conn.close()
+    if on_unchecked is not None and status is None:
+        on_unchecked()
     return offer_digest
 
 
@@ -506,7 +512,8 @@ def partial_close_kind(solution) -> str:
     return 'closed' if fill is None else 'taken' if fill else 'cancelled'
 
 
-def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None, coin_solution=None) -> dict:
+def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None, coin_solution=None,
+                        only_new: bool = False) -> dict:
     """The state of the read offers not ended yet (status NULL, active or taking), and of the ones that
     ended in the last SPLASH_RECHECK_BLOCKS (a reorg can undo it), at the node's tip:
     - taken, cancelled (splash_close_kind with block_solutions, else closed): one of its coins was
@@ -517,19 +524,26 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None, coi
     amount_left, until its last coin is spent (partial_close_kind, with coin_solution(height, coin id): the
     solution of that spend, None when it can not be read).
     With sb_conn (the spend bundle DB), the ended ones get the bundle that ended them (link_splash_bundles).
+    only_new: check only the read offers with status IS NULL (and skip re-scanning already-ended offers).
     Returns {status: count} of the offers checked, without the ended ones that did not change"""
     tip_height, tip_time = node_tip(node_conn)
-    recheck_from = max(tip_height - SPLASH_RECHECK_BLOCKS, 0)
-    rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status, closed_height, partial_coin "
-                        "FROM splash_offers WHERE offered IS NOT NULL AND (status IS NULL "
-                        "OR status IN ('active', 'taking') "
-                        "OR (status IN ('taken', 'cancelled', 'closed') AND closed_height >= ?) "
-                        "OR (status = 'expired' AND ended_at >= ?))",
-                        (recheck_from, node_height_time(node_conn, recheck_from) or 0)).fetchall()
-    if not rows:
-        if sb_conn is not None:
-            link_splash_bundles(conn, sb_conn, [], tip_height)
-        return {}
+    if only_new:
+        rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status, closed_height, partial_coin "
+                            "FROM splash_offers WHERE offered IS NOT NULL AND status IS NULL").fetchall()
+        if not rows:
+            return {}
+    else:
+        recheck_from = max(tip_height - SPLASH_RECHECK_BLOCKS, 0)
+        rows = conn.execute("SELECT offer_digest, expires_height, expires_time, nonce, status, closed_height, partial_coin "
+                            "FROM splash_offers WHERE offered IS NOT NULL AND (status IS NULL "
+                            "OR status IN ('active', 'taking') "
+                            "OR (status IN ('taken', 'cancelled', 'closed') AND closed_height >= ?) "
+                            "OR (status = 'expired' AND ended_at >= ?))",
+                            (recheck_from, node_height_time(node_conn, recheck_from) or 0)).fetchall()
+        if not rows:
+            if sb_conn is not None:
+                link_splash_bundles(conn, sb_conn, [], tip_height)
+            return {}
     coins = {}
     digests = [r[0] for r in rows]
     for i in range(0, len(digests), 500):
@@ -590,7 +604,9 @@ def check_splash_offers(conn, node_conn, block_solutions=None, sb_conn=None, coi
                      "bundle_hash = CASE WHEN ?1 = 'taking' THEN bundle_hash END WHERE offer_digest = ?5", updates)
     conn.commit()
     if sb_conn is not None:
-        link_splash_bundles(conn, sb_conn, [(u[4], u[1]) for u in updates if u[1] is not None], tip_height)
+        ended = [(u[4], u[1]) for u in updates if u[1] is not None]
+        if not only_new or ended:
+            link_splash_bundles(conn, sb_conn, ended, tip_height)
     return counts
 
 
@@ -5476,6 +5492,8 @@ class ReorgScanner:
         self.db_path = db_path
         self.loaded = False  # the saved state was looked for
         self.lock = threading.Lock()
+        self._start_lock = threading.Lock()
+        self._thread = None
         self.orphans = {}  # header_hash -> (height, prev_hash)
         self.timestamps = {}  # tip_hash -> timestamp, they do not change
         self.scanned_height = None  # main chain peak at the last scan
@@ -5483,6 +5501,19 @@ class ReorgScanner:
         self.status = 'not started'
         self.error = None
         self.last_scan = 0
+
+    def is_running(self) -> bool:
+        """True while a scan is running (including before the startup thread acquires the lock)"""
+        return self.lock.locked() or (self._thread is not None and self._thread.is_alive())
+
+    def start(self) -> bool:
+        """Start refresh() in a daemon thread, unless a scan is already running. Returns True when started"""
+        with self._start_lock:
+            if self.is_running():
+                return False
+            self._thread = threading.Thread(target=self.refresh, daemon=True, name="reorg preload")
+            self._thread.start()
+            return True
 
     def refresh(self):
         """Scan the node DB, one scan at a time. Returns False if a scan is already running"""
@@ -5530,6 +5561,14 @@ class ReorgScanner:
         for header_hash, prev_hash, height in rows:
             orphans[bytes(header_hash)] = (height, bytes(prev_hash))
 
+        forks = self._build_forks(orphans, db_conn)
+
+        self.orphans = orphans
+        self.forks = forks
+        self.scanned_height = peak
+        return from_height
+
+    def _build_forks(self, orphans, db_conn=None) -> list[Fork]:
         # a fork for each orphan that is not the parent of another orphan
         parents = {prev_hash for height, prev_hash in orphans.values() if prev_hash in orphans}
         forks = []
@@ -5542,16 +5581,12 @@ class ReorgScanner:
                 base_height, prev_hash = orphans[prev_hash]
                 count += 1
             fork = Fork(tip_hash, tip_height, base_height - 1, count)
-            if tip_hash not in self.timestamps:
+            if tip_hash not in self.timestamps and db_conn is not None:
                 self.timestamps[tip_hash] = self._timestamp_at(db_conn, tip_height)
-            fork.timestamp = self.timestamps[tip_hash]
+            fork.timestamp = self.timestamps.get(tip_hash)
             forks.append(fork)
         forks.sort(key=lambda f: f.tip_height, reverse=True)
-
-        self.orphans = orphans
-        self.forks = forks
-        self.scanned_height = peak
-        return from_height
+        return forks
 
     def fork_blocks(self, fork: Fork) -> list:
         """The header hashes of the blocks of a fork, from its tip down to the first one"""
@@ -5575,9 +5610,12 @@ class ReorgScanner:
         scanned_height, header_hash = row
         if header_hash is None or self._main_chain_hash(db_conn, scanned_height) != bytes(header_hash):
             return  # another chain (resynced or replaced node DB): scan it all again
-        self.orphans = {bytes(h): (height, bytes(prev))
-                        for h, height, prev in save_conn.execute("SELECT header_hash, height, prev_hash FROM reorg_orphans")}
-        self.timestamps = {bytes(h): t for h, t in save_conn.execute("SELECT tip_hash, timestamp FROM reorg_timestamps")}
+        orphans = {bytes(h): (height, bytes(prev))
+                   for h, height, prev in save_conn.execute("SELECT header_hash, height, prev_hash FROM reorg_orphans")}
+        timestamps = {bytes(h): t for h, t in save_conn.execute("SELECT tip_hash, timestamp FROM reorg_timestamps")}
+        self.timestamps = timestamps
+        self.orphans = orphans
+        self.forks = self._build_forks(orphans)
         self.scanned_height = scanned_height
 
     def _save(self, db_conn, save_conn, from_height):

@@ -488,3 +488,109 @@ def test_what_is_left_of_a_partial_offer_is_shown():
     assert SCREENS.splash_side_text(side, {}, 12 * 10**11) == '1.2 of 3 XCH'
     assert SCREENS.splash_side_text(side, {}, 3 * 10**12) == SCREENS.splash_side_text(side, {}) == '3 XCH'
     assert SCREENS.splash_side_text([['ab' * 32, 'CAT', 5000]], {'ab' * 32: {'ticker': 'SBX'}}, 0) == '0 of 5 SBX'
+
+
+def test_save_splash_offer_notifies_only_when_unchecked(tmp_path):
+    db_path = tmp_path / "offers.db"
+    calls = []
+    WDB.save_splash_offer("offer1_new", db_path, on_unchecked=lambda: calls.append("new"))
+    assert calls == ["new"]
+    # repeat while still unchecked (status IS NULL) notifies again
+    WDB.save_splash_offer("offer1_new", db_path, on_unchecked=lambda: calls.append("repeat_unchecked"))
+    assert calls == ["new", "repeat_unchecked"]
+    # once checked (status set), repeat does not notify
+    conn = WDB.splash_connection(db_path)
+    conn.execute("UPDATE splash_offers SET status = 'active' WHERE offer = 'offer1_new'")
+    conn.commit()
+    conn.close()
+    WDB.save_splash_offer("offer1_new", db_path, on_unchecked=lambda: calls.append("repeat_active"))
+    assert calls == ["new", "repeat_unchecked"]
+
+
+def test_local_offer_hook_calls_on_offer(tmp_path):
+    db_path = tmp_path / "offers.db"
+    notified = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SERVICES.SplashManager._offer_handler())
+    server.daemon_threads = True
+    server.db_path = db_path
+    server.on_offer = lambda: notified.append(1)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/offers"
+    try:
+        body = json.dumps({"offer": "offer1_hook_notify"}).encode()
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=3) as response:
+            assert response.status == 204
+        assert notified == [1]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_check_splash_offers_only_new(tmp_path, monkeypatch):
+    infos = {
+        'already_active': {'coins': [b'a' * 32], 'expires_height': None, 'expires_time': None},
+        'brand_new': {'coins': [b'b' * 32], 'expires_height': None, 'expires_time': None},
+    }
+    monkeypatch.setattr(WDB, 'read_splash_offer', lambda offer: dict(
+        infos[offer], offered=[['xch', 'XCH', 1]], requested=[['ab' * 32, 'CAT', 1000]]))
+    db = tmp_path / 'offers.db'
+    WDB.save_splash_offer('already_active', db)
+    conn = WDB.splash_connection(db)
+    WDB.read_new_splash_offers(conn)
+    node = _node_db(tmp_path / 'node.db', [
+        (b'a' * 32, 90, 0, 900), (b'b' * 32, 90, 0, 900), (b'z' * 32, 100, 0, 1_000)])
+    assert WDB.check_splash_offers(conn, node) == {'active': 1}
+    # mark already_active's coin spent on chain; only_new=True must not re-check it
+    node.execute("UPDATE coin_record SET spent_index = 100 WHERE coin_name = ?", (b'a' * 32,))
+    node.commit()
+    WDB.save_splash_offer('brand_new', db)
+    WDB.read_new_splash_offers(conn)
+    assert WDB.check_splash_offers(conn, node, only_new=True) == {'active': 1}
+    states = {o['offer']: o['status'] for o in WDB.load_splash_offers(db_path=db)}
+    assert states == {'already_active': 'active', 'brand_new': 'active'}
+
+
+def test_splash_offer_job_wakes_immediately_on_new_offers():
+    import threading
+    import time
+
+    job = SERVICES.SplashOfferJob()
+    job.delay = 60
+    job.MEMPOOL_EVERY = 60
+    rounds = []
+    called = threading.Event()
+    mempool_calls = []
+
+    def fake_round(only_new=False):
+        rounds.append(only_new)
+        called.set()
+
+    job.round = fake_round
+    job.mempool_round = lambda: mempool_calls.append(1)
+
+    job.start()
+    try:
+        assert called.wait(timeout=2)  # initial full round
+        assert rounds == [False]
+        called.clear()
+
+        # new-offer wake triggers round(only_new=True) immediately
+        t0 = time.monotonic()
+        job.wake_new_offers()
+        assert called.wait(timeout=2)
+        assert time.monotonic() - t0 < 2
+        assert rounds == [False, True]
+        assert len(mempool_calls) >= 2
+
+        # concurrent block wake is not masked by new-offer wake
+        called.clear()
+        job.wake.set()
+        job.new_offers.set()
+        assert called.wait(timeout=2)
+        assert rounds[-1] is False
+    finally:
+        job.stop()
+        job.thread.join(timeout=2)

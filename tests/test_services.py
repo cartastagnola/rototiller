@@ -672,3 +672,143 @@ def test_an_offline_check_keeps_the_upstream_state_while_the_build_is_the_same(t
     status = PUZ.check_catalog(upstream=False)
     assert [s['state'] for s in status['sources']] == ['new commits upstream', 'built']  # b was built since
     assert status['upstream_at'] == 5
+
+
+def test_needs_first_start_setup(tmp_path, monkeypatch):
+    settings = tmp_path / 'settings.json'
+    monkeypatch.setattr(CONF, 'SETTINGS_FILE', settings)
+    # brand-new empty folder: needs setup
+    assert SERVICES.needs_first_start_setup(db_folder=tmp_path, settings_file=settings) is True
+    # existing service DB: does not interrupt startup
+    (tmp_path / 'DBiller_puzzles.db').write_text('')
+    assert SERVICES.needs_first_start_setup(db_folder=tmp_path, settings_file=settings) is False
+    (tmp_path / 'DBiller_puzzles.db').unlink()
+    # existing settings.json: does not interrupt startup
+    settings.write_text('{}')
+    assert SERVICES.needs_first_start_setup(db_folder=tmp_path, settings_file=settings) is False
+    # explicit services_configured=True
+    settings.unlink()
+    monkeypatch.setattr(CONF, 'load_setting', lambda k, d=None: True if k == SERVICES.SERVICES_CONFIGURED else d)
+    assert SERVICES.needs_first_start_setup(db_folder=tmp_path, settings_file=settings) is False
+
+
+def test_splash_job_stops_running_splash_when_autostart_disabled(tmp_path, monkeypatch):
+    settings = {SERVICES.SPLASH_AUTOSTART: True}
+    monkeypatch.setattr(SERVICES.CONF, 'load_setting', lambda name, default=None: settings.get(name, default))
+    monkeypatch.setattr(SERVICES.WDB, 'splash_offer_count', lambda *a: 5)
+
+    class Manager:
+        hook_url = 'http://127.0.0.1:58445/offers'
+        process = type('P', (), {'pid': 99})()
+        process_binary = tmp_path / 'splash'
+
+        def start_receiver(self):
+            return 58445
+
+        def outside_processes(self):
+            return []
+
+        def is_running(self):
+            return self.process is not None
+
+        def find_binary(self):
+            return self.process_binary
+
+        def stop_process(self):
+            self.process = self.process_binary = None
+
+    m = Manager()
+    m.process_binary.write_text('x')
+    job = SERVICES.SplashJob(m)
+    job.round()
+    assert job.status.startswith('running (pid 99)')
+    settings[SERVICES.SPLASH_AUTOSTART] = False
+    job.round()
+    assert m.process is None
+    assert job.status.startswith('waiting')
+
+
+def test_service_process_restart_and_stop_respect_ownership():
+    svc = SERVICES.ServiceProcess()
+    events = []
+    svc.running = lambda: True
+    svc.roto_started_pid = lambda: None  # started outside roto
+    assert 'outside roto' in svc.stop_service()
+    assert 'outside roto' in svc.restart()
+
+    svc.roto_started_pid = lambda: 123
+    svc.stop_started = lambda: events.append('stop') or True
+    svc.ensure = lambda: events.append('start') or 456
+    assert svc.restart() == 'service restarted (pid 456)'
+    assert events == ['stop', 'start']
+
+
+def test_catalog_job_stop_terminates_running_process(tmp_path):
+    import subprocess
+    import sys
+    import src.PUZZLEtiller as PUZ
+
+    job = PUZ.CatalogJob()
+    job.process = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True)
+    assert job.running()
+    assert job.stop() == 'catalog job stopped'
+    assert not job.running()
+
+
+def test_setup_toggle_service_dependencies():
+    import src.SCREENStiller as SCREENS
+
+    sel = {key: False for key, *_ in SCREENS.SETUP_SERVICES}
+    # enabling Splash or Scout automatically enables background service
+    sel = SCREENS.setup_toggle_service(sel, SERVICES.SPLASH_AUTOSTART)
+    assert sel[SERVICES.SPLASH_AUTOSTART] is True
+    assert sel[SERVICES.SERVICE_BACKGROUND] is True
+    sel = SCREENS.setup_toggle_service(sel, 'scout_on')
+    assert sel['scout_on'] is True
+    assert sel[SERVICES.SERVICE_BACKGROUND] is True
+    # disabling background service turns off Splash and Scout
+    sel = SCREENS.setup_toggle_service(sel, SERVICES.SERVICE_BACKGROUND)
+    assert sel[SERVICES.SERVICE_BACKGROUND] is False
+    assert sel[SERVICES.SPLASH_AUTOSTART] is False
+    assert sel['scout_on'] is False
+    # sanity: all wizard entries have full tuple shapes
+    assert len(SCREENS.SETUP_SERVICES) == 6
+    assert len(SCREENS.SETUP_SCANS) == 3
+
+
+def test_service_status_tag_classification():
+    import src.SCREENStiller as SCREENS
+
+    cases = [
+        ('running (pid 77) | 12 saved offers', 'ok'),
+        ('connected', 'ok'),
+        ('up to date at 9,600,000', 'ok'),
+        ('running since 12:00 (reason)', 'working'),
+        ('running (new catalog)', 'working'),
+        ('scanning block 123', 'working'),
+        ('filling (new puzzles)', 'working'),
+        ('2 sources to build', 'update'),
+        ('to assemble: new builds: a', 'update'),
+        ('to make again: new unknown mods', 'update'),
+        ('waiting: start it in services, network services', 'off'),
+        ('waiting: open the Splash screen to start it', 'off'),
+        ('waiting (pid 9): the next round at 15:00', 'waiting'),
+        ('not checked yet', 'waiting'),
+        ('disabled in setup', 'off'),
+        ('no service running', 'off'),
+        ('not installed: install it in services, network services', 'off'),
+        ('error: no peers', 'error'),
+        ('not connected: starting', 'error'),
+        ('did not run, see logs/x.log', 'error'),
+    ]
+    for status, expected in cases:
+        assert SCREENS.service_status_tag(status) == expected, status
+
+
+def test_puzzle_index_symbols_present():
+    import src.SCREENStiller as SCREENS
+
+    assert SCREENS.PUZZLE_INDEX_RELOAD > 0
+    assert SCREENS.PUZZLE_INDEX_LEGEND == ['job', 'state', 'last run', 'result']
+    assert callable(SCREENS.puzzle_index_rows)
+    assert 'the service: puzzle cache' in SCREENS.INDEX_ROW_JOBS

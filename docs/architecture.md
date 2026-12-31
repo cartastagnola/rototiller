@@ -59,8 +59,10 @@ flowchart LR
    at a time, see [Data and storage](data.md)), the chia log archive
    (`CHIALOG.start_archive_thread`), the puzzle scanners (`SCAN.start_scanners`: the live
    chain scanner, the mempool scanner, the catalog file watcher), the live CAT trade
-   scanner (`PRICE.LIVE_SCANNER`) and the CAT names update (`CATNAME.UPDATER`: it downloads the
-   names when the DB has none and asks the sources again when they are over an hour old).
+   scanner (`PRICE.LIVE_SCANNER`), the CAT names update (`CATNAME.UPDATER`: it downloads the
+   names when the DB has none and asks the sources again when they are over an hour old) and
+   the reorg preload (`WDB.REORG_SCANNER`: loads the saved forks from `DBiller_full_node.db`
+   and catches up to the peak in the background so `reorgs` opens ready).
 6. It builds `FullNodeState` (reads chain info, chain state, mempool and the first
    chunk of blocks) and starts its update thread.
 7. It initializes colors and creates the `intro` and `main_menu` scopes.
@@ -90,7 +92,8 @@ Each frame of `interFace()`:
    `screenState.pending_action` (the copy banner of a table, drawn over the screen).
 6. It runs `activeScope.keyboard_exec(...)` and every function in
    `activeScope.custom_keyboard_exec`.
-7. It shows `loading...` for any live thread in `screenState.running_threads`.
+7. It shows `loading...` for any live thread in `screenState.running_threads` that has been
+   running for at least 0.5 s, and keeps the banner visible for at least 1 s once shown.
 8. While `screenState.glitch_start` is set (a reorg, `UI.glitch_on_reorg`, or `r` in the glitch
    test screen), it bends the frame already drawn (the déjà vu
    effect, `UIgraph.scan_glitch`: random waves, `UIgraph.glitch_waves` seeded with the start, go
@@ -158,6 +161,7 @@ Threads write under `FullNodeState.lock` or `ScreenState.lock`. The UI reads dee
 | Puzzle scanners | `SCAN.start_scanners()` | The live chain scanner (every new block), the mempool scanner, the catalog file watcher |
 | CAT trade scanner | `interFace()` | `PRICE.LIVE_SCANNER`: the trades of the new blocks |
 | CAT names | `interFace()`; CATs and trading when they open | `CATNAME.UPDATER`: one update at a time; the views read the names again when its `generation` changes |
+| Reorgs | `interFace()`; `screen_reorgs` | `WDB.REORG_SCANNER`: loads saved forks from `DBiller_full_node.db` and scans new blocks out of the main chain |
 | Jobs (processes) | the services screen, `python -m src.LAUNCHtiller` | `full_scan`, `price_scan`, `tail_scan`, `tree_index`, ...: go on after roto is closed |
 | Node scout (process) | the service (`SCOUT.ScoutJob`), while the user has it on | `SCOUT.scout_run` (`python -m src.LAUNCHtiller scout`): rounds of connections to the full nodes of the network, one asyncio loop; stops with the service; its output in `logs/scout.log` |
 | The service (process, being explored) | `python -m src.LAUNCHtiller services`, a systemd user service | The live scanners, the mempool recorder and the chia log archive while roto is closed, and the event socket; see below |
@@ -208,8 +212,8 @@ puzzle cache (`db/DBiller_puzzle_cache.db`) lacks puzzles or unknown mods with t
 (new puzzles, a change of the catalog or of the code) and starts the `puzzle_cache` job, in a
 process of its own at a low priority (about 10 s when everything is to compute again, and
 once about 45 s for the text of the long codes; output in
-`logs/puzzle_cache.log`): all puzzles and unknown puzzle mods then open without classifying. At each new block it reads the new Splash offers and checks the ones
-not ended on chain (`SERVICES.SplashOfferJob`, see [Data and storage](data.md)). It checks the puzzle catalog too (`PUZ.check_catalog`, the
+`logs/puzzle_cache.log`): all puzzles and unknown puzzle mods then open without classifying. It reads and checks newly arrived Splash offers right away, and re-checks the ones
+not ended on chain at each new block (`SERVICES.SplashOfferJob`, see [Data and storage](data.md)). It checks the puzzle catalog too (`PUZ.check_catalog`, the
 builder's `status` step in a process of its own): every 10 minutes without the network, the source
 repos for new commits once a day (`CONF.CATALOG_CHECK_EVERY`, `CATALOG_UPSTREAM_EVERY`), written
 in `db/catalog_status.json`; it never builds (a build changes files of the repo). One service runs at a time

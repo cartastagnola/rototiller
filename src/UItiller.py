@@ -345,6 +345,43 @@ def reload_step(screenState: ScreenState, path: list) -> bool:
     return True
 
 
+LOADING_SHOW_AFTER = 0.5  # s a thread must run before the loading banner appears
+LOADING_MIN_SHOW = 1.0  # s the loading banner stays visible once shown
+
+
+class LoadingBannerState:
+    """Debounces the top-right loading banner: hides threads that finish within show_after
+    seconds, and keeps the banner visible for at least min_show seconds once shown."""
+
+    def __init__(self, show_after: float = LOADING_SHOW_AFTER, min_show: float = LOADING_MIN_SHOW):
+        self.show_after = show_after
+        self.min_show = min_show
+        self._seen = {}  # id(thread) -> first seen monotonic timestamp (fallback when _started_at missing)
+        self._shown_at = None
+        self._last_names = []
+
+    def update(self, live_threads: list, now: float) -> list:
+        live_ids = {id(t) for t in live_threads}
+        self._seen = {tid: ts for tid, ts in self._seen.items() if tid in live_ids}
+        ready_names = []
+        for thr in live_threads:
+            started = getattr(thr, '_started_at', None)
+            if started is None:
+                started = self._seen.setdefault(id(thr), now)
+            if now - started >= self.show_after:
+                ready_names.append(str(thr.name))
+        if ready_names:
+            if self._shown_at is None:
+                self._shown_at = now
+            self._last_names = ready_names
+            return ready_names
+        if self._shown_at is not None and now - self._shown_at < self.min_show:
+            return self._last_names
+        self._shown_at = None
+        self._last_names = []
+        return []
+
+
 REORG_GLITCH_POLL = 2  # seconds between two reads of the events DB, for the reorgs
 
 
@@ -477,7 +514,7 @@ def interFace(stdscr):
                                                 daemon=True)
         cache_updater_thread.setName("cache updater start")
         cache_updater_thread.start()
-        CHIALOG.start_archive_thread()
+        first_setup = SERVICES.needs_first_start_setup()
         daemon_dispatcher.subscribe(TYPES.DaemonEvent.NEW_BLOCK, cache_updater.on_new_block)
         # the live scanners read each new block at once (EXPLORING: services, internal/services.md)
         wake_scanners = SCAN.wake_on_block(
@@ -531,24 +568,9 @@ def interFace(stdscr):
         logging(debug_logger, "DEBUG", f"NODE STATE {DB_SB}' initialized successfully.")
         conn.close()
 
-        ### puzzle scanners: last spent coins and mempool ###
-        try:
-            SCAN.start_scanners()
-        except Exception as e:
-            CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: puzzle scanners failed to start: {e}')
-            UTILS.logging_traceback("UI interFace")
-        try:
-            PRICE.LIVE_SCANNER.start()  # the CAT trades of the new blocks
-        except Exception as e:
-            CONF.logging(CONF.debug_logger, "DEBUG", f'UI interFace: price scanner failed to start: {e}')
-            UTILS.logging_traceback("UI interFace")
-        # the service: started when none runs, it goes on after roto is closed, with Splash
-        # (EXPLORING: services, internal/services.md)
-        try:
-            SERVICES.SERVICE.ensure()
-        except Exception as e:
-            logging(debug_logger, "ERROR", f"SERVICES not started: {e}")
-        CATNAME.UPDATER.start()  # the CAT names: downloaded when missing, asked again when old
+        ### background services (enabled in db/settings.json; delayed until first-start setup is confirmed) ###
+        if not first_setup:
+            SERVICES.start_enabled_services()
 
         screenState = ScreenState()
         screenState.daemon_socket_dispatcher = daemon_dispatcher
@@ -582,16 +604,26 @@ def interFace(stdscr):
 
     scopeMainMenu.exec = ScopeActions.activate_scope
     scopeMainMenu.keyboard_exec = KEYBOARD.default_execution
-    scopeIntro.sub_scopes[scopeMainMenu.name] = scopeMainMenu
-    scopeIntro.keyboard_exec = KEYBOARD.default_execution
-    screenState.activeScope = scopeIntro
     # after a ctrl-r: the path to the screen it was on, walked one step a frame
     pending_path = load_reload_path() if CONF.SHOW_LEVEL != 'ready' else []
     pending_wait = 0
+    if first_setup and not pending_path:
+        scopeSetup: Scope = Scope('first_services_setup', SCREENS.screen_services_setup, screenState)
+        scopeSetup.exec = ScopeActions.activate_scope
+        scopeSetup.keyboard_exec = KEYBOARD.default_execution
+        scopeSetup.parent_scope = scopeIntro
+        scopeSetup.data['first_start'] = True
+        scopeSetup.data['next_scope'] = scopeMainMenu
+        scopeIntro.sub_scopes[scopeSetup.name] = scopeSetup
+    else:
+        scopeIntro.sub_scopes[scopeMainMenu.name] = scopeMainMenu
+    scopeIntro.keyboard_exec = KEYBOARD.default_execution
+    screenState.activeScope = scopeIntro
     if pending_path:  # the path starts at the main menu (it has no parent: esc does not go back to the intro)
         screenState.activeScope = scopeMainMenu
         logging(debug_logger, "DEBUG", f"RELOAD path: {[step['key'] for step in pending_path]}")
 
+    loading_banner = LoadingBannerState()
     try:
 
         frame_start = time.perf_counter()
@@ -884,23 +916,18 @@ def interFace(stdscr):
                 for item_key, item_exec in activeScope.custom_keyboard_exec.items():
                     item_exec(screenState, keyboardState, activeScope)
 
-                # LOADING
-                loading = False
-                names = []
-                names_text = ''
+                # LOADING: show only threads running >= 0.5 s, keep visible for >= 1 s once shown
+                live_threads = []
                 with screenState.lock:
-                    for i in range(len(screenState.running_threads) -1, -1, -1):
+                    for i in range(len(screenState.running_threads) - 1, -1, -1):
                         thr: threading.Thread = screenState.running_threads[i]
                         if thr.is_alive():
-                            loading = True
-                            names.append(str(thr.name))
-                            names.append(str(thr.getName()))
-                            names.append(str(thr.native_id))
-                            names_text = names_text + ' | ' + thr.getName()
+                            live_threads.append(thr)
                         else:
                             screenState.running_threads.pop(i)
-
-                if loading:
+                shown_names = loading_banner.update(live_threads, time.monotonic())
+                if shown_names:
+                    names_text = ''.join(f' | {n}' for n in shown_names)
                     win_loading = stdscr.subwin(2, width, 1, 0)  # height 2 to avoid the bug of the last char of a win
                     P_loading = screenState.colorPairs["footer"]
 
@@ -914,9 +941,6 @@ def interFace(stdscr):
 
                     y, x = 0, width - loading_len
                     win_loading.addstr(y, x, loading_text, curses.color_pair(P_loading))
-
-                    # DEBUG
-                    #win_loading.addstr(1, 2, '_|_'.join(names), curses.color_pair(P_loading))
 
             # the déjà vu effect, on the frame as drawn
             if screenState.glitch_start is not None:

@@ -397,21 +397,29 @@ def services(a):
     if not service_lock.take():
         print(f"a service already runs (pid {service_lock.owner_pid()}): this one stops", flush=True)
         return
+    live_enabled = SERVICES.service_enabled(SERVICES.SERVICE_LIVE_SCANNERS, True)
+    archive_enabled = SERVICES.service_enabled(SERVICES.SERVICE_LOG_ARCHIVE, True)
+    online_enabled = SERVICES.service_enabled(SERVICES.SERVICE_ONLINE_METADATA, True)
     scanners = {'live_scan': SCAN.CHAIN_SCANNER, 'mempool_record': SCAN.MEMPOOL_SCANNER,
                 'tail_live_scan': SCAN.TAIL_LIVE_SCANNER, 'price_live_scan': PRICE.LIVE_SCANNER}
     for name in ('live_scan', 'tail_live_scan', 'price_live_scan'):
         scanners[name].delay = CONF.SERVICE_FALLBACK_DELAY  # the new block wakes them
     SCAN.CATALOG.load()
     PUZ.reload_catalog_files()  # remember the state of the files loaded by CONFtiller
-    for scanner in scanners.values():
-        scanner.start()
+    if live_enabled:
+        for scanner in scanners.values():
+            scanner.start()
+    if archive_enabled:
+        CHIALOG.start_archive_thread()
     SCAN.CATALOG_WATCHER.start()  # the harvest skips a puzzle named in the puzzle overrides after the service started
-    CHIALOG.start_archive_thread()
 
-    splash_offers = SERVICES.SplashOfferJob()  # the state of the saved offers, at each block
-    splash_offers.start()
+    splash_offers = SERVICES.SplashOfferJob()  # the state of the saved offers, on arrival and at each block
+    if live_enabled:
+        splash_offers.start()
+    SERVICES.SPLASH_MANAGER.on_offer = splash_offers.wake_new_offers
     dispatcher = SERVICES.SocketDispatcher()
-    wake_scanners = SCAN.wake_on_block(list(scanners.values()) + [splash_offers])
+    wake_targets = (list(scanners.values()) + [splash_offers]) if live_enabled else []
+    wake_scanners = SCAN.wake_on_block(wake_targets)
     dispatcher.subscribe(TYPES.DaemonEvent.NEW_BLOCK, wake_scanners)
     dispatcher.subscribe(TYPES.DaemonEvent.GET_BLOCKCHAIN_STATE, wake_scanners)  # while the node syncs: no block event
     threading.Thread(target=SERVICES.DaemonWebSocketClient.create_and_run_client, args=(dispatcher, stop),
@@ -429,14 +437,15 @@ def services(a):
         print(f"event socket not started: {e}", flush=True)
 
     def statuses():
-        jobs = {name: scanner.status for name, scanner in scanners.items()}
+        jobs = {name: (scanner.status if live_enabled else 'disabled in setup') for name, scanner in scanners.items()}
         archive = CHIALOG.ArchiveState
-        jobs['chia_log_archive'] = (f"archived by {archive.owner}" if archive.owner else
+        jobs['chia_log_archive'] = ('disabled in setup' if not archive_enabled else
+                                    f"archived by {archive.owner}" if archive.owner else
                                     f"error: {archive.error}" if archive.error else
                                     f"{archive.files} files" + (f", checked at {time.strftime('%H:%M', time.localtime(archive.last_run))}"
                                                                 if archive.last_run else ''))
         jobs['splash'] = splash.status
-        jobs['splash_offers'] = splash_offers.status
+        jobs['splash_offers'] = splash_offers.status if live_enabled else 'disabled in setup'
         jobs['scout'] = node_scout.status
         jobs['daemon'] = 'connected' if dispatcher.connected else f"not connected: {dispatcher.connection_error or 'starting'}"
         jobs['maintenance'] = maintenance_state['status']
@@ -608,7 +617,7 @@ def services(a):
         st = catalog_state
         if st['thread'] is not None and st['thread'].is_alive():
             return
-        upstream = time.time() - st['upstream_at'] > CONF.CATALOG_UPSTREAM_EVERY
+        upstream = online_enabled and (time.time() - st['upstream_at'] > CONF.CATALOG_UPSTREAM_EVERY)
         if not upstream and time.time() - st['checked_at'] < CONF.CATALOG_CHECK_EVERY:
             return
         st['checked_at'] = time.time()

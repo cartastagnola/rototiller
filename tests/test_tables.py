@@ -367,3 +367,75 @@ def test_table_sort_step_cycles_skips_empty_and_reverses():
     assert table_sort_step(scope, press('s'), keys, 3) == (2, True, True)
     # s wraps back to column 0
     assert table_sort_step(scope, press('s'), keys, 3) == (0, False, True)
+
+
+def test_table_columns_max_widths_caps_without_expanding():
+    from src.ELEMENTStiller import TABLE_COLUMN_SEPARATOR
+    texts = [['p' * 200, '10', '20%']]
+    legend = ['pattern', 'bundles', 'share']
+    # widths=None: hard-capped at max_widths[0] even on a wide table
+    cols = table_columns(texts, legend, None, 240, 0, max_widths=[40, None, None])
+    assert cols.widths[0] == 40 + TABLE_COLUMN_SEPARATOR * 2
+    # widths=[24, None, None]: leftover space does not grow column 0 past max_widths[0]
+    cols_fixed = table_columns(texts, legend, [24, None, None], 240, 0, max_widths=[40, None, None])
+    assert cols_fixed.widths[0] <= 40 + TABLE_COLUMN_SEPARATOR * 2
+    # short text is not padded up to max_widths[0]
+    short_cols = table_columns([['short', '10', '20%']], legend, None, 240, 0, max_widths=[40, None, None])
+    assert short_cols.widths[0] == len('pattern') + TABLE_COLUMN_SEPARATOR * 2
+
+
+def test_color_legend_helpers_align_to_table_rect(monkeypatch):
+    import curses
+    from types import SimpleNamespace
+    import src.ELEMENTStiller as ELEMENTS
+    import src.UIgraph as UIgraph
+
+    class FakeWin:
+        def __init__(self, beg_y=0, beg_x=0, h=40, w=120):
+            self._beg = (beg_y, beg_x)
+            self._max = (h, w)
+            self.calls = []
+
+        def getbegyx(self):
+            return self._beg
+
+        def getmaxyx(self):
+            return self._max
+
+        def addstr(self, y, x, text, attr=0):
+            self.calls.append((y, x, text))
+
+    monkeypatch.setattr(curses, 'pair_content', lambda _pair: (7, 0))
+    monkeypatch.setattr(curses, 'color_pair', lambda pair: pair)
+    monkeypatch.setattr(UIgraph, 'addCustomColorTuple', lambda _tup, _colors: 99)
+
+    items = [(11, 'creation'), (12, 'announcements')]
+    expected_w = 2 + (len('creation') + 2) + (len('announcements') + 2) + ELEMENTS.HEATMAP_LEGEND_SPACE
+    assert ELEMENTS.color_legend_width(items) == expected_w
+    assert ELEMENTS.color_legend_width([]) == 0
+
+    # table inside a derwin offset by (5, 10) inside a parent window starting at (2, 4)
+    parent = FakeWin(beg_y=2, beg_x=4, h=40, w=120)
+    scope = FakeScope()
+    scope.data['table_rect'] = (14, 12, 80, 20)  # absolute coords: left=10, top=10 in parent
+    assert ELEMENTS.table_rect_in(parent, scope) == (10, 10, 80, 20)
+
+    screen_state = SimpleNamespace(colorPairs={'title': 1, 'tab_soft': 2}, cursesColors={})
+    assert ELEMENTS.create_table_color_legend(parent, screen_state, scope, items) is True
+    assert parent.calls
+    y, x, pad = parent.calls[0]
+    assert y == 9  # top - 1
+    assert x + len(pad) == 90  # left + width
+
+    # skipped when x would fall before x_min
+    parent.calls.clear()
+    assert ELEMENTS.create_table_color_legend(parent, screen_state, scope, items, x_min=90 - expected_w + 1) is False
+    assert parent.calls == []
+
+
+def test_table_look_positional_formatters_preserved():
+    from src.ELEMENTStiller import TableLook
+
+    look = TableLook(['a', 'b'], [10, None], [str, str])
+    assert look.formatters == [str, str]
+    assert look.max_widths is None

@@ -252,3 +252,149 @@ def test_classification_spend_path_rows():
     # section header at index 0 skips to the first real row ('definition')
     assert SCREENS.selected_classification_row(rows, 0)[0] == 'definition'
     assert SCREENS.selected_classification_row(rows, 1)[0] == 'definition'
+
+
+def test_reorg_scanner_start_and_eager_load(tmp_path, monkeypatch):
+    import sqlite3
+    import src.CONFtiller as CONF
+    import src.WDBtiller as WDB
+
+    node_db = tmp_path / 'blockchain.sqlite'
+    save_db = tmp_path / 'full_node.db'
+
+    b1 = (1).to_bytes(32, 'big')
+    b2 = (2).to_bytes(32, 'big')
+    orphan1 = (101).to_bytes(32, 'big')
+    orphan2 = (102).to_bytes(32, 'big')
+
+    conn = sqlite3.connect(node_db)
+    conn.execute("CREATE TABLE full_blocks (header_hash BLOB, prev_hash BLOB, height INTEGER, "
+                 "in_main_chain INTEGER, block_record BLOB)")
+    conn.executemany("INSERT INTO full_blocks VALUES (?, ?, ?, ?, ?)", [
+        (b1, b'\0' * 32, 1, 1, b''),
+        (b2, b1, 2, 1, b''),
+        (orphan1, b1, 2, 0, b''),
+        (orphan2, orphan1, 3, 0, b''),
+    ])
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(CONF, 'DB_BLOCKCHAIN_RO', str(node_db))
+    monkeypatch.setattr(WDB.ReorgScanner, '_timestamp_at', staticmethod(lambda _conn, _h: 1700000000))
+
+    scanner = WDB.ReorgScanner(db_path=save_db)
+    assert not scanner.is_running()
+    assert scanner.start() is True
+    scanner._thread.join(timeout=5)
+    assert not scanner.is_running()
+    assert scanner.error is None
+    assert scanner.scanned_height == 2
+    assert scanner.last_scan > 0
+    assert len(scanner.orphans) == 2
+    assert len(scanner.forks) == 1
+    assert scanner.forks[0].tip_hash == orphan2
+    assert scanner.forks[0].depth == 2
+    assert scanner.forks[0].timestamp == 1700000000
+
+    # while lock is held, is_running() is True and start() does not spawn a second thread
+    scanner.lock.acquire()
+    try:
+        assert scanner.is_running() is True
+        assert scanner.start() is False
+    finally:
+        scanner.lock.release()
+    assert scanner.is_running() is False
+
+    # a fresh scanner calling _load() gets forks immediately alongside scanned_height
+    fresh = WDB.ReorgScanner(db_path=save_db)
+    db_conn = WDB.get_connection(str(node_db))
+    save_conn = WDB.get_connection(str(save_db))
+    try:
+        WDB.create_full_node_db(save_conn)
+        fresh._load(db_conn, save_conn)
+    finally:
+        db_conn.close()
+        save_conn.close()
+    assert fresh.scanned_height == 2
+    assert len(fresh.forks) == 1
+    assert fresh.forks[0].tip_hash == orphan2
+    assert fresh.forks[0].depth == 2
+    assert fresh.forks[0].timestamp == 1700000000
+
+
+def test_create_button_disabled_hides_from_focus_and_restores(monkeypatch):
+    import curses
+    import src.ELEMENTStiller as ELEMENTS
+    import src.UIgraph as UIgraph
+
+    class FakeScr:
+        def addstr(self, *_args):
+            pass
+
+    monkeypatch.setattr(curses, 'color_pair', lambda p: p)
+    monkeypatch.setattr(UIgraph, 'customColors_findByValue', lambda _c, v: (10, 20, 30))
+    monkeypatch.setattr(UIgraph, 'customColorsPairs_findByValue', lambda _c, _p: ((200, 200, 200), (20, 120, 20)))
+    monkeypatch.setattr(UIgraph, 'addCustomColor', lambda _rgb, _c: 1)
+    monkeypatch.setattr(UIgraph, 'addCustomColorTuple', lambda _tup, _c: 1)
+
+    ss = SimpleNamespace(
+        scopes={}, activeScope=None, lock=threading.Lock(), running_threads=[],
+        colors={'tab_soft': 1, 'mid_gray': 2, 'background': 3, 'gray': 4},
+        colorPairs={'xch': 5}, cursesColors={}, scope_exec_args=[],
+    )
+    parent = Scope('parent', None, ss)
+    action = lambda *_a: None
+    scr = FakeScr()
+
+    # active initially
+    btn = ELEMENTS.create_button(scr, ss, parent, 'resume', UIgraph.Point(0, 0),
+                                 custom_scope_function=action, button_type='execution', disabled=False)
+    assert btn.visible is True
+    assert btn.exec is action
+    ss.activeScope = btn
+    btn.data['pressed_enter'] = True
+
+    # disabling drops focus, clears pressed_enter, hides from navigation, clears exec
+    btn = ELEMENTS.create_button(scr, ss, parent, 'resume', UIgraph.Point(0, 0),
+                                 custom_scope_function=action, button_type='execution', disabled=True)
+    assert btn.visible is False
+    assert btn.exec is None
+    assert 'pressed_enter' not in btn.data
+    assert ss.activeScope is parent
+
+    # re-enabling restores visibility and exec
+    btn = ELEMENTS.create_button(scr, ss, parent, 'resume', UIgraph.Point(0, 0),
+                                 custom_scope_function=action, button_type='execution', disabled=False)
+    assert btn.visible is True
+    assert btn.exec is action
+
+
+def test_loading_banner_state_delay_and_min_show():
+    import src.UItiller as UI
+
+    banner = UI.LoadingBannerState(show_after=0.5, min_show=1.0)
+    fast = SimpleNamespace(name='fast query', _started_at=10.0)
+    assert banner.update([fast], 10.0) == []
+    assert banner.update([fast], 10.49) == []
+    # finished before 0.5 s: never shown
+    assert banner.update([], 10.50) == []
+
+    # runs past 0.5 s then finishes at 0.6 s: shown at 0.55 s and held until 1.55 s
+    slow = SimpleNamespace(name='splash offers', _started_at=20.0)
+    assert banner.update([slow], 20.4) == []
+    assert banner.update([slow], 20.55) == ['splash offers']
+    assert banner.update([], 20.6) == ['splash offers']
+    assert banner.update([], 21.54) == ['splash offers']
+    assert banner.update([], 21.55) == []
+
+    # long-running thread hides immediately once finished after >1 s shown
+    long_t = SimpleNamespace(name='long scan', _started_at=30.0)
+    assert banner.update([long_t], 30.5) == ['long scan']
+    assert banner.update([long_t], 33.0) == ['long scan']
+    assert banner.update([], 33.1) == []
+
+    # fallback when thread lacks _started_at uses first-seen time
+    no_ts = SimpleNamespace(name='other thread')
+    assert banner.update([no_ts], 40.0) == []
+    assert banner.update([no_ts], 40.49) == []
+    assert banner.update([no_ts], 40.5) == ['other thread']

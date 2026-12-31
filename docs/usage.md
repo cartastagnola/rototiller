@@ -46,10 +46,12 @@ intro
     │   ├── all CATs                        KNOWN: the CATs with a name, their prices; UNKNOWN: the CATs of the TAIL scan with no name, their prices; both: their trades against other CATs; enter: the CAT view (detail, pairs); w: save to the CAT watchlist
     │   └── watchlist                       the saved CATs, their ticker and price; enter: the CAT view
     ├── offers                              the Splash offers: status, asset selector, gives/asks, price, fee, bundle; gives:/asks:/pair: filters
-    ├── services                            every job beside the screens, a tab each (being explored):
-    │   │                                   OVERVIEW, CATALOG, PUZZLES, PUZZLE INDEX, TAILS, CATS, SPLASH, NODE SCOUT, PRICES
-    │   ├── live offers, saved offers       from the SPLASH tab
-    │   └── install Splash, uninstall       from the SPLASH tab
+    ├── services                            submenu grouping every job beside the screens:
+    │   ├── overview                        core background service (start / stop / restart) and status table of all jobs (enter jumps to its screen)
+    │   ├── network services                tabs: SPLASH (install / start / stop / restart / uninstall) and NODE SCOUT (start / stop / restart)
+    │   ├── chain scanners                  tabs: PUZZLES, TAILS, PRICES (stop / resume / rescan all)
+    │   ├── catalog & index                 tabs: CATALOG (refresh / build / assemble / stop), PUZZLE INDEX (start / stop / restart), CATS (refresh)
+    │   └── setup wizard                    2-page checkbox wizard (background services + optional historical chain scans); opens automatically on brand-new installs
     └── storage                             the space roto uses, and its maintenance (being explored)
         ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB
         ├── cache blockchain DB             addresses saved in the cache DB, their size; clear the whole cache
@@ -57,12 +59,13 @@ intro
         └── Splash offers DB                the saved offers by status, the keep policy, delete now, clear the whole DB
 ```
 
-**services** has a tab for each kind of job that runs beside the screens (`←`/`→` switch them; on a
-row of buttons they move between the buttons, `↑` to the table first to switch).
-Every tab starts with a table, its state in rows; what a tab means is in `?`:
+**services** is a submenu with a screen for each group of jobs (tabbed screens use `←`/`→` to switch
+tabs, or move between buttons on a row; `↑` to the table first). Every screen uses uniform verbs
+(`start` / `stop` / `restart`, `resume` / `rescan all`, `run now` / `refresh now`):
 
-- **OVERVIEW**: every job in one table: the service's (its status file, written every 5 s), and
-  this roto's (the address cache, the CAT names, the node's block rules, a catalog build);
+- **overview**: the background service (`start` / `stop` / `restart` when started by a roto) and
+  every job in one table: the service's (its status file, written every 5 s), and this roto's (the
+  address cache, the CAT names, the node's block rules, a catalog build); `Enter` opens its screen;
   where it runs (`service`, `this roto`, another roto by its pid) and its status; the first row is
   the service itself: whether it runs, its pid, who started it.
 - **PUZZLES**, **PRICES**, **TAILS**: the chain scanners: a table of how much of the chain each
@@ -307,7 +310,7 @@ A single spend bundle view has nine tabs (`←→`):
 - **REMOVED ⇄ EPHEMERAL ⇄ ADDED**: one table in three sections: the coins spent that were there
   before the bundle (removed), the coins created and spent in it (ephemeral), the coins created
   that stay (added); the `role` column says which, `spend paths` as in REMOVED. On its right, lines go from the selected coin
-  to the coins connected to it, each kind in its color (the legend is on the title row):
+  to the coins connected to it, each kind in its color (the legend is above the top right of the table):
   - creation (azure): its parent (the coin that created it) and the coins it creates, `◀` on the
     coin created;
   - announcements (orange): the spends that assert the announcements it creates, `◀` on the one

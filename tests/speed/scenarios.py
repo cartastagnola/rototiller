@@ -136,7 +136,11 @@ SCENARIOS = [
     # services, offers, storage
     menu('screen_splash_saved', 'the saved offers'),
     menu('screen_splash_live'),
-    menu('screen_services', '', tabs(8)),
+    menu('screen_services_overview'),
+    menu('screen_services_network', '', tabs(1)),
+    menu('screen_services_scanners', '', tabs(2)),
+    menu('screen_services_index', '', tabs(2)),
+    menu('screen_services_setup'),
     menu('screen_disk_use'),
     menu('screen_cache_db', '4.6 GB'),
     menu('screen_storage_spend_bundles', '339,000 saved bundles'),

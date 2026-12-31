@@ -914,15 +914,86 @@ def text_double_space(scr, pos: UIgraph.Point, text: str,
 TAB_END_CHAR = '\u2571'  # ╱
 
 
+def color_legend_width(items: list) -> int:
+    """Columns needed for a color legend: leading space, each '■ label' separated by
+    HEATMAP_LEGEND_SPACE, and a trailing space"""
+    if not items:
+        return 0
+    return 2 + sum(len(label) + 2 for _, label in items) + HEATMAP_LEGEND_SPACE * (len(items) - 1)
+
+
+def table_rect_in(win, table_scope: Scope):
+    """(left, top, width, height) of table_scope in win's coordinates, or None if not drawn"""
+    data = getattr(table_scope, 'data', None)
+    rect = data.get('table_rect') if isinstance(data, dict) else None
+    if not rect:
+        return None
+    abs_x, abs_y, w, h = rect
+    win_y, win_x = win.getbegyx()
+    return abs_x - win_x, abs_y - win_y, w, h
+
+
+def _draw_color_legend(win, screenState: ScreenState, y: int, right: int, x_min: int, items: list) -> bool:
+    """Draw a color legend on row y ending before column right: a ■ in the color (None: the usual
+    one of a table) and its label in title color. Returns True if drawn, False if skipped"""
+    if not items or y < 0 or y >= win.getmaxyx()[0]:
+        return False
+    x = right - color_legend_width(items)
+    if x < x_min:
+        return False
+    P_label, P_table = screenState.colorPairs["title"], screenState.colorPairs["tab_soft"]
+    C_usual, C_back = curses.pair_content(P_table)
+    try:
+        win.addstr(y, x, ' ' * (right - x), curses.color_pair(P_label))
+        x += 1
+        for color, label in items:
+            P_square = UIgraph.addCustomColorTuple((C_usual if color is None else color, C_back),
+                                                   screenState.cursesColors)
+            win.addstr(y, x, '■', curses.color_pair(P_square))
+            win.addstr(y, x + 2, label, curses.color_pair(P_label))
+            x += len(label) + 2 + HEATMAP_LEGEND_SPACE
+    except curses.error:  # past the window edge
+        pass
+    return True
+
+
+def create_table_color_legend(win, screenState: ScreenState, table_scope: Scope, items: list,
+                              x_min: int = None) -> bool:
+    """What the colors of the rows of a table mean, on the row right above it and aligned to its
+    right edge (also when the table is in a derwin with gutters). items: [(color, label)]"""
+    rect = table_rect_in(win, table_scope)
+    if rect is None:
+        return False
+    left, top, w, _ = rect
+    return _draw_color_legend(win, screenState, top - 1, left + w,
+                              left if x_min is None else max(left, x_min), items)
+
+
 def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.Point, titles: list,
-                      selected: int, max_width: int, P_selected=None, P_other=None) -> int:
+                      selected: int, max_width: int = None, P_selected=None, P_other=None,
+                      color_legend: list = None, table_scope: Scope = None) -> int:
     """The titles of a tab selector (docs/ui-rules.md rule 2), drawn after the table they sit on:
     the ▀ under the selected title is the table's top border. When they do not fit max_width,
     the titles scroll so the selected one is always visible, and a fade (TAB_FADE) touches them on
     the side where there are more: on the right of the last one, on the left of the first one (the
     titles then start after it, else with the table). The first visible title is kept in
     scope.data, so the titles move only when the selection leaves the view.
+    When table_scope is given, max_width is clamped to its drawn right edge; when color_legend is
+    given, it is drawn right-aligned on the tabs' text row (leaving room for the tabs when >= 40).
     Returns the x after the last thing drawn (for a status next to the tabs)."""
+    if table_scope is not None:
+        rect = table_rect_in(scr, table_scope)
+        if rect is not None:
+            room = max(0, rect[0] + rect[2] - pos.x)
+            max_width = room if max_width is None else min(max_width, room)
+    if max_width is None:
+        max_width = max(0, scr.getmaxyx()[1] - pos.x - 2)
+    if color_legend:
+        legend_w = color_legend_width(color_legend)
+        tabs_max = max_width - legend_w - 2 if max_width - legend_w - 2 >= 40 else max_width
+    else:
+        tabs_max = max_width
+
     P_selected = P_selected if P_selected is not None else screenState.colorPairs["xch"]
     P_other = P_other if P_other is not None else screenState.colorPairs["title"]
     P_tab_soft = screenState.colorPairs["tab_soft"]
@@ -933,11 +1004,11 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
     widths = [len(t) + 2 for t in titles]  # create_text_double_space adds a space on each side
     key = 'tab_titles_first'
 
-    if sum(widths) <= max_width:
+    if sum(widths) <= tabs_max:
         first, last, arrows = 0, n - 1, False
     else:
         arrows = True
-        avail = max_width - 2 * len(TAB_FADE)  # a fade on each side
+        avail = tabs_max - 2 * len(TAB_FADE)  # a fade on each side
         first = min(scope.data.get(key, 0), n - 1)
         if selected < first:
             first = selected
@@ -987,6 +1058,11 @@ def create_tab_titles(scr, screenState: ScreenState, scope: Scope, pos: UIgraph.
     if arrows and last < n - 1:
         draw_fade('R', x)
         x += len(TAB_FADE)
+    if color_legend:
+        if table_scope is not None:
+            create_table_color_legend(scr, screenState, table_scope, color_legend, x_min=x + 2)
+        else:
+            _draw_color_legend(scr, screenState, pos.y + 1, pos.x + max_width, x + 2, color_legend)
     return x
 
 
@@ -1081,7 +1157,8 @@ def table_sort_step(scope, keyboardState, sort_keys: list, n_cols: int) -> tuple
 @dataclass
 class TableLook:
     """How a table looks and moves. legend: the column titles (None: no legend rows); widths: a
-    fixed width or None, per column; formatters: a function or None, per column; background_like:
+    fixed width or None, per column; max_widths: a hard upper cap in characters per column that
+    never expands even when space is left (None: no extra cap); formatters: a function or None, per column; background_like:
     {row: row}, a row drawn with the background of another; P_frame, P_row_select: the pairs of
     the selection frame and of the selected row while the table is active, in place of green;
     cycle: ↑ on the first row goes to the last and ↓ on the last to the first, or they stop at
@@ -1113,6 +1190,7 @@ class TableLook:
     home_last: bool = False  # 0 or home go to the last row (the newest line of a log), not the first
     half_rows: bool = False
     C_outside: int = None
+    max_widths: list = None
 
 
 def table_pitch(look: TableLook) -> tuple:
@@ -1207,14 +1285,14 @@ def id_columns(texts, n: int) -> list:
     return ids
 
 
-def table_columns(texts, legend, widths, table_width: int, cursor_x: int) -> TableColumns:
+def table_columns(texts, legend, widths, table_width: int, cursor_x: int, max_widths=None) -> TableColumns:
     """Which columns fit table_width and how wide they are. A column is as wide as its longest
     text (at most 2/3 of the table), its fixed width or its legend; the first one always shows,
     then the columns from cursor_x on (the horizontal scroll), the last ones dropped until they
     fit. Two columns that do not fit: the second one shrinks (its text cut) before it goes.
     The space left grows the fixed width columns, up to their longest text. A column of ids
     (id_columns) without a width is ID_COLUMN_WIDTH wide, as a fixed width: it shows whole only
-    when all the columns fit (ui rule 16)"""
+    when all the columns fit (ui rule 16). max_widths: optional hard upper cap per column."""
     texts = [row for row in texts if row]
     n = len(texts[0]) if texts else len(legend or [])
     longest = [max([len(row[i]) for row in texts] + [0]) for i in range(n)]
@@ -1223,7 +1301,15 @@ def table_columns(texts, legend, widths, table_width: int, cursor_x: int) -> Tab
         if widths[i] is None:
             widths[i] = ID_COLUMN_WIDTH
     max_text = int(table_width * (2 / 3))
-    dims = [widths[i] if widths[i] else min(longest[i], max_text) for i in range(n)]
+    if max_widths is not None:
+        caps = list(max_widths) + [None] * max(0, n - len(max_widths))
+        dims = []
+        for i in range(n):
+            cap = min(max_text, caps[i]) if caps[i] else max_text
+            dims.append(min(widths[i], cap) if widths[i] else min(longest[i], cap))
+    else:
+        caps = None
+        dims = [widths[i] if widths[i] else min(longest[i], max_text) for i in range(n)]
     if legend is not None:
         dims = [max(d, len(title)) for d, title in zip(dims, legend)]
     dims = [d + TABLE_COLUMN_SEPARATOR * (2 if i == 0 else 1) for i, d in enumerate(dims)]
@@ -1250,7 +1336,12 @@ def table_columns(texts, legend, widths, table_width: int, cursor_x: int) -> Tab
             per_column = (table_width - total - TABLE_COLUMN_SEPARATOR * 2) // len(fixed)
             for i in fixed:
                 # up to its longest text, never below its width or its legend, with the separator
-                dims[i] = max(dims[i], min(dims[i] + max(per_column, 0), longest[i] + 2))
+                ceiling = longest[i] + 2
+                if caps is not None and caps[i]:
+                    title_len = len(legend[i]) if legend is not None else 0
+                    cap_dim = max(caps[i], title_len) + TABLE_COLUMN_SEPARATOR * (2 if i == 0 else 1)
+                    ceiling = min(ceiling, cap_dim)
+                dims[i] = max(dims[i], min(dims[i] + max(per_column, 0), ceiling))
             total = sum(dims[i] for i in shown)
 
     # the space left, spread between the columns after the first one
@@ -1405,24 +1496,27 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
 
     # the columns: again only when the rows, the width or the horizontal scroll change
     snapshot = None if source.fixed else [tuple(row) for row in shown_rows]
-    columns_key = (width, scope.cursor_x, sort_col, sort_desc)
+    columns_key = (width, scope.cursor_x, sort_col, sort_desc,
+                   tuple(look.max_widths) if look.max_widths else None)
     columns: TableColumns = scope.data.get('table_columns')
     if (no_cache or columns is None or screenState.screen_resized
             or (not same_rows if source.fixed else scope.data.get('table_snapshot') != snapshot)
             or scope.data.get('table_columns_key') != columns_key):
         columns = table_columns(table_texts(shown_rows, look.formatters, first_idx, marks, titles=False), legend,
-                                look.widths, width, scope.cursor_x)
+                                look.widths, width, scope.cursor_x, look.max_widths)
         scope.cursor_x = columns.cursor_x
         scope.data['table_columns'] = columns
         scope.data['table_snapshot'] = snapshot
-        scope.data['table_columns_key'] = (width, scope.cursor_x, sort_col, sort_desc)
+        scope.data['table_columns_key'] = (width, scope.cursor_x, sort_col, sort_desc,
+                                           tuple(look.max_widths) if look.max_widths else None)
     if sort_changed and sort_col and sort_col not in columns.shown:  # the sorted column comes into view
         scope.cursor_x = sort_col - 1
         columns = table_columns(table_texts(shown_rows, look.formatters, first_idx, marks, titles=False), legend,
-                                look.widths, width, scope.cursor_x)
+                                look.widths, width, scope.cursor_x, look.max_widths)
         scope.cursor_x = columns.cursor_x
         scope.data['table_columns'] = columns
-        scope.data['table_columns_key'] = (width, scope.cursor_x, sort_col, sort_desc)
+        scope.data['table_columns_key'] = (width, scope.cursor_x, sort_col, sort_desc,
+                                           tuple(look.max_widths) if look.max_widths else None)
 
     # the visible rows
     first, last = table_window(cursor, scope.data.get('idx_first_element', 0), visible, total,
@@ -1440,6 +1534,7 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
 
     table = scr.subwin(height, width, position.y + parent_y, position.x + parent_x)
     table.bkgd(' ', curses.color_pair(screenState.colorPairs["tab_soft"]))
+    scope.data['table_rect'] = (position.x + parent_x, position.y + parent_y, width, height)
 
     # the frame of the selected table
     if scope.selected():
@@ -1596,7 +1691,8 @@ def draw_table_rows(table, screenState: ScreenState, rows, colors, look: TableLo
         for col, x, col_width in zip(columns.shown, columns.starts, columns.widths):
             color = colors[i][col] if colors and i < len(colors) and colors[i] else None
             if color is not None and (i != selected or not active) and not on_white:
-                table.attron(curses.color_pair(UIgraph.addCustomColorTuple((color, C_row), screenState.cursesColors)))
+                pair = color if isinstance(color, tuple) else (color, C_row)
+                table.attron(curses.color_pair(UIgraph.addCustomColorTuple(pair, screenState.cursesColors)))
             attr = (look.cell_attrs or {}).get((i + first_idx, col), 0)
             if attr:
                 table.attron(attr)
@@ -2418,8 +2514,9 @@ def create_selector(stdscr, screenState: ScreenState, parent_scope: Scope, name:
 def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: str,
                   point: UIgraph.Point, custom_scope_function=None, button_type: str = None,
                   C_background=None, C_text=None, C_button=None, C_selection=None,
-                  compact: bool = False):
-    """A real button... compact=True draws a 1-row button instead of 3 rows."""
+                  compact: bool = False, disabled: bool = False):
+    """A real button... compact=True draws a 1-row button instead of 3 rows.
+    disabled=True keeps the button visible in muted gray, unfocusable, and non-activatable."""
 
     name_str = name
     name = f"{parent_scope.id}_{name}"
@@ -2429,14 +2526,22 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
         scope.parent_scope = parent_scope
         scope.main_scope = parent_scope
         parent_scope.sub_scopes[name] = scope
-        scope.exec = custom_scope_function
+        scope.exec = None if disabled else custom_scope_function
 
     scope: Scope = screenState.scopes[name]
-    scope.set_visible()  # also back in the parent's sub scopes after a frame hidden
+    if disabled:
+        scope.visible = False
+        scope.exec = None
+        scope.data.pop('pressed_enter', None)
+        if scope is screenState.activeScope:
+            screenState.activeScope = parent_scope
+    else:
+        scope.set_visible()  # also back in the parent's sub scopes after a frame hidden
+        scope.exec = custom_scope_function
     scope.base_point = point if compact else point + UIgraph.Point(0, 1)  # move base point to the text
     scope_exec_args = [screenState]
 
-    if scope is screenState.activeScope:
+    if not disabled and scope is screenState.activeScope:
         scope.update()
         screenState.scope_exec_args = scope_exec_args
 
@@ -2460,7 +2565,16 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
     length = len(but) + space * 2 + max(len(symbol_true), len(symbol_false))
 
     #### colors setup #####
-    if C_background is not None and C_button is not None and C_text is not None:
+    if disabled:
+        text_color_background = UIgraph.customColors_findByValue(
+            screenState.cursesColors, screenState.colors['tab_soft'])
+        text_color = UIgraph.customColors_findByValue(
+            screenState.cursesColors, screenState.colors['mid_gray'])
+        C_default_background = UIgraph.customColors_findByValue(
+            screenState.cursesColors, screenState.colors["background"])
+        C_default_selected = UIgraph.customColors_findByValue(
+            screenState.cursesColors, screenState.colors["gray"])
+    elif C_background is not None and C_button is not None and C_text is not None:
         text_color_background = UIgraph.customColors_findByValue(screenState.cursesColors, C_button)
         text_color = UIgraph.customColors_findByValue(screenState.cursesColors, C_text)
         C_default_background = UIgraph.customColors_findByValue(screenState.cursesColors, C_background)
@@ -2543,16 +2657,17 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
     #### END colors setup #####
 
     if compact:
-        if scope.selected():
+        if not disabled and scope.selected():
             cp = UIgraph.addCustomColorTuple((C_default_background, C_default_selected), screenState.cursesColors)
         elif scope.bool:
             cp = text_dark
         else:
             cp = text_clear
-        stdscr.addstr(pos_y, pos_x, f" {but}{symbol_true if scope.bool else symbol_false} ",
-                      curses.color_pair(cp) | curses.A_BOLD)
+        attr = curses.color_pair(cp) if disabled else (curses.color_pair(cp) | curses.A_BOLD)
+        stdscr.addstr(pos_y, pos_x, f" {but}{symbol_true if scope.bool else symbol_false} ", attr)
         return scope
 
+    text_attr = 0 if disabled else curses.A_BOLD
     if scope.bool:
         # upper row
         stdscr.addstr(pos_y, pos_x, u'\u2584' * (length + 1),
@@ -2561,16 +2676,16 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
         # text
         x = pos_x
         stdscr.addstr(pos_y + 1, x, u'\u2588',
-                      curses.color_pair(frame_cp_dark) | curses.A_BOLD)
+                      curses.color_pair(frame_cp_dark) | text_attr)
         x += 1
         stdscr.addstr(pos_y + 1, x, u'\u2588' * space,
-                      curses.color_pair(frame_cp_dark) | curses.A_BOLD)
+                      curses.color_pair(frame_cp_dark) | text_attr)
         x += space
         stdscr.addstr(pos_y + 1, x, f"{but}{symbol_true}",
-                      curses.color_pair(text_dark) | curses.A_BOLD)
+                      curses.color_pair(text_dark) | text_attr)
         x += length - 2 * space
         stdscr.addstr(pos_y + 1, x, u'\u2588' * space,
-                      curses.color_pair(frame_cp_dark) | curses.A_BOLD)
+                      curses.color_pair(frame_cp_dark) | text_attr)
 
         # lower row
         stdscr.addstr(pos_y + 2, pos_x + 0, u'\u2580' * (length + 1),
@@ -2587,16 +2702,16 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
         # text
         x = pos_x
         stdscr.addstr(pos_y + 1, x, u'\u2588',
-                      curses.color_pair(frame_cp_dark) | curses.A_BOLD)
+                      curses.color_pair(frame_cp_dark) | text_attr)
         x += 1
         stdscr.addstr(pos_y + 1, x, u'\u2588' * space,
-                      curses.color_pair(frame_cp_clear) | curses.A_BOLD)
+                      curses.color_pair(frame_cp_clear) | text_attr)
         x += space
         stdscr.addstr(pos_y + 1, x, f"{but}{symbol_false}",
-                      curses.color_pair(text_clear) | curses.A_BOLD)
+                      curses.color_pair(text_clear) | text_attr)
         x += length - 2 * space
         stdscr.addstr(pos_y + 1, x, u'\u2588' * space,
-                      curses.color_pair(frame_cp_clear) | curses.A_BOLD)
+                      curses.color_pair(frame_cp_clear) | text_attr)
         # lower row
         stdscr.addstr(pos_y + 2, pos_x + 0, u'\u2580',
                       curses.color_pair(frame_cp_dark))
@@ -2609,7 +2724,7 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
         )
 
     # selection
-    if not compact and scope.selected():
+    if not compact and not disabled and scope.selected():
         stdscr.addstr(pos_y + 2, pos_x, u'\u2580',
                       curses.color_pair(frame_selected_2))
         stdscr.addstr(pos_y + 2, pos_x + 1, u'\u2580' * (length - 0),
@@ -4416,7 +4531,7 @@ def create_time_heatmap(win, screenState: ScreenState, keyboardState: KeyboardSt
         value += ", no data"
     column_text = f" | column {view.scale_name}, square {HEAT.human_duration(square)}"
     legend = style.legend(view_top, view_max)
-    legend_w = 1 + sum(len(label) + 2 for _, label in legend) + HEATMAP_LEGEND_SPACE * (len(legend) - 1) + 1
+    legend_w = color_legend_width(legend)
     x_min = pos.x if top_left is None else top_left
     x_legend = x_names - HEATMAP_INFO_GAP - legend_w
     if x_legend >= x_min:
