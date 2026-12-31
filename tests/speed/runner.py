@@ -139,8 +139,10 @@ def run_batch(scenarios: list, folder: Path, size=(200, 50), timeout=90):
 def run_probe(scenarios: list, folder: Path, size, timeout) -> list:
     """The scenarios in one new roto: their results, up to the first one that failed"""
     held = []
+    runtime = folder / 'db' / 'runtime'  # where UTILS.OwnerLock has them
+    runtime.mkdir(exist_ok=True)
     for name in lock_names():
-        lock = open(folder / 'db' / f'{name}.lock', 'w')
+        lock = open(runtime / f'{name}.lock', 'w')
         fcntl.flock(lock, fcntl.LOCK_EX)
         lock.write(f'{os.getpid()} speed test\n')
         lock.flush()
