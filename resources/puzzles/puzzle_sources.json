@@ -229,6 +229,27 @@
             ]
         },
         {
+            "name": "chia_gaming_rue",
+            "note": "Same repo as chia_gaming, the Rue version: the repo moved its puzzles from Chialisp to Rue (on main in December 2026: puzzles/ has only .rue files; rue/ and games/<game>/rue/, a few commits of 2026-11-23 only, pin no compiler version: not built). On chain: the unroll coin (puzzles/unroll.rue), the referee (puzzles/referee/referee.rue) and the move validators of each game (puzzles/games/<game>/onchain). One Rue project (Rue.toml at the repo root: compiler 0.13.1, entrypoint puzzles); no hex is committed: every version is compiled. The .rue files without a main are libraries. The test puzzles are built: the catalog keeps every puzzle. Excluded, as in chia_gaming: node_modules, front-end and wasm (not puzzles); the factories and factory probes, and the debug game, run off chain to build a game's parameters, not puzzles of a coin",
+            "repo": "chia_gaming",
+            "url": "https://github.com/Chia-Network/chia-gaming.git",
+            "subdir": "",
+            "language": "rue",
+            "exclude": [
+                "games/debug",
+                "puzzles/games/debug",
+                "node_modules",
+                "front-end",
+                "wasm",
+                "puzzles/games/calpoker/factory.rue",
+                "puzzles/games/calpoker/factory_probe.rue",
+                "puzzles/games/krunk/factory.rue",
+                "puzzles/games/krunk/factory_probe.rue",
+                "puzzles/games/spacepoker/factory.rue",
+                "puzzles/games/spacepoker/factory_probe.rue"
+            ]
+        },
+        {
             "name": "streaming",
             "note": "Yakuhito's streaming puzzle: pays CATs/XCH to a recipient over time, with clawback. It is STREAM_PUZZLE in chia-wallet-sdk. Its included files end in .clsp, not .clib",
             "url": "https://github.com/Yakuhito/streaming.git",
