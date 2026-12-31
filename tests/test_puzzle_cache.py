@@ -17,7 +17,7 @@ def test_a_mod_in_the_catalog_since_the_tree_index_is_not_missing_forever(tmp_pa
     monkeypatch.setattr(CONF, 'DB_FOLDER', tmp_path)
     monkeypatch.setattr(CONF, 'DB_PUZZLE_CACHE', tmp_path / 'cache.db')
     monkeypatch.setattr(SCAN, 'CATALOG', SimpleNamespace(load=lambda: None, snapshot=lambda: ([], 1)))
-    for name in ('unknown_mods', 'compute_mod_views', 'unknown_mods_in_catalog'):
+    for name in ('unknown_mods', 'compute_mod_views', 'unknown_mods_in_catalog', 'long_codes'):
         monkeypatch.setattr(getattr(SCAN, name), '__defaults__', (db,))
     monkeypatch.setattr(SCAN.mod_views_stamp, '__defaults__', (db, None))
 
