@@ -644,6 +644,10 @@ elements.
   the panel, white, beside the buttons, or on a row of the panel under them when it does not fit
   (what it does, then done or failed with the line that says why; the whole output in the debug
   log): `screen_name_the_unknown` (create pack).
+- `screen_name_the_unknown` has two more lines of text, asked for by the user for this screen only:
+  a line above the tabs, dark on white (`filter_match`), that says what is under it (guesses from
+  LLMs, not verified), and the steps to get guesses from an LLM, white on the panel of create pack.
+  Both are left out in a terminal too low for them; the steps are always in the keys banner (`?`).
 
 The screens move to it one at a time, when they are reviewed. Done: `screen_services`,
 `screen_reorgs`, `screen_heatmap_selector` (the state of the scan, what the cell holds) and
@@ -723,6 +727,7 @@ color in a new role, is a decision of the user: ask first.
 | Highlight for a moment | `white` text (a mempool transaction just validated) |
 | Text a filter found, in a table | dark on `white` (`filter_match`, `TableLook.highlight`, rule 19) |
 | What a table shows when it is not its usual content, the label above it | dark on `white` (`filter_match`, rule 2: the live log's `search results: …`) |
+| What is under the tabs, a line above them (only name the unknown, rule 20) | dark on `white` (`filter_match`) |
 | A warning about a table, the label above it | `red` on `white`, not bold (`error_label`, rule 2: the mempool's `the node is syncing, …`) |
 | What enter does in a name banner | white on green, bold (`xch`, rule 21: `save address >`) |
 | Rows a screen points out, in a table | dark on `white`, the whole row (`filter_match`, `TableLook.marked_rows`: the lines of a reorg in the live log) |
