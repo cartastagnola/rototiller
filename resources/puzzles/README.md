@@ -710,8 +710,6 @@ person checks there (`puzzle_overrides_report`):
   is not the catalog name any more (update it).
 
 `hashes_only` (a source option): the entries get only `name`, `short_name`, `folders`, `file_name`, `build`,
-`puzzle_hash` and `sources`, not the code (`bytecode`, `bytecode_disassembled`, `clvm`), for a
-repo whose license does not allow copying it. No source uses it today: Solslot (all rights
-reserved) and XKV8 (no LICENSE file) are in the catalog with their code until we decide what to
-do about their licenses. The code index of the tree system and the puzzle mod view read the
+`puzzle_hash` and `sources`, not the code (`bytecode`, `bytecode_disassembled`, `clvm`). No source
+uses it today. The code index of the tree system and the puzzle mod view read the
 catalog's `bytecode` (`PUZ.catalog_program`): a puzzle without it is not compared.

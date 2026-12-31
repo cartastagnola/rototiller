@@ -513,7 +513,8 @@ ELEMENTS.create_table(win, screenState, main_scope, "coins",
   the `<...>` of a cut cell when they are in its hidden part, rule 19), `cell_attrs` (a curses attribute
   per cell: the underline of a link, rule 17).
 - A row that does not fit whole in the table's height is not drawn (it would go past the
-  window and crash): give a table at least its legend (3 rows), one row and its end line.
+  window and crash): give a table at least its legend (3 rows), one row and its end line. With
+  less room the table is not drawn at all: check the screen at 80×24 (rule 7).
 - The table is as wide as its window from `pos.x`: to put two side by side, give each a window
   (`win.derwin`). The columns that do not fit come with ←→ in the table (the first one always
   shows): hiding columns is fine, as long as the table says so. The legend shows `❮` after the

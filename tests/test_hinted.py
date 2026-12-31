@@ -105,3 +105,15 @@ def test_a_spent_coin_not_hinted_here_shows_the_puzzle_of_its_puzzle_hash(tmp_pa
 
 def test_a_datalayer_store_is_in_other_not_in_nft():
     assert SCREENS.hinted_tab_of('DATALAYER') == SCREENS.hinted_tab_of('DATALAYER_MIRROR') == 'OTHER'
+
+
+def test_an_unspent_reward_coin_does_not_ask_the_node_for_its_parent(monkeypatch):
+    """its parent is not a coin: the node call failed and the coin record showed its error"""
+    from types import SimpleNamespace
+    import src.PUZZLEtiller as PUZ
+
+    def no_call(*args, **kwargs):
+        raise AssertionError('called the node')
+    monkeypatch.setattr(PUZ.RPC, 'call_rpc_node', no_call)
+    coin = SimpleNamespace(spent_block_index=0, coinbase=True, coin=SimpleNamespace(puzzle_hash=bytes(32)))
+    assert PUZ.coin_puzzle_data(coin)[1:] == ([], 'parent')

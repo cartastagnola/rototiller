@@ -3212,10 +3212,13 @@ def hint_owner(hint: bytes32, coin_puzzle_hash: bytes32, nodes: list = None) -> 
 def coin_puzzle_data(coin: TYPES.CoinRecordRoto, hint: bytes32 = None) -> tuple:
     """(hint owner, puzzle data, source) of a coin. A spent coin is read from its own
     puzzle (source 'coin'); an unspent one from its parent's puzzle (source 'parent'),
-    because its own puzzle is not on chain yet: the data are the parent's.
+    because its own puzzle is not on chain yet: the data are the parent's. An unspent reward coin
+    has neither: its parent is not a coin.
     It calls the node: run it in a thread."""
     if coin.spent_block_index > 0:
         source, coin_id, height = 'coin', coin.coin_name, coin.spent_block_index
+    elif coin.coinbase:
+        return hint_owner(hint, coin.coin.puzzle_hash), [], 'parent'
     else:
         source, coin_id, height = 'parent', coin.coin.parent_coin_info, coin.confirmed_block_index
     out = RPC.call_rpc_node('get_puzzle_and_solution', coin_id=bytes(coin_id).hex(), height=height)

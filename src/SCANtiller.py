@@ -4841,16 +4841,23 @@ def wake_on_block(scanners: list):
     return on_block
 
 
-def start_scanners():
-    """Load the catalog and start the chain and mempool scanners, the catalog file watcher and the
-    TAIL live scanner, only once"""
-    if CHAIN_SCANNER.thread is not None:
+def open_catalog():
+    """Load the puzzles saved in the DB and start the catalog file watcher, only once: the screens
+    show them also when the live scanners are off"""
+    if CATALOG_WATCHER.thread is not None:
         return
     CONF.DB_FOLDER.mkdir(exist_ok=True)
     CATALOG.load()
     PUZ.reload_catalog_files()  # remember the state of the files loaded by CONFtiller
+    CATALOG_WATCHER.start()
+
+
+def start_scanners():
+    """Open the catalog and start the chain and mempool scanners and the TAIL live scanner, only once"""
+    if CHAIN_SCANNER.thread is not None:
+        return
+    open_catalog()
     CHAIN_SCANNER.start()
     MEMPOOL_SCANNER.start()
-    CATALOG_WATCHER.start()
     TAIL_LIVE_SCANNER.start()
     threading.Thread(target=warm_saved_groups, daemon=True, name='warm saved groups').start()

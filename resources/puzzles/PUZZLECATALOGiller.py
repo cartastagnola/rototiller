@@ -60,9 +60,8 @@ def bu_disassemble(prog) -> str:
 #               name of the project with the highest one (assemble_catalog). Set only when a
 #               duplicate gets a name we do not want
 #   "hashes_only": the catalog gets only the name, puzzle hash and sources of each puzzle,
-#               not its code (CODE_FIELDS): for repos whose license does not allow copying
-#               the code. Rototiller never reads the code from the catalog (the coin screen
-#               shows the coin's own puzzle reveal)
+#               not its code (CODE_FIELDS). Rototiller never reads the code from the catalog
+#               (the coin screen shows the coin's own puzzle reveal)
 SOURCES_FILE = pathlib.Path(__file__).parent.resolve() / "puzzle_sources.json"
 with open(SOURCES_FILE, "r") as _f:
     _SOURCES_JSON = json.load(_f)

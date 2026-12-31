@@ -1532,6 +1532,12 @@ def create_table(scr, screenState: ScreenState, parent_scope: Scope, tab_name: s
             pass
     scope.data['drawn_first_element'] = first
 
+    if height < legend_rows + 2:  # no room for a row and the end line: not drawn (it would go past the window)
+        scope.data['selected_key'] = None
+        if active:
+            exec_args.append(None)  # enter: nothing is selected
+        return scope
+
     table = scr.subwin(height, width, position.y + parent_y, position.x + parent_x)
     table.bkgd(' ', curses.color_pair(screenState.colorPairs["tab_soft"]))
     scope.data['table_rect'] = (position.x + parent_x, position.y + parent_y, width, height)

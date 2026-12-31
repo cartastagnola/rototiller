@@ -5759,7 +5759,9 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     active_scope: Scope = screenState.activeScope
     main_scope: Scope = active_scope.main_scope
     screenState.scope_exec_args = [screenState]
-    main_scope.update()
+    tab = tab_from_arrows(main_scope, main_scope.data, 4)  # COIN, CLASSIFICATION, PUZZLE, SOLUTION
+    main_scope.update_2d()  # the tabs: ←→ (rule 4)
+    main_scope.data['cursor_x'] = main_scope.cursor_x
 
     coin_name_hex = main_scope.data['coin_name']
     coin_name_bytes = bytes32.fromhex(coin_name_hex[2:])
@@ -5881,6 +5883,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         cache_conn = WDB.get_connection(CONF.DB_CACHED_BLOCKCHAIN)
         cache_cursor = cache_conn.cursor()
         coin_record = WDB.FetchMaker.get_cached_coin_record(cache_cursor, coin_name_bytes)
+        cache_conn.close()
         main_scope.data['coin_cache'] = coin_record
 
     # subscribe once to refresh cache on new block
@@ -5894,7 +5897,6 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     )
 
     # --- end cache logic ---
-    P_error = screenState.colorPairs["error_white"]
     pos = UIgraph.Point(1, 1)
 
     C_background = screenState.colors["background"]
@@ -5907,6 +5909,7 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
     # puzzle (a spent coin: its puzzle is on chain; read by query_db), who holds it (in vault, pool
     # contract), each while it fits
     with screenState.lock:
+        puzzle_read = main_scope.data.get('coin_puzzle_record') is not None  # read, also when it failed
         puzzle_record, unrolled = main_scope.data.get('coin_puzzle_record') or (None, None)
     ELEMENTS.create_text_double_space(coin_win, screenState, pos, "coin", P_title_selected, C_background,
                                       3, True, inv_color=False)
@@ -5925,11 +5928,13 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
 
     if coin_record is None:
         if main_scope.data.get('coin_loading', False):
-            ELEMENTS.create_text(coin_win, pos, "Loading coin data...", P_error, bold=False)
+            state = ['coin', "loading..."]
         elif main_scope.data.get('coin_error'):
-            ELEMENTS.create_text(coin_win, pos, f"Coin not read: {main_scope.data['coin_error']}", P_error, bold=False)
+            state = ['error', f"coin not read: {main_scope.data['coin_error']}"]
         else:
-            ELEMENTS.create_text(coin_win, pos, "Coin record not found", P_error, bold=False)
+            state = ['coin', "not found in the node DB"]
+        state_row(coin_win, screenState, keyboardState, main_scope, "coin_record_state", [state], pos,
+                  UIgraph.Point(width, coin_win.getmaxyx()[0]))
         return
 
     # --- the COIN tab: the coin, its memo and hint, the data of its puzzle ---
@@ -6011,7 +6016,8 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
         not_yet = [["not on chain yet", "the coin is unspent: its puzzle and solution come when it is spent"]]
         puzzle_rows = solution_rows = class_rows = not_yet
     elif puzzle_record is None or puzzle_record.unrolled_puzzles is None:
-        puzzle_rows = solution_rows = class_rows = [["loading...", ""]]
+        state = ["error", "the puzzle is not read (logs/debug.log says why)"] if puzzle_read else ["loading...", ""]
+        puzzle_rows = solution_rows = class_rows = [state]
     else:
         class_rows = classification_rows(puzzle_record.classification or {}, puzzle_record.layered_puzzle_fingerprint)
         reveal = puzzle_record.puzzle_and_sol_rpc['puzzle_reveal'] if puzzle_record.puzzle_and_sol_rpc else None
@@ -6037,7 +6043,6 @@ def screen_coin_record(stdscr, keyboardState, screenState: ScreenState, fullNode
             (" CLASSIFICATION ", "coin_class_tab", class_rows),
             (" PUZZLE ", "coin_puzzle_tab", puzzle_rows),
             (" SOLUTION ", "coin_solution_tab", solution_rows)]
-    tab = main_scope.cursor_x % len(tabs)
     if screenState.activeScope is main_scope:
         screenState.footer_text += "| tab=←→ "
     pos_tabs = pos
@@ -11837,6 +11842,7 @@ UNKNOWN_MODS_LEGEND = ['puzzle mod', 'layered puzzles', 'spends', 'bytes', 'firs
 # the whole hash: the columns after it start past the right edge on a wide screen
 UNKNOWN_MODS_WIDTHS = [None, None, None, None, None, None, 64, 40, 60, 30, None, 60, None, 40]
 UNKNOWN_MODS_FOCUS_ROWS = 9  # the rows of the table of the selected mod: its height does not change
+UNKNOWN_MODS_LIST_MIN = 7  # the lines the list of the mods needs (3 rows) to have the selected mod's table above it
 
 
 def mod_match_texts(matches, subtrees: int) -> list:
@@ -12037,6 +12043,8 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
     tab_scope = screenState.scopes.get(f"{main_scope.id}_unknown_mods")
     focus_height = max(min(UNKNOWN_MODS_FOCUS_ROWS + 4, (main_win_size.y - pos.y - 2) // 2), 5)
     selected = (keys[tab_scope.cursor % len(keys)] if tab_scope is not None else keys[0]) if keys else None
+    # a low terminal (24 rows): only the list; enter opens the mod, its STRATEGIES page says the same
+    show_focus = main_win_size.y - pos.y - 2 >= 1 + focus_height + 1 + UNKNOWN_MODS_LIST_MIN
     if selected is None:
         focus_rows = [['-', '-', 'no puzzle mod selected']]
     elif views is None:
@@ -12047,15 +12055,16 @@ def screen_puzzles_unknown_mods(stdscr, keyboardState, screenState, fullNodeStat
                                                            subtrees=m['subtrees']))
     # its label on the row over it (rule 2, as the live log): which mod it is about (the work in
     # the background is in the tags beside the title)
-    labels_pos, pos = pos, pos + UIgraph.Point(0, 1)
-    ELEMENTS.create_tab(win, screenState, main_scope, 'unknown_mods_focus', focus_rows,
-                        [str(n) for n in range(len(focus_rows))], fresh_table_colors(focus_rows), False, pos,
-                        UIgraph.Point(main_win_size.x - 2, focus_height), keyboardState,
-                        scopeAction_nothing, True, False, UNKNOWN_MOD_STRATEGIES_LEGEND,
-                        unknown_mod_strategies_widths(main_win_size.x - 2), no_cache=True)
-    table_labels(win, screenState, labels_pos, main_win_size.x - 2, None, None,
-                 f"the guesses about {PUZ.label_name(selected)}" if selected else None)
-    pos += UIgraph.Point(0, focus_height + 1)
+    if show_focus:
+        labels_pos, pos = pos, pos + UIgraph.Point(0, 1)
+        ELEMENTS.create_tab(win, screenState, main_scope, 'unknown_mods_focus', focus_rows,
+                            [str(n) for n in range(len(focus_rows))], fresh_table_colors(focus_rows), False, pos,
+                            UIgraph.Point(main_win_size.x - 2, focus_height), keyboardState,
+                            scopeAction_nothing, True, False, UNKNOWN_MOD_STRATEGIES_LEGEND,
+                            unknown_mod_strategies_widths(main_win_size.x - 2), no_cache=True)
+        table_labels(win, screenState, labels_pos, main_win_size.x - 2, None, None,
+                     f"the guesses about {PUZ.label_name(selected)}" if selected else None)
+        pos += UIgraph.Point(0, focus_height + 1)
 
     # below, the mods: what was measured, then past the right edge what the strategies say (for
     # the search, and → shows it)
@@ -12580,12 +12589,16 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
         or [[f"no guess of {noun} yet" if all_packs is not None else 'loading...']
             + [''] * (len(READERS_LEGEND) - 1)]
     legend = [values_title if c == '{values}' else c for c in READERS_LEGEND]
-    height = max(min(len(rows) + 4, 9), 5)
+    # under it: an empty line, a label, the buttons (3), an empty line, a label, the packs (5 at least).
+    # A low terminal (24 rows): without the empty lines and the label of the buttons
+    room = main_win_size.y - pos.y - 1
+    compact = room < 5 + 12
+    height = max(min(len(rows) + 4, 9, room - (9 if compact else 12)), 5)
     ELEMENTS.create_tab(win, screenState, main_scope, f"readers_{kind}", rows, [r[-1] or r[0] for r in rows],
                         fresh_table_colors(rows), False, pos, UIgraph.Point(width, height), keyboardState,
                         scopeAction_nothing, True, False, legend, list(READERS_WIDTHS), no_cache=True)
     ELEMENTS.create_tab_titles(win, screenState, main_scope, pos_tabs, [t[0] for t in NAME_UNKNOWN_TABS], tab, width)
-    pos += UIgraph.Point(0, height + 1)
+    pos += UIgraph.Point(0, height + (0 if compact else 1))
 
     def start_job(what: str, runs: list, new_pack: str = None):
         """runs: the argument lists of guess.py, one after the other. new_pack: the pack it makes,
@@ -12651,14 +12664,15 @@ def screen_name_the_unknown(stdscr, keyboardState, screenState, fullNodeState: F
             put_text(win, at + UIgraph.Point(0, i), ' ' * panel_width, P_panel)
         if message_at:
             put_text(win, message_at, message, P_message, True)
-        return dict(zip([name for name, _ in items], places), next=at + UIgraph.Point(0, height + 1))
+        return dict(zip([name for name, _ in items], places), next=at + UIgraph.Point(0, height + (0 if compact else 1)))
 
     # the packs: their buttons on a panel (rule 22), only the new ones and create pack; the message
     # of the tab's job on it, beside them (not a table)
     table_id = f"reader_packs_{kind}"
     tab_scope = screenState.scopes.get(f"{main_scope.id}_{table_id}")
-    table_labels(win, screenState, pos, width, None, None, f"create a pack of unknown {noun}")
-    pos += UIgraph.Point(0, 1)
+    if not compact:
+        table_labels(win, screenState, pos, width, None, None, f"create a pack of unknown {noun}")
+        pos += UIgraph.Point(0, 1)
     items = [(name, len(name) + 9) for name in (READER_PACK_NEW, 'create pack')]  # as drawn
     place = panel(pos, items, job_message())
     new_button = ELEMENTS.create_button(win, screenState, main_scope, READER_PACK_NEW, place[READER_PACK_NEW],
@@ -16344,6 +16358,7 @@ SCREEN_LEVELS.update({
     screen_cat_detail: 'ready',
     screen_cat_watchlist: 'ready', screen_node_scout: 'ready',
     screen_full_node_search: 'ready', screen_address_viewer: 'ready', screen_splash_saved: 'ready',
+    screen_coin_record: 'ready',
     screen_disk_use: 'ready', screen_cache_db: 'ready', screen_storage_spend_bundles: 'ready',
     screen_storage_splash_offers: 'ready',
     screen_services_overview: 'ready', screen_services_network: 'ready',
