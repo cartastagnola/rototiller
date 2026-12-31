@@ -1104,14 +1104,12 @@ if __name__ == "__main__":
     lapper.start()
 
     print("boom")
-    # warm US: xch12pc7qk46t8aktdsd7ss96pctdp0236sexakfsdvsqefuqyyll3hqzhnldc
-    # ACH: xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6
-    ACH = 'xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6'
+    ACH = 'xch1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2u30kz'
 
-    us_w_add = 'xch12pc7qk46t8aktdsd7ss96pctdp0236sexakfsdvsqefuqyyll3hqzhnldc'
+    us_w_add = 'xch1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2u30kz'
     from chia.util.bech32m import decode_puzzle_hash, encode_puzzle_hash
 
-    ww = 'xch12pc7qk46t8ktdsd7ss96pctdp0236sexakfsdvsqefuqyyll3hqzhnldc'
+    ww = 'xch1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2u30kz'
     # decode wrong
     a = decode_puzzle_hash(ww)
     print(a)
@@ -1148,7 +1146,7 @@ if __name__ == "__main__":
     sorting_column = 'confirmed_index'
     puz_hash_fetcher = WDB.make_sql_fetcher(table, sorting_column)
 
-    db_path = "/mnt/chiaDB/mainnet/db/blockchain_v2_mainnet.sqlite"
+    db_path = "/path/to/blockchain_v2_mainnet.sqlite"
     # read only read
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     ACH_bytes: bytes32 = decode_puzzle_hash(ACH)

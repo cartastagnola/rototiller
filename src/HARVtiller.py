@@ -38,16 +38,8 @@ loggingPath = 'debugRoto.log'
 
 # i should check that dest suffix is not in obsolete dir to avoid problems
 
-#plots_dir.append("/mnt/intelRock/")
-#plots_dir.append("/home/boon/plotting_folder01/")
-#plots_dir.append("/home/boon/plotting_folder02")
-
-
-#destination_dir.append("/mnt/dinothrfarm/na62_hgst01")
-#destination_dir.append("/mnt/dinothrfarm/na62_hgst02")
-#destination_dir.append("/mnt/sm487_01")
-#destination_dir.append("/mnt/sm487_02/")
-#destination_dir.append("/mnt/sm487_03")
+#plots_dir.append("/path/to/plotting_folder/")
+#destination_dir.append("/path/to/plots/")
 #
 
 #

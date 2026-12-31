@@ -6072,7 +6072,7 @@ if __name__ == "__main__":
 
     # hash
 
-    db_path = "/mnt/chiaDB/mainnet/db/blockchain_v2_mainnet.sqlite"
+    db_path = "/path/to/blockchain_v2_mainnet.sqlite"
     # read only read
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
 
@@ -6238,12 +6238,8 @@ if __name__ == "__main__":
 
 
     print("IT IS NOW")
-    ACH = 'xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6'  # only nft
-    bram = 'xch1322stwc3cw307dqnry884tu3as7jahzgxkavcqqatetqs3lkl72qhgcd7g'  # only cat
-    oran = 'xch1xwapr2g9vd3tl85c8vsdpxqyq686ecqyvt6trmyua3lhcw4tch6qkqfrd0'  # nft and cat
+    ACH = 'xch1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2u30kz'
 
-    ACH_bytes: bytes32 = decode_puzzle_hash(bram)
-    ACH_bytes: bytes32 = decode_puzzle_hash(oran)
     ACH_bytes: bytes32 = decode_puzzle_hash(ACH)
     print(ACH_bytes.hex())
 
@@ -6425,7 +6421,7 @@ if __name__ == "__main__":
     offset = 100000  #34000
     sorting_column = 'height'
     filters = {'in_main_chain': 1}
-    sqlite_path ="file:/mnt/chiaDB/mainnet_sync/db/blockchain_v2_mainnet.sqlite?mode=ro"
+    sqlite_path ="file:/path/to/blockchain_v2_mainnet.sqlite?mode=ro"
     data_loader: DataChunkLoader = DataChunkLoader(sqlite_path, table_name, chunk_size, offset, filters=filters, sorting_column=sorting_column, data_struct=BlockState)
 
 
@@ -6622,8 +6618,8 @@ if __name__ == "__main__":
     print(f'peak {height_last_block}')
 
     # test blockchain DB
-    db_path = "/mnt/chiaDB/mainnet/db/blockchain_v2_mainnet.sqlite"
-    sqlite_path ="file:/mnt/chiaDB/mainnet/db/blockchain_v2_mainnet.sqlite?mode=ro"
+    db_path = "/path/to/blockchain_v2_mainnet.sqlite"
+    sqlite_path ="file:/path/to/blockchain_v2_mainnet.sqlite?mode=ro"
 
     # connection = sqlite3.connect(db_path)
     # read only read
@@ -6946,7 +6942,7 @@ if __name__ == "__main__":
 
 
     # change name of the address table from addresses to address
-    fi = retrive_address(conn, 291595168, 1)
+    fi = retrive_address(conn, 1234567890, 1)
     print(fi)
 
     fo = retrive_address_range(conn, 1, 1, 5)

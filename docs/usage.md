@@ -437,7 +437,7 @@ name and notes; lines starting with `#` are ignored. Notes with commas need sing
 
 ```csv
 #address, name, 'some notes'
-xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6, ACH, 'exchange wallet'
+xch1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2u30kz, ACH, 'exchange wallet'
 ```
 
 You can edit the file directly or add entries with `w` in the address viewer. `Enter`

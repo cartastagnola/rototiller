@@ -9,7 +9,7 @@ from datetime import datetime
 
 # Connect to the SQLite database
 # Replace 'your_database.db' with the path to your database
-db_path = "/mnt/chiaDB/mainnet/db/blockchain_v2_mainnet.sqlite"
+db_path = "/path/to/blockchain_v2_mainnet.sqlite"
 
 # connection = sqlite3.connect(db_path)
 # read only read

@@ -1328,24 +1328,7 @@ def screen_coin_wallet(stdscr, keyboardState, screenState: ScreenState, fullNode
 
 
 
-                    # maybe later
-                    # Transaction 7c0a73de82b4b0bffdbaef64a3c53064dede8b2fa9cad43fdb19a4c7179aa979
-                    # Status: Confirmed
-                    # Amount sent: 98 Spacebucks
-                    # To address: xch1plygqsuv78z4fvqem2j5y34ja8q43sf0yy485qtlr7cjeyrcf4yqjun3jk
-                    # Created at: 2025-05-01 11:50:12
-
-                    # Transaction 6fec42dff0732393e80d5c91482acaced606a28ccd356f0456a883fef6502a03
-                    # Status: Confirmed
-                    # Amount sent: 99 Spacebucks
-                    # To address: xch1plygqsuv78z4fvqem2j5y34ja8q43sf0yy485qtlr7cjeyrcf4yqjun3jk
-                    # Created at: 2025-05-01 11:25:30
-
-                    # Transaction aab16c799071bcf742684a626a5fa0a43319ef4d5cdc73ce6fd1a4899508590f
-                    # Status: Confirmed
-                    # Amount sent: 64000 Spacebucks
-                    # To address: xch1ts9vg2fruyfqqasr0zyzlc3hzsajwhukvslcxpq999dnzwnswkqqsq8sej
-                    # Created at: 2025-01-09 12:01:20
+                    # maybe later: the transactions (id, status, amount sent, to address, created at)
                     pass
 
             menu_coins_scope: Scope = menu_coins_button(False)
@@ -1894,9 +1877,6 @@ def screen_wallet(stdscr, keyboardState, screenState: ScreenState, fullNodeState
     except Exception as e:
         CONF.logging(CONF.debug_logger, "DEBUG", f'SCREENS screen_wallet: wallet failed: {e}')
         UTILS.logging_traceback("SCREENS screen_wallet")
-
-        #    {'success': True, 'chia_wallet_balance': {'confirmed_wallet_balance': 130, 'fingerprint': 291595168, 'max_send_amount': 130, 'pending_change': 0, 'pending_coin_removal_count': 0,
-        #                                         'spendable_balance': 130, 'unconfirmed_chia_wallet_balance': 130, 'unspent_coin_count': 3, 'wallet_id': 1, 'wallet_type': 0}
 
 
 def ft_standar_number_format(num, sig_digits, max_size):
@@ -6264,9 +6244,6 @@ def screen_full_node_search(stdscr, keyboardState: KeyboardState, screenState: S
 
     # search for anything.
     # At the moment only puzzle are supported
-
-    # warm US: xch12pc7qk46t8aktdsd7ss96pctdp0236sexakfsdvsqefuqyyll3hqzhnldc
-    # ACH: xch1lv34uumcyg892zrv35rhrx87hu5nx87em7zcag5nc2vjecupkdzspc9xn6
 
     height = screenState.screen_size.y
     width = screenState.screen_size.x
