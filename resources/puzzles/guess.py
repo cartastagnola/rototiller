@@ -6,8 +6,8 @@ classification, internal/classification.md).
           (all an analyst needs: the steps, the rules, the custodies and the fields; the prompt is
           "Read <folder>/INSTRUCTIONS.md and follow it."), schema.json, answers.json (the guess
           file to fill in: its mods, every field null) and per MODS_PER_SHEET mods a sheet_N.md
-          (one block per mod: layers, code matches, curried values, what the spends output, the
-          code). Every unknown mod, or --count of them at random; --new: only those no analyst
+          (one block per mod: layers, code matches, curried values, what the spends output, an
+          example spend read from the node DB with the puzzles in its solution, the code). Every unknown mod, or --count of them at random; --new: only those no analyst
           guessed yet. The analyst copies answers.json to guesses/<analyst id>_<pack>.json and
           fills it: its `pack` field tells roto which pack it answered (SCAN.guess_files), no
           import. The analyst is a run, named by the agent (analyst, model, params): two runs of
@@ -60,6 +60,8 @@ BEHAVIOUR_PATH = REPO_ROOT / CONF.BEHAVIOUR_HINTS_PATH
 CUSTODIES = ("KEY", "KEYS", "SINGLETON", "OFFER", "ANYONE", "CONTRACT", "UNKNOWN")
 FIELDS = ("custody", "branches", "effective", "secret", "sure", "note")
 CODE_CHARS = 2500  # longer code is cut in a sheet
+SOLUTION_CHARS = 1500  # a longer solution of an example spend is cut in a sheet
+CONDITIONS_SHOWN = 20  # the conditions of an example spend shown in a sheet
 # what each runtime custody hint fits, of the custodies it can tell (score)
 FITS = {"signed": {"KEY", "KEYS"}, "by message": {"SINGLETON", "KEYS", "CONTRACT"},
         "by announcement": {"SINGLETON", "CONTRACT", "OFFER"}, "open": {"OFFER", "ANYONE", "CONTRACT"}}
@@ -214,6 +216,13 @@ Paths are from the repo root, `{root}`.
 PUZZLE_INSTRUCTIONS = """- A sheet's "code matches" name the closest catalog puzzles: find them by name in the catalog
   and read their `clvm`, to see what a similar puzzle was written to do. A match is a hint, not
   the answer.
+- "What the spends output": a hint `open` only says that no guard shows in the output (no signature,
+  message or announcement). The code can still check something, e.g. a password in the solution:
+  read it. "Outputs like the known puzzles" compares the kinds of conditions only, not the code.
+- "An example spend" is one real spend: follow its solution through the code. The solution is the
+  one of the whole layered puzzle: the outer layers take their part first. A puzzle in the solution
+  is code the spender brought: look for what checks it (e.g. its hash against a curried value).
+  Another spend can take another branch.
 - **ANYONE or CONTRACT: who chooses where the value goes?** The spender (a recipient or an amount
   from the solution, or no CREATE_COIN, so the value goes to the spend bundle): ANYONE. The code
   (fixed or curried recipients, the coin recreating itself): CONTRACT. Example: CREATE_COIN to
@@ -319,7 +328,87 @@ def behaviour_lines(entry: dict | None) -> list[str]:
         lines.append(f"- mode `{m['mode']}` {m['share']:.0%}: always {core}" + (f"; sometimes {opt}" if opt else ""))
     for shape, n in entry.get("shapes", [])[:3]:
         lines.append(f"- seen {n}x: {shape}")
+    like = [f"{label} {share:.0%} ({custody})" for label, share, custody in entry.get("behaves_like") or []]
+    if like:
+        lines.append(f"- outputs like the known puzzles: {', '.join(like)}")
     return lines
+
+
+def solution_puzzles(solution) -> tuple[list, list]:
+    """The puzzles in a solution, at any depth: (names of the catalog puzzles, the mod hashes of the
+    curried programs that are not in the catalog). Every catalog puzzle of SCAN.SOLUTION_PUZZLE_MIN
+    bytes or more counts, also the helpers the spend paths ignore: a key or a member tells who signs"""
+    known = sorted(CONF.KNOWN_PUZZLES[h]["name"] for h in {x.hex() for x in SCAN.program_node_hashes(bytes(solution))}
+                   if h in CONF.KNOWN_PUZZLES and len(CONF.catalog_bytecode(h) or b"") >= SCAN.SOLUTION_PUZZLE_MIN)
+    unknown, stack = set(), [solution]
+    while stack:
+        node = stack.pop()
+        if node.pair is None:
+            continue
+        if node.pair[0].atom == b"\x02":  # (a ...): only a curried puzzle or a compiled mod starts so
+            mod, table, args = RECOGNIZE.uncurry_puzzle_instance(node)
+            if args or table is not None:
+                h = mod.get_tree_hash().hex()
+                if h not in CONF.KNOWN_PUZZLES and len(bytes(mod)) >= SCAN.SOLUTION_PUZZLE_MIN:
+                    unknown.add(h)
+                stack += args  # not the code of the mod: its functions look like curried puzzles
+                continue
+        stack += [PyProgram.to(node.pair[0]), PyProgram.to(node.pair[1])]
+    return known, sorted(unknown)
+
+
+def cut(text: str, chars: int) -> str:
+    return text if len(text) <= chars else f"{text[:chars]} ... (cut, {len(text):,} characters)"
+
+
+def condition_value(value) -> str:
+    """A value of a condition: a short atom as a number, a longer one as hex, a list as clvm"""
+    if value.pair is not None:
+        return disassemble(value)
+    return "()" if not value.atom else str(value.as_int()) if len(value.atom) <= 8 else f"0x{value.atom.hex()}"
+
+
+def spend_lines(spend) -> list[str]:
+    """The markdown lines of an example spend: the coin, the puzzles in its solution, the solution of
+    the whole layered puzzle, the conditions with their values"""
+    if spend is None:
+        return ["(the example spend could not be read from the node DB)"]
+    puzzle, solution = PyProgram.from_bytes(bytes(spend.puzzle_reveal)), PyProgram.from_bytes(bytes(spend.solution))
+    known, unknown = solution_puzzles(solution)
+    lines = [f"- coin `{bytes(spend.coin.name()).hex()}`: {spend.coin.amount:,} mojos, puzzle hash "
+             f"`{bytes(spend.coin.puzzle_hash).hex()}`, parent `{bytes(spend.coin.parent_coin_info).hex()}`",
+             f"- catalog puzzles in the solution: {', '.join(known) or '-'}",
+             f"- curried puzzles in the solution, not in the catalog: {', '.join(f'`?{h[:8]}`' for h in unknown) or '-'}",
+             "", "Solution:", "", "```clvm", cut(disassemble(solution), SOLUTION_CHARS), "```", "", "Conditions:", ""]
+    try:
+        conditions = list(puzzle.run(solution).as_iter())
+    except Exception as e:
+        return lines + [f"(the spend does not run: {e})"]
+    for c in conditions[:CONDITIONS_SHOWN]:
+        op, args = c.pair if c.pair is not None else (c, None)
+        op = PyProgram.to(op)
+        name = RECOGNIZE.OP_NAMES.get(op.as_int(), disassemble(op)) if op.atom is not None else disassemble(op)
+        # value by value: disassembled as one list, the first one would be read as an operator
+        values = " ".join(condition_value(a) for a in PyProgram.to(args).as_iter()) if args is not None else ""
+        lines.append(f"- {name} `{cut(values, 300) or '()'}`")
+    if len(conditions) > CONDITIONS_SHOWN:
+        lines.append(f"- ... {len(conditions) - CONDITIONS_SHOWN} more")
+    return lines if conditions else lines + ["(none)"]
+
+
+def read_example_spends(rows: list):
+    """Set `spend` of each row: its example spend, from the node DB (None when it can not be read)"""
+    node, refs = None, {}
+    for r in rows:
+        r["spend"] = None
+        try:
+            node = node or SCAN.node_connection()
+            coin_id, height = r["example"]
+            r["spend"] = SCAN.spends_at_height(node, height, refs).get(bytes.fromhex(coin_id.removeprefix("0x")))
+        except Exception as e:
+            print(f"example spend of ?{r['h'][:8]} not read: {e}", file=sys.stderr)
+    if node is not None:
+        node.close()
 
 
 def build_rows(db) -> list[dict]:
@@ -338,15 +427,16 @@ def build_rows(db) -> list[dict]:
         h = m["mod_hash"]
         if m["curried"] == "values" or h in bodies:
             continue
-        tfp, lfp, rev = conn.execute(
-            "SELECT tree_fingerprint, layered_puzzle_fingerprint, example_puzzle_reveal FROM trees "
+        tfp, lfp, rev, *example = conn.execute(
+            "SELECT tree_fingerprint, layered_puzzle_fingerprint, example_puzzle_reveal, example_coin_id, "
+            "example_height FROM trees "
             "WHERE tree_fingerprint LIKE ? ORDER BY seen_count DESC LIMIT 1", (f"%{h}%",)).fetchone()
         inst = RECOGNIZE.find_mod_instance_in_reveal(PyProgram.from_bytes(bytes(rev)), h) or codes[h]
         whole_mod, table, user_args = RECOGNIZE.uncurry_puzzle_instance(inst)
         layers = [CONF.KNOWN_PUZZLES[x]["name"] for x in PUZ.layer_hashes(lfp) if x in CONF.KNOWN_PUZZLES]
         entry = beh.get(lfp)
         matches = RECOGNIZE.top_distinct_lineage_matches(m["matches"], m["subtrees"], top=2)
-        rows.append(dict(h=h, m=m, tfp=tfp, entry=entry, whole_mod=whole_mod, table=table, user_args=user_args,
+        rows.append(dict(h=h, m=m, tfp=tfp, example=example, entry=entry, whole_mod=whole_mod, table=table, user_args=user_args,
                          matches=matches, rec=RECOGNIZE.infer_custody(inst, layers, entry, matches),
                          hint=entry.get("custody_hint") if entry else None))
     conn.close()
@@ -368,6 +458,7 @@ def mod_block(i: int, r: dict) -> list[str]:
         md.append("(none)")
     md += ["", "**What the spends output** (`behaviour.json`, the whole layered puzzle):", ""]
     md += behaviour_lines(r["entry"]) + [""]
+    md += ["**An example spend** (the whole layered puzzle, read from the chain):", ""] + spend_lines(r.get("spend")) + [""]
     if r["table"] is not None:
         body = r["whole_mod"].uncurry()[0]
         md += [f"**Table constants**: {', '.join(table_constants(r['table'])) or '-'}", "",
@@ -545,6 +636,7 @@ def cmd_pack(args):
             skip |= set(data.get("guesses") or {})
     pool = [r for r in rows if r["h"] not in skip
             and (args.since_height is None or (r["m"]["last_height"] or 0) >= args.since_height)]
+    read_example_spends(pool)
     count = min(args.count, len(pool)) if args.count is not None else len(pool)
     text = INSTRUCTIONS_STEPS.format(
         name=args.name, count=count, what="puzzle mods", root=REPO_ROOT, item="mod",

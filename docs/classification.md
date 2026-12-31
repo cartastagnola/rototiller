@@ -346,7 +346,10 @@ actions, below). In the first two:
   `<puzzles|tails>_<day>` (`_2`, `_3` for another one of the same kind that day):
   `INSTRUCTIONS.md` has all an analyst needs (the steps, the rules, the values and the fields),
   `answers.json` the guess file to copy and fill (every mod, its fields null), `schema.json` its
-  schema, then a sheet for every 10 puzzle mods (20 TAIL mods);
+  schema, then a sheet for every 10 puzzle mods (20 TAIL mods). A puzzle mod's block has what its
+  spends output (`behaviour.json`, with the known puzzles that output alike) and an example spend
+  read from the node DB: its solution, its conditions with their values, the catalog puzzles found
+  in the solution and the curried puzzles in it that are not in the catalog;
 - **known-unknown packs**: the packs of the tab, the newest first (a pack being created
   shows once it is ready, then is selected), their status from the analysts' guess files (`not
   analysed` in gray: no guess of it yet; `in progress` in yellow: guesses of some of its mods;
