@@ -1,0 +1,170 @@
+{
+ "pack": "tails_2026-12-31",
+ "analyst": "opus-5-6-2026-12-31",
+ "model": "claude-opus-5-6",
+ "params": "Claude Code, no subagents; read only the pack and catalog/puzzles",
+ "kind": "tails",
+ "date": "2026-12-31",
+ "guesses": {
+  "22c8d39c047cd64eed352921f1479fd283b47ced48680780fc9fc1f272b998cf": {
+   "issuance": "SINGLETON",
+   "name": "l2_mint_by_coin_announcement",
+   "project": null,
+   "sure": false,
+   "note": "With delta > 0 it asserts a coin announcement (61) of a coin id given in the solution, on a hash of PREMINE_MINT / REWARD_MINT / VALIDATOR_MINT, the curried hash, a solution value and delta. Intended to be a network coin (likely a singleton) that approves the mints of an L2; the DIG Network L2 is a possible author, not proven. As written, delta <= 0 returns no condition, so an ordinary eve mint (delta 0) or a melt looks unchecked.",
+   "checked": null
+  },
+  "134bb328d5d611e66e9a2dd0d6b69cd495359b0680ebd4e675f6f3b0af3e3e01": {
+   "issuance": "SINGLETON",
+   "name": "mint_melt_by_singleton_announcement",
+   "project": null,
+   "sure": true,
+   "note": "Asserts a puzzle announcement of the curried singleton (its inner puzzle hash comes from the solution) on the tree hash of my coin id and the signed amount: the coin's amount for an eve mint with delta 0, delta for a melt of the whole coin. It also announces '$'. The app is not known: one singleton per CAT and frequent melts look like pools or vaults.",
+   "checked": null
+  },
+  "e4aaee48debc42ab88a59c973026c89f0ff1d1dc12f96978803348b296916ceb": {
+   "issuance": "SINGLETON",
+   "name": "mint_melt_by_singleton_coin_announcement",
+   "project": null,
+   "sure": true,
+   "note": "The curried singleton must announce the tree hash of the CAT coin id (computed from parent, puzzle hash and amount) and the amount: positive for an eve mint with delta 0, delta for a melt of the whole coin. It also announces '$'. Looks like an earlier version of 134bb328 by the same author; the app is not known.",
+   "checked": null
+  },
+  "8ed22ea22b25bfd17e82533f88d2115e0e716174e614a80b441f116beb547920": {
+   "issuance": "KEY",
+   "name": "signature_of_solution_hash",
+   "project": null,
+   "sure": true,
+   "note": "One condition: AGG_SIG_UNSAFE of the curried key on the sha256 of three solution values (the shape of a coin id). Nothing ties those values to the coin that is spent, so a signature can be used again; delta is not checked. One of its CATs is OpenChia Coin, its author may be OpenChia.",
+   "checked": null
+  },
+  "2239064d606c523cac7c17e576346230c7132ea24926e4a10c6ed747d66b6db1": {
+   "issuance": "CONTRACT",
+   "name": "dex_lp_tail_by_singleton_message",
+   "project": "chia-dex",
+   "sure": true,
+   "note": "The TAIL of the LP tokens of a pool ('chia-dex-lp-v1'): the pool singleton (curried launcher id, inner puzzle hash from the solution, amount 1) must send a message (RECEIVE_MESSAGE 67) with the details of the mint or melt. It checks that a mint is an eve spend with delta 0 or that a melt has a negative delta.",
+   "checked": null
+  },
+  "35a44362e93b08cabcf1d3356bd6d5ced0989cbf32c771a039bc94c28a0bc3eb": {
+   "issuance": "CONTRACT",
+   "name": "genesis_by_puzzle_hash_with_announcement",
+   "project": "Proof Of Treasure",
+   "sure": false,
+   "note": "ASSERT_MY_PARENT_ID on a coin id built from the curried puzzle hash: any coin of that puzzle hash can mint, again and again (16 mints of POTT), and it announces 'Yo-ho-ho, and a bottle of rum!'. Delta is not checked. Who can mint depends on the puzzle behind the hash, which is not in the sheet: a contract of the treasure game (my guess) or a plain wallet address, which would make it KEY.",
+   "checked": null
+  },
+  "0b974e3c2422e36e19085dbec37be975cc174233f9319e3d4920ab7f08ff75b5": {
+   "issuance": "KEY",
+   "name": "delegated_tail_with_two_keys",
+   "project": null,
+   "sure": true,
+   "note": "delegated_tail with two curried keys: both must sign (AGG_SIG_UNSAFE) the tree hash of the delegated puzzle from the solution, which then runs as the TAIL. A 2 of 2 multisig.",
+   "checked": null
+  },
+  "3bfa8c68d6c157a8c6422e96abf03e2ff0f5014b5dbb65a05f75725c2a57bbd7": {
+   "issuance": "CONTRACT",
+   "name": "bridge_wrapped_usdt_tail",
+   "project": "PigDex",
+   "sure": true,
+   "note": "The TAIL of USDT bridged from Ethereum (domains 'PigDex/PUSDT/Ethereum-1/mint/v1' and 'burn/v1'). A mint asserts announcements tied to the curried bridge singleton; a melt burns the coin and states a 20 byte Ethereum receiver, which can not be the zero address, the bridge contract or the USDT contract. The code is cut in the sheet: the end, and the use of the curried key, could not be read.",
+   "checked": null
+  },
+  "4c009d4689b397ee99cab92bdcc29349fae42f98dbf7236b1696260a1c0e3fbf": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_fixed_supply_meltable",
+   "project": "PigDex",
+   "sure": true,
+   "note": "An eve mint needs delta 0, the curried inner puzzle hash, the curried genesis coin as parent (ASSERT_MY_PARENT_ID) and the curried amount (ASSERT_MY_AMOUNT, 1,000,000,000 mojos): it can happen once. Later only melts (negative delta) pass, by any holder. It also checks the CAT mod hash. Project from the name of one of its CATs, PigDex.io: likely its token launcher.",
+   "checked": null
+  },
+  "02196138492616fe77f1ef2a0e1349390b46a4b53cb9cf3f8b1f0c081ded9749": {
+   "issuance": "KEY",
+   "name": "delegated_tail_with_nonce",
+   "project": null,
+   "sure": true,
+   "note": "delegated_tail with a second curried hash that the code never uses: it only gives one key several asset ids. The key signs (AGG_SIG_UNSAFE) the tree hash of the delegated puzzle, which then runs as the TAIL.",
+   "checked": null
+  },
+  "033633259cc75b51270d353d13fbaa7f137e897e3ad755e7687c5404cc27836a": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": "Poor Man's Chia Farm",
+   "sure": true,
+   "note": "genesis_by_coin_id with a text curried into its constants: delta must be 0 and the parent of the coin must be the curried genesis coin id, else it fails. Minted once, no melt. The text says it is the CAT2 reissue for the first Twitter followers of @PoorChiaFarmXCH.",
+   "checked": null
+  },
+  "218fa23b821354a5053d3740daf7914b72ab484c3a2110489a1a994bdf93913e": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "genesis_by_coin_id with a text curried into its constants: delta must be 0 and the parent of the coin must be the curried genesis coin id, else it fails. Minted once, no melt. The text: 'tHe 6ix 6ix 6ix', the blood moon of 16 May 2022.",
+   "checked": null
+  },
+  "28fe0be3bfb0907541e0684d04e2ca22e1506111abf21a741480fdfe5f2b08c7": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "genesis_by_coin_id with a text curried into its constants: delta must be 0 and the parent of the coin must be the curried genesis coin id, else it fails. Minted once, no melt. The text: 'oNE tWO tHREE fOUR fIVE sIX', likely a test.",
+   "checked": null
+  },
+  "3032d3f9f0bccbcf1ec8ff30706206ee7a20294a98364fbe21416a91e1d64fe3": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "genesis_by_coin_id with a text curried into its constants: delta must be 0 and the parent of the coin must be the curried genesis coin id, else it fails. Minted once, no melt. The text: 777 and the planets aligned on 24 June 2022.",
+   "checked": null
+  },
+  "3bb7d336e4aaee5cd18bb3d8a01e15acfd56c80ff6801261783596c88a16603b": {
+   "issuance": "GENESIS_OR_SINGLETON",
+   "name": "genesis_by_coin_id_or_singleton",
+   "project": null,
+   "sure": true,
+   "note": "The logic of Chia Network's genesis_by_coin_id_or_singleton with the solution shifted by one value: delta must be 0, and the parent is the curried genesis coin or a coin of the curried mint launcher puzzle hash (parent and amount from the solution). Likely another version of the Chia DAO TAIL.",
+   "checked": null
+  },
+  "601f7622f74c5934e3fb85013e6485133d3f19c919722daa3df65dd7fa958c2d": {
+   "issuance": "CONTRACT",
+   "name": "xch_redeemable_with_signed_config",
+   "project": null,
+   "sure": false,
+   "note": "The curried key signs (AGG_SIG_UNSAFE, 'Chia Signed Message') a list of three values. An eve mint with delta 0 needs an announcement of the first, a puzzle hash, on my coin id and amount. A melt needs payments that add up to 1,000,000,000 mojos per CAT mojo (1 XCH per CAT) and an announcement of the third value on my coin id and 1,000,000 times the melted amount, perhaps a 0.1% fee. The signature covers the config, not each mint: it could also be read as KEY.",
+   "checked": null
+  },
+  "aa73a23db610e26967e2ff4153e7dbfcb79b29d472ec738f2b557bf45f5425f7": {
+   "issuance": "CONTRACT",
+   "name": "mint_by_settlement_payment",
+   "project": null,
+   "sure": false,
+   "note": "Curries the settlement payments (offer) mod: from the payments in the solution it builds the puzzle announcements to assert, adds up the amounts and divides by 1,000,000; the total must match what the inner conditions create, else it fails. So anyone who makes the payment seems able to mint. The code is cut in the sheet: who must be paid, and what limits the mint, could not be read.",
+   "checked": null
+  },
+  "ab442c6e487935cd4b33793cb25e9b1aa0c4dc50dcce7345074ca00c28657429": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": "Monkeyzoo",
+   "sure": true,
+   "note": "genesis_by_coin_id with a text curried into its constants: delta must be 0 and the parent of the coin must be the curried genesis coin id, else it fails. Minted once, no melt. The text: 'Unleash your inner monkey' and the links of monkeyzoo.net.",
+   "checked": null
+  },
+  "f7334cfdfd1e79bca044767bcaa1c5dfbdc8298ed0686ab693a26b21395a1e82": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": "Poor Man's Chia Farm",
+   "sure": true,
+   "note": "genesis_by_coin_id with a text curried into its constants: delta must be 0 and the parent of the coin must be the curried genesis coin id, else it fails. Minted once, no melt. The text says it was issued to the first 500 Twitter followers of @PoorChiaFarmXCH (the CAT1 version).",
+   "checked": null
+  },
+  "quoted_conditions": {
+   "issuance": "CONTRACT",
+   "name": "anyone_can_mint_and_melt",
+   "project": null,
+   "sure": true,
+   "note": "The program is (q): it always returns no conditions, so anyone can mint and melt, with no key or genesis. No issuance value says 'anyone': CONTRACT is the nearest.",
+   "checked": null
+  }
+ }
+}

@@ -1,0 +1,170 @@
+{
+ "pack": "tails_2026-12-31",
+ "analyst": "gemini-neon-medium-2026-12-31",
+ "model": "gemini-neon-medium",
+ "params": "effort=medium",
+ "kind": "tails",
+ "date": "2026-12-31",
+ "guesses": {
+  "22c8d39c047cd64eed352921f1479fd283b47ced48680780fc9fc1f272b998cf": {
+   "issuance": "CONTRACT",
+   "name": "validator_reward_mint",
+   "project": null,
+   "sure": true,
+   "note": "When delta > 0, asserts a coin announcement tagged PREMINE_MINT, REWARD_MINT, or VALIDATOR_MINT over the curried hash, a solution value, and delta (using an unvalidated announcer coin id from tail_solution); when delta <= 0 (including eve spends with delta 0 and melts), returns no conditions.",
+   "checked": null
+  },
+  "134bb328d5d611e66e9a2dd0d6b69cd495359b0680ebd4e675f6f3b0af3e3e01": {
+   "issuance": "SINGLETON",
+   "name": "singleton_mint_melt_puz_ann",
+   "project": null,
+   "sure": true,
+   "note": "Curries a SINGLETON_STRUCT and asserts a puzzle announcement from that singleton committing to (my_coin_id . my_amount) on eve mint (not parent_is_cat, delta == 0) or (my_coin_id . delta) on full melt (parent_is_cat, delta + my_amount == 0), while creating a coin announcement.",
+   "checked": null
+  },
+  "e4aaee48debc42ab88a59c973026c89f0ff1d1dc12f96978803348b296916ceb": {
+   "issuance": "SINGLETON",
+   "name": "singleton_mint_melt_puz_ann_list",
+   "project": null,
+   "sure": true,
+   "note": "Curries a SINGLETON_STRUCT and asserts a puzzle announcement from that singleton committing to (list my_coin_id my_amount) on eve mint (not parent_is_cat, delta == 0) or (list my_coin_id delta) on full melt (parent_is_cat, delta + my_amount == 0), with coin-id input validation.",
+   "checked": null
+  },
+  "8ed22ea22b25bfd17e82533f88d2115e0e716174e614a80b441f116beb547920": {
+   "issuance": "KEY",
+   "name": "everything_with_unsafe_signature",
+   "project": null,
+   "sure": true,
+   "note": "Requires an AGG_SIG_UNSAFE signature from the curried public key over the sha256 of three items provided in tail_solution for any mint or melt.",
+   "checked": null
+  },
+  "2239064d606c523cac7c17e576346230c7132ea24926e4a10c6ed747d66b6db1": {
+   "issuance": "CONTRACT",
+   "name": "chia_dex_lp_tail",
+   "project": "chia-dex",
+   "sure": true,
+   "note": "Liquidity pool TAIL tagged chia-dex-lp-v1 that requires a RECEIVE_MESSAGE (mode 31) from the curried pool singleton (amount 1) for eve mints (delta > 0) and CAT melts (delta < 0), and emits a matching coin announcement.",
+   "checked": null
+  },
+  "35a44362e93b08cabcf1d3356bd6d5ced0989cbf32c771a039bc94c28a0bc3eb": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_puzzle_hash_ann",
+   "project": "Proof Of Treasure",
+   "sure": false,
+   "note": "Variant of genesis_by_puzzle_hash that asserts my_parent_id matches (sha256 parent_parent curried_puzzle_hash parent_amount) without checking delta, and emits CREATE_COIN_ANN 'Yo-ho-ho, and a bottle of rum!'; POTT minted 16 times from that puzzle hash, so it may act as a CONTRACT minting puzzle rather than SINGLE.",
+   "checked": null
+  },
+  "0b974e3c2422e36e19085dbec37be975cc174233f9319e3d4920ab7f08ff75b5": {
+   "issuance": "KEY",
+   "name": "delegated_tail_2_of_2",
+   "project": null,
+   "sure": true,
+   "note": "Two-key (2-of-2) variant of delegated_tail that requires AGG_SIG_UNSAFE signatures from both curried public keys on sha256tree(delegated_puzzle) before running it.",
+   "checked": null
+  },
+  "3bfa8c68d6c157a8c6422e96abf03e2ff0f5014b5dbb65a05f75725c2a57bbd7": {
+   "issuance": "CONTRACT",
+   "name": "pigdex_bridge_tail",
+   "project": "PigDex",
+   "sure": true,
+   "note": "PigDex Ethereum USDT bridge TAIL (PigDex/PUSDT/Ethereum-1): eve minting requires a puzzle announcement from the curried bridge singleton over the mint details, and burning (melt) validates a 20-byte Ethereum recipient address and emits a burn REMARK.",
+   "checked": null
+  },
+  "4c009d4689b397ee99cab92bdcc29349fae42f98dbf7236b1696260a1c0e3fbf": {
+   "issuance": "SINGLE",
+   "name": "meltable_genesis_by_coin_id_amount",
+   "project": "PigDex",
+   "sure": true,
+   "note": "Checks cat_v2 mod hash; allows eve mint only with delta == 0, my_inner_puzzle_hash == curried arg 2, ASSERT_MY_PARENT_ID == curried genesis coin id, and ASSERT_MY_AMOUNT == curried amount; allows permissionless melting (parent_is_cat and delta < 0).",
+   "checked": null
+  },
+  "02196138492616fe77f1ef2a0e1349390b46a4b53cb9cf3f8b1f0c081ded9749": {
+   "issuance": "KEY",
+   "name": "delegated_tail_with_nonce",
+   "project": null,
+   "sure": true,
+   "note": "Variant of delegated_tail with an extra unused curried 32-byte nonce/salt; requires AGG_SIG_UNSAFE from the curried public key on sha256tree(delegated_puzzle) and runs it.",
+   "checked": null
+  },
+  "033633259cc75b51270d353d13fbaa7f137e897e3ad755e7687c5404cc27836a": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "Standard genesis_by_coin_id (requires delta == 0 and my_parent_id == curried genesis coin id) with two embedded comment strings about @PoorChiaFarmXCH in dead-code branches.",
+   "checked": null
+  },
+  "218fa23b821354a5053d3740daf7914b72ab484c3a2110489a1a994bdf93913e": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "Standard genesis_by_coin_id (requires delta == 0 and my_parent_id == curried genesis coin id) with two embedded comment strings ('*** tHe 6ix 6ix 6ix ***') in dead-code branches.",
+   "checked": null
+  },
+  "28fe0be3bfb0907541e0684d04e2ca22e1506111abf21a741480fdfe5f2b08c7": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "Standard genesis_by_coin_id (requires delta == 0 and my_parent_id == curried genesis coin id) with two embedded comment strings ('oNE tWO tHREE' / 'fOUR fIVE sIX') in dead-code branches.",
+   "checked": null
+  },
+  "3032d3f9f0bccbcf1ec8ff30706206ee7a20294a98364fbe21416a91e1d64fe3": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "Standard genesis_by_coin_id (requires delta == 0 and my_parent_id == curried genesis coin id) with two embedded comment strings (' 777 ' / planets) in dead-code branches.",
+   "checked": null
+  },
+  "3bb7d336e4aaee5cd18bb3d8a01e15acfd56c80ff6801261783596c88a16603b": {
+   "issuance": "GENESIS_OR_SINGLETON",
+   "name": "genesis_by_coin_id_or_singleton",
+   "project": "cni",
+   "sure": true,
+   "note": "Matches CNI genesis_by_coin_id_or_singleton: requires delta == 0 and my_parent_id to equal either the curried genesis coin id or a coin with the curried mint launcher puzzle hash (sha256 parent_parent_id curried_puzhash parent_amount).",
+   "checked": null
+  },
+  "601f7622f74c5934e3fb85013e6485133d3f19c919722daa3df65dd7fa958c2d": {
+   "issuance": "KEY",
+   "name": "signed_message_mint_melt_tail",
+   "project": null,
+   "sure": true,
+   "note": "Requires an AGG_SIG_UNSAFE signature from the curried public key over a CHIP-0002 'Chia Signed Message' plus puzzle announcements on both eve mints (delta == 0, not parent_is_cat) and melts (delta < 0, checking solution output sums against -delta * 10^9).",
+   "checked": null
+  },
+  "aa73a23db610e26967e2ff4153e7dbfcb79b29d472ec738f2b557bf45f5425f7": {
+   "issuance": "CONTRACT",
+   "name": "settlement_payment_mint_tail",
+   "project": null,
+   "sure": true,
+   "note": "Curries settlement_payments and asserts puzzle announcements (opcode 63) for settlement payments whose summed amount divided by 1,000,000 gates the CAT issuance.",
+   "checked": null
+  },
+  "ab442c6e487935cd4b33793cb25e9b1aa0c4dc50dcce7345074ca00c28657429": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "Standard genesis_by_coin_id (requires delta == 0 and my_parent_id == curried genesis coin id) with two embedded Monkeyzoo comment strings in dead-code branches.",
+   "checked": null
+  },
+  "f7334cfdfd1e79bca044767bcaa1c5dfbdc8298ed0686ab693a26b21395a1e82": {
+   "issuance": "SINGLE",
+   "name": "genesis_by_coin_id_with_message",
+   "project": null,
+   "sure": true,
+   "note": "Standard genesis_by_coin_id (requires delta == 0 and my_parent_id == curried genesis coin id) with two embedded comment strings about @PoorChiaFarmXCH in dead-code branches.",
+   "checked": null
+  },
+  "quoted_conditions": {
+   "issuance": "CONTRACT",
+   "name": "always_allow_tail",
+   "project": null,
+   "sure": false,
+   "note": "Literally (q) returning an empty conditions list with no checks at all, allowing anyone to mint or melt unconditionally; marked CONTRACT only because the TAIL issuance enum has no ANYONE value.",
+   "checked": null
+  }
+ }
+}

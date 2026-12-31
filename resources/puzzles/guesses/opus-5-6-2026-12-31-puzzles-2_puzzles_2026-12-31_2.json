@@ -1,0 +1,3848 @@
+{
+ "pack": "puzzles_2026-12-31_2",
+ "analyst": "opus-5-6-2026-12-31-puzzles-2",
+ "model": "claude-opus-5-6",
+ "params": "Claude Code, one agent, no subagents. Sheets read through a compact copy (hashes shortened, long bodies and tables cut further), so long mods are partly read; some table paths resolved with a script.",
+ "kind": "mods",
+ "date": "2026-12-31",
+ "guesses": {
+  "1b08dc6c15f642cb0445c7c68e8df10da090d262c793839b2d62c04e7be6d0a0": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: pays the asserted amount to the curried recipients by their curried shares; the last share gets the rest.",
+   "checked": null
+  },
+  "e5c40e238ca5c9dd2e80761ea264021dde43e756ec0e16937abe5055edbef4e4": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey in both branches; one of them also creates a singleton launcher and asserts an announcement.",
+   "checked": null
+  },
+  "30b4e407ad54608aa682eaece238c41e5144eff261aa92812d5533b3cd2ec716": {
+   "custody": "OFFER",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT inner puzzle that sends the NFT to settlement_payments when the settlement puzzle announces the curried payment.",
+   "checked": null
+  },
+  "635fe962cefb0ded17a52293b7057057a6bb1e60417e565ded3c8594e8f8c4ca": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Singleton inner of an AMM/derivatives pool: runs operations on its state and settles through announcements. The code is cut, so the checks of each operation are not all seen.",
+   "checked": null
+  },
+  "1b51792b56270ffec000aa202d323a9bea574cac035eea2e5955a28b8e2feb98": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fee splitter: the asserted amount is divided between two curried puzzle hashes with a fee in basis points.",
+   "checked": null
+  },
+  "7f50639a78a1e372303fb9d1c5727daeb92983adfcc0fc3cc2cf50e81cde9631": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by a constant pubkey over the coin's own data; asserts a puzzle announcement and leaves the value to the bundle.",
+   "checked": null
+  },
+  "fd2b411a0dc4e15afe1e4bb884245967b6efac1884ff733c1f6edec015071c84": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "c35894dca346dc346718dbda0e23f906645577bba0233da7bc3695d7ca83a7bb": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the DID puzzle and its arguments come from the solution and no signature is asked, so anyone can launch with their own DID",
+   "secret": false,
+   "sure": true,
+   "note": "Older build of the jdid prelauncher: creates a singleton launcher and expects a message from the DID coin it leads to. The pubkey is curried but never asked to sign.",
+   "checked": null
+  },
+  "003232153cc70ba7a6ae7b1d5ef003150f7de903fbd67b4520ee4f63e63dd5e4": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_UNSAFE by the curried pubkey over the outputs, the amount and the coin id.",
+   "checked": null
+  },
+  "990fc5fa876c1f85245e2ac19326055f514fcd281293646c697aee69c4ae4569": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Outputs nothing: a hashing loop (cost test). The value goes to the spend bundle.",
+   "checked": null
+  },
+  "c01ab057f67c6b8dc7db460cb899e5d8f26fa314af33b6a0ce9435ce0cdb8527": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter by curried shares, as ?1b08dc6c, without memos.",
+   "checked": null
+  },
+  "18e8d7874d0aa7624c41f52eae9ad5c877bb6b021fd04fafeaaeb11f17cc3bae": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by a constant pubkey over the payments; recreates the coin with the change.",
+   "checked": null
+  },
+  "8fc6fdba5580959b977457a57e2a0f73a2973ad009b9523aa76f2e6d54612b88": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pot that grows: each spend must raise the amount; it recreates itself until it passes the curried goal, then pays the curried puzzle hash.",
+   "checked": null
+  },
+  "61e7579e502fb9f231e8fe613d54d2a198b160989d760dad0d6f49603a2154fe": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fee coin: AGG_SIG_UNSAFE by the curried pubkey over the id of the announcement it asserts; the value goes to the fee.",
+   "checked": null
+  },
+  "f36f91dbee84ba3e3e7272a6623ddeea93a7f29bf83e0671145932be8bc64f3a": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays the curried amount to the curried puzzle hash, with curried memos.",
+   "checked": null
+  },
+  "32a03a8b58a42333349ec0acaf8d899cd7aaf7599d8e24edd4b5bf9439c8ccd5": {
+   "custody": "OFFER",
+   "branches": [
+    "OFFER: the NFT is delivered by a settlement announcement",
+    "CONTRACT after ASSERT_SECONDS_REL: refund to the curried puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT bid for an NFT of a collection: paid to settlement_payments when the NFT is delivered by a settlement announcement; refunded to the maker after a delay.",
+   "checked": null
+  },
+  "d5132bfd18c71aa38bbec6c64f1d1f30901ac10affa69e895c4e9f3760ca14b8": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Outputs only a REMARK after a loop (cost test). The value goes to the spend bundle.",
+   "checked": null
+  },
+  "9f6f4a9be4920c4c15b412db338555dda1e27a5fa92863952a95405ceff0862d": {
+   "custody": "OFFER",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT inner puzzle that sends the NFT to settlement_payments when the settlement puzzle announces the curried payment.",
+   "checked": null
+  },
+  "c0eabcd14d579c16a9c0bb25115f46e0013dae921cce20d2bf04022ce313ac5e": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "66a82ae5c301cd03e94a4fc499a1ecc395650de88ad793be217047813bee9639": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT inner: AGG_SIG_ME by the curried pubkey; sends the NFT to one of two curried puzzle hashes.",
+   "checked": null
+  },
+  "25169a345f20a7b90c9822ae5161215ff28068aed92b75c04516b12708204c4b": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "p2_singleton: the singleton of the curried launcher id must announce the delegated conditions and the coin id.",
+   "checked": null
+  },
+  "e7c9e5b6bba229ae3aeb87e387492625eeb4e85a2586039592c5a40c2ed792a5": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "bd9b0bc3de552b281348e07edae730bdb374b2549ad69596d80e6e17762e863d": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEYS: a quorum of the curried publishers signs an update",
+    "CONTRACT: anyone makes it announce the current price"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Price oracle singleton: always recreates itself; publishers sign to update the price, anyone can make it announce the current one.",
+   "checked": null
+  },
+  "e95fb6abbfcaa1a321eeb22592e9e933a41c5f6d07c868a5540421c7f6a47940": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: bet, close and claim",
+    "KEY: the oracle key signs resolve or cancel"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prediction market singleton: bets, resolution, cancel and claims are fixed by the code; the oracle key signs the result.",
+   "checked": null
+  },
+  "f2c96e973f0a79315fbeb3aa4cdc3f1d69688200d181a67d1ca827a64b5b811b": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Finalizer of an action layer singleton: recreates the singleton with the new state and passes on the conditions of the actions.",
+   "checked": null
+  },
+  "5a1b4066c779d9f53646d35597f2e7c809297d45a16c031ddd24416670a504bd": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Singleton inner of a concentrated liquidity AMM: anyone can swap or move liquidity against its rules.",
+   "checked": null
+  },
+  "2a14be2af91b881618ab0f5b02c031a7a282662d49a43517c799bc7d1d202c2a": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "p2_singleton: the singleton of the curried launcher id must announce the delegated puzzle run on this coin.",
+   "checked": null
+  },
+  "ad760f8c6d34426aae7f04bef746f7528d89d6f3e1a78dd48771bbb2f74c1386": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: bet and choice stages, by announcement",
+    "KEY: the house key signs the payout stages"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Betting game between a house and a player: stages move the coin with announcements, the house key signs some steps, a delay ends the others. The code is cut.",
+   "checked": null
+  },
+  "4ad6dfe1dcbac59fddf18a98e07e01f868e9bae6d43e0f036e2fa6e61f669fb9": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by a curried pubkey over the hash of the solution argument.",
+   "checked": null
+  },
+  "284141e95faaccca5e38e97fd33d17159ebf213a8cded53c27d6f77964ee8de7": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "666a06873b9eacf03d304d4dd70988768d079b193063897fe5b05dd5db146198": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Donation wallet: AGG_SIG_UNSAFE by the curried pubkey over the coin id and the outputs; pays two fixed puzzles.",
+   "checked": null
+  },
+  "86204e2c5ae5d4cf9e18884ccf7c969b4af10e337b93ef6505dde1bd1f3f7576": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT after ASSERT_SECONDS_ABS: split between two curried puzzle hashes",
+    "KEY: signed refund, or signed split when the curried flag is set"
+   ],
+   "effective": "ANYONE in the unsigned branch: the amount comes from the solution and is never asserted, so a spender can declare less and keep the rest",
+   "secret": false,
+   "sure": true,
+   "note": "Donation coin: after a date, anyone splits it between two curried puzzle hashes; a flag asks for the key, which can also refund it.",
+   "checked": null
+  },
+  "7a795544da84058967b5bc38b7dd976279503e8aae727a92cc774ff7fc41042f": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Betting wallet: AGG_SIG_ME by the curried pubkey in every action (cash out, bet, ...).",
+   "checked": null
+  },
+  "de304f9bd0ba240f6b4a07294a8aac7d2d5b1340a180af2aa58cc259e3ee0964": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by a curried pubkey over the hash of the solution argument.",
+   "checked": null
+  },
+  "0e26cfb6a4755aaec29801a5d92c9040579756381b5a404cda63f7f75eb1a39d": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Loops, then reserves its whole amount as fee: no output coin and no check. Anyone can spend it.",
+   "checked": null
+  },
+  "6ff9ada83a3821b9a53cd85f7d4d7887586ba382a3ad3546e2985b0ad5d9ea8f": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: who knows the curried hash's preimage sends it to any puzzle hash.",
+   "checked": null
+  },
+  "27c18a9a2384911af40a1cba751f74b1e540eb448c9cdf7436104049b7bb6c9e": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "DAO vote or proposal coin: AGG_SIG_UNSAFE by the curried pubkey over the coin id and the data (a second key signs too when curried).",
+   "checked": null
+  },
+  "d6f70c2f65c69326fd7627552d9ff3a63a97435e02fdf1fc1ca88a39680e3e50": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "25f2f458af908a883a74b7758799ae4870a67f1bed60cdd8d62004760b682a30": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Reserve CAT of a DEX: a message from the singleton of the curried launcher id approves the output conditions.",
+   "checked": null
+  },
+  "e52ad4026b76d91e312f6333863b34c96e49dafd98576f7868014232de3bc71c": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Outputs nothing: a hashing loop. The value goes to the spend bundle.",
+   "checked": null
+  },
+  "8390fc59672be42647aef1fa9431d0311a194d0342944158e3465f34dc0b3b79": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: curried shares in basis points to a list, the rest to a curried puzzle hash.",
+   "checked": null
+  },
+  "6b578871ec13f864ccd29be97714ea7460cbf1353a161cf61c84990e8db4cf00": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over the recipients and amounts of the solution.",
+   "checked": null
+  },
+  "8af5921f78e7a0619fb3151d6b3434bd8b8b52a983caaaa1732d6d93a924f477": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: recreate the stake with more funds",
+    "CONTRACT after the lock: pay the curried owner",
+    "ANYONE: a third operation outputs only the coin assertions, meant for coins merged in a stake"
+   ],
+   "effective": "ANYONE: the third operation has no output and no check, so the value can go to any coin of the CAT ring",
+   "secret": false,
+   "sure": false,
+   "note": "CAT staking coin: grows its stake back into the stake puzzle, or unstakes to the curried owner once unlocked.",
+   "checked": null
+  },
+  "208935e82b73505fe9886bd47cd0a3dc64dd41d498337d668b8df5bb370de41c": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Bet receipt: AGG_SIG_ME by the curried bettor pubkey; announces the claim or the refund to the market.",
+   "checked": null
+  },
+  "e9bf05038e6327c960e33796b8e7dfae56b18672a0527d8796248409c4577704": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: filled against a payment announcement at the curried price",
+    "CONTRACT after ASSERT_SECONDS_ABS: refund to the maker",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Home-made limit order: the taker's payment is asserted by announcement and the maker's side paid; the maker can cancel by signature, and it expires back to the maker.",
+   "checked": null
+  },
+  "09bf425c09ebe47f84cced80261e8ac97d834d8294871b20a4fffecf9686f06c": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only announces the hash of its solution: no output coin, no check.",
+   "checked": null
+  },
+  "aa031d83bae135dfffc4e4395647a7b7df16dad3be094af09352b6401e8f43e4": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT splitter: 1/5 and 1/7 of the asserted amount to two puzzle hashes and the rest to a third; the solution can add one condition.",
+   "checked": null
+  },
+  "93f0b47a0887f15f9df7f36f4ff60dfd98aa3edf7966c8e3c761fea4b0b7b340": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Coin created only with a message from the singleton of the curried launcher id, answered by a message.",
+   "checked": null
+  },
+  "3637de091cf3ad6db46179c7e6ecfa8397f5a11811b9473a49742573d0434565": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Donation wallet: AGG_SIG_UNSAFE by the curried pubkey over the coin id and amounts; pays two fixed puzzles.",
+   "checked": null
+  },
+  "84da571180118bba53aa14f42d0f6a779c94b7d5bd097ecddb09942e17d86e27": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT after ASSERT_SECONDS_ABS: fixed split",
+    "KEY: signed refund"
+   ],
+   "effective": "ANYONE in the unsigned branch: the amount comes from the solution and is never asserted",
+   "secret": false,
+   "sure": true,
+   "note": "Donation coin: after a date, anyone splits it between two curried puzzle hashes, or the key signs a refund.",
+   "checked": null
+  },
+  "355aa9590f3d391ecaa623da899033784248bba150b2aeda9db65b1c6593ce12": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token layer of the cc kind: the owner's pubkey (or an approved spender's) signs with AGG_SIG_ME.",
+   "checked": null
+  },
+  "78ba7f1159e33a5b30f7985532c33ef94ed8ef4ba117ac0372dae58829588830": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT held by a singleton: the singleton of the curried launcher id must announce the transfer.",
+   "checked": null
+  },
+  "2301e18b843ca756a338ee1bc3f558a1d14a6f64189d5059b56157eaeefc3474": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "4485b963137a40924fee3a55d1e311a12af912490834b87df8a0274c06c6c330": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the amount comes from the solution and is not asserted, so the rest can go to another coin of the ring",
+   "secret": false,
+   "sure": false,
+   "note": "Taker side of a cc trade: pays the curried maker and a fee address, and announces the trade.",
+   "checked": null
+  },
+  "f82ad35ea10d76ce77872a9ca91f6a995212890e9f7f642020a9edc8752ad58a": {
+   "custody": "SINGLETON",
+   "branches": [
+    "SINGLETON: payout on a message of the round singleton",
+    "CONTRACT: merge with other pot coins"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pot coin of a lottery: pays the winners when the round singleton of the curried launcher id sends its message; pot coins can be merged.",
+   "checked": null
+  },
+  "40c3ea3e042e9c8123738c373f836e350f45c899c9a70bf28f2611dd79c27625": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_UNSAFE by the curried pubkey over the announcements to assert; recreates itself and pays a curried fee address.",
+   "checked": null
+  },
+  "b27f4657a1484820f4a19fef194bceb237500ff3277874e8a34bda574612674c": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle.",
+   "checked": null
+  },
+  "a7f843332dd922aeac289d300d52fe500b76db504c06d358ce9fb3938201f702": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle (compiled body).",
+   "checked": null
+  },
+  "fcdf9e9c79decb37d47757021c61e0f91aec493e94610d209f14dfc572de63a8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Attestation merge coin of an L2 score system: checks hashes and announcements, merges or recreates itself. Which party must take part is not clear from the compiled code.",
+   "checked": null
+  },
+  "0b1a2cfa4c661e010a71ed7116322717f300246759a311653e1d986202d361e3": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT held by a singleton: the singleton of the curried launcher id must announce the transfer.",
+   "checked": null
+  },
+  "e4ca85aaed278617b08d6b132a5539df68436be4c333c86f7175df6539f75e4a": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT held by a singleton: the singleton of the curried launcher id must announce the transfer (compiled body).",
+   "checked": null
+  },
+  "fc6b2835d99cadbd380893fae7a6de5fff93bd8f33dd3b93fc5d97e4cb349fe8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Singleton inner of a liquidity pool: anyone trades against its rules; it sends messages to its reserve coins.",
+   "checked": null
+  },
+  "71493847ca5c51dbf01651fe2f64155f970aabf65d20efba5cef4b37f044acdc": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey, then sends a message to the warp bridging puzzle.",
+   "checked": null
+  },
+  "d3026ded6557fc47e5aa0c26a804d1643837056b894b635ea1c64e1b16a0231b": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey, then sends a message to the warp bridging puzzle (compiled body).",
+   "checked": null
+  },
+  "1d06c31e810fd8ba06c1559e68fc18b641386c2850eafeb71235c56c20961216": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT exchange singleton: swaps the NFTs of one curried list for those of the other, checked by announcements.",
+   "checked": null
+  },
+  "71a6b0dd9d6744554db0d895c4055f8ec8758921cb54f84c816738c506def8ac": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a constant; pays the curried amount to a puzzle hash of the solution that the signature does not cover.",
+   "checked": null
+  },
+  "1660c5bbb823ba9b53847d560b8fafe962bc4c6e769d3e7ea2a272d1db9868ae": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: register, recreates itself with more value",
+    "CONTRACT: deregister, pays the address of the solution"
+   ],
+   "effective": "ANYONE: the announcing coin's id comes from the solution and nothing ties it to a known puzzle",
+   "secret": false,
+   "sure": false,
+   "note": "DIG reserve: grows or pays out when a coin announces the register or deregister message.",
+   "checked": null
+  },
+  "a7345b74a831f8692b177ce032ef881815bd63cc83c374aaf0343ea528766ad1": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT inner: AGG_SIG_ME by the curried pubkey; sends the NFT to one of two curried puzzle hashes.",
+   "checked": null
+  },
+  "b1d25821601e9ccd28b23491f74cabf048db81893b80c5dd0d2e808fa4499cb5": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the curried pubkey signs a new price",
+    "CONTRACT: anyone recreates it and announces the price"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Price coin: always recreates itself; the key signs a new price, anyone can make it announce the current one.",
+   "checked": null
+  },
+  "0046c65d65ae9f99ba56883d7768ff0dbff46f0d07c0dd5d9b8dc771cb03e3eb": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Consolidation of two coins of the same puzzle: they exchange messages and one pays the sum to the curried puzzle hash. The curried pubkeys are not used.",
+   "checked": null
+  },
+  "e73446ab326373a0c4440d128748477428f130b379acb0b7c42db551ebdd3f62": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a constant; pays 1000 mojos to a puzzle hash of the solution that the signature does not cover.",
+   "checked": null
+  },
+  "f1bdace501844c93a3783614af2f94a5abec900125d6bdf78d92b98616e4a120": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a singleton launcher with curried memos and announces it.",
+   "checked": null
+  },
+  "82e792040a1665b11bd559b369da10d3459687745b517131906695cc95fb69a8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Singleton inner of a concentrated liquidity AMM: anyone can swap or move liquidity against its rules.",
+   "checked": null
+  },
+  "3a624a086eeee4f8bcafc4b78e0bca6e11680a1760dabcfe055dceafd95d0932": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Shielded pool singleton: a zero-knowledge proof checked against the curried verification key moves the state; it recreates itself and announces shield, unshield or fee.",
+   "checked": null
+  },
+  "7bf43764c515192030ab7382cad9bf6da3b12ba4f096d5753cd73d6bc707c1ac": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by a constant pubkey over the hash of the amount; the value goes to the bundle.",
+   "checked": null
+  },
+  "7da3909b5f98becbb7e22c88c9ca28b783586fa1584c8ee7c20e7bb952f452d4": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the curried pubkey signs the amounts of the split",
+    "CONTRACT after ASSERT_HEIGHT_ABS: refund to a curried puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Escrow with fixed recipients: the curried key signs the split, or the coin is refunded after a height.",
+   "checked": null
+  },
+  "caf9f00763b55cfc71db469957fc5c21a4da350c4d5d36ab0a929de987b8eade": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: who knows the preimage of the curried hash gives the conditions.",
+   "checked": null
+  },
+  "32d66374993c84839bca365e341cda3631520995943816f1e2cac63efc231a47": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Round singleton of a lottery: draws the winner from a BLS beacon signature and sends the payout message to the pot.",
+   "checked": null
+  },
+  "ec58002b6d70dacd45da973935af5ccb59facf23a707130613df7e1b9b34622d": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Shielded pool singleton: a zero-knowledge proof checked against the curried verification key moves the state; it recreates itself and announces shield, unshield or fee.",
+   "checked": null
+  },
+  "4c9f17bd2149b107fb75661786df679021849b7446a8b3751a0eb971dbddff70": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: the preimage of a constant hash, then any recipient and amount of the solution.",
+   "checked": null
+  },
+  "9af57bf3ba3f4dc6f5e79323a7e07734b910052cf59026744bd9ad044f20f9b7": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: recreate the stake with more funds",
+    "CONTRACT after the lock: pay the curried owner"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: adds funds to the stake, or pays the curried owner once unlocked.",
+   "checked": null
+  },
+  "bb1c4e9fb12cf0541ee5ab1c8a0166e210605c62f9e064a63638cd2bfa85b2c1": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Early version of the singleton top layer: checks the lineage and recreates the singleton; the inner puzzle decides who spends (here it asks for a signature).",
+   "checked": null
+  },
+  "65f68f345248668939fe0a87d49416fddabdfffacdcde45699687ddf660ae011": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Shielded pool singleton: a zero-knowledge proof checked against the curried verification key moves the state; it recreates itself and announces shield, unshield or fee.",
+   "checked": null
+  },
+  "3524b9091c250da5cc02172533bb470e99584a6fb1a79c936b9f7a3c959db344": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_UNSAFE by the curried pubkey over the coin id; recreates itself minus a fee that the signature does not cover.",
+   "checked": null
+  },
+  "6016e8ebe4dd22b51ee9e777860864dc3b75c32d03afc8577adb2e33de627de1": {
+   "custody": "ANYONE",
+   "branches": [
+    "CONTRACT: recreates itself with a bigger amount",
+    "ANYONE: announces the score, no output coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Score coin of an L2 system: raises its amount, or announces its score and leaves the value to the bundle. No party is asked to approve.",
+   "checked": null
+  },
+  "c049d7895d636624afe6c3bcd8b79ac084c9b21d309b51ac8bad3215369c2220": {
+   "custody": "KEYS",
+   "branches": [
+    "KEYS: the parties' aggregate key signs a newer state",
+    "CONTRACT: the conditions committed by hash, with a relative height lock"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "chia_gaming state channel unroll puzzle: both parties' aggregate key signs a newer state, or the committed conditions apply after a timeout.",
+   "checked": null
+  },
+  "23081a891061b61351ff78003fc46ec55ce0504f170e74f1b6021a99a4ed50f2": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the curried pubkey signs a new price",
+    "CONTRACT: anyone recreates it and announces the price"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Price coin: always recreates itself; the key signs a new price, anyone can make it announce the current one.",
+   "checked": null
+  },
+  "f7ec3e628964624de86fcfc61cd5bd6792321d3823716534dc180b6fe10acb4b": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over the id of the announcement it asserts.",
+   "checked": null
+  },
+  "29c4bafb21008c62697ef334385d81bdf011be8082b320cdb5539b34619175aa": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT inner that recreates itself with amount 0 and adds any conditions of the solution.",
+   "checked": null
+  },
+  "7d3e3229db2947445cabd36617a7651b3a480acdac2ae94bc1327019acddc191": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Launcher of a pair of coins that prove a consolidation: messages with the two coins, then a coin of double amount. Every argument comes from the solution.",
+   "checked": null
+  },
+  "fd8f384f0afe8effb0efe93a9ac3daa97ed646b0929ebdb718f3f680ce11e102": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "xhub payment channel closing: both parties' keys sign the closing state (AGG_SIG_UNSAFE).",
+   "checked": null
+  },
+  "66e3470f356c173fb8d95c7ed71b268336e452c317e5e46caba29be8af4a8d30": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: the curried pubkey signs to add funds or to unstake to the owner after the lock.",
+   "checked": null
+  },
+  "3837efe0a79bceb8362e872fe24264014b8c6b6b690643c26b36511b46d45214": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: the first spend and the announcement spend recreate it",
+    "SINGLETON: the control sub-puzzle, approved by the controlling DID"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Issuer key singleton of Julia DID (jdid issuer_key, another build): it always recreates itself; anyone can make it announce its data, the control sub-puzzle needs the DID.",
+   "checked": null
+  },
+  "a9ebbf1222dd655c4cc21cabd794715ab0e3cb120f2f167543123c81772f537e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: splits the amount over a list of addresses given in the solution; only the memo is curried and nothing is signed.",
+   "checked": null
+  },
+  "86eac0925fcc2b63ec6e070d42f64348a7a69ea9560d0489dcd43293e95dbbbb": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Collection or sale singleton: recreates itself with a new state and announces it; the sale releases NFTs against a payment.",
+   "checked": null
+  },
+  "ed4648a227b5197f9142a6ebe198fffc2980fb8280a2aed4477099226b8022ef": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: the curried pubkey signs to add funds or to unstake to the owner after the lock.",
+   "checked": null
+  },
+  "cb12785f04e6e928586a74c30a9ac017132370134ffcbec3b3afd88e45459e3e": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT exchange singleton: swaps the NFTs of one curried list for those of the other, checked by announcements.",
+   "checked": null
+  },
+  "12ce8f1a50321ac6fd927583185759a228be49cb02fa0cd4924fc723e651cfb9": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "DAO record coin: AGG_SIG_UNSAFE by two curried pubkeys, over the coin id and over the data (the second one only when curried).",
+   "checked": null
+  },
+  "c6edcbc3588eb0521a409aae7f31bb42ef233b80fe6f38070c74597382fc717a": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT between two dates: pays the pot and tells the round",
+    "CONTRACT after ASSERT_SECONDS_ABS: refund to the curried player"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Lottery ticket: enters the round with a message and pays the pot, or is refunded to the player after a date.",
+   "checked": null
+  },
+  "b6946b45bc1ebb9e56ec60fa4a89801aef0f133171cd56166f1b784c19cd1298": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the amounts come from the solution and the coin's amount is not asserted, so the rest can go to the spend bundle",
+   "secret": false,
+   "sure": true,
+   "note": "Pays a curried list of puzzle hashes the amounts listed in the solution.",
+   "checked": null
+  },
+  "735337a9f37fbc6b44059353f53a2c4814ab2146f1cee386f39275cfd7e9b374": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Swap leg: outputs curried conditions when a curried coin makes a curried announcement.",
+   "checked": null
+  },
+  "4e89f644e7c1b2d1eb7d176ab805c20f46154c457de347fe07c9da5d267730f3": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: bet, close and claim",
+    "KEY: the oracle key signs resolve or cancel"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prediction market singleton: bets, resolution, cancel and claims are fixed by the code; the oracle key signs the result.",
+   "checked": null
+  },
+  "0f963e3e2a492921958ed150f7063b541e7a9789b3885093a8a5566283b38213": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the owner's pubkey signs to change pool",
+    "CONTRACT: anyone absorbs a reward to the curried pool address"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Early pool waiting room inner puzzle: rewards go to the curried target, the owner key leaves after a relative height.",
+   "checked": null
+  },
+  "c87b7ff83ad156cf208bb88312befd000f2cb4168de6471b77cbb6c37468a188": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the owner's pubkey signs to change pool",
+    "CONTRACT: anyone absorbs a reward to the curried pool address"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Early pool member inner puzzle: rewards go to the curried pool target, the owner key signs to leave.",
+   "checked": null
+  },
+  "b215fc0abb9203d115cc24c773c6adb411fffe8ed7c6c7935e5f631c532e1c17": {
+   "custody": "KEY",
+   "branches": [
+    "KEY: the owner's pubkey (in the state) signs the transfer",
+    "CONTRACT: when for sale, anyone buys at the set price, with a royalty"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Ownable NFT singleton: the owner key signs a transfer; when it is for sale, a buyer pays the owner and the creator and signs as the new owner.",
+   "checked": null
+  },
+  "9b12a045c4fd51d9d46acf389d9c12df0b94a550be3b482809576ce1738a9de7": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Singleton inner of a DEX pool: anyone trades against its rules; it sends messages to its reserve coins.",
+   "checked": null
+  },
+  "8188add5142f8bab656e23845076523f3be7cceef51839f0d06f13dc2e8833ce": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Donation wallet: AGG_SIG_UNSAFE by the curried pubkey over the coin id and amounts; pays two fixed puzzles.",
+   "checked": null
+  },
+  "e6f53ce90546813e4dc69776332a555de7af89401f4d5d5a00cebc089b50a69e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and announces the hash of a text; no check.",
+   "checked": null
+  },
+  "fbd76059b9e4e90501ed36f2abb1609bae5ce1b74ea75dfe314bae191ad87b52": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and announces a text; no check.",
+   "checked": null
+  },
+  "185c328863f6d0b9054dd702db0b6b2e421d254872d777766957378f05a95820": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: AGG_SIG_UNSAFE over the announcement of the bet coin",
+    "CONTRACT: pays the curried amount to the curried puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Bet coin of a coin flip: the curried key signs to join the bet it asserts, or the coin goes back to its curried owner.",
+   "checked": null
+  },
+  "5ce203497204d581d15641b038299a8be4ae4c33ccd661b7a680d81b7393a6fd": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: recreate the stake with more funds",
+    "CONTRACT after the lock: pay the curried owner",
+    "ANYONE: a donor operation that only announces, meant for coins merged in a stake"
+   ],
+   "effective": "ANYONE: the donor operation has no output coin and no check on who gets the value",
+   "secret": false,
+   "sure": false,
+   "note": "CAT staking coin: adds funds to the stake, or pays the curried owner once unlocked.",
+   "checked": null
+  },
+  "611641a426d47a36abf7f4f4d73412fed2fae0a5a421d3b2239211ae45f60934": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: unshield, announced by the pool singleton",
+    "CONTRACT: fee, announced by the pool singleton"
+   ],
+   "effective": "ANYONE: the id of the announcing coin comes from the solution and is not tied to the pool singleton",
+   "secret": false,
+   "sure": false,
+   "note": "Reserve coin of a shielded pool: pays an unshield or a fee announced by the pool, and recreates itself with the rest.",
+   "checked": null
+  },
+  "6fadbc1881259cc845c7a1282dba7ab2bf15249527d1a16aeccb7ae3b2a86ecf": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only announces the hash of its solution: no output coin, no check.",
+   "checked": null
+  },
+  "39912fa84a807c4401c09820d9b8984c3301668d7d2e2c3e5529241abf200db0": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Collection singleton that mints or transfers NFTs: payment asserted by announcement, NFT released by message, state recreated.",
+   "checked": null
+  },
+  "a35bb764c410d331a3c72cc3861bad3b469dbc015b45586de4b87857b26f92fe": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT held by a singleton: the singleton of the curried launcher id must send the message of the transfer.",
+   "checked": null
+  },
+  "8745cf521f43e60b08c9e9a1f39353c07a62a15be0e06128a17def91cf7b3411": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the coin's amount comes from the solution and is not asserted, so the spender can declare less and keep the rest",
+   "secret": false,
+   "sure": true,
+   "note": "Piggybank: collects announced payments and recreates itself, then pays a constant puzzle hash once over 500 mojos.",
+   "checked": null
+  },
+  "2859f5d68a3d3b0851c5e2e513b260df4ddae0a9b78bdfa54117ef66e2b92ce6": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: filled against a payment announcement at the curried price",
+    "CONTRACT after ASSERT_SECONDS_ABS: refund to the maker",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Home-made limit order: the taker's payment is asserted by announcement; the maker can cancel by signature, and it expires back to the maker.",
+   "checked": null
+  },
+  "28f70038f796a8abcc133484f5c4679809a0f9a109dbee8dd379742a04ef68f2": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: partial or full fill at the curried rate",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Partial offer: filled by parts at the curried price against a payment announcement, recreates itself with the rest; the maker signs to cancel.",
+   "checked": null
+  },
+  "b0d9ce75649f565fcfa48ab4f676744b299bee17460c2ef1b3d396191953558e": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT with the secret: pays the curried recipient",
+    "CONTRACT after ASSERT_HEIGHT_REL: refund to the curried sender"
+   ],
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Hash lock: the preimage pays the curried recipient, a relative height refunds the sender. A signature of a constant message is asked, but anyone can resend it.",
+   "checked": null
+  },
+  "22f229b70b90d6c6ada7e6994e476afb9bc9eeec1d289702aecbb5034be5ef3a": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the curried pubkey signs a new price",
+    "CONTRACT: anyone recreates it and announces the price"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Price coin: always recreates itself; the key signs a new price, anyone can make it announce the current one.",
+   "checked": null
+  },
+  "28f2c88b1d89a1316ac45ea1fc8ce14c4b85156748b84b7f7828511115ab8e69": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: becomes a curried bet coin of double amount",
+    "CONTRACT: refund to the curried house puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "House side of a coin flip: becomes a bet coin with the player's guess, or goes back to the house.",
+   "checked": null
+  },
+  "308e9343486be18bada51be3d8c8bffaaa01abe8556bbb78af860796d1b78b37": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT with the secret: pays the curried recipient",
+    "CONTRACT after ASSERT_HEIGHT_REL: refund to the curried sender"
+   ],
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Hash lock: the preimage pays the curried recipient, a relative height refunds the sender.",
+   "checked": null
+  },
+  "368d5716f4febc6cc982d75cc5950fd997a5f5050b4682a5aa0a34ebcfd138a5": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: partial or full fill at the curried rate",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Partial offer of a CAT: filled by parts at the curried price against a settlement payment, recreates itself with the rest; the maker signs to cancel.",
+   "checked": null
+  },
+  "57cc8eaa1f42cb5e1a29ebb4b6ba5d7c29e5328f12457138ba644a3b39ed0dde": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT after ASSERT_SECONDS_ABS: fixed split",
+    "KEY: signed refund"
+   ],
+   "effective": "ANYONE in the unsigned branch: the amount comes from the solution and is never asserted",
+   "secret": false,
+   "sure": true,
+   "note": "Donation coin: after a date, anyone splits it between two curried puzzle hashes, or the key signs a refund.",
+   "checked": null
+  },
+  "6bb67fd1aba6599a8ce2860be54e59a650208cfb6bc1933ef930a274a60187ad": {
+   "custody": "UNKNOWN",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "p2_puzzle_hash: runs the puzzle of the solution whose hash is curried. The custody is that of the hidden puzzle (in the example, a password).",
+   "checked": null
+  },
+  "6cc91652b27236df05d949fdc2920001b3186ac1a8d4964a17a6e29e77a3455b": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: a percentage to one curried puzzle hash and the rest to another; the amount is asserted.",
+   "checked": null
+  },
+  "6dcdbf2aca3a942ce7564784515187309f078fcedda089b3fc5a49a67be89329": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the amount comes from the solution and is not asserted, so the rest can go to another coin of the ring",
+   "secret": false,
+   "sure": false,
+   "note": "Taker side of a CAT trade: pays the curried maker and a fee address, and announces the trade.",
+   "checked": null
+  },
+  "723d36ecffbd126d153b75dda7504b9f778aa42177b52cfc09869a9a281366a1": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: bet, close and claim",
+    "KEY: the oracle key signs resolve or cancel"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prediction market singleton: bets, resolution, cancel and claims are fixed by the code; the oracle key signs the result.",
+   "checked": null
+  },
+  "e574ce141f3ce00a7445d80fdf800f8b4fee3c94ea6ea07f01c5518cd1291d70": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT held by a singleton: the singleton of the curried launcher id must announce the transfer; the receiver's key of the solution signs too.",
+   "checked": null
+  },
+  "095b9d6296a61ae8c0413772cb2f81252c35ad14c2b5b74fbf281861a80b865a": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT with the secret: pays the curried puzzle hash",
+    "KEY after ASSERT_HEIGHT_REL: refund to the curried player"
+   ],
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Join fee escrow of a game: a secret pays the curried puzzle hash; after a relative height the player's key signs a refund.",
+   "checked": null
+  },
+  "09cd8993b34e22bdf123f7a619f4ca3e4b46f8b37d19a4873b2dd7b1be766a70": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the amount comes from the solution and is not asserted",
+   "secret": false,
+   "sure": false,
+   "note": "Taker side of a trade: pays the curried maker the amount of the solution and announces the trade.",
+   "checked": null
+  },
+  "0c1770bffe2b57fef0f954db09ef6a0e808bfcd9779207d7a2606143bf710cde": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_UNSAFE by the curried pubkey over the id of the announcement it asserts.",
+   "checked": null
+  },
+  "98055be6cbc76d7b1c5840e94d5c12b94a6263123b1738618d5ec0d2234ec5e4": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Versioned data singleton: the owner's key signs each init, commit or transfer.",
+   "checked": null
+  },
+  "c3e7476d74b5799f45f1777a53a04472e9a969b60cf4913f26c4b2dac1b9b050": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: the curried pubkey signs to add funds or to unstake to the owner after the lock.",
+   "checked": null
+  },
+  "75250baaf2c22e01915768a596ea10a1917e74076b5b27f529650ea672842b3f": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Vanity wallet vault: AGG_SIG_ME by the curried pubkey after a relative height; pays a curried puzzle hash.",
+   "checked": null
+  },
+  "50448bec401143f28aa17fd256ff0f6370413a97ff24c3a3303837e0c5901194": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: the first spend and the announcement spend recreate it",
+    "SINGLETON: the control sub-puzzle, approved by the controlling DID"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Issuer key singleton of Julia DID (jdid issuer_key, another build): it always recreates itself; anyone can make it announce its data, the control sub-puzzle needs the DID.",
+   "checked": null
+  },
+  "9aed44e9a22fdc8f524e0f6bb8f0ef8be059c120a8503d42bd140257bc1edda3": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY/KEYS: the single key or multisig entry points sign (AGG_SIG_PUZZLE)",
+    "SINGLETON: a custodian DID approves by message",
+    "CONTRACT: the first (eve) spend recreates the DID, and a recovery completes after a relative height"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Julia DID (jdid julia_did, another build): a singleton inner that recreates itself through whitelisted sub-puzzles (single key, multisig, custodian, recovery). The keys rule it in normal use.",
+   "checked": null
+  },
+  "dacc5e85dfef4d0044c7f4f53ebb248b1a5455c8243d33db6a0abc44c9793ec7": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and asserts an announcement also chosen by the solution.",
+   "checked": null
+  },
+  "fc9b6a82aac8575a9e98e04886c3cd98a4c4cda1767b4312ec71721937208deb": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: AGG_SIG_ME by the curried pubkey over the addresses, the amounts and the fee.",
+   "checked": null
+  },
+  "4863d854621f6dd58b9c3ce333d12d5a45c3c433a3291b8abfd5886483c9bd70": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Launcher of an NFT singleton: every argument comes from the solution, the code only checks that they agree.",
+   "checked": null
+  },
+  "5cfdf35cf171e90f1a9d7a3c9a9c978f8ad5f0972a6cc979852e896c3319288b": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: the first spend and the announcement spend recreate it",
+    "SINGLETON: the control sub-puzzle, approved by the controlling DID"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Issuer key singleton of Julia DID (jdid issuer_key, another build): it always recreates itself; anyone can make it announce its data, the control sub-puzzle needs the DID.",
+   "checked": null
+  },
+  "7ce9095a53f026f2faf7ffd19ebd44263fd5692d10d65616cacc5f2dd7e8a0f0": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: equal shares to a curried list, minus a fee.",
+   "checked": null
+  },
+  "8f2d558555ef9d44cf465d994fdea7e177919bdff4997b8952ad597dd48e3414": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Delayed payment: after a relative height, pays the asserted amount to a curried puzzle hash.",
+   "checked": null
+  },
+  "0f84d767f4077ab8167eaba6943cdbb5f7a57a30d8562b3a65e01c3b3bd593da": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: contribution in its height window, signed by any new contributor",
+    "CONTRACT after a height: skip or finalize"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Ceremony singleton: contributors take turns with their own key from the solution, then it is finalized; it always recreates itself.",
+   "checked": null
+  },
+  "ae631ee2f1b4034c374b08f644d585aa9b6fd830f7a428d2aa099fdaa07e9392": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: filled against a payment announcement at the curried price",
+    "CONTRACT after ASSERT_SECONDS_ABS: refund to the maker",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Home-made limit order on a cc token: filled against a payment announcement, expires to the maker, or the maker cancels by signature.",
+   "checked": null
+  },
+  "da59c1bd82ae36d3d180c36c4fb6e978c3d3177714821db48dfcb695c729bb77": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Claim contract with a merkle or name list: time windows and fixed amounts, recreates itself; nobody signs. The code is too dense to read each branch.",
+   "checked": null
+  },
+  "79742f9b7a7d72b3115333482d9dac84fa224fba23c562a900fa51e3d905c1b2": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Sends a message to the warp bridging puzzle with a fixed toll; the text comes from the solution.",
+   "checked": null
+  },
+  "74bb2b000d68a8dc11836fc2457b2858111c0f7b3e4fcc946dd0a19521199f4e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays any list of recipients and amounts of the solution; asserts only its own puzzle hash.",
+   "checked": null
+  },
+  "9c5390107de5d44b5195a125020601cf72de0049c639c744e5eca9a9aed5cdea": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT with the secret: pays the player if the guess is right, else the house",
+    "CONTRACT after ASSERT_SECONDS_REL: pays the player"
+   ],
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Coin flip bet: the committed secret reveals the winner; the player wins after a delay.",
+   "checked": null
+  },
+  "26bd15a5ed4e5e8bd58a59ac327414e964c600975b5f80e3d62e9acaa21d1d7c": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: recreate the stake with more funds",
+    "CONTRACT after the lock: pay the curried owner"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: adds funds to the stake, or pays the curried owner once unlocked.",
+   "checked": null
+  },
+  "47da6d53dee83fed973b4bc553653a960120714defdb7f0d0eb7fbb1427c3e7f": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: taken at the curried price, against a settlement payment to the maker",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Wrapper that runs a curried puzzle (a PigDex Smart Offer) and drops its empty height conditions. The custody is that of the inner puzzle.",
+   "checked": null
+  },
+  "3bf2a726575654131f027128cc27eca0789398ef89041136b12ae7f87a8c3e27": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: taken at the curried price, against a settlement payment to the maker",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "PigDex Smart Offer: the taker pays the maker through settlement_payments and a pool singleton is checked; the maker signs to cancel.",
+   "checked": null
+  },
+  "b6e3230116c95fd871bed890db008448fe1336971caecf02d4d2136e17b988f2": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Delayed payment: after a curried relative height, pays the asserted amount to a curried puzzle hash.",
+   "checked": null
+  },
+  "431509ebfca4c282460ec92382c056f55c998a0424f833bc56f30c1c979dff20": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the curried pubkey signs a new price",
+    "CONTRACT: anyone recreates it and announces the price"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Price coin: always recreates itself; the key signs a new price, anyone can make it announce the current one.",
+   "checked": null
+  },
+  "572b10cd18dc17ecc8a6e634c23976e41cea1a26d8cfd629a40916c38942d6b6": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Asserts its parent, its amount and the spend of another coin chosen by the solution; no output coin, the curried pubkey is not used.",
+   "checked": null
+  },
+  "65b471003b424ba2196242866fc90f78b3d0d662ca1e5466c03114813dbeac8c": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pot that grows: each spend must raise the amount; it recreates itself until it passes the curried goal, then pays the curried puzzle hash.",
+   "checked": null
+  },
+  "78a3d10948dd175ab8c8eada0f36f640c581ae2e8a45e53e65db801f1a48479e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "bf09d8554d0b91ad98ee1319d341cbf20d752fd92487a451dd5fce94c1d08bf0": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT inner with a delay: after a curried number of seconds, sends the NFT to the curried puzzle hash.",
+   "checked": null
+  },
+  "96043d3045fbecbf0ad9f0f51723d2ddf60b0197697742bacc52f8892b1c3ddd": {
+   "custody": "OFFER",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Ephemeral coin of a trade: pays fixed amounts to settlement_payments and other curried puzzle hashes, only with the curried list of coins spent and before a date.",
+   "checked": null
+  },
+  "abc3674f2e4e7642471f979529411e47c9107f866010808030027e76ca1acd1d": {
+   "custody": "ANYONE",
+   "branches": [
+    "ANYONE: announces the score with a concurrent spend, no output coin",
+    "CONTRACT: merge, recreates the coin with the new amount"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Score coin of an L2 system: needs other coins of the solution spent with it and announces a score. Which party must approve is not clear from the compiled code.",
+   "checked": null
+  },
+  "d3f5c2de236e191d4bb98aebaae3afb13d54c8ea05a5fd2dcf150d07a96e8d36": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a constant; pays 1 XCH to a puzzle hash of the solution that the signature does not cover.",
+   "checked": null
+  },
+  "fbf1521cc6afbf5033200cf9577665577895a83ac2bd231e0881440825afb9e2": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: shares in parts per million to a curried list, with a limited fee; small amounts go to one curried puzzle hash.",
+   "checked": null
+  },
+  "fc9da4dd2485b2569887a639bc07bef5b0c27edcde47ac9735af54920433d152": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the curried hash sends the asserted amount to any puzzle hash.",
+   "checked": null
+  },
+  "04bca72d900ce1c47c531050cce5e946df708b104f8b00cdd7b1f027eb9f307e": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY: the first pubkey signs a funding or payout step",
+    "KEY: the second pubkey signs its own steps"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Two-party bet or escrow: either of the two curried pubkeys signs, and each one is allowed only some payouts. A payout to the winner uses a recipient of the solution.",
+   "checked": null
+  },
+  "1cb3f611965a7ec2eddb2df7e91e586d6df2aff71a0720a084af8b638203b34f": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Signed message coin: the pubkey comes from the solution, so any key can sign; the whole amount goes to the fee.",
+   "checked": null
+  },
+  "1f750be73d410fd5a939e0fbdb0a0388317a1abe62094e8882377a2d52e640d4": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "xhub payment channel, later closing state: both parties' keys sign the state (AGG_SIG_UNSAFE), the ledger pays each party.",
+   "checked": null
+  },
+  "399c25a0c14c7cd4609cfa330e804f8485293ac761bb0fb5b2601794c64e4109": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: deploy, the first spend sets the token's data",
+    "CONTRACT: mint within the limits"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token deployment coin: mints curried-puzzle token coins within a limit, recreates itself and announces each mint; no signature.",
+   "checked": null
+  },
+  "7c04cb1ebad119da3d93e70ca590d7824d9ea36ac8710520bbac35519f5f9638": {
+   "custody": "KEY",
+   "branches": [
+    "KEY: signed mint",
+    "KEY: signature over a constant with no output coin, to melt the coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT mint coin: AGG_SIG_ME by the curried pubkey over the mint data; creates a singleton launcher and asserts its announcement.",
+   "checked": null
+  },
+  "2d68de13c90470596a937805677278b1d7f8e71aed473b69149a2f38611bb6f4": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Batch NFT mint: the coin splits itself along a merkle tree and launches NFTs whose data is committed by curried hashes.",
+   "checked": null
+  },
+  "7484dc18954b2d5b8ee57789ed889944bb05024288c33ec4a645ae9b6d24f7e9": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: bet, close and claim",
+    "KEY: the oracle key signs resolve or cancel"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prediction market singleton: bets, resolution, cancel and claims are fixed by the code; the oracle key signs the result.",
+   "checked": null
+  },
+  "8ee5a394b42d773ed1824364b05bc493175911834d4457207eddfbf8970ec790": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a curried constant; the recipient of the solution is not covered by the signature.",
+   "checked": null
+  },
+  "95362538fc93596f0133d390b2d72fb5d8b8e133ec97c81b378dd726e69891cd": {
+   "custody": "OFFER",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Ephemeral coin of a trade: pays fixed amounts to settlement_payments and other curried puzzle hashes, only with the curried list of coins spent and before a date.",
+   "checked": null
+  },
+  "ac68873f35a02935d82783706e7d42d948c225ac10813bd25edc25a8ac949737": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: deploy, the first spend sets the token's data",
+    "CONTRACT: mint within the limits"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token deployment coin with supply halving: mints token coins within the limits, recreates itself and announces each mint; no signature.",
+   "checked": null
+  },
+  "b5cce2d514d002988bcc015311cec3572fc015588cdff522eb3b032dec8ad065": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT with the secret: pays the constant recipient",
+    "CONTRACT after ASSERT_HEIGHT_REL: refund to the constant sender"
+   ],
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Hash lock with constant addresses: the preimage pays one, a relative height refunds the other. The signature is over a constant message, so anyone can resend it.",
+   "checked": null
+  },
+  "b9d288cc4dce272d2364a4bb8cfe3b0b0febd56e69a16851df00c33c8d45ef35": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Forum board post: AGG_SIG_ME by the curried pubkey over a curried hash, asserts an announcement and leaves a REMARK; the value goes to the bundle.",
+   "checked": null
+  },
+  "fce4e3ce21fba886118e6892dede79461c99f106682759f600de217321e9737b": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "02c3e1c30714170a979953884bd2c9f783a7dae918c98bfaafae5f590c55be8a": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "126780fc2663288ff0f80d7515c76d84b4da77928a249ff3b8b10698430bef1d": {
+   "custody": "KEYS",
+   "branches": [
+    "KEY: the first pubkey signs, no delay",
+    "KEY after ASSERT_HEIGHT_REL: the second pubkey signs"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Two keys: the first signs any conditions at once, the second only after a relative height.",
+   "checked": null
+  },
+  "14f89fe0c740830b74c885eeaf8402d6a4384494dee03a9b54edfb80ba633802": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "2 of 2: both curried pubkeys sign the delegated puzzle with AGG_SIG_ME.",
+   "checked": null
+  },
+  "1af4cb17b82b274a1d6384197b0672e5b0997408be6fc921839a59d055a98e88": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Drip coin: every 32 blocks anyone spends it, 1 mojo goes to a puzzle hash of the solution and the rest is split back in the coin's own puzzle, minus a fixed fee.",
+   "checked": null
+  },
+  "238e8e3cde1eac7f8a773b8bb0d4bbcf687afd2235db222395936fa54a268b24": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: curried shares in basis points to a list, the rest to a curried puzzle hash.",
+   "checked": null
+  },
+  "35195fe282f3a5f890da19f66917941de7617a118ebf37046560c9f1033c1686": {
+   "custody": "UNKNOWN",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token coin that runs the owner's inner puzzle (its hash is curried) and checks its conditions. The custody is that of the owner's puzzle, which the example does not settle.",
+   "checked": null
+  },
+  "7e1bcab863a78611c2494b86f7c66f6d61d60f13c49305c61d040881c86945a2": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: claim of the vested part, by a message of the recipient's puzzle hash",
+    "CONTRACT: clawback, by a message of the clawback puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Vesting stream (like xchannuity): splits the amount between recipient and the rest according to time.",
+   "checked": null
+  },
+  "66dde9ca5ff5136192cea6fbc25c3d837152b0133a26e773174f3e4ba622cfb0": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment coin of a small wallet: AGG_SIG_UNSAFE by the curried pubkey over the list of coins, recipient and amount; binds the coins with announcements.",
+   "checked": null
+  },
+  "a897c8f1bf721c4482ce7b5f30ecb416e60d1026d1464cff6687b7b4d2e9b32a": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the curried hash sends the asserted amount to any puzzle hash.",
+   "checked": null
+  },
+  "96ff17babe3e7d4ba0f1c1880fc48ea685cce9a1b057b795bcdd40ffbe8e3295": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "State singleton of a vault or marketplace of NFTs: recreates itself with the new state and announces the change for the NFT coins. It asserts an announcement of a coin of the solution, nobody signs here.",
+   "checked": null
+  },
+  "b58e6bc522ecaf3afa4c9dd9bb5f21eba78af98e1efb12a138cc03879469e694": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Singleton inner of a DEX: runs orders against its reserves with time limits, by messages with other coins. The code is cut.",
+   "checked": null
+  },
+  "d46037581fc1928af98a87530928f48b9bfd9047018cc674ce6c7e4c0f818882": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: the first spend and the announcement spend recreate it",
+    "SINGLETON: the control sub-puzzle, approved by the controlling DID"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Issuer key singleton of Julia DID (jdid issuer_key, another build): it always recreates itself; anyone can make it announce its data, the control sub-puzzle needs the DID.",
+   "checked": null
+  },
+  "e51704ab116c6e3f17b232641fe0d1c9291a9e42dc885a57352b93b03f68d320": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: case A, the state goes to the first party",
+    "CONTRACT: case B, the state goes to the second party"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "State singleton of a vault or marketplace of NFTs: recreates itself with the new state and announces the change for the NFT coins. Two spend cases (A and B) choose which party gets it.",
+   "checked": null
+  },
+  "f639f26d03f45d93bac460d43b4282583322c0ea67739795df1e80551cdece55": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: bet, close and claim",
+    "KEY: the oracle key signs resolve or cancel"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prediction market singleton: bets, resolution, cancel and claims are fixed by the code; the oracle key signs the result.",
+   "checked": null
+  },
+  "86e6a34ca560d4be379060a361e2e27aae4007d58fcc176daf04ac43513c88c9": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token coin that runs the owner's inner puzzle (its hash is curried) and checks its conditions. The custody is that of the owner's puzzle: the standard one-signature puzzle in the example.",
+   "checked": null
+  },
+  "5990da54f6afafa5c8e183a83577522cd9ff65f1c011f11940dea2dee95f9975": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Pays a fixed amount to the curried puzzle hash when the solution repeats a curried text: a password compared in clear, hidden only by the puzzle hash.",
+   "checked": null
+  },
+  "9a405a73520819c038583d06fec5baef0e3d2d0868d4e2d469a08ea8289c030d": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a constant; pays 5 XCH to a puzzle hash of the solution that the signature does not cover.",
+   "checked": null
+  },
+  "a8dd35d95a0c502703f93b6b90311db7ab18eb60e9037f6459651d9be9e13ad8": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "DAO record coin: AGG_SIG_UNSAFE by two curried pubkeys, over the coin id and over the data (the second one only when curried).",
+   "checked": null
+  },
+  "bb9ed2fd1ac7ff53ea56e002c16a3a040bf347c2aed7d8e0ff7e52f890d47577": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Variant of the CAT v1 layer: checks the lineage and the ring, then the inner puzzle decides (the standard one-signature puzzle here).",
+   "checked": null
+  },
+  "d5fba4ef5a7aca13db4474ae3868ed697af4e2d8cc8fa60cf300beeea31b42e5": {
+   "custody": "KEYS",
+   "branches": [
+    "KEYS: the parties' aggregate key signs a newer state",
+    "CONTRACT: the conditions committed by hash, with a relative height lock"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "chia_gaming state channel unroll puzzle, older build: the parties' key signs a newer state, or the committed conditions apply after a timeout.",
+   "checked": null
+  },
+  "e94a143049e46e1dfd42b6aaff1e6f7bf377a8c1cd0ebedd38ad545b1371d991": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: shares in parts per million to a curried list, minus a curried fee; small amounts go to one curried puzzle hash.",
+   "checked": null
+  },
+  "fe8f5c7489ee488b438343b9a69173586eaa3e6e74e5f44f920deb4138c34f62": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Variant of the CAT v1 layer: checks the lineage and the ring, then the inner puzzle decides (the standard one-signature puzzle here).",
+   "checked": null
+  },
+  "02143482c36f001d99103c377fe0f3adbac15d31b7ea53a4dca00d5a561ff3ab": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Sends the asserted amount to a puzzle hash of the solution; no check.",
+   "checked": null
+  },
+  "325a427a6e5daabc4fe8f0703aaa10f5772a2a406bc40406e161f9c869f3acb8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Escrow that releases value against an announcement of a CAT of the curried asset, and recreates itself with the rest. The exact link between the payer and the recipient is not fully read.",
+   "checked": null
+  },
+  "605185caed6cb4ebb52618c9178a7d4c2d09d6899c783166e665164242d1e5e3": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a coin at a puzzle hash of the solution with amount 0; the curried hash is never checked.",
+   "checked": null
+  },
+  "c62344d8beef8a99f5562b8010bf4723fa796c6a9d6adc80c4ae30caf5a037a4": {
+   "custody": "CONTRACT",
+   "branches": [
+    "KEY: the owner's inner puzzle, signed, moves the stream",
+    "CONTRACT: claim or clawback, by message"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Transferable vesting stream: the owner's inner puzzle (by hash) can move or sell it, and the vested part can be claimed.",
+   "checked": null
+  },
+  "45ca31e4a126e15e2f4474db5aebb6e338005b52e15c31e2cebad05d52172958": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Donation wallet: AGG_SIG_UNSAFE by the curried pubkey over the coin id and amounts; pays two fixed puzzles.",
+   "checked": null
+  },
+  "47ffd450f30d85b9939e55be4fb09698f82a9c5d6eb6d6fcce97218a5adb070c": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over the id of the announcement it asserts; creates a singleton launcher and returns the change.",
+   "checked": null
+  },
+  "497a80ce5b5dec3037ff602ac2f4d15af83e2befd285a4350e9a1fbcc9d8ad33": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the id of the announcing coin comes from the solution and nothing ties it to the pool",
+   "secret": false,
+   "sure": false,
+   "note": "Reserve coin of a shielded pool: pays an unshield that a coin announces.",
+   "checked": null
+  },
+  "7cd33cc8d7e2dbbe741a549bb61ba711d0125724558b9737ce513807a7f39901": {
+   "custody": "KEYS",
+   "branches": [
+    "KEYS: both pubkeys sign the settlement before a height",
+    "KEY after ASSERT_HEIGHT_ABS: signed refund"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "xhub payment channel: both parties sign a settlement, or a refund after a height.",
+   "checked": null
+  },
+  "282b39d62161f99c6ca2fdb1f24e65744e85afcff3bf5c84e268301d75c98d18": {
+   "custody": "UNKNOWN",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Runs a puzzle of the solution proven by a merkle path against the curried root. The custody is that of the committed puzzles, which are not shown.",
+   "checked": null
+  },
+  "849d88529c75a2604a6a3cdf978918d92bf05f93781c0c5be69a02d58bfe378b": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Exigent metadata layer of a verifiable credential (another build): the inner puzzle decides, a standard one-signature puzzle in the example; metadata changes go through the transfer program.",
+   "checked": null
+  },
+  "cd6c46feae2213de1bb6a2f6d43d10a75ee887cba04714b81145ee5782867372": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "State singleton of a vault or marketplace of NFTs: recreates itself with the new state and announces the change for the NFT coins. First step, with the second party still open.",
+   "checked": null
+  },
+  "e1ccc5403eaf1943942ed33e63d23d65a29376bf00fc989ba52e9ca7eb23c362": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Singleton inner of a DEX (PigDex) with a shared settlement: runs swaps on its state and exchanges messages with its reserve coins. The code is cut.",
+   "checked": null
+  },
+  "86f0c420ec4fe83530444c6bc4e839b0246f4b1b985f8359de9ad92a22f68f9e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only asserts an announcement of a puzzle chosen by the solution: no output coin, so the value goes to the bundle.",
+   "checked": null
+  },
+  "8b1c1a3195aa9c1f6de7f14fde08b2c25208f2ba4d6a476a21a09a614b2cde1e": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Sale coin: for each unit, 1 XCH to one curried puzzle hash and 0.001 XCH to another; announces the purchase.",
+   "checked": null
+  },
+  "90bd67c01237d25e3c32d5054d2086c467c2d4d51c5cd6b4d9b9d6a218ce6ca1": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Coin tied to a singleton: the singleton of the curried launcher id must announce the message; the coin then announces it too.",
+   "checked": null
+  },
+  "25d3def6442349b6b1fe4551371f1db22d4fbdfa957057c4dc7538bdb7c30637": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays the curried amount to a puzzle hash of the solution; no check.",
+   "checked": null
+  },
+  "db918b5070b35ba6c128771f2ea6e9a4768d9133dd37b5511b756ef733011215": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays the asserted amount to the curried puzzle hash and announces the payment.",
+   "checked": null
+  },
+  "dd1036e7b802c136b3f4036ae49d0962ddd7cd1a87f9d556bf35a8484cd461b8": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT with the secret: pays the constant recipient",
+    "CONTRACT after ASSERT_HEIGHT_REL: refund to the constant sender"
+   ],
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Hash lock with constant addresses: the preimage pays one, a relative height refunds the other. The signature is over a constant message, so anyone can resend it.",
+   "checked": null
+  },
+  "e002468c9a85aac5bfa2b7b9fec1b48ea2b2cd30b48aded540a0fbc0ea659f1f": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Piggybank: collects announced payments and recreates itself, then pays a constant puzzle hash once over 500 mojos.",
+   "checked": null
+  },
+  "55d8aeabe21d17352320aff67fa33db8dafd6e7a23beae79e7105e185abe5025": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a coin at a puzzle hash of the solution; the curried hash is never checked.",
+   "checked": null
+  },
+  "f6745b8c88164ce096126dff77b236343c6843cf6c7ad0841fbf5963ea191cdd": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: the ticket belongs to the winner, its value stays in the bundle for the prize",
+    "CONTRACT: other tickets, the curried puzzle hash gets the amount of the solution"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Lottery ticket: released when the curried lottery puzzle announces the draw; the change goes to a curried puzzle hash.",
+   "checked": null
+  },
+  "fc82fc79e75e2587909c92ff049630d815f5128766f30c3f227a74b8a58b4037": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "After a curried relative height, anyone spends it: no output coin, the curried puzzle hash is not used.",
+   "checked": null
+  },
+  "016cd396e154899b52b7d8b7ee7d647f317868109a383b912a1fe306e14713a8": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: the curried puzzle hash gets the stakes",
+    "CONTRACT: lost, no output coin"
+   ],
+   "effective": "ANYONE: the two hashes come from the solution, so the spender picks the branch without output and takes the value",
+   "secret": false,
+   "sure": false,
+   "note": "Coin flip: compares two hashes; one side wins and the curried puzzle hash gets twice the stake, else only a REMARK.",
+   "checked": null
+  },
+  "056e8d380d5765d45a4ef15ee976a1058234e233f13b8ef8abd2e5d7843d3a94": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: splits the asserted amount over a list of addresses given in the solution; nothing is signed.",
+   "checked": null
+  },
+  "05d3c00824add296196e5f68cf166204c5db7d7fd27deff2f8c0005aeeb457a1": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a coin only with a message from the singleton of the curried launcher id, and sends it a message.",
+   "checked": null
+  },
+  "0b3319ad2c2670604f688ebcd486cff44a0152b7cb6a3e422c96b5beef1b6bc1": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the id of the announcing coin comes from the solution and nothing ties it to the pool",
+   "secret": false,
+   "sure": false,
+   "note": "Reserve coin of a shielded pool: pays an unshield that a coin announces.",
+   "checked": null
+  },
+  "0d63018dacc8edd6870d244264188c24ee32419c9b08d1503d0c5d1d68dc040c": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment test: recreates itself with an amount of the solution and announces the list; the amount is not asserted, so the rest is free.",
+   "checked": null
+  },
+  "1d97d7ccf3fa5cb0bacda4c3673c9c6d17a39115f647f6fc91ebe6e1259ba100": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: 1 mojo to a constant puzzle hash.",
+   "checked": null
+  },
+  "2204d22e89d2b6a7142be80389b41522282e86352b82cef678b17b53d8408272": {
+   "custody": "KEYS",
+   "branches": [
+    "KEYS: a move, authorized by the player whose turn it is",
+    "CONTRACT after ASSERT_HEIGHT_REL: timeout, pays the shares to the players' addresses",
+    "KEYS: slash of a wrong move"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "chia_gaming referee: the two players play moves in turn, each one signed or committed by the mover; a timeout or a slash ends the game.",
+   "checked": null
+  },
+  "2fce669b9bdcac116931a8a3e1b251d0d8c64a1826b99b70052f241f6abec861": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Donation wallet: AGG_SIG_UNSAFE by the curried pubkey over the coin id and amounts; pays two fixed puzzles.",
+   "checked": null
+  },
+  "32562a2479e673587d1256a0b341cc4494c8c1b5b8f32533a5732304c2ce5fb9": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over the hash of all the arguments; pays or combines coins.",
+   "checked": null
+  },
+  "79bd0d6577e7bd10554a375db8948e3453bd89700b2a88fa312fedc70a062ce8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Runs a puzzle of the solution proven by a merkle path against a constant root, within a time window. The committed puzzles decide who is paid.",
+   "checked": null
+  },
+  "7befae0197ef44f4e6b64bec43e919560016ba6f956765a5e042b88888c7dd64": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Sends any amount to any puzzle hash of the solution; no check.",
+   "checked": null
+  },
+  "9f9200d393059669447b76e1318d65e3acabda354ef9731dc6018ca3f32bc958": {
+   "custody": "OFFER",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Sells a fixed CAT amount: output to settlement_payments, a fee and a change address, with the maker's payment asserted by announcement.",
+   "checked": null
+  },
+  "f175711ac7049883f41d84749319c1cef6c4eab10b0145cb713b50f49b4491ea": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Reward reserve of PigDex: the singleton of the curried launcher id must send a message with the outputs.",
+   "checked": null
+  },
+  "8127e18e22fca6ccb67b50982ef9c6cf11428c89a65839ace9c13541a0d65c85": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays its asserted amount, up to a curried maximum, to the curried puzzle hash and announces it. The curried pubkey is not asked to sign.",
+   "checked": null
+  },
+  "415da37310d70cdc6910006b1cc5b1c07ff74d80a3ef360ea9d83e35c82bd660": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays 0.0001 XCH to a puzzle hash of the solution and announces a text; no check.",
+   "checked": null
+  },
+  "52154fc38682dd66e3edf648cf0e2a7ebbe4ab1542c744de5c592a825346266f": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: \"cancel\", pays a constant puzzle hash",
+    "CONTRACT: \"hello\", with a constant coin announcement; no output coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Two commands: cancel pays the change to a constant puzzle hash, hello releases the value with a constant announcement.",
+   "checked": null
+  },
+  "5b0f07a642a43f3bf3b7d1fbf8ba573ce8ec83e93eb5cfd1b5a6038b3625c53a": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: deploy, the first spend sets the token's data",
+    "CONTRACT: mint within the limits"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token deployment coin with batches: mints token coins within the limits, recreates itself and announces each mint; no signature.",
+   "checked": null
+  },
+  "5cd883a7a097f520f0efec57e006dc88e2805a601d0dca889468dbce5b64c444": {
+   "custody": "KEYS",
+   "branches": [
+    "KEYS: a move, authorized by the player whose turn it is",
+    "CONTRACT after ASSERT_HEIGHT_REL: timeout, pays the shares to the players' addresses",
+    "KEYS: slash of a wrong move"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "chia_gaming referee: the two players play moves in turn, each one signed or committed by the mover; a timeout or a slash ends the game.",
+   "checked": null
+  },
+  "60e8093eb5b31e81f9cfbf470496f4f466e986cace9bf5f9d393a81a552e2020": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a coin at a puzzle hash of the solution and announces the hash of a text; no check.",
+   "checked": null
+  },
+  "61ab4dbff6ad4b4dd9c543b04817b851327f2c5fafef894febf7dd4f2f39210a": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and asserts an announcement also chosen by the solution.",
+   "checked": null
+  },
+  "e2b898e370ecd3b201a9a6ed1753c11b82806536fad4e64bc75094ca76efd9d8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Delayed payment: after a curried relative height, pays the curried amount to a curried puzzle hash.",
+   "checked": null
+  },
+  "74b108cf5623e44fa9cb67f09c5c7a211912baa2e8b3a6684e607591d5b3fc2c": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "79dafde669726c30795e5be660547679208fdfd41d3c829c3e7e731dbd997ba2": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Lock on a constant puzzle announcement; no output coin, so the value goes to the bundle once it is made.",
+   "checked": null
+  },
+  "7b5b6b14404f14dddab99d5e22f0a8ada195b15128e2064ef3987819a8bd9911": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the list of payments; announces it for the other coins.",
+   "checked": null
+  },
+  "cc68d2236adb6420abb57236b542490f6362a31b6c0036a16c9f27f5f417fa6d": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin compared in clear: whoever repeats the curried text sends the value to any puzzle hash.",
+   "checked": null
+  },
+  "7e819ebc24e01ed2e0cc87fb9421c9a824ef7815c9872c7404a80ba3f229a1cf": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment test: recreates itself with an amount of the solution; the amount is not asserted, so the rest is free.",
+   "checked": null
+  },
+  "2581422506cb7416d519760d4f9809db81f5273e45ad77b1129ac07c592b276f": {
+   "custody": "SINGLETON",
+   "branches": [
+    "SINGLETON: the provider DID announces the new metadata",
+    "CONTRACT: no change, the state is kept"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Transfer program of a verifiable credential (another build of eml_update_metadata_with_DID): a metadata change needs an announcement of the provider DID singleton; without a change it passes the state on.",
+   "checked": null
+  },
+  "8e5bd69825ae1d048b61bddd32900feb32d0e458d7377b75117865afe967f6bc": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Mint singleton of a bridged token (PigDex/PUSDT): AGG_SIG_ME by the curried pubkey over each mint, marks the deposit as used in a merkle tree and recreates itself.",
+   "checked": null
+  },
+  "9ef579c45b8cabbf70d3a520c8e03e892e6e748a33a194d4110a3e0ab46c5307": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT exchange singleton: swaps NFTs of its curried lists against others, checked by announcements, and recreates itself.",
+   "checked": null
+  },
+  "86c50811bc68a1627d0e10cbe8f99c61fd4a28339844552dac2a2c951405cb8d": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: the asserted amount in seven equal parts to a curried list.",
+   "checked": null
+  },
+  "8e3dc12c6d897c7bf716d986497910e843fa45167a82cbc8b6d66e3409bc2f53": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: fill or empty the slot, recreates itself",
+    "CONTRACT: pays the curried puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Slot coin: toggles between empty and full by recreating itself, or pays a curried puzzle hash.",
+   "checked": null
+  },
+  "8f4fa12f3508fa47f22b49417413789d775cc5a9d93d77e58efd11cfd45102ed": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: splits the asserted amount over a list of addresses given in the solution; nothing is signed.",
+   "checked": null
+  },
+  "a28a5230757198f667743d1d7347bf90457628db4173cd19409bd07682ea2dc2": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the curried hash sends any amount to any puzzle hash.",
+   "checked": null
+  },
+  "6c109150686bcc8a243ee35a700f2fe68eaccbb51912041708db3c73558742eb": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "ad0b849648270a561696e1c6795ca6f814ade1cf616bd202e3dd4bf9d6e17767": {
+   "custody": "ANYONE",
+   "branches": [
+    "ANYONE: \"cancel\", any recipient of the solution",
+    "CONTRACT: \"hello\", with a constant coin announcement; no output coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Two commands: cancel sends the change to a puzzle hash of the solution (only the parent is asserted), hello asserts a constant announcement.",
+   "checked": null
+  },
+  "af34ace85d1cc417f8cc36a593d4275a71b4f684ddd1cf4f076958911b81325c": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and asserts an announcement of a coin also chosen by the solution.",
+   "checked": null
+  },
+  "ada50be22af521cf60888efd49e0a724f3f04b1a087083aa3cc8db6e39b23c77": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": false,
+   "note": "Meant as a password: the solution must repeat the curried hash itself, not its preimage; then any recipient, with amount 0.",
+   "checked": null
+  },
+  "7ef45084f2cc9ef31ded0921ef5ed6867251ddf381f7f685adde8d1f4e9581ee": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": false,
+   "note": "Meant as a password: the solution must repeat the curried hash itself, not its preimage; then any recipient and amount.",
+   "checked": null
+  },
+  "c1c5194f1c677285a624970b2eadfcb96ab2e0afa434cb7705cf477c3cd0ead8": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "c28fa7ce9549fe41b446f4e46bd9ffad5c046b59998b5d402a9ef7485381d2c7": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a constant; pays 2 XCH to a puzzle hash of the solution that the signature does not cover.",
+   "checked": null
+  },
+  "9fe54b5990f724c1597bbf79835f412b60b7657034c16234b71bab8115df51ab": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: filled against a payment announcement at the curried price",
+    "CONTRACT after ASSERT_SECONDS_ABS: refund to the maker",
+    "KEY: the maker cancels"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Home-made limit order on a cc token: filled against a payment announcement, expires to the maker, or the maker cancels by signature.",
+   "checked": null
+  },
+  "d75690d14557d45f913691ae1b8b74153796b4438353b92388024e6768888706": {
+   "custody": "ANYONE",
+   "branches": [
+    "ANYONE: \"cancel\", any recipient, the parent is asserted",
+    "ANYONE: any other text, any recipient"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a coin at a puzzle hash of the solution; cancel only adds a check of the parent.",
+   "checked": null
+  },
+  "da49278f1df565c0981bd58575c9fd7914bafb03d1551db38134c7455beb41fc": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "e479a73f4ccb4084145351844e3d8c004c63c9f7fea8857bf1cbb8d1f7482051": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: splits the asserted amount over a list of addresses given in the solution; nothing is signed.",
+   "checked": null
+  },
+  "e4f02a98cb6158dca91b372bbd280d85a329f15174239b633c4b31e6dbfafa40": {
+   "custody": "ANYONE",
+   "branches": [
+    "ANYONE: \"cancel\", any recipient, the parent is asserted",
+    "ANYONE: any other text, no output"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Cancel sends a coin to a puzzle hash of the solution; any other text gives no conditions at all.",
+   "checked": null
+  },
+  "ed8eff4d296a08d9d2423f8f16958e4eaac49f40687d5616d395c9a53b6c8668": {
+   "custody": "UNKNOWN",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Token coin that runs the owner's inner puzzle (its hash is curried) and checks its conditions. The custody is that of the owner's puzzle, which the example does not settle.",
+   "checked": null
+  },
+  "f85cbb61e997d02b47ab2fccc7fa2e5aa12384eb08a2013b23cb64020ebd734a": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "fb632de61ec9657e96a8628072f528bc2133bf9a6f32ade06063df614941d981": {
+   "custody": "ANYONE",
+   "branches": [
+    "ANYONE: \"cancel\", any recipient, the parent is asserted",
+    "ANYONE: \"hello\", any recipient"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Two commands, both send the value to puzzle hashes of the solution; cancel also asserts the parent.",
+   "checked": null
+  },
+  "aae33e1aeeac57b2a9707fdf1014a67ccd5fb698657d0ff30819b2999ca04213": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over a curried constant, then runs a puzzle of the solution that the signature does not cover.",
+   "checked": null
+  },
+  "014d91699128f12e97a73098468318dccd8ee541a9982fd6409c2cbbfb1ac922": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "070a9cc9c26a68baf3b27786113a141ff7161d0476250d01df67ea0bf7588e2e": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "2 of 2: both curried pubkeys sign the hash of the solution with AGG_SIG_ME; no output coin.",
+   "checked": null
+  },
+  "08918edb3b90c89892617095b6a34dad76e783ba31421f3810d101ebb27e8797": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "5c95bdc1304781a91e359a19c7758822db5384c182ba60b02b232a62982829f6": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "0aaf902885af20d665e744ca33766d945c9a6aaa9a7594c163151c9de1422b40": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Test of point multiplication: AGG_SIG_ME by the curried pubkey over the coin id, then a fixed payment to the curried puzzle hash.",
+   "checked": null
+  },
+  "0acd79fd0c7b74c3ef66c69817edcf19d39d9df5a18978b993bf18090e83e8a2": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "0b9892665107c7710cf0bdd21ea1c34d6cd8e8a5bca2f0fe7b1d64e1f9c6fd52": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Piggybank: adds the announced payments and pays everything to a constant puzzle hash, recreating itself with amount 0.",
+   "checked": null
+  },
+  "0c8d8b7171f6960666139b74e1c28235dcbd9d8cf9898fb8a881e20d3594d1f9": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays the curried amount to the curried puzzle hash and announces a text of the solution.",
+   "checked": null
+  },
+  "12729e411bda3ebb6fca38356fcdf2846cf54b46c3acbbc20833af71100088bc": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "159d349013518c2885d820ecc4c1e62cfc70af462cc357257f18e44f1cc8794d": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "19de0962e70cc8f814e8e8f29d4158e07b805b5af86528a37ad193010f8b3b3d": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only asserts its amount: no output coin, no other check.",
+   "checked": null
+  },
+  "1a4045bdd7ca299f6d21f78fc9f22b28c61a35197eb29aacdf2233a267a2ea54": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "1c7ecd40d3c8ed556f67c0421e4f0041f5244e6464d862b936c4117273242570": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and asserts the coin's parent.",
+   "checked": null
+  },
+  "1e0db8c95982a0f59d10332f6022176e44b7db484f183b855706cb8d9225b727": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: 1/33 of the asserted amount to one curried puzzle hash, the rest to another.",
+   "checked": null
+  },
+  "17a378dedb0b9da30d79077f4435504e7e3acb91b4a9859397de47063078b469": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Proof of work: whoever finds a number whose hash is below the curried target sends any amount to any puzzle hash.",
+   "checked": null
+  },
+  "2168b42a2de6d34f522abfd451c7d0c4f91e760f860aac6920ef2b817d1cc170": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "67f35bf3859136f1e5699c5a97d70490faf25a177f3a868a24e4c750b2439dc7": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "21cf04e372553b8a9913d37bbfed91b7061e8f71ee4ce915f89a2313c76fa30e": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: \"cancel\", fixed payment",
+    "\"hello\": the condition is malformed, it can not be used as meant"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Two commands: cancel pays a fixed amount to a constant puzzle hash; hello builds a malformed condition.",
+   "checked": null
+  },
+  "26905d2d1bcd082285bea0ef9834be3738c7937c13a1308053179b5d31fa161c": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays the asserted amount to the curried puzzle hash and announces the payment.",
+   "checked": null
+  },
+  "2e016d28efe9b06c948b986da4ab5218d724321f7e84289824b88c3d27f60fd5": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "2e190736d565dd2797817d8ea70886769e7dd4fac4d0480442dce2be81e254e4": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "f00c3b794b858b1a32fd835b6288717eac4cb6ea9d313787b945490301ba4e47": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "30f450f797d84474089fafbd180b92d4f3525bf792c1453bf7c14c98d7670406": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "317af12611ebdc4e522fcebe8328b53d6fe15453fee79efff59652ce1d01be84": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Creates the coin of a bet with every argument taken from the solution; nothing ties them to known players.",
+   "checked": null
+  },
+  "32506b9834e5c05f0fd92390b979884665c6e18571cd9ed9b5a01d4dd12a0e6a": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: splits the asserted amount over a list of addresses given in the solution; nothing is signed.",
+   "checked": null
+  },
+  "33597f35cc2962e907ee3ea987af53b70f6f661aa7587e117820d883ab566f74": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Ephemeral fee coin of a trade: its value is reserved as fee, only with the curried coins spent, the curried announcement and a message of the traded coin, before a date.",
+   "checked": null
+  },
+  "69887148e32aad1ce9dbc002dadb6b265315c65cd7c3c1ad877bec5adbb7d35e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the curried hash sends the value to any puzzle hash.",
+   "checked": null
+  },
+  "17fc83dc6c533b92e4b4d11d388db850788abb09db02ce644ee6d4c560b7afc4": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Position coin of PigDex: the pool singleton of the curried launcher id must send a message, and the owner's puzzle (by hash) must also sign.",
+   "checked": null
+  },
+  "6aa82544985820c9b9a857ea29f6d91e1509ca48e7f5958f3fbbf04293bd8360": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "PigDex Smart Offer split: one third of the asserted amount to a curried puzzle hash and the rest to another.",
+   "checked": null
+  },
+  "86badd4dbbec21f601ac7bdbf9725b302977dc6db2dc3158f960b6ac8494d5f5": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: the curried pubkey signs to add funds or to unstake to the owner after the lock.",
+   "checked": null
+  },
+  "a34bcbd30b5b3f9c8a9c548088d894a7294c8eb7e3239f5c8aff68a19c06791a": {
+   "custody": "OFFER",
+   "branches": [
+    "OFFER: the NFT is delivered by a settlement announcement",
+    "CONTRACT after ASSERT_SECONDS_REL: refund to the curried puzzle hash"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT bid for an NFT of a collection: paid to settlement_payments when the NFT is delivered by a settlement announcement; refunded to the maker after a delay.",
+   "checked": null
+  },
+  "b3e37eea565253ff66cfce85343ff1d2996b09e8f9579519fc33be15e30a0413": {
+   "custody": "OFFER",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Sells a fixed CAT amount: output to settlement_payments, a fee and a change address, with the curried payments asserted by announcement.",
+   "checked": null
+  },
+  "cb5624301277245d06917712e0a2d063410f34e1c910b0dec7faca2b3eaaa942": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: recreate the stake with more funds",
+    "CONTRACT after the lock: pay the curried owner"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "CAT staking coin: adds funds to the stake, or pays the curried owner once unlocked.",
+   "checked": null
+  },
+  "eaafe4af56c71c4ead806762d7fc1015e774c485aaa0d272af9b12f48dfa2b06": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Ephemeral coin of a trade: pays the curried puzzle hash, only with the curried announcement and list of coins spent.",
+   "checked": null
+  },
+  "38a20e99a8f4f5716bfc476eeda14534cdbb51c7a65b75b683ca77f92e62049f": {
+   "custody": "KEYS",
+   "branches": [
+    "KEYS: a move, authorized by the player whose turn it is",
+    "CONTRACT after ASSERT_HEIGHT_REL: timeout, pays the shares to the players' addresses",
+    "KEYS: slash of a wrong move"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "chia_gaming referee: the two players play moves in turn, each one signed or committed by the mover; a timeout or a slash ends the game.",
+   "checked": null
+  },
+  "3c22df9173e61ce14d72468b4fbbb5d2b7b00972be5da90ed3e89a05535f8c77": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "3d4d6e234d850ba03baf4bcc38438c20d9974f0260e7edcfa09bf7f67f682c22": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays its asserted amount, up to a curried maximum, to the curried puzzle hash and announces it. The curried pubkey is not asked to sign.",
+   "checked": null
+  },
+  "3e85aae2e8e90323eb0f03cd6c44e5fbf3c5e4c82e4a22721d881aa79136be33": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: \"cancel\", pays a constant puzzle hash",
+    "CONTRACT: \"hello\", with a constant coin announcement; no output coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Two commands: cancel pays a fixed amount to a constant puzzle hash, hello releases the value with a constant announcement.",
+   "checked": null
+  },
+  "4050ff1b6332a57f55fbbbc68b3736b44a20a39992e973d9e6c09924f1d95545": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "47922463104c9eb992e3824c0bd32a67a1902a199a7db0eab3a595db485a9f72": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll.",
+   "checked": null
+  },
+  "4a6ddfa6c7a65a882f939a4726b7c8895044adc3d2935e60e59fadf46625dcba": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Lock on the \"approved\" announcement of a constant puzzle hash; no output coin, so the value goes to the bundle once it is made.",
+   "checked": null
+  },
+  "4ce50bc9ce8de875244ca6487140ada18e745b5d9bda986496e44cb30510f32d": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "504b5f1766e54782a3aadadf3044bce433b03e5682a25f63d6aae8ec09834c78": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over the message, left in a REMARK for the warp bridge; the value goes to the bundle.",
+   "checked": null
+  },
+  "58039edd96041cd09760d57f8a55f83a3e21e4c3dac12e45eb65252df91bb49d": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: the amount comes from the solution and is not asserted, so the rest can go elsewhere",
+   "secret": false,
+   "sure": true,
+   "note": "Pays a constant puzzle hash and asserts the parent.",
+   "checked": null
+  },
+  "5860384696db4b61546e8ad79cdf1227d9e8da3b46199777ff7d0b001a2372f8": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "75af16158e63b54113534b80f63d5b5918fcc5024280bda1887d7fe53fd0eaf5": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": false,
+   "note": "Meant as a password: the solution must repeat the curried hash itself, not its preimage; then any recipient, with amount 0.",
+   "checked": null
+  },
+  "5c2cd006578b720f2b080a49ef364fb5b6d0e0124ff397ec9e196704660a95ef": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a coin with a recipient and an amount of the solution; no check.",
+   "checked": null
+  },
+  "5c7b4cb9509b5196adf0fb53f0d28c470d92af48cec4bbc6b9bd9157baf13fe8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: a constant amount to a constant puzzle hash, plus a text announcement.",
+   "checked": null
+  },
+  "5f2bce352165bbeb261f8b3724b0ee422799fd560193f8802741105f7d462259": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output to a constant puzzle hash, with a lock on a constant puzzle announcement.",
+   "checked": null
+  },
+  "602e5605acaab6b8468314cf6fab3d51674d6211bbdc984ded578113634710ba": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "625e44dc4769da7df47601c0961fa2ac7d611286e1da25ed48d69b6a2f7ee5b7": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "6290cec69a44e1bfe976791c3b3c795c08a3055acb049fa7af9fa8d1d3272243": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: neither its own amount nor its own puzzle hash is asserted, so the spender chooses where the value goes",
+   "secret": false,
+   "sure": true,
+   "note": "Piggybank: recreates itself with more value and pays a constant puzzle hash once over 500 mojos; announces \"approved\".",
+   "checked": null
+  },
+  "631d56604831bf5f73a2cdb4c011d0be8b6b4b76997c71ee39b20925a1d50581": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "68edefa6563a264ae66d793ffa9449e37464687d13ee6d175843bb1e24ab4330": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "\"BUY\" coin: AGG_SIG_UNSAFE by the curried pubkey over the payments, the amount and the coin id.",
+   "checked": null
+  },
+  "6b0a99a5fdeaaa0fa61211feaf885e9cac3f8abe237b4e02f010824d4ee4e298": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter after a curried date: 1/33 of the asserted amount to one curried puzzle hash, the rest to another.",
+   "checked": null
+  },
+  "6bb9b47e6b4feb60cacff2daafda820c35cb9551ec16f9ac7779dd5f450651e0": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "p2_singleton: the singleton of the curried launcher id must announce the delegated puzzle and the coin id.",
+   "checked": null
+  },
+  "6bc43df5c9109ebbdad9ed1e7e5a0da9522af353857eccd7e3f21b9e9e4d643b": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "722d2d9349a21201bff9a76e0095c0382cf642bd78bba0d06994dbcd4384ee41": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: neither its own amount nor its own puzzle hash is asserted, so the spender chooses where the value goes",
+   "secret": false,
+   "sure": true,
+   "note": "Piggybank: recreates itself with more value and pays a constant puzzle hash once over 500 mojos.",
+   "checked": null
+  },
+  "a34f0d449187beeb08c1c1a13f3329d4196fda61a30eef69c6a7a5f53e7efcc7": {
+   "custody": "KEY",
+   "branches": [
+    "KEY: the curried pubkey signs the delegated puzzle",
+    "the hidden puzzle committed in the pubkey, if there is one"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Standard puzzle variant: the curried pubkey signs the delegated puzzle, or a hidden puzzle committed in the key is run. The curried number is not used.",
+   "checked": null
+  },
+  "7368c5ee26d13eb5566560cbb95067ec20cc24238379e089dfdfb848ea66a242": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "0f1c20a262e5478f495d96fc7f9a2c6946d2176003d3d5bc494d836e6e4ce744": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "7883cdc6ead56e415db5271667b6629b5e139251f9a72dce5fcb088a0ab9e172": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "089517bc4361c23e4c515c10efdad13ad384df7c98d4757ac5aea31e958293af": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: buy or sell at the price of the state",
+    "KEY: the curried pubkey signs a change of the state"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Bonding curve or sale singleton: anyone buys or sells at the price of its state, it messages the token coins and recreates itself.",
+   "checked": null
+  },
+  "2fd8b8178dc5fa0464874c3fefedcb8da3e2f53c780527cf18d61efbd96cc897": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Vault or collection singleton with several spend cases: the owner's curried pubkey signs in the example. The code is cut, so not every case is seen.",
+   "checked": null
+  },
+  "32865fb271c24f6092085fecaa3a4fa6d32d7436773be06700a0aa47539ebdcc": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: apply a proposal that the validator accepts",
+    "CONTRACT: recreate itself and announce the settings"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Rules singleton of a DAO: runs an update proven by its curried validator puzzle, or recreates itself and announces its settings.",
+   "checked": null
+  },
+  "0737418c68d175fcd5bb7584a6c736f8daca184f69f50bf8ad021592b5e8b538": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Proposal validator used by the DAO rules singleton: checks the votes against the quorum and the pass rate, and the hash of the finished proposal.",
+   "checked": null
+  },
+  "33e895bf478df3d1a14e9b9b0b47d3aaaeafd42fce421af8c9789095befce14f": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Shielded pool singleton: a zero-knowledge proof checked against the curried verification key moves the state; it recreates itself and announces shield, unshield or fee.",
+   "checked": null
+  },
+  "7ec6e32ecd422f24585a9eaedba7d3488c38a58a6838bf140ea2852e54d3ca3b": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Collection singleton that mints or transfers NFTs: payment asserted by announcement, NFT released by message, state recreated.",
+   "checked": null
+  },
+  "1931abacc6ef37238b84a18bef018d9459a253acaeeb646c84130f3c3b9258f9": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT held by a singleton: the singleton of the curried launcher id must send the message of the transfer.",
+   "checked": null
+  },
+  "90c1004ba6bf5c2604861ad0f0cf649260775b5ba248ab96f57bfc24f290a1a7": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Finalizer of an action layer singleton: recreates the singleton with the new state and one more mojo, and passes on the conditions of the actions.",
+   "checked": null
+  },
+  "d8883509717e0fa1e2245ddf8c37ff4a2c51cb47642f0f9705fcfb3d43f16d58": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: buy or sell at the price of the state",
+    "KEY: the curried pubkey signs a change of the state"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Bonding curve or sale singleton: anyone buys or sells at the price of its state, it messages the token coins and recreates itself.",
+   "checked": null
+  },
+  "82b62400bb2f1cfc5e33e8d4b43981ead24568bebf6eb8be342c875a77a16e88": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "On-chain message app (\"chirp\"): AGG_SIG_ME by the owner's pubkey sends a message and recreates the coin. The other commands only describe the app and look unusable as spends.",
+   "checked": null
+  },
+  "844146a2bf6f1d6dc094745de90a26b4a58f012062ae0d5a0d81e002bfeb92dd": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Hash lock: the preimage pays the curried puzzle hash; the amount of the solution is not asserted.",
+   "checked": null
+  },
+  "8636d04a647aa80970e1f1a1b4c51ec0fb5c5ac36c9b3efce893ae06dbd6c759": {
+   "custody": "KEY",
+   "branches": [
+    "KEY: signed mint",
+    "KEY: signature over a constant with no output coin, to melt the coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "NFT mint coin: AGG_SIG_ME by the curried pubkey over the coin id and the mint data; creates a singleton launcher and asserts its announcement.",
+   "checked": null
+  },
+  "88443573c7674e424140362688635f0a2c1600edb66b26bc43e1ba81706b8920": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Variant of the CAT v1 layer: checks the lineage and the ring, then the inner puzzle decides: here a puzzle of fixed conditions, as in the first spend of an issuance.",
+   "checked": null
+  },
+  "8e99f1b0e8077d081e8e40d791f49b67b50e7fd7f41808e690f4f2bad87cda65": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Hash lock: the preimage of the curried hash pays the curried amount to the curried puzzle hash and announces data.",
+   "checked": null
+  },
+  "909635994cd76bb3a6bd39c27c83d9115a8913dc9937f0d0367e2ac247d1c6f5": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": "ANYONE: its own puzzle hash is not asserted, so under the goal the spender sends the value anywhere",
+   "secret": false,
+   "sure": true,
+   "note": "Piggybank: adds the announced payments, recreates itself, and pays a constant puzzle hash once over 500 mojos.",
+   "checked": null
+  },
+  "90c2db3aec5f3f0c403caab855a8e3fd0a80e446e565542bd97f3ea6414ca1d3": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only asserts announcements of a puzzle and a coin chosen by the solution: no output coin.",
+   "checked": null
+  },
+  "921ccd15ec6845b9012abf52a14249ceb257aac54562967b286c001a61a9ae71": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "DAO record coin: AGG_SIG_UNSAFE by the curried pubkey over the data (a second key signs too when curried). The message has no coin id, so the signature can be resent.",
+   "checked": null
+  },
+  "d64aae04e5cef9d19c97158afca5b7f3e9cc10fa2824c0ff9ecae7e0d7ea0952": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Proof of work: whoever finds a number whose hash is below the curried target sends any amount to any puzzle hash.",
+   "checked": null
+  },
+  "9553679622c28707adbb94499a89c6f12c0155ec09b3e74bb55000538c058325": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: 9 mojos to a constant puzzle hash; the asserted announcements are chosen by the solution.",
+   "checked": null
+  },
+  "9616cbea2881006d3ca75f607d26d7e7ed095c12e379da4a517385c5dd2b90e7": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "972be78c8993b5613a729acf88de0d69e85da1a23ade8489b82a1d253446cf9b": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Sends 90% of the curried amount to a puzzle hash of the solution, the rest is left as fee; no check.",
+   "checked": null
+  },
+  "99f7dbf9ff50d10d76b7ffca977b6b24860ad0c365f0ef192b7580a8343ebdf4": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates a singleton launcher for a curried inner puzzle and asserts its announcement; no signature.",
+   "checked": null
+  },
+  "9a5644855b06ef933bd85b738dcc228a9224ec647c2722f5a0813cac6fc30f0b": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "9b1fc69e3fbbcaeffc31297dd851fc918b253c2b201e9704670d0351a029a981": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Pays the curried amount to the curried puzzle hash when the solution repeats a curried text: a password compared in clear, hidden only by the puzzle hash.",
+   "checked": null
+  },
+  "9b217fefcebbd518cf721109acc73d9a54ca45e84e37a176899aaa40b9ed26e3": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splits the asserted amount in two halves for two puzzle hashes of the solution; no check.",
+   "checked": null
+  },
+  "a27b482e01f58747d928ff253e7fe800d0f1f2e494f6ac53b2f3c9f05ccc1a2f": {
+   "custody": "CONTRACT",
+   "branches": [
+    "CONTRACT: \"cancel\", pays a constant puzzle hash",
+    "CONTRACT: \"hello\", with a constant coin announcement; no output coin"
+   ],
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Two commands: cancel pays the change to a constant puzzle hash, hello releases the value with a constant announcement.",
+   "checked": null
+  },
+  "a3678c9ac7fca88a18a0ae0d5f497aec11da56eebee26651f5a55c30e6402eba": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Lock on a constant puzzle announcement; no output coin, so the value goes to the bundle once it is made.",
+   "checked": null
+  },
+  "a3945facfba1978af648aee6ff7c3095443be068ec4b364ec67cf382b6156dcc": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "a4ab8a270ccd46e257170c6c9437f4ff97a15b2527b76932ed94ae7c8ed8b63a": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: 1/33 of the asserted amount to one curried puzzle hash, the rest to another; asserts the coin's id and parent.",
+   "checked": null
+  },
+  "a929236cf7a1a7b096aaf66f44fe4e5bb2cbdf776b511e35c013809c5a08b619": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by the curried pubkey over the kept amount and the recipient; the rest returns to the coin.",
+   "checked": null
+  },
+  "a930d27486b27c2128002085c8965fc903d64aaeb8696de572eaf752876aacea": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only announces a text of the solution: no output coin, no check.",
+   "checked": null
+  },
+  "aa8377947a61b2dde2e2a86f385585086e2e9a2f5790b2215be2b2029ed24f1f": {
+   "custody": "KEY",
+   "branches": [
+    "KEY: the curried pubkey signs one of the two outcomes, recipient not covered",
+    "ANYONE after ASSERT_HEIGHT_ABS: any recipient of the solution, no signature"
+   ],
+   "effective": "ANYONE after the curried height: the recipient comes from the solution and nothing is signed",
+   "secret": false,
+   "sure": true,
+   "note": "Claim coin: AGG_SIG_ME by the curried pubkey for one of two outcomes, or a spend after a curried height.",
+   "checked": null
+  },
+  "afbaabc9b3295d94df0a91e56e759d023bb530443984b5c774225ba919d3f94c": {
+   "custody": "KEYS",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "DAO record coin: AGG_SIG_UNSAFE by two curried pubkeys over the coin id and the data (the second one only when curried).",
+   "checked": null
+  },
+  "b01098f5c631e0fe1c6c51da094cebc04d8352c3e1364545a61ebc7b78cf027d": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "b83a68fbee51fff0ac8d7a5bcf7b0f8dc29ef6b8ad4c51432be42c3b8a3ee2da": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "AGG_SIG_ME by a constant pubkey over the hash of the payment list; no output coin.",
+   "checked": null
+  },
+  "b868bb8d62c070119c5f6b9b5347525652aaacdf3e49c856f3d2b9d21f0628d5": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays its asserted amount, up to a curried maximum, to the curried puzzle hash and announces it. The curried pubkey is not asked to sign.",
+   "checked": null
+  },
+  "bc25380a3222239e419f7d59f680425d3f141f2546fd776a9d4890c8e7901f4d": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Lottery draw: after a delay, pays a winner and an amount given in the solution and announces them to the tickets; nothing in the code checks the draw.",
+   "checked": null
+  },
+  "bfd4b81f0e41cd28039b133d691d2e444f965cc013507dc0b4a71045597f9967": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "adc980185264f665c3f8e6696a6ce3f8ddb7534d80a79fb338d493030dd4cddb": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "c06e9234d4abbb61963e4117478bec460267b301e9dda23c5541b4e3063dd7ca": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Creates any coin of the solution and asserts its own coin id.",
+   "checked": null
+  },
+  "c0cf36758a3ef5657b8fb213f0ad3349bd43af7808b0a7ee8657dc41eb6330ef": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "c497d643398f5a579aa8987391fc144a0faac4d692dbf5fe430ad387ae237469": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "c99d07646f93ee2e3d2f59e1ec729548066be2e21ea04bb8aa4e066d21991fcc": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "cd4043fab17812a10facdf4a36782f9cbbfe074764f438f45ea2c1a25781825e": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "d03e82664982e15f9233c5ad6943807e3f5a515b8027f19518a644d72f28f743": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Splitter: the asserted amount to a curried list by curried weights, the last one gets the rest.",
+   "checked": null
+  },
+  "d18623b636595297d4a48ec90bb0b1a532183db7b61cb029bc0479020b3c2080": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": false,
+   "note": "Coin that recreates a puzzle built from its curried hash and number, and announces the number.",
+   "checked": null
+  },
+  "d608aed147fa6b97156f12b89fc349867e49112cc42c9fa58e8284fe05b6ed1a": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "d78ee8119aa648c5981076698f9b87fd9854fdf5590aebe47838e72fb684a4d9": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pot that grows: each spend must raise the amount; it recreates itself until it passes the curried goal, then pays the curried puzzle hash.",
+   "checked": null
+  },
+  "d8600a5c78d80b1817512dbad9cd49844754d33099a5caccb2bf4e77b0780706": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin: whoever gives the preimage of the constant hash sends the value to any puzzle hash of the solution.",
+   "checked": null
+  },
+  "d9250671dc26f779cb61aca83a53a639f13d3a0e42004432df95b6b51ce9d6bf": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Ephemeral fee coin of a trade: its value is reserved as fee, only with the curried coins spent, the curried announcement and a message of the traded coin, before a date.",
+   "checked": null
+  },
+  "db12e5b5099cb48d019ade54224bf721ed2e61d93c8efd21bff9ffd7d5089e35": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "\"BUY\" coin: AGG_SIG_UNSAFE by the curried pubkey over the shares, the fee and the coin id.",
+   "checked": null
+  },
+  "dc76d85799b7e0b445ff47886da6df7da654b5c915b02ad59a1cb1e5a276c5ed": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Prize payout: splits the asserted amount over a list of addresses given in the solution; nothing is signed.",
+   "checked": null
+  },
+  "e043b31b0793f1b07064813fd9c290e65ae6b58e8b43dfd21fb70956d6f6c4bb": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Pays the curried amount to the curried puzzle hash and announces the hash of a text.",
+   "checked": null
+  },
+  "e3dbcc1c9024d9e32c4d324c76e194c32b71c0bf13fb3eaacc1371f80a830ef6": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Ephemeral fee coin of a trade: its value is reserved as fee, only with the curried coins spent, the curried announcement and a message of the traded coin, before a date.",
+   "checked": null
+  },
+  "e413a4589e643dbe6bc1c152462dd371127f83aed60abc5376713e10615badb5": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Cost test: a long hashing loop, then its whole amount is reserved as fee; no output coin and no check.",
+   "checked": null
+  },
+  "ea248b3d2e7a2b7a9347b355d5e12c916e62aa6968e786297258f50959f71454": {
+   "custody": "SINGLETON",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "p2_singleton: the singleton of the curried launcher id must announce the coin id and the delegated puzzle.",
+   "checked": null
+  },
+  "ea64451e212065f71730cf86d42d9211d06c2098d93bf082d370ed659c838282": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Only asserts its amount: no output coin, no other check.",
+   "checked": null
+  },
+  "eabe4ca5bf967f7226f0ed13f4790ecea90f29687676589b8187fee1ba273523": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "ec63c2a04c0b5bba74227f7da7675a4ebe0503506b41cc4745f38c4023368381": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: 2 mojos to a constant puzzle hash.",
+   "checked": null
+  },
+  "f06986264d007c9e6f069e4fab9db9accede36bc881f603748db0a01bcf37fa8": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "6375ced97981e60180e784975e83435ad7f7548623ce4f09be436b02e2c01a9d": {
+   "custody": "CONTRACT",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Fixed output: sends the curried message to the warp bridging puzzle with a toll, and reserves a fee.",
+   "checked": null
+  },
+  "f27618aab630a0c550e8b3514585efe2f6c81a54d79559f891e7aefdf46d75c4": {
+   "custody": "KEY",
+   "branches": null,
+   "effective": null,
+   "secret": false,
+   "sure": true,
+   "note": "Payment batch: AGG_SIG_ME by a constant pubkey over the arguments (list of coins and payments).",
+   "checked": null
+  },
+  "f8e45d3c6453b7243c1e64cefab9a84569c846df89761802551044b5d7b2a77a": {
+   "custody": "ANYONE",
+   "branches": null,
+   "effective": null,
+   "secret": true,
+   "sure": true,
+   "note": "Password coin with two constant hashes: whoever gives either preimage sends the value to any puzzle hash.",
+   "checked": null
+  }
+ }
+}

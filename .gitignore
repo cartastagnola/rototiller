@@ -178,3 +178,10 @@ cython_debug/
 
 # rototiller and chia debug logs
 logs/
+
+# the analysts' guesses and their packs: only the runs listed here are in git
+resources/puzzles/guesses/*
+!resources/puzzles/guesses/gemini-neon-medium-2026-12-31_puzzles_2026-12-31_2.json
+!resources/puzzles/guesses/gemini-neon-medium-2026-12-31_tails_2026-12-31.json
+!resources/puzzles/guesses/opus-5-6-2026-12-31-puzzles-2_puzzles_2026-12-31_2.json
+!resources/puzzles/guesses/opus-5-6-2026-12-31_tails_2026-12-31.json
