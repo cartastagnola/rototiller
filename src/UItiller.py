@@ -771,19 +771,15 @@ def interFace(stdscr):
 
                 header.addstr(0, 0, f"{title} | {fing_name}")
                 # text right aligned on the main screen
-                # fps = f"fps: {fps} | second per frame: {frame_time_display}; "
-                fps = 0
-                fps_real = 0
-                curses_percent = 0
-                if frame_time_display > 0:
-                    fps = 1 / frame_time_display
-                    curses_percent = frame_time_curses_display / frame_time_display
-                if frame_time_real_display > 0:
-                    fps_real = 1 / frame_time_real_display
-                fps = f"fps eff./real: {fps:.1f} / {fps_real:.1f} "
-                if width > 100:
-                    fps = fps + f"| blit time ratio: {curses_percent*100:.1f}% | "
-                window_info = {'preview': "dev | ", 'dev': "deep-dev | "}.get(CONF.SHOW_LEVEL, "") + fps + windowDim  # the flag of the script
+                window_info = windowDim
+                if CONF.SHOW_LEVEL != 'ready':  # --dev, --deep-dev: the flag, the fps, the time in curses
+                    fps = 1 / frame_time_display if frame_time_display > 0 else 0
+                    fps_real = 1 / frame_time_real_display if frame_time_real_display > 0 else 0
+                    speed = f"fps eff./real: {fps:.1f} / {fps_real:.1f} | "
+                    if width > 100:
+                        curses_percent = frame_time_curses_display / frame_time_display if frame_time_display > 0 else 0
+                        speed += f"blit time ratio: {curses_percent*100:.1f}% | "
+                    window_info = {'preview': "dev | ", 'dev': "deep-dev | "}[CONF.SHOW_LEVEL] + speed + windowDim
                 y, x = 0, width - len(window_info) - 1
                 header.addstr(y, x, window_info)
 

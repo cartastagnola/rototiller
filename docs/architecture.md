@@ -86,7 +86,7 @@ Each frame of `interFace()`:
    no screen to keep (too small, no node), a quit request ends the loop at once.
 3. If the node is down, a blinking "no active full node" screen is shown and `healthz`
    is retried.
-4. Otherwise it draws the header (title, active key, fps) and the footer: one line
+4. Otherwise it draws the header (title, active key, terminal size; the fps too with `--dev` or `--deep-dev`) and the footer: one line
    (`UI.footer_line`), the keys of the screen (the `footer_text` of the last frame) then the
    general ones, cut with `▶` at the edge; plus any `footer_message`, shown for 10 s.
 5. It calls `activeScope.screen(...)` to draw the active screen, then runs the functions in
