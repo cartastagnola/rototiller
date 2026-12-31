@@ -32,7 +32,8 @@ screens ([UI rules](ui-rules.md), rule 23).
 ## Repository layout
 
 ```
-rototiller                 entry point (python script, run from the repo root)
+roto                       starts rototiller, makes its virtualenv the first time (bash script)
+rototiller                 entry point (python script)
 src/                       application modules, all named <AREA>tiller.py
 resources/figlet_fonts/    ASCII-art fonts for titles (doom, future, small, ...)
 resources/datalayer/       the names of the DataLayer stores, with the source of each (store_sources.json; not read by the screens yet)

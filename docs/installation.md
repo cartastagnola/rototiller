@@ -24,23 +24,37 @@ Never tested on macOS or Windows (clipboard modules exist for both).
 git clone https://github.com/cartastagnola/rototiller.git
 cd rototiller
 
-python3.12 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-
-chmod +x rototiller
+./roto
 ```
+
+`roto` (a bash script) makes the virtualenv `.venv` with Python 3.12, installs `requirements.txt` in
+it and starts rototiller. It uses `uv` when it is installed (it downloads Python 3.12 when there is
+none), else `python3.12`. It keeps a copy of what it installed in `.venv/roto_requirements.txt`, and
+installs again only when `requirements.txt` is different (after an update).
+
+By hand:
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python rototiller
+```
+
+To update: quit roto, stop the background service (services, overview), `git pull`, `./roto`. `db/` and
+`logs/` are not in git. What you saved in the puzzles views is in `resources/puzzles/catalog/overrides/`,
+which is: `git pull` stops when an update changes the same file.
 
 ## Run
 
-Run from the repository root. Every path in the code is relative to the working directory
-(`./resources/...`, `db/...`, `./logs`).
-
 ```bash
-./rototiller
-# or
-python rototiller
+./roto             # from any folder: /path/to/rototiller/roto
+./roto --version
 ```
+
+Every path in the code is relative to the repository root (`./resources/...`, `db/...`, `./logs`):
+the `rototiller` script moves there first. The tools (`python -m src.LAUNCHtiller ...`) must be
+started from the root. The version is `__version__` in `src/__init__.py`: the intro shows it, and
+`logs/debug.log` has it at each start.
 
 Rototiller reads the Chia config at `DEFAULT_ROOT_PATH/config/config.yaml`
 (usually `~/.chia/mainnet`). Set `CHIA_ROOT` to point it at another node root.
