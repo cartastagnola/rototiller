@@ -8,7 +8,7 @@ The project is pre-alpha. The main menu has the **full node** section (block exp
 mempool, search, address and coin watchlists, reorgs, log heat map, live log), **puzzles** (the puzzles seen on chain and their
 classification, the TAILs), **CATs** (every CAT, named or not, and the CAT watchlist), **offers** (the
 saved Splash offers), **services** (every job beside the screens, a tab each: the chain scanners, the
-puzzle index, the catalog, Splash) and **storage** (the disk use, the cache blockchain DB, the spend
+puzzle index, the catalog, Splash) and **storage** (the disk use overview, the cache blockchain DB, the spend
 bundles DB, the Splash offers DB). Trading, wallet,
 DEX and "tabs" screens exist in the code but are not shown: like the test screens they are `dev`
 screens ([UI rules](ui-rules.md), rule 23).

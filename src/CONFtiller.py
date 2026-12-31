@@ -45,8 +45,10 @@ FULL_NODE_KEY = Path(DEFAULT_ROOT_PATH) / config['full_node']['ssl']['private_ke
 
 ## database
 DB_FOLDER = Path('db')
+USER_DIR = DB_FOLDER / 'user'  # hand-editable user files: settings and CSV watchlists
+RUNTIME_DIR = DB_FOLDER / 'runtime'  # live locks, status JSONs, and maintenance state
 # the choices made in the screens (e.g. the palette of the block band), kept between two runs
-SETTINGS_FILE = DB_FOLDER / 'settings.json'
+SETTINGS_FILE = USER_DIR / 'settings.json'
 
 
 def load_setting(name: str, default=None):
@@ -74,11 +76,11 @@ def save_setting(name: str, value):
         json.dump(settings, f, indent=2)
     os.replace(tmp, SETTINGS_FILE)
 # user DB path
-USER_ADDX_WATCHLIST = Path('db/address_watchlist.csv')
-USER_COIN_WATCHLIST = Path('db/coin_watchlist.csv')  # coin id, name, notes
-USER_CAT_WATCHLIST = Path('db/cat_watchlist.csv')  # asset id, name, notes
+USER_ADDX_WATCHLIST = USER_DIR / 'address_watchlist.csv'
+USER_COIN_WATCHLIST = USER_DIR / 'coin_watchlist.csv'  # coin id, name, notes
+USER_CAT_WATCHLIST = USER_DIR / 'cat_watchlist.csv'  # asset id, name, notes
 # DB_WDB = 'walletiller.db'
-DB_WDB = 'DBiller_wallets.db'  # TODO: rename to DB_CACHED_WALLET
+DB_WDB = DB_FOLDER / 'DBiller_wallets.db'  # TODO: rename to DB_CACHED_WALLET
 DB_CACHED_BLOCKCHAIN = DB_FOLDER / 'DBiller_cached_blockchain.db'
 DB_SB = 'db/DBiller_spend_bundles.db'
 DB_PUZZLES = DB_FOLDER / 'DBiller_puzzles.db'
@@ -96,29 +98,50 @@ DB_PUZZLE_CACHE = DB_FOLDER / 'DBiller_puzzle_cache.db'
 DB_SPLASH = DB_FOLDER / 'DBiller_splash_offers.db'
 # the nodes of the network and the blocks they announced, found by the node scout (SERVICEStiller, scout_*)
 DB_NODES = DB_FOLDER / 'DBiller_nodes.db'
-SCOUT_STATUS = DB_FOLDER / 'scout_status.json'  # what the scout does now, every few seconds, for the screen
+SCOUT_STATUS = RUNTIME_DIR / 'scout_status.json'  # what the scout does now, every few seconds, for the screen
 SCOUT_SSL_DIR = DB_FOLDER / 'scout_ssl'  # its own certificate: a node refuses a second connection of one node id
 SCOUT_LOG = Path('logs') / 'scout.log'
 DB_SPLASH_DATA = DB_FOLDER / 'splash'
 # EXPLORING: services (internal/services.md): the headless process (LAUNCHtiller services)
 DB_EVENTS = DB_FOLDER / 'DBiller_events.db'  # what a block confirmed (trades, TAILs), for bots and alerts
-SERVICES_STATUS = DB_FOLDER / 'services_status.json'  # the status of the service's jobs, for roto's screens
+SERVICES_STATUS = RUNTIME_DIR / 'services_status.json'  # the status of the service's jobs, for roto's screens
 EVENTS_HOST, EVENTS_PORT = '127.0.0.1', 58444  # the event socket: JSON lines, local only
 SPLASH_HOOK_HOST, SPLASH_HOOK_PORT = '127.0.0.1', 58445  # the offer hook: fixed, so a Splash started outside roto can post to it
 EVENTS_KEEP_DAYS = 30  # older events are deleted by the service
 # EXPLORING: storage (internal/storage.md)
 # the state of the puzzle catalog (PUZ.check_catalog): what is to build or assemble; written by the
 # service's checks and by the catalog tab of the services screen
-CATALOG_STATUS = DB_FOLDER / 'catalog_status.json'
+CATALOG_STATUS = RUNTIME_DIR / 'catalog_status.json'
 CATALOG_LOG = Path('logs') / 'catalog.log'  # the output of the builds and assembles started from roto
 CATALOG_CHECK_EVERY = 600  # s between two checks of the service, without the network
 CATALOG_UPSTREAM_EVERY = 86_400  # s between two checks of the source repos for new commits (the network)
-RELOAD_FILE = DB_FOLDER / 'dev_reload.json'  # ctrl-r with a dev flag: the path to the screen, read once by the next roto
-MAINTENANCE_FILE = DB_FOLDER / 'maintenance.json'  # the last daily maintenance and the last compacting of each DB
+RELOAD_FILE = RUNTIME_DIR / 'dev_reload.json'  # ctrl-r with a dev flag: the path to the screen, read once by the next roto
+MAINTENANCE_FILE = RUNTIME_DIR / 'maintenance.json'  # the last daily maintenance and the last compacting of each DB
+
+# One-time migration for user files, maintenance state, wallet DB, and full-scan logs (2026-12)
+for _old_path, _new_path in (
+        (DB_FOLDER / 'settings.json', SETTINGS_FILE),
+        (DB_FOLDER / 'address_watchlist.csv', USER_ADDX_WATCHLIST),
+        (DB_FOLDER / 'coin_watchlist.csv', USER_COIN_WATCHLIST),
+        (DB_FOLDER / 'cat_watchlist.csv', USER_CAT_WATCHLIST),
+        (DB_FOLDER / 'maintenance.json', MAINTENANCE_FILE),
+        (Path('DBiller_wallets.db'), DB_WDB),
+        (DB_FOLDER / 'full_scan.log', Path('logs') / 'full_scan.log'),
+        (DB_FOLDER / 'price_scan.log', Path('logs') / 'price_scan.log'),
+        (DB_FOLDER / 'tail_scan.log', Path('logs') / 'tail_scan.log')):
+    try:
+        if _old_path.exists() and not _new_path.exists():
+            _new_path.parent.mkdir(parents=True, exist_ok=True)
+            _old_path.replace(_new_path)
+    except OSError:
+        pass  # left where it is: roto works without it
 SB_KEEP_DAYS = 30  # the spend bundle deletes by age, by default: older than this
 SB_KEEP = 'spend_bundles_keep'  # setting: the keep policy of the spend bundles (WDB.SB_KEEPS)
 SB_KEEP_AFTER = 'spend_bundles_keep_days'  # setting: the days of the keep policy (WDB.KEEP_AFTERS)
 SB_DELETE_OLD = 'spend_bundles_delete_old'  # old setting (a switch): read only when SB_KEEP is not set
+CACHE_KEEP_DAYS = 30  # the cache DB deletes unused addresses by age, by default: older than this
+CACHE_KEEP = 'cache_db_keep'  # setting: the keep policy of the cache DB (WDB.CACHE_KEEPS)
+CACHE_KEEP_AFTER = 'cache_db_keep_days'  # setting: the days of the 'unused' policy (WDB.KEEP_AFTERS)
 COMPACT_SHARE, COMPACT_MIN_BYTES = 0.25, 50_000_000  # the service compacts a DB wasting more than both
 SPLASH_LOG = DB_SPLASH_DATA / 'splash.log'  # the output of Splash, never read back by roto
 SPLASH_LOG_MAX, SPLASH_LOG_KEEP = 10_000_000, 2_000_000  # bytes: past MAX the log keeps only its last KEEP

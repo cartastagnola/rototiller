@@ -58,7 +58,7 @@ jobs:
   live scanners, the chia log archive, the catalog file watcher, Splash with its offer hook (the
   offers are saved while roto is closed), the event socket, and the tree_index job when the code
   index is to be made again (its own process, at most once an hour, logs/tree_index.log). One service at a time (its lock,
-  db/services.lock); roto starts one when it opens and none runs (SERVICES.SERVICE). Each job
+  db/runtime/services.lock); roto starts one when it opens and none runs (SERVICES.SERVICE). Each job
   takes its owner lock (UTILStiller.OwnerLock): the one a roto already runs stays there, and the
   service takes it when that roto closes (the other way round too). Woken by each new block
   (the daemon's websocket), else every SERVICE_FALLBACK_DELAY seconds. Run it as a systemd user

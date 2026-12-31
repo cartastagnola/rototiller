@@ -414,8 +414,10 @@ def scout_job(tmp_path, monkeypatch):
     def fake_scout(args=None, **kw):
         if args is not None:
             assert args[1:] == ['-m', 'src.LAUNCHtiller', 'scout', '--service', str(os.getpid())]
-        process = real_popen([sys.executable, '-c', HOLDS_THE_LOCK, str(tmp_path / 'scout.lock')], **kw)
-        wait_for(lambda: UTILS.OwnerLock('scout', tmp_path).held())
+        runtime = tmp_path / 'runtime'
+        runtime.mkdir(exist_ok=True)
+        process = real_popen([sys.executable, '-c', HOLDS_THE_LOCK, str(runtime / 'scout.lock')], **kw)
+        wait_for(lambda: UTILS.OwnerLock('scout', runtime).held())
         started.append(process)
         return process
 

@@ -11,7 +11,7 @@ def test_without_a_flag_only_the_ready_screens_and_their_menus(monkeypatch):
     assert _shown(SCREENS.main_menu_items()) == ['full node', 'puzzles', 'CATs', 'offers', 'services', 'storage']
     assert _shown(SCREENS.full_node_menu_items()) == ['blocks', 'mempool', 'spend bundles', 'search', 'watchlist',
                                                       'blocks and vdf chains', 'heat maps', 'live log', 'node scout']
-    assert _shown(SCREENS.storage_menu_items()) == ['disk use', 'cache blockchain DB', 'spend bundles DB',
+    assert _shown(SCREENS.storage_menu_items()) == ['disk use overview', 'cache blockchain DB', 'spend bundles DB',
                                                     'Splash offers DB']
     assert _shown(SCREENS.watchlist_menu_items()) == ['addresses', 'coins']
     assert _shown(SCREENS.spend_bundles_menu_items()) == ['patterns', 'all spend bundles', 'watch later']

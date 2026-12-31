@@ -53,7 +53,7 @@ def snapshot(target: Path):
     target.mkdir(parents=True)
     for source in sorted((ROOT / 'db').iterdir()):
         if source.name.endswith(('.lock', '-wal', '-shm')) or 'compare' in source.name \
-                or source.name in ('DBiller_trees.db', 'dev_reload.json'):
+                or source.name in ('DBiller_trees.db', 'dev_reload.json', 'runtime'):
             continue
         if source.is_dir():
             subprocess.run(['cp', '-r', '--reflink=auto', str(source), str(target / source.name)], check=True)
@@ -96,20 +96,25 @@ class without:
     def __init__(self, folder: Path, names):
         self.db, self.aside, self.names = folder / 'db', folder / 'aside', list(names)
         if any('cached_blockchain' in name for name in names):
-            self.names.append('address_watchlist.csv')  # its addresses would be built first
+            self.names.append('user/address_watchlist.csv')  # its addresses would be built first
 
     def __enter__(self):
         self.aside.mkdir(exist_ok=True)
         for name in self.names:
             for path in self.db.glob(f'{name}*'):
-                path.rename(self.aside / path.name)
+                target = self.aside / path.relative_to(self.db)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(target)
 
     def __exit__(self, *_):
         for name in self.names:
             for path in self.db.glob(f'{name}*'):
                 path.unlink()
-        for path in self.aside.iterdir():
-            path.rename(self.db / path.name)
+        for path in sorted(self.aside.rglob('*')):
+            if path.is_file():
+                target = self.db / path.relative_to(self.aside)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(target)
 
 
 def run(scenario: dict, folder: Path, size=(200, 50), timeout=90) -> dict:

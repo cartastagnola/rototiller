@@ -24,6 +24,7 @@ import itertools
 import json
 import multiprocessing as mp
 import os
+from pathlib import Path
 import signal
 import sqlite3
 import statistics
@@ -1030,7 +1031,7 @@ def singleton_counts(conn, limit: int = 20) -> list:
 FULL_JOB, LIVE_JOB = 'full', 'live'
 RESET_JOB = 'reset'  # its updated_at: when a fresh full scan deleted everything (the live scanner of any process stops)
 FULL_CHUNK = 2_000  # heights a chunk of the full scan: saved together
-FULL_LOG = CONF.DB_FOLDER / 'price_scan.log'
+FULL_LOG = Path('logs') / 'price_scan.log'
 
 
 def full_scan(end: int, workers: int, chunk: int = FULL_CHUNK, db_path=None, log=print):
@@ -1098,6 +1099,7 @@ class FullScanJob:
                         conn.execute("INSERT INTO scan_state VALUES (?, NULL, NULL, ?, '{}')",
                                      (RESET_JOB, time.time()))
             covered = coverage(conn, tip)['covered']
+            FULL_LOG.parent.mkdir(parents=True, exist_ok=True)
             process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'price_scan',
                                         str(self.db_path or CONF.DB_PRICES), '--to', str(tip + 1),
                                         '--workers', str(workers), '--chunk', str(FULL_CHUNK)],

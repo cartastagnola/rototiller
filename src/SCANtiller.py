@@ -89,11 +89,11 @@ TIME_WINDOWS = {'all': None, '1y': 365 * DAY, '1m': 30 * DAY, '1w': 7 * DAY, '1d
 FULL_SCAN_JOB = 'full'
 LIVE_SCAN_JOB = 'live'
 FULL_SCAN_CHUNK = 20_000  # heights per chunk of the full scan
-FULL_SCAN_LOG = CONF.DB_FOLDER / 'full_scan.log'
+FULL_SCAN_LOG = Path('logs') / 'full_scan.log'
 # the live scanner keeps the header hash of its last heights: a reorg deeper than this is not seen
 LIVE_REORG_DEPTH = 100
 # held by the live scanner of one roto: a second roto on the same DB does not scan
-LIVE_SCAN_LOCK = 'live_scan'  # db/live_scan.lock (UTILS.OwnerLock): the name an older roto uses too
+LIVE_SCAN_LOCK = 'live_scan'  # db/runtime/live_scan.lock (UTILS.OwnerLock): the name an older roto uses too
 
 
 def strip_0x(hex_str: str) -> str:
@@ -2668,6 +2668,7 @@ class FullScanJob:
             end = tip + 1
         else:
             end = (catalog.scan_state().get(FULL_SCAN_JOB) or {}).get('end_height') or tip + 1
+        FULL_SCAN_LOG.parent.mkdir(parents=True, exist_ok=True)
         log = open(FULL_SCAN_LOG, 'a')
         process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'full_scan', str(catalog.db_path),
                                     '--to', str(end), '--workers', str(workers), '--chunk', str(FULL_SCAN_CHUNK)],
@@ -4214,7 +4215,7 @@ TAIL_FIRST_HEIGHT = 1_146_819  # the first CAT1 spend (DB_PUZZLES): the full sca
 TAIL_MAGIC_AMOUNT = -113
 TAIL_INNER_MAX_COST = 11_000_000_000  # a block's cost limit: the most an inner puzzle can cost
 TAIL_FULL_CHUNK = 10_000  # heights a chunk of the full scan: saved together
-TAIL_FULL_LOG = CONF.DB_FOLDER / 'tail_scan.log'
+TAIL_FULL_LOG = Path('logs') / 'tail_scan.log'
 TAIL_FULL_JOB, TAIL_LIVE_JOB = 'full', 'live'
 TAIL_RESET_JOB = 'reset'  # its updated_at: when a fresh full scan deleted everything (the live scanner of any process stops)
 TAIL_LIVE_BATCH = 500  # heights scanned and saved together while catching up
@@ -4657,6 +4658,7 @@ class TailFullScanJob:
                         conn.execute("INSERT INTO scan_state VALUES (?, NULL, NULL, ?, '{}')",
                                      (TAIL_RESET_JOB, time.time()))
             covered = tail_coverage(conn, tip)['covered']
+            TAIL_FULL_LOG.parent.mkdir(parents=True, exist_ok=True)
             process = subprocess.Popen([sys.executable, '-m', 'src.LAUNCHtiller', 'tail_scan',
                                         str(self.db_path or CONF.DB_TAILS), '--to', str(tip + 1),
                                         '--workers', str(workers), '--chunk', str(TAIL_FULL_CHUNK)],

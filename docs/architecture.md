@@ -53,7 +53,7 @@ flowchart LR
    - `NEW_BLOCK` → `SCAN.wake_on_block`: the live scanners read the new block at once, and
      again 3 s later.
    - `GET_BLOCKCHAIN_STATE` → log sync status and peak.
-5. It creates `db/address_watchlist.csv`, the blockchain cache DB and the spend bundle DB
+5. It creates `db/user/address_watchlist.csv`, the blockchain cache DB and the spend bundle DB
    if they are missing, and starts the background jobs: the cache queue (brings the
    followed addresses to the peak, builds the watchlist ones and every address opened, a chunk
    at a time, see [Data and storage](data.md)), the chia log archive
@@ -186,11 +186,11 @@ http://127.0.0.1:58445/offers` is used as it is; a Splash outside roto that post
 (`SERVICES.outside_splash_processes`, from `/proc`) makes the service start its own beside it,
 with the binary installed. Without either, the service starts Splash only when the user agreed:
 installed it from the SPLASH tab of services or pressed `s` in the live offers view (`splash_autostart` in
-`db/settings.json`; uninstalling turns it off). The service stops its own Splash when it stops,
+`db/user/settings.json`; uninstalling turns it off). The service stops its own Splash when it stops,
 never one it did not start.
 
 The node scout runs in the service in the same way: `SCOUT.ScoutJob` starts it in a process of its own
-while the user has it on (`scout_on` in `db/settings.json`, the NODE SCOUT tab of services), again after a
+while the user has it on (`scout_on` in `db/user/settings.json`, the NODE SCOUT tab of services), again after a
 minute when it ended by itself, and stops it when the service stops. The scout gets the pid of the service
 (`--service`) and stops by itself when that process is gone (a crash). A scout started by hand is left alone.
 
@@ -204,7 +204,7 @@ catalog changed: they go first, when no scanner would write the old ones back) a
 `SCAN.tree_index_reason` whether the code index of the trees is to be made again (new puzzles
 with an unknown mod, the catalog changed, never made) and then starts the `tree_index` job in
 a process of its own (1.9 GB, about 6 minutes; at most once an hour, output in
-`logs/tree_index.log`, one at a time: `db/tree_index.lock`). It also asks
+`logs/tree_index.log`, one at a time: `db/runtime/tree_index.lock`). It also asks
 `SCAN.sb_refingerprint_reason` whether the fingerprints saved with the spend bundles are to
 compute again, and starts the `sb_refingerprint` job for them (about 3 minutes, output in
 `logs/sb_refingerprint.log`). Every 2 minutes it asks `SCAN.puzzle_cache_reason` whether the
@@ -216,15 +216,15 @@ once about 45 s for the text of the long codes; output in
 not ended on chain at each new block (`SERVICES.SplashOfferJob`, see [Data and storage](data.md)). It checks the puzzle catalog too (`PUZ.check_catalog`, the
 builder's `status` step in a process of its own): every 10 minutes without the network, the source
 repos for new commits once a day (`CONF.CATALOG_CHECK_EVERY`, `CATALOG_UPSTREAM_EVERY`), written
-in `db/catalog_status.json`; it never builds (a build changes files of the repo). One service runs at a time
-(`db/services.lock`). When roto opens and none runs, it starts one in the background
+in `db/runtime/catalog_status.json`; it never builds (a build changes files of the repo). One service runs at a time
+(`db/runtime/services.lock`). When roto opens and none runs, it starts one in the background
 (`SERVICES.SERVICE`, output in `logs/services.log`), which goes on after roto is closed. While a service that a roto started runs (this roto, or
 an earlier one that was closed or crashed: roto sets `ROTOTILLER_STARTED_BY_ROTO` in its
-environment and the service writes `started_by_roto` in `db/services_status.json`), the quit
+environment and the service writes `started_by_roto` in `db/runtime/services_status.json`), the quit
 banner has a third button, `turn everything off`, that stops it too (and the Splash and the node scout it runs). A
 service started by systemd or by hand is not stopped by roto. Each of these jobs takes an owner lock
-(`UTILS.OwnerLock`, `db/<job>.lock`): one process does it, the others show who does
-(`scanned by the service (pid N): ...`, read from `db/services_status.json`) and take it over
+(`UTILS.OwnerLock`, `db/runtime/<job>.lock`): one process does it, the others show who does
+(`scanned by the service (pid N): ...`, read from `db/runtime/services_status.json`) and take it over
 when that process ends. A roto that does not own the mempool recorder scans the mempool only
 while a view shows it, and saves nothing to the spend bundle DB. The price and TAIL live
 scanners write events (`trade`, `tail_run`, `cat_minted`, `reverted`) for the last 1,000 heights

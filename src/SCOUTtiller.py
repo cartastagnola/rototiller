@@ -60,7 +60,7 @@ import src.UTILStiller as UTILS
 import src.WDBtiller as WDB
 
 
-SCOUT_LOCK = 'scout'  # db/scout.lock: one scout at a time
+SCOUT_LOCK = 'scout'  # db/runtime/scout.lock: one scout at a time
 SCOUT_ON = 'scout_on'  # CONF setting: the user turned the scout on, the service runs it (ScoutJob)
 SCOUT_TARGET = 100  # nodes timed at the same time
 SCOUT_LOOKS = 32  # looks at the same time

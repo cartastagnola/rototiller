@@ -7,6 +7,7 @@ import sqlite3
 import time
 import hashlib
 import re
+import shutil
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -134,6 +135,7 @@ SPLASH_OFFER_COLUMNS = (
     ('checked_height', 'INTEGER'),  # the chain tip of its last check
     ('partial_coin', 'BLOB'),       # a partial offer: the coin its text names (NULL: a normal offer)
     ('amount_left', 'INTEGER'),     # a partial offer: what is left of the offered amount, in mojos
+    ('keep', 'INTEGER NOT NULL DEFAULT 0'),  # 1: in the offer watchlist, protected from policy deletes
 )
 SPLASH_READ_VERSION = 1  # user_version of the DB; 1: the partial offers are read
 PARTIAL_MAX_FILLS = 10_000  # follow_partial_offer: no offer is followed longer
@@ -711,29 +713,34 @@ def splash_keep_days() -> int:
 
 def _splash_keep_where(keep: str, now: float = None, days: int = None):
     """The WHERE of the offers a keep policy deletes, with its parameters; None: it deletes nothing.
-    'all' (not a policy: the clear of the screen) deletes every offer"""
+    'except_watchlist' deletes every offer with keep = 0; 'all' deletes every offer (including watched)."""
     if keep == 'all':
         return "1 = 1", ()
+    if keep == 'except_watchlist':
+        return "keep = 0", ()
     if keep == 'active':
-        return f"status IN ({', '.join(repr(s) for s in SPLASH_ENDED + ('unreadable',))})", ()
+        return f"keep = 0 AND status IN ({', '.join(repr(s) for s in SPLASH_ENDED + ('unreadable',))})", ()
     if keep == 'days':
         days = CONF.SPLASH_OFFERS_KEEP_DAYS if days is None else days
         limit = (time.time() if now is None else now) - days * 86400
-        return (f"(status IN ({', '.join(repr(s) for s in SPLASH_ENDED)}) AND ended_at < ?) "
-                "OR (status = 'unreadable' AND last_seen < ?)",
+        return (f"keep = 0 AND ((status IN ({', '.join(repr(s) for s in SPLASH_ENDED)}) AND ended_at < ?) "
+                "OR (status = 'unreadable' AND last_seen < ?))",
                 (limit, limit))
     return None
 
 
 def splash_storage_stats(conn, keep: str = None, days: int = None) -> dict:
-    """The saved offers by status ('unchecked': not read or not checked yet), and how many the keep
-    policy deletes now"""
+    """The saved offers by status ('unchecked': not read or not checked yet), watched count, and how
+    many the keep policy / clear except watchlist deletes now"""
     by_status = {(s or 'unchecked'): n for s, n in
                  conn.execute("SELECT status, COUNT(*) FROM splash_offers GROUP BY status")}
+    watched = conn.execute("SELECT COUNT(*) FROM splash_offers WHERE keep = 1").fetchone()[0]
     where = _splash_keep_where(keep, days=days) if keep else None
     to_delete = conn.execute(f"SELECT COUNT(*) FROM splash_offers WHERE {where[0]}", where[1]).fetchone()[0] \
         if where else 0
-    return {'total': sum(by_status.values()), 'by_status': by_status, 'to_delete': to_delete}
+    total = sum(by_status.values())
+    return {'total': total, 'by_status': by_status, 'watched': watched,
+            'except_watchlist': total - watched, 'to_delete': to_delete}
 
 
 def delete_splash_offers(conn, keep: str, now: float = None, days: int = None) -> int:
@@ -880,8 +887,10 @@ def create_cache_blockchain_db(conn):
             "total_coin_count INT, "
             "unspent_coin_count INT, "
             "total_hinted_count INT, "
-            "unspent_hinted_count INT);"
+            "unspent_hinted_count INT, "
+            "last_opened REAL);"
         )
+        ensure_cache_last_opened(conn)
 
         # coin_records
         cursor.execute(
@@ -1131,13 +1140,118 @@ def create_wallet_db(conn):
 def insert_cache_address_info(conn, puzzle_hash, last_height, balance, total_coin_count,
                               unspent_coin_count, total_hinted_count=None, unspent_hinted_count=None):
     cursor = conn.cursor()
+def ensure_cache_last_opened(conn):
+    """Ensure cached_address_info has last_opened; existing rows default to now so nothing is wiped."""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(cached_address_info);")}
+    if 'last_opened' not in cols:
+        conn.execute("ALTER TABLE cached_address_info ADD COLUMN last_opened REAL;")
+        conn.execute("UPDATE cached_address_info SET last_opened = ? WHERE last_opened IS NULL;", (time.time(),))
+        conn.commit()
+
+
+def touch_cache_address_opened(db_path, puzzle_hash, now: float = None):
+    """Record when an address was last opened in the viewer."""
+    now = time.time() if now is None else now
+    try:
+        conn = get_connection(db_path)
+        try:
+            ensure_cache_last_opened(conn)
+            conn.execute("UPDATE cached_address_info SET last_opened = ? WHERE puzzle_hash = ?;",
+                         (now, bytes(puzzle_hash)))
+            conn.commit()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        pass
+
+
+CACHE_KEEPS = {
+    'everything': "keep everything",
+    'watchlist': "keep only watchlist",
+    'unused': "delete unused addresses",
+}
+
+
+def cache_keep() -> str:
+    keep = CONF.load_setting(CONF.CACHE_KEEP, 'everything')
+    return keep if keep in CACHE_KEEPS else 'everything'
+
+
+def cache_keep_days() -> int:
+    return keep_after_days(CONF.CACHE_KEEP_AFTER, CONF.CACHE_KEEP_DAYS)
+
+
+def watchlist_address_hashes(path=None) -> set:
+    """Puzzle hashes (bytes) of valid addresses in the address watchlist CSV."""
+    p = Path(path or CONF.USER_ADDX_WATCHLIST)
+    if not p.exists():
+        return set()
+    from chia.util.bech32m import decode_puzzle_hash
+    out = set()
+    for line in load_csv_no_comments(p):
+        if not line or not line[0]:
+            continue
+        addr = line[0].strip()
+        try:
+            if addr.startswith(CONF.ADD_PREFIX):
+                out.add(bytes(decode_puzzle_hash(addr)))
+            else:
+                out.add(bytes(UTILS.ensure_bytes32(addr)))
+        except Exception:
+            continue
+    return out
+
+
+def cache_addresses_to_delete(conn, keep: str, days: int = None, watchlist: set = None,
+                              now: float = None) -> list:
+    """Puzzle hashes in cached_address_info that match a keep policy (watchlist addresses are kept)."""
+    if keep == 'everything':
+        return []
+    ensure_cache_last_opened(conn)
+    wl = watchlist_address_hashes() if watchlist is None else {bytes(h) for h in watchlist}
+    rows = conn.execute("SELECT puzzle_hash, last_opened FROM cached_address_info;").fetchall()
+    if keep in ('watchlist', 'except_watchlist'):
+        return [bytes(ph) for ph, _ in rows if bytes(ph) not in wl]
+    if keep == 'unused':
+        days = CONF.CACHE_KEEP_DAYS if days is None else days
+        limit = (time.time() if now is None else now) - days * 86400
+        return [bytes(ph) for ph, last_opened in rows
+                if bytes(ph) not in wl and (last_opened or 0) < limit]
+    return []
+
+
+def delete_cache_addresses(conn, puzzle_hashes: list, vacuum: bool = False) -> int:
+    """Delete multiple cached addresses (without compacting between each). Returns count deleted."""
+    deleted = 0
+    for ph in puzzle_hashes:
+        delete_cache_address(conn, ph, vacuum=False)
+        deleted += 1
+    if vacuum and deleted:
+        shrink_cache_db(conn)
+    return deleted
+
+
+def insert_cache_address_info(conn, puzzle_hash, last_height, balance, total_coin_count,
+                              unspent_coin_count, total_hinted_count, unspent_hinted_count,
+                              last_opened=None):
+    cursor = conn.cursor()
+    ensure_cache_last_opened(conn)
+    opened = time.time() if last_opened is None else last_opened
     cursor.execute(
-        "INSERT OR REPLACE INTO cached_address_info ("
+        "INSERT INTO cached_address_info ("
         "puzzle_hash, last_height, balance, total_coin_count, "
-        "unspent_coin_count, total_hinted_count, unspent_hinted_count) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?);",
+        "unspent_coin_count, total_hinted_count, unspent_hinted_count, last_opened) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(puzzle_hash) DO UPDATE SET "
+        "last_height = excluded.last_height, "
+        "balance = excluded.balance, "
+        "total_coin_count = excluded.total_coin_count, "
+        "unspent_coin_count = excluded.unspent_coin_count, "
+        "total_hinted_count = excluded.total_hinted_count, "
+        "unspent_hinted_count = excluded.unspent_hinted_count, "
+        "last_opened = COALESCE(cached_address_info.last_opened, excluded.last_opened);",
         (puzzle_hash, last_height, balance, total_coin_count, unspent_coin_count,
-         total_hinted_count, unspent_hinted_count)
+         total_hinted_count, unspent_hinted_count, opened)
     )
     conn.commit()
 
@@ -1169,9 +1283,10 @@ def retrive_cache_db_stats(conn, db_path: Path):
 
     total_rows = conn.execute("SELECT COUNT(*) FROM cached_coin_record;").fetchone()[0]
 
+    ensure_cache_last_opened(conn)
     addresses = []
-    for puzzle_hash, last_height, balance in conn.execute(
-            "SELECT puzzle_hash, last_height, balance FROM cached_address_info;").fetchall():
+    for puzzle_hash, last_height, balance, last_opened in conn.execute(
+            "SELECT puzzle_hash, last_height, balance, last_opened FROM cached_address_info;").fetchall():
         coins = conn.execute(
             "SELECT COUNT(*) FROM cached_coin_record INDEXED BY idx_cache_inbound WHERE puzzle_hash = ?;",
             (puzzle_hash,)).fetchone()[0]
@@ -1185,7 +1300,7 @@ def retrive_cache_db_stats(conn, db_path: Path):
         rows = coins + created - self_coins
         size = db_size * rows // total_rows if total_rows else 0
         addresses.append({'puzzle_hash': bytes(puzzle_hash), 'last_height': last_height, 'balance': balance,
-                          'coins': coins, 'created': created, 'rows': rows, 'size': size})
+                          'last_opened': last_opened, 'coins': coins, 'created': created, 'rows': rows, 'size': size})
 
     addresses.sort(key=lambda a: a['size'], reverse=True)
     return {'file_size': file_size, 'wal_size': wal_size, 'db_size': db_size,
@@ -5021,6 +5136,7 @@ class CacheUpdater:
         self.jobs = {}  # puzzle hash -> AddressJob: the queue (CacheUpdater.step)
         self.jobs_lock = threading.Lock()
         self.focus = (None, 0.0)  # the address on screen and when it was last drawn: its chunks first
+        self._opened_touched = {}  # puzzle_hash -> last time touch_cache_address_opened ran
         self.sync_pending = True  # a new block (or the start): the next step is a pass
         self.wake = threading.Event()
         self.owner = False  # this process runs the queue (owner_lock); the others only request
@@ -5108,7 +5224,13 @@ class CacheUpdater:
 
     def focus_on(self, puzzle_hash):
         """The viewer draws this address now: its chunks before the others (for FOCUS_FOR seconds)"""
-        self.focus = (bytes(puzzle_hash), time.time())
+        ph = bytes(puzzle_hash)
+        now = time.time()
+        self.focus = (ph, now)
+        if now - self._opened_touched.get(ph, 0.0) >= 60.0:
+            self._opened_touched[ph] = now
+            threading.Thread(target=touch_cache_address_opened,
+                             args=(CONF.DB_CACHED_BLOCKCHAIN, ph, now), daemon=True).start()
 
     def job_state(self, puzzle_hash):
         """(stage, done, total) of an address in the queue, None when it has nothing to do (or the
@@ -5292,6 +5414,26 @@ class CacheUpdater:
             with self.jobs_lock:
                 self.jobs.pop(puzzle_hash, None)
         logging(debug_logger, "DEBUG", f"CACHE UPDATER removed {puzzle_hash.hex()}")
+
+    def remove_many(self, puzzle_hashes: list, compact: bool = True) -> int:
+        """Delete multiple addresses from the cache DB and stop following them."""
+        targets = [bytes(ph) for ph in puzzle_hashes]
+        if not targets:
+            return 0
+        with self.lock:
+            cache_conn = get_connection(CONF.DB_CACHED_BLOCKCHAIN)
+            try:
+                deleted = delete_cache_addresses(cache_conn, targets, vacuum=False)
+            finally:
+                cache_conn.close()
+            for ph in targets:
+                self.followed.discard(ph)
+                with self.jobs_lock:
+                    self.jobs.pop(ph, None)
+        if compact and deleted:
+            compact_db(CONF.DB_CACHED_BLOCKCHAIN)
+        logging(debug_logger, "DEBUG", f"CACHE UPDATER removed {deleted} addresses")
+        return deleted
 
     def is_followed(self, puzzle_hash) -> bool:
         return bytes(puzzle_hash) in self.followed
@@ -6858,7 +7000,8 @@ SB_NEVER_CONFIRMED = ('conflict', 'replaced', 'expired')
 SB_DELETES = {
     'never_confirmed_old': "the never confirmed, by age",
     'old': "all, by age",
-    'all': "everything (the watched kept)",
+    'except_watchlist': "everything except watch later",
+    'all': "everything (including watch later)",
 }
 # the keep policy of the spend bundles (setting CONF.SB_KEEP, its time CONF.SB_KEEP_AFTER), applied by
 # the daily maintenance; a policy by age is one of the deletes
@@ -6867,7 +7010,7 @@ SB_KEEPS = {
     'never_confirmed_old': "delete the never confirmed",
     'old': "delete every bundle",
 }
-KEEPS_BY_AGE = ('days', 'never_confirmed_old', 'old')  # the policies with a time (SPLASH_KEEPS, SB_KEEPS)
+KEEPS_BY_AGE = ('days', 'never_confirmed_old', 'old', 'unused')  # the policies with a time (SPLASH_KEEPS, SB_KEEPS, CACHE_KEEPS)
 
 
 def sb_keep() -> str:
@@ -6884,7 +7027,8 @@ SB_DELETE_CHUNK = 2_000  # bundles per transaction: the mempool recorder writes 
 
 
 def _sb_delete_where(kind: str, keep_days: float = None):
-    """The WHERE of the bundles a delete takes (never the watched ones), and its parameters"""
+    """The WHERE of the bundles a delete takes, and its parameters.
+    Only 'all' deletes watched bundles (keep = 1); all other deletes preserve them."""
     keep_days = CONF.SB_KEEP_DAYS if keep_days is None else keep_days
     before = time.time() - keep_days * 86400
     if kind == 'never_confirmed_old':
@@ -6892,8 +7036,10 @@ def _sb_delete_where(kind: str, keep_days: float = None):
         return f"keep = 0 AND first_seen < ? AND status IN ({marks})", (before, *SB_NEVER_CONFIRMED)
     if kind == 'old':
         return "keep = 0 AND first_seen < ?", (before,)
-    if kind == 'all':
+    if kind == 'except_watchlist':
         return "keep = 0", ()
+    if kind == 'all':
+        return "1 = 1", ()
     raise ValueError(f"unknown spend bundle delete {kind!r}")
 
 
@@ -7077,6 +7223,20 @@ def daily_maintenance(folder=None, report=print) -> list:
             say(f"spend bundles not deleted: {e}")
         finally:
             conn.close()
+    cache_policy = cache_keep()
+    cache_path = Path(CONF.DB_CACHED_BLOCKCHAIN) if folder is None else Path(folder) / Path(CONF.DB_CACHED_BLOCKCHAIN).name
+    if cache_policy != 'everything' and cache_path.exists():
+        conn = get_connection(cache_path)
+        try:
+            days = cache_keep_days()
+            targets = cache_addresses_to_delete(conn, cache_policy, days=days)
+            if targets:
+                n = delete_cache_addresses(conn, targets, vacuum=False)
+                say(f"cache blockchain DB: {n:,} addresses deleted ({keep_label(CACHE_KEEPS, cache_policy, days)})")
+        except sqlite3.Error as e:
+            say(f"cache blockchain DB not cleaned: {e}")
+        finally:
+            conn.close()
     keep = CONF.load_setting(CONF.SPLASH_OFFERS_KEEP, 'everything')
     if keep != 'everything':
         splash_path = CONF.DB_SPLASH if folder is None else Path(folder) / Path(CONF.DB_SPLASH).name
@@ -7106,7 +7266,192 @@ def daily_maintenance(folder=None, report=print) -> list:
     if removed:
         say(f"Splash log: trimmed, {UTILS.human_bytes(removed)} removed")
     record_maintenance(last_run=time.time(), last_result='; '.join(lines) or 'nothing to do')
+    try:
+        rows = storage_rows(folder=folder, include_chia=(folder is None))
+        record_size_snapshots({r['path']: r['size'] for r in rows})
+    except (OSError, sqlite3.Error):
+        pass
     return lines
+
+
+FREE_SPACE_RED = 10_000_000_000     # 10 GB (base-1000, matches UTILS.human_bytes)
+FREE_SPACE_YELLOW = 50_000_000_000  # 50 GB
+CHIA_GENESIS_TS = 1616112000        # 2021-03-19 UTC
+SIZE_SNAPSHOT_MIN_GAP = 12 * 3600   # record at most one snapshot per 12 hours
+SIZE_SNAPSHOT_KEEP = 35 * 86400     # keep 35 days of daily snapshots
+
+
+def disk_free_bytes(path=None):
+    """Free bytes on the filesystem containing path (default: CONF.DB_FOLDER), or None on error."""
+    try:
+        return shutil.disk_usage(Path(path or CONF.DB_FOLDER)).free
+    except OSError:
+        return None
+
+
+def _sqlite_file_size(path: Path) -> int:
+    """Size of a SQLite file plus its -wal and -shm sidecars, without opening the DB."""
+    total = 0
+    for candidate in (path, Path(f'{path}-wal'), Path(f'{path}-shm')):
+        try:
+            total += candidate.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def chia_storage_entries() -> list:
+    """Existing Chia node DBs and data folders: list of (group, name, path)."""
+    bc_path = Path(CONF.blockchain_db_path)
+    root = Path(CONF.DEFAULT_ROOT_PATH)
+    candidates = (
+        ('chia', 'blockchain DB', bc_path),
+        ('chia', 'height-to-hash', bc_path.parent / 'height-to-hash'),
+        ('chia', 'wallet DB', root / 'wallet' / 'db'),
+        ('chia', 'Chia logs', root / 'log'),
+        ('chia', 'DataLayer DB', root / 'data_layer' / 'db'),
+    )
+    return [(g, name, p) for g, name, p in candidates if p.exists()]
+
+
+def record_size_snapshots(sizes: dict, now: float = None):
+    """Record daily size snapshots in CONF.MAINTENANCE_FILE under 'size_history'.
+    Only appends if no snapshot exists or the last one is >= 12 h old; prunes entries > 35 days old."""
+    if not sizes:
+        return
+    now = time.time() if now is None else now
+    cutoff = int(now - SIZE_SNAPSHOT_KEEP)
+    with _MAINTENANCE_LOCK:
+        data = load_maintenance()
+        history = data.get('size_history')
+        if not isinstance(history, dict):
+            history = {}
+        changed = False
+        for path_str, size in sizes.items():
+            entries = history.get(path_str)
+            if not isinstance(entries, list):
+                entries = []
+            pruned = [e for e in entries if isinstance(e, list) and len(e) == 2 and e[0] >= cutoff]
+            if len(pruned) != len(entries):
+                changed = True
+            if not pruned or (now - pruned[-1][0]) >= SIZE_SNAPSHOT_MIN_GAP:
+                pruned.append([int(now), int(size)])
+                changed = True
+            history[path_str] = pruned
+        if changed:
+            data['size_history'] = history
+            UTILS.write_json_atomic(CONF.MAINTENANCE_FILE, data)
+
+
+_DB_SPAN_QUERIES = {
+    'DBiller_spend_bundles.db': 'SELECT MIN(first_seen), MAX(first_seen) FROM spend_bundles',
+    'DBiller_splash_offers.db': 'SELECT MIN(first_seen), MAX(first_seen) FROM splash_offers',
+    'DBiller_nodes.db': 'SELECT MIN(first_seen), MAX(seen) FROM nodes',
+    'DBiller_events.db': 'SELECT MIN(created_at), MAX(created_at) FROM events',
+}
+_CHAIN_HISTORY_DBS = ('DBiller_puzzles.db', 'DBiller_prices.db', 'DBiller_tails.db')
+
+
+def estimate_7d_growth(path, size: int, is_db: bool, group: str, history: list, now: float = None) -> tuple:
+    """Return (delta_bytes_per_7d, is_estimated). Uses recorded snapshots when at least 1 day old;
+    otherwise computes a best-effort estimate marked estimated=True."""
+    now = time.time() if now is None else now
+    if history:
+        candidates = [
+            e for e in history
+            if isinstance(e, list) and len(e) == 2 and 86400 <= (now - e[0]) <= 14 * 86400
+        ]
+        if candidates:
+            old_ts, old_size = min(candidates, key=lambda e: abs((now - e[0]) - 7 * 86400))
+            elapsed_days = (now - old_ts) / 86400.0
+            scaled = int(round((size - old_size) * 7.0 / elapsed_days))
+            return scaled, elapsed_days < 6.5
+
+    if size == 0:
+        return 0, True
+
+    p = Path(path)
+    if group == 'chia' and p == Path(CONF.blockchain_db_path):
+        age_days = max(1.0, (now - CHIA_GENESIS_TS) / 86400.0)
+        return int(size * 7.0 / age_days), True
+
+    if p.is_dir():
+        week_ago = now - 7 * 86400
+        recent = 0
+        for root, _, files in os.walk(p):
+            for name in files:
+                try:
+                    st = os.lstat(os.path.join(root, name))
+                    if st.st_mtime >= week_ago:
+                        recent += st.st_size
+                except OSError:
+                    pass
+        return recent, True
+
+    if p.is_file():
+        try:
+            st = p.stat()
+            last_mod = st.st_mtime
+            wal = Path(f'{p}-wal')
+            if wal.exists():
+                last_mod = max(last_mod, wal.stat().st_mtime)
+            if now - last_mod > 7 * 86400:
+                return 0, True
+        except OSError:
+            return None, True
+
+        query = _DB_SPAN_QUERIES.get(p.name)
+        if query:
+            try:
+                conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=1)
+                try:
+                    row = conn.execute(query).fetchone()
+                finally:
+                    conn.close()
+                if row and row[0] is not None and row[1] is not None and row[1] > row[0]:
+                    span_days = max(1.0, (row[1] - row[0]) / 86400.0)
+                    return int(size * 7.0 / span_days), True
+            except sqlite3.Error:
+                pass
+
+        if p.name in _CHAIN_HISTORY_DBS:
+            age_days = max(1.0, (now - CHIA_GENESIS_TS) / 86400.0)
+            return int(size * 7.0 / age_days), True
+
+        age_days = max(7.0, (now - st.st_ctime) / 86400.0)
+        return int(size * 7.0 / age_days), True
+
+    return None, True
+
+
+def format_growth(delta, estimated: bool = False) -> str:
+    """Format a 7-day growth delta for display."""
+    if delta is None:
+        return '-'
+    if delta == 0:
+        return "0 B"
+    if delta > 0:
+        return f"+{UTILS.human_bytes(delta)}"
+    return UTILS.human_bytes(delta)
+
+
+def storage_name_sort_key(row: dict) -> tuple:
+    """Folder-shaped sort key for disk use overview: groups db/*.db together first, then db/
+    subfolders, logs/, resources/, and chia/ by parent directory."""
+    p = Path(row['path'])
+    parts = tuple(part.casefold() for part in p.parts)
+    if row.get('group') == 'chia':
+        return (3, 0, parts[:-1], row['name'].casefold())
+    if parts and parts[0] == 'db':
+        if row.get('is_db'):
+            return (0, 0, (), row['name'].casefold())
+        sub = parts[1:-1] if len(parts) > 2 else parts[1:]
+        return (0, 1, sub, row['name'].casefold())
+    if parts and parts[0] == 'logs':
+        return (1, 0, parts[1:-1], row['name'].casefold())
+    if parts and parts[0] == 'resources':
+        return (2, 0, parts[1:-1], row['name'].casefold())
+    return (4, 0, parts[:-1], row['name'].casefold())
 
 
 def folder_size(path) -> int:
@@ -7127,6 +7472,7 @@ def folder_size(path) -> int:
 # the folders of the disk use screen besides the DBs: (group, name, path)
 STORAGE_FOLDERS = (
     ('db', 'chia log archive', CONF.DB_FOLDER / 'chia_log'),
+    ('db', 'user files', CONF.USER_DIR),
     ('logs', 'logs', Path('logs')),
     ('logs', 'Splash log', CONF.SPLASH_LOG),
     ('catalog', 'git clones', CONF.PUZZLE_DATA_DIR / 'repo_sources'),
@@ -7137,13 +7483,19 @@ STORAGE_FOLDERS = (
 )
 
 
-def storage_rows(folder=None, fresh: bool = False, show=None) -> list:
-    """The rows of the disk use screen: a dict per DB (with its waste and last compacting) and per
-    folder of STORAGE_FOLDERS, biggest first in each group. show(rows): called with the sizes (a few ms),
-    then after each DB measured (db_waste, the small ones first; fresh: all again); a DB still to
-    measure has 'measuring'"""
+def storage_rows(folder=None, fresh: bool = False, show=None, include_chia: bool = None) -> list:
+    """The rows of the disk use overview screen: a dict per DB (with its waste and last compacting),
+    per folder of STORAGE_FOLDERS, and (when include_chia, default when folder is None) Chia's own
+    DBs and logs; biggest first in each group. show(rows): called with the sizes (a few ms), then
+    after each DB measured (db_waste, the small ones first; fresh: all again); a DB still to measure
+    has 'measuring'. Also attaches 7-day growth and records daily snapshots."""
+    if include_chia is None:
+        include_chia = (folder is None)
     folder = Path(folder or CONF.DB_FOLDER)
-    compacted = load_maintenance().get('dbs', {})
+    maint = load_maintenance()
+    compacted = maint.get('dbs', {})
+    size_history = maint.get('size_history', {}) if isinstance(maint.get('size_history'), dict) else {}
+    now = time.time()
     rows = []
     for path in sorted(folder.glob('*.db')):
         row = {'group': 'db', 'name': path.name, 'path': str(path), 'is_db': True}
@@ -7162,8 +7514,20 @@ def storage_rows(folder=None, fresh: bool = False, show=None) -> list:
     for group, name, path in STORAGE_FOLDERS:
         rows.append({'group': group, 'name': name, 'path': str(path), 'is_db': False,
                      'size': folder_size(path)})
-    order = {'db': 0, 'logs': 1, 'catalog': 2}
-    rows.sort(key=lambda r: (order[r['group']], -r['size']))
+    if include_chia:
+        bc_path = Path(CONF.blockchain_db_path)
+        for group, name, path in chia_storage_entries():
+            size = _sqlite_file_size(path) if path == bc_path else folder_size(path)
+            rows.append({'group': group, 'name': name, 'path': str(path), 'is_db': False, 'size': size})
+    for row in rows:
+        delta, estimated = estimate_7d_growth(
+            row['path'], row['size'], row['is_db'], row['group'],
+            size_history.get(row['path'], []), now=now)
+        row['growth_7d'] = delta
+        row['growth_estimated'] = estimated
+    record_size_snapshots({r['path']: r['size'] for r in rows}, now=now)
+    order = {'db': 0, 'logs': 1, 'catalog': 2, 'chia': 3}
+    rows.sort(key=lambda r: (order.get(r['group'], 99), -r['size']))
     for i in sorted((i for i, r in enumerate(rows) if r.get('measuring')), key=lambda i: rows[i]['size']):
         if show is not None:
             show(list(rows))

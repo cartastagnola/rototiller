@@ -273,7 +273,7 @@ Being explored: these words can still change.
   scanners, the mempool recorder and the chia log archive while roto is closed. Not "daemon",
   which is chia's.
 - **owner** (of a job): the one process that does a live job on the DBs, by its owner lock
-  (`db/<job>.lock`); the others show who it is.
+  (`db/runtime/<job>.lock`); the others show who it is.
 - **mempool recorder**: the mempool scanner while it owns `mempool_record`: it saves every
   bundle it sees to the spend bundle DB.
 - **event**: what a live scanner saw confirmed at the tip (`trade`, `tail_run`, `cat_minted`),
@@ -286,7 +286,7 @@ Being explored: these words can still change.
 
 Being explored: these words can still change.
 
-- **storage**: the menu of the space roto uses (the disk use, the cache blockchain DB, the spend bundles DB, the Splash offers DB).
+- **storage**: the menu of the space roto uses (the disk use overview, the cache blockchain DB, the spend bundles DB, the Splash offers DB).
 - **waste** (of a DB): the space of the file that holds no data, free pages and empty space
   inside the pages; it goes only with a compacting.
 - **compact**: rewrite a DB without its waste (SQLite's VACUUM). Not "vacuum" or "shrink" in

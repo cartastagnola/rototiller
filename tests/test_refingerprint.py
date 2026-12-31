@@ -73,7 +73,9 @@ def test_it_waits_for_a_live_scanner_with_an_older_catalog(tmp_path, monkeypatch
     conn.execute("INSERT INTO scan_state (job, info) VALUES (?, ?)", (SCAN.LIVE_SCAN_JOB, json.dumps(dict(stamp='old'))))
     assert SCAN.refingerprint_blocker(conn) is None  # no live scanner runs: nobody writes
     # a live scanner of another process: an flock on its own file description is held the same way
-    other = open(tmp_path / f'{SCAN.LIVE_SCAN_LOCK}.lock', 'a+')
+    runtime = tmp_path / 'runtime'
+    runtime.mkdir(exist_ok=True)
+    other = open(runtime / f'{SCAN.LIVE_SCAN_LOCK}.lock', 'a+')
     fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
     try:
         assert 'older catalog' in SCAN.refingerprint_blocker(conn)

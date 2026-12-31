@@ -780,12 +780,12 @@ def create_text_double_space(scr, screenState: ScreenState, pos: UIgraph.Point, 
 # double space is not clear
 # the boxes beside a title, by what they say (ui rule 15): the pair of each kind
 TAG_PAIRS = {'value': 'tag_value', 'type': 'tag_type', 'held by': 'tag_held', 'not known': 'tag_not_known',
-             'flag': 'header'}
+             'flag': 'header', 'ok': 'xch', 'danger': 'error_white'}
 
 
 def create_tag(scr, screenState: ScreenState, x: int, y: int, text: str, kind: str) -> int:
     """A box beside a title, like the title's, in the color of its kind (TAG_PAIRS: value, type,
-    held by, not known, flag); returns where the next one goes (a space after it)"""
+    held by, not known, flag, ok, danger); returns where the next one goes (a space after it)"""
     create_text_double_space(scr, screenState, UIgraph.Point(x, y), text, screenState.colorPairs[TAG_PAIRS[kind]],
                              screenState.colors["background"], 3, True)
     return x + len(text) + 4
@@ -2578,7 +2578,9 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
         text_color_background = UIgraph.customColors_findByValue(screenState.cursesColors, C_button)
         text_color = UIgraph.customColors_findByValue(screenState.cursesColors, C_text)
         C_default_background = UIgraph.customColors_findByValue(screenState.cursesColors, C_background)
-        C_default_selected = UIgraph.customColors_findByValue(screenState.cursesColors, C_selection)
+        C_default_selected = UIgraph.customColors_findByValue(
+            screenState.cursesColors,
+            C_selection if C_selection is not None else screenState.colors["gray"])
     else:
         text_color_pair = UIgraph.customColorsPairs_findByValue(
             screenState.cursesColors,
@@ -2605,11 +2607,11 @@ def create_button(stdscr, screenState: ScreenState, parent_scope: Scope, name: s
 
     # make the color calculated here as default colors
     if button_type == 'boolean':
-        text_color_background_clear = tuple(max(1, min(256, int(i * 1.35))) for i in text_color_background)
+        text_color_background_clear = tuple(max(1, min(255, int(i * 1.35))) for i in text_color_background)
         text_color_background_dark = text_color_background
     else:
-        text_color_background_clear = tuple(max(1, min(256, int(i * 1.2))) for i in text_color_background)
-        text_color_background_dark = tuple(max(1, min(256, int(i * 0.8))) for i in text_color_background)
+        text_color_background_clear = tuple(max(1, min(255, int(i * 1.2))) for i in text_color_background)
+        text_color_background_dark = tuple(max(1, min(255, int(i * 0.8))) for i in text_color_background)
 
     UIgraph.addCustomColor(
         text_color_background_clear,
@@ -2889,7 +2891,7 @@ def button_menu_cancel(scope: Scope, screenState: ScreenState, *args):
 def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
                        name: str, menu: List[str], point: UIgraph.Point, only_init: bool = False,
                        custom_scope_function=None, value_width: int = None, C_background=None,
-                       compact: bool = False):
+                       compact: bool = False, C_button=None, C_text=None):
     """A drop-down button: it shows "name: value", the value is menu[scope.cursor].
     Enter opens the list over the button, the value in its place and the others above and
     under it; ↑↓ choose, enter keeps the value (custom_scope_function, default: back to the
@@ -2899,7 +2901,8 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
     value_width: the value is padded to it, so the button keeps its size.
     The button is 3 rows from point; with the selection line, len(name) + 2 + value + 7
     columns.
-    C_background: the color under the button (default: the screen background), e.g. a panel"""
+    C_background: the color under the button (default: the screen background), e.g. a panel.
+    C_button, C_text: optional button fill and text color ids."""
 
     name_str = name
     name = f"{parent_scope.id}_{name}"
@@ -2944,11 +2947,17 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
     length = len(menu_selection) + space * 2
 
     #### colors setup #####
-    text_color_pair = UIgraph.customColorsPairs_findByValue(
-        screenState.cursesColors,
-        screenState.colorPairs['xch'])
-    text_color_background = text_color_pair[1]
-    text_color = text_color_pair[0]
+    if C_button is not None:
+        text_color_background = UIgraph.customColors_findByValue(screenState.cursesColors, C_button)
+        text_color = UIgraph.customColors_findByValue(
+            screenState.cursesColors,
+            C_text if C_text is not None else screenState.colors['white'])
+    else:
+        text_color_pair = UIgraph.customColorsPairs_findByValue(
+            screenState.cursesColors,
+            screenState.colorPairs['xch'])
+        text_color_background = text_color_pair[1]
+        text_color = text_color_pair[0]
     default_background = UIgraph.customColors_findByValue(
         screenState.cursesColors,
         C_background if C_background is not None else screenState.colors["background"])
@@ -2956,8 +2965,8 @@ def create_button_menu(stdscr, screenState: ScreenState, parent_scope: Scope,
         screenState.cursesColors,
         screenState.colors["gray"])  # the selection line of the buttons (create_button)
     # make the color calculated here as default colors
-    text_color_background_clear = tuple(int(i * 1.2) for i in text_color_background)
-    text_color_background_dark = tuple(int(i * 0.8) for i in text_color_background)
+    text_color_background_clear = tuple(max(1, min(255, int(i * 1.2))) for i in text_color_background)
+    text_color_background_dark = tuple(max(1, min(255, int(i * 0.8))) for i in text_color_background)
 
     UIgraph.addCustomColor(
         text_color_background_clear,

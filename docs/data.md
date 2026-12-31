@@ -35,14 +35,13 @@ To use a new RPC method, add it to the right dict first.
 
 | File | Purpose |
 | --- | --- |
-| `db/address_watchlist.csv` | Saved addresses: address, name, notes |
-| `db/coin_watchlist.csv` | Saved coins: coin id, name, notes |
-| `db/cat_watchlist.csv` | Saved CATs: asset id, name, notes |
-| `db/settings.json` | The choices made in the screens (see Configuration constants) |
+| `db/user/address_watchlist.csv` | Saved addresses: address, name, notes |
+| `db/user/coin_watchlist.csv` | Saved coins: coin id, name, notes |
+| `db/user/cat_watchlist.csv` | Saved CATs: asset id, name, notes |
+| `db/user/settings.json` | The choices made in the screens (see Configuration constants) |
 | `db/DBiller_cached_blockchain.db` | Per-address cache built from the node DB plus RPC |
 | `db/DBiller_spend_bundles.db` | Every bundle the mempool recorder sees, and the lists such as "watch later" (see below) |
 | `db/DBiller_puzzles.db` | The puzzles seen on chain: one row per layered puzzle fingerprint, its spends and an example (`CONF.DB_PUZZLES`, `SCANtiller`); its tree, the unknown puzzle mods and the results of the code index (`tree_index`) |
-| `db/DBiller_trees.db`, `db/DBiller_compare_*.db` | Not used: the trees DB and the compare DBs of the tree scan, retired on 2026-12-04 (the trees are in the puzzles DB). They can be deleted |
 | `db/DBiller_full_node.db` | What roto works out from the node DB and keeps between runs, e.g. the forks (`CONF.DB_FULL_NODE`) |
 | `db/DBiller_cat_names.db` | The names of the CATs from the name sources (`CONF.DB_CAT_NAMES`, `CATNAMEStiller`) |
 | `db/DBiller_prices.db` | The CAT trades read from the spends (`CONF.DB_PRICES`, `PRICEtiller`) |
@@ -50,15 +49,15 @@ To use a new RPC method, add it to the right dict first.
 | `db/DBiller_puzzle_cache.db` | The puzzle cache: the classification of each puzzle of the puzzles DB and what each strategy says of each unknown puzzle mod, the disassembled text of the long codes (8 KB or more), and exact `zstd`-compressed per-block spend series (`spend_series`) for busy puzzles (`>= 10,000` spends, used by the puzzle detail `SPENDS` heatmap at full per-block precision), with a stamp of what they depend on (the catalog files, the names of the unknown layered puzzles, the behaviour hints, the code of `PUZZLEtiller`, `RECOGNIZEtiller`, `SCANtiller`, `CONFtiller`, `TYPEStiller`, and for the mods the last run of `tree_index`): a row with another stamp is not used. Kept by the service (`puzzle_cache` job), read by all puzzles and unknown puzzle mods, which save what they compute themselves (`CONF.DB_PUZZLE_CACHE`, `SCAN.fill_puzzle_cache`). Only results that can be computed again: it can be deleted at any time |
 | `db/DBiller_splash_offers.db` | The offers received from Splash, their state (active, taking, taken, cancelled, expired), their coins and the bundle that ended them (`CONF.DB_SPLASH`; see below) |
 | `db/DBiller_nodes.db` | The node scout (`CONF.DB_NODES`, `SCOUT.scout_*`): `nodes`, every address it knows (version, blocks behind, ping, delay, when it was seen and timed, its uptime over a day, a week and a month, when another node last saw it, when to dial, look and time it again), and `node_blocks`, the blocks it scored (farmer, the first node to announce it, the lead on the second, how many nodes, whether it has paid transactions). What is older than 30 days is deleted; only the blocks of the last 7 days say who is first and which nodes are doors |
-| `db/scout_status.json`, `db/scout_ssl/` | What the running scout does, every 10 s, for its screen (`CONF.SCOUT_STATUS`); its own certificate, so its node id is not the one of your node (`CONF.SCOUT_SSL_DIR`) |
+| `db/runtime/scout_status.json`, `db/scout_ssl/` | What the running scout does, every 10 s, for its screen (`CONF.SCOUT_STATUS`); its own certificate, so its node id is not the one of your node (`CONF.SCOUT_SSL_DIR`) |
 | `db/splash/` | Splash's own files: `identity.json` (its peer id) and `splash.log` (all it prints, trimmed past 10 MB) (`CONF.DB_SPLASH_DATA`) |
 | `db/DBiller_events.db` | The events of the live scanners: trades, TAIL runs, new CATs, reverted ones, kept 30 days (`CONF.DB_EVENTS`; the service, being explored) |
-| `db/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, `scout`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
-| `db/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`), and `started_by_roto` |
-| `db/catalog_status.json` | The last check of the puzzle catalog: the state of each source, why it is to assemble, when the source repos were checked (`CONF.CATALOG_STATUS`, `PUZ.check_catalog`) |
+| `db/runtime/*.lock` | The owner of each live job: `live_scan`, `mempool_record`, `price_live_scan`, `tail_live_scan`, `chia_log_archive`, `scout`, and `services` (the service itself) (`UTILS.OwnerLock`: the pid and role of the process) |
+| `db/runtime/services_status.json` | The status of the service's jobs, every 5 s, for roto's screens (`CONF.SERVICES_STATUS`), and `started_by_roto` |
+| `db/runtime/catalog_status.json` | The last check of the puzzle catalog: the state of each source, why it is to assemble, when the source repos were checked (`CONF.CATALOG_STATUS`, `PUZ.check_catalog`) |
 | `db/puzzles/` | The local puzzle data, not in git: `puzzle_harvesting/` (the puzzles not in the catalog), the catalog builder's `repo_sources/` (clones) and `build/`, the `chain_scan/` outputs (`behaviour.json`, read for the behaviour hints) (`CONF.PUZZLE_DATA_DIR`; see `resources/puzzles/README.md`) |
-| `db/maintenance.json` | The last daily maintenance of the service (time, result) and the last compacting of each DB (`CONF.MAINTENANCE_FILE`; being explored) |
-| `DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; note it lives in the repo root, not `db/` |
+| `db/runtime/maintenance.json` | The last daily maintenance of the service (time, result), the last compacting of each DB, and daily `size_history` snapshots for 7-day growth (`CONF.MAINTENANCE_FILE`; being explored) |
+| `db/DBiller_wallets.db` | Wallet DB (`CONF.DB_WDB`). Only used by the disabled wallet code; kept in `db/` to review when building the wallet |
 
 All local SQLite connections from `WDB.get_connection()` use WAL mode, so the UI can
 read while loader threads write.
@@ -70,7 +69,7 @@ Schema version 0, created by `WDB.create_cache_blockchain_db()`.
 | Table | Key | Content |
 | --- | --- | --- |
 | `cached_DB_version` | `key` | `('version', 0)` |
-| `cached_address_info` | `puzzle_hash` | `last_height`, `balance`, total and unspent coin counts, total and unspent hinted counts |
+| `cached_address_info` | `puzzle_hash` | `last_height`, `balance`, total and unspent coin counts, total and unspent hinted counts, `last_opened` |
 | `cached_coin_record` | `coin_name` | Coin fields from the node (`confirmed_index`, `spent_index`, `coinbase`, `puzzle_hash`, `coin_parent`, `amount`, `timestamp`) plus `parent_puzzle_hash`, `child_count`, `coin_type`, `coin_type_metadata` (for example a CAT tail), `full_memo`, `hint`, `record_type` |
 | `cached_memo_progress` | `puzzle_hash` | `last_confirmed_index` reached by the memo fetcher |
 | `cached_followed` | `puzzle_hash` | The addresses kept up to date by `WDB.CacheUpdater` |
@@ -133,7 +132,7 @@ The viewer reads the progress of its address when it draws (`job_state`, shown n
 cache (the watchlist addresses not followed, the followed ones whose memos are not all tried); a
 stopped build goes on where it was.
 
-One process runs the queue (`db/cache_queue.lock`); another roto writes the addresses it opens
+One process runs the queue (`db/runtime/cache_queue.lock`); another roto writes the addresses it opens
 in `cached_build_requests` for it, and reloads its tables every 15 s. When the owner quits, the
 next process takes the queue. An address not followed (opened from a link, or its build failed) is
 built again each time it is opened.
@@ -290,8 +289,8 @@ a VACUUM (`WDB.compact_db`). The reclaimable space is the free pages plus the em
 (`WDB.db_space`, from `dbstat`, which reads every page: the tables and indexes of a DB in 4 threads):
 a trimmed spend bundle row is rewritten smaller in place and leaves a hole. The storage screens show the
 sizes at once and this space when it is measured; it is measured again only when the DB changed, at
-most every 10 minutes (`WDB.db_waste`), or with `r` in disk use. The cache DB is never compacted by the service (a VACUUM of 4 GB takes about a
-minute and as much free disk again): `c` in storage → disk use does it by hand. A VACUUM holds the
+most every 10 minutes (`WDB.db_waste`), or with `r` in disk use overview. The cache DB is never compacted by the service (a VACUUM of 4 GB takes about a
+minute and as much free disk again): `c` in storage → disk use overview does it by hand. A VACUUM holds the
 write lock while it runs; a writer waits up to `SQL_TIMEOUT`. Last, the Splash log
 (`db/splash/splash.log`, all that Splash prints, never read by roto) past 10 MB keeps only its last
 2 MB (`CONF.SPLASH_LOG_MAX`, `SPLASH_LOG_KEEP`, `UTILS.trim_log`, in place: Splash goes on writing
@@ -300,7 +299,7 @@ at its end); the service trims it also when it starts Splash.
 ## Configuration constants
 
 Set in `src/CONFtiller.py`. There is no config file of rototiller's own; the choices made in
-the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_setting`):
+the screens are kept in `db/user/settings.json` (`CONF.load_setting`, `CONF.save_setting`):
 
 | Setting | Meaning |
 | --- | --- |
@@ -312,7 +311,9 @@ the screens are kept in `db/settings.json` (`CONF.load_setting`, `CONF.save_sett
 | `service_online_metadata` | Fetch CAT names (1 h) and check upstream catalog repos (24 h), default on |
 | `splash_autostart` | The service starts Splash (set in setup wizard, SPLASH tab, or install) |
 | `scout_on` | The service runs the node scout (the NODE SCOUT tab of services), default off |
-| `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`) |
+| `cache_db_keep` | What the daily maintenance keeps of the cache blockchain DB: `everything` (default), `watchlist`, `unused` (non-watchlist addresses not opened in `cache_db_keep_days`) |
+| `cache_db_keep_days` | The time of the cache DB `unused` policy: 7, 30 (default) or 365 |
+| `splash_offers_keep` | What the daily maintenance keeps of the Splash offers: `everything` (default), `active`, `days` (the ended ones, for `splash_offers_keep_days`); rows with `keep = 1` (offer watchlist) are kept by policies |
 | `splash_offers_keep_days` | The time of the `days` policy: 7, 30 (default) or 365 |
 | `spend_bundles_keep` | What the daily maintenance keeps of the spend bundles: `everything` (default), `never_confirmed_old`, `old` (every bundle), both for `spend_bundles_keep_days` |
 | `spend_bundles_keep_days` | The time of a spend bundle policy by age: 7, 30 (default) or 365 |

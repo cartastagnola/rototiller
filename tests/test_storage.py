@@ -1,5 +1,7 @@
 """The storage menu's code: the spend bundle deletes (a watched bundle is never deleted), the
 remove from watch later, the space of a DB, the compacting and the daily maintenance"""
+import os
+from pathlib import Path
 import sqlite3
 import time
 
@@ -61,13 +63,14 @@ def test_the_stats_count_each_delete_and_the_watched(sb_db):
     assert stats['by_status'] == {'expired': 2, 'replaced': 1, 'conflict': 1, 'confirmed': 2, 'pending': 1}
     assert stats['deletes']['never_confirmed_old'] == {'bundles': 2, 'spends': 4}
     assert stats['deletes']['old'] == {'bundles': 3, 'spends': 6}
-    assert stats['deletes']['all'] == {'bundles': 6, 'spends': 12}
+    assert stats['deletes']['except_watchlist'] == {'bundles': 6, 'spends': 12}
+    assert stats['deletes']['all'] == {'bundles': 7, 'spends': 14}
 
 
 @pytest.mark.parametrize(('kind', 'kept'), [
     ('never_confirmed_old', {'new_conflict', 'old_confirmed', 'new_confirmed', 'pending', 'old_watched'}),
     ('old', {'new_conflict', 'new_confirmed', 'pending', 'old_watched'}),
-    ('all', {'old_watched'}),
+    ('except_watchlist', {'old_watched'}),
 ])
 def test_a_delete_takes_its_bundles_and_never_a_watched_one(sb_db, kind, kept, monkeypatch):
     _, conn, ids = sb_db
@@ -82,6 +85,14 @@ def test_a_delete_takes_its_bundles_and_never_a_watched_one(sb_db, kind, kept, m
     # nothing points to a deleted bundle
     assert conn.execute("SELECT COUNT(*) FROM spend_bundles WHERE replaced_by IS NOT NULL "
                         f"AND replaced_by NOT IN ({left});").fetchone()[0] == 0
+
+
+def test_sb_delete_all_removes_watched_too(sb_db):
+    _, conn, ids = sb_db
+    n = WDB.delete_spend_bundles(conn, 'all')
+    assert n == len(ids) and _left(conn) == set()
+    for table in ('coin_spends', 'created_coins'):
+        assert conn.execute(f"SELECT COUNT(*) FROM {table};").fetchone()[0] == 0
 
 
 def test_an_unknown_delete_is_refused(sb_db):
@@ -244,3 +255,180 @@ def test_the_sizes_first_then_what_is_reclaimable_once(tmp_path, monkeypatch):
     WDB.storage_rows(tmp_path, fresh=True)
     assert len(measured) == 2  # r on the screen
     conn.close()
+
+
+def test_db_folder_layout_and_owner_lock_default(tmp_path, monkeypatch):
+    import src.UTILStiller as UTILS
+    assert CONF.SETTINGS_FILE == CONF.DB_FOLDER / 'user' / 'settings.json'
+    assert CONF.USER_ADDX_WATCHLIST == CONF.DB_FOLDER / 'user' / 'address_watchlist.csv'
+    assert CONF.USER_COIN_WATCHLIST == CONF.DB_FOLDER / 'user' / 'coin_watchlist.csv'
+    assert CONF.USER_CAT_WATCHLIST == CONF.DB_FOLDER / 'user' / 'cat_watchlist.csv'
+    assert CONF.SERVICES_STATUS == CONF.DB_FOLDER / 'runtime' / 'services_status.json'
+    assert CONF.SCOUT_STATUS == CONF.DB_FOLDER / 'runtime' / 'scout_status.json'
+    assert CONF.CATALOG_STATUS == CONF.DB_FOLDER / 'runtime' / 'catalog_status.json'
+    assert CONF.MAINTENANCE_FILE == CONF.DB_FOLDER / 'runtime' / 'maintenance.json'
+    assert CONF.RELOAD_FILE == CONF.DB_FOLDER / 'runtime' / 'dev_reload.json'
+    assert CONF.DB_WDB == CONF.DB_FOLDER / 'DBiller_wallets.db'
+    monkeypatch.setattr(CONF, 'DB_FOLDER', tmp_path)
+    assert UTILS.OwnerLock('job').path == tmp_path / 'runtime' / 'job.lock'
+
+
+def test_size_snapshots_and_7d_growth(tmp_path, monkeypatch):
+    monkeypatch.setattr(CONF, 'MAINTENANCE_FILE', tmp_path / 'maintenance.json')
+    now = 1_800_000_000
+    p = str(tmp_path / 'x.db')
+    WDB.record_size_snapshots({p: 1_000}, now=now - 7 * 86400)
+    # within 12 h of last snapshot: not appended again
+    WDB.record_size_snapshots({p: 1_100}, now=now - 7 * 86400 + 3600)
+    hist = WDB.load_maintenance()['size_history'][p]
+    assert len(hist) == 1
+    # 7 days later: exact measured delta, not estimated
+    delta, est = WDB.estimate_7d_growth(p, 1_700, True, 'db', hist, now=now)
+    assert (delta, est) == (700, False)
+    # 2 days later: extrapolated and marked estimated
+    delta2, est2 = WDB.estimate_7d_growth(p, 1_200, True, 'db', hist, now=now - 5 * 86400)
+    assert (delta2, est2) == (700, True)
+    # old snapshot (> 35 days) is pruned
+    WDB.record_size_snapshots({p: 2_000}, now=now + 40 * 86400)
+    hist_after = WDB.load_maintenance()['size_history'][p]
+    assert len(hist_after) == 1 and hist_after[0][1] == 2_000
+
+
+def test_estimate_7d_growth_fallbacks(tmp_path):
+    now = 1_800_000_000
+    assert WDB.estimate_7d_growth(tmp_path / 'empty', 0, False, 'logs', [], now=now) == (0, True)
+    folder = tmp_path / 'logs'
+    folder.mkdir()
+    recent = folder / 'a.log'
+    recent.write_bytes(b'a' * 500)
+    os.utime(recent, (now - 3600, now - 3600))
+    old = folder / 'b.log'
+    old.write_bytes(b'b' * 900)
+    os.utime(old, (now - 10 * 86400, now - 10 * 86400))
+    assert WDB.estimate_7d_growth(folder, 1400, False, 'logs', [], now=now) == (500, True)
+
+
+def test_format_growth():
+    assert WDB.format_growth(None, True) == '-'
+    assert WDB.format_growth(0, False) == '0 B'
+    assert WDB.format_growth(0, True) == '0 B'
+    assert WDB.format_growth(2_000, False) == '+2 KB'
+    assert WDB.format_growth(2_000, True) == '+2 KB'
+    assert WDB.format_growth(-2_000, False) == '-2 KB'
+
+
+def test_storage_name_sort_key_groups_like_folders():
+    rows = [
+        {'group': 'chia', 'name': 'blockchain DB', 'path': '/home/u/.chia/mainnet/db/blockchain_v2_mainnet.sqlite', 'is_db': False},
+        {'group': 'catalog', 'name': 'git clones', 'path': 'db/puzzles/repo_sources', 'is_db': False},
+        {'group': 'logs', 'name': 'logs', 'path': 'logs', 'is_db': False},
+        {'group': 'db', 'name': 'user files', 'path': 'db/user', 'is_db': False},
+        {'group': 'db', 'name': 'DBiller_tails.db', 'path': 'db/DBiller_tails.db', 'is_db': True},
+        {'group': 'db', 'name': 'DBiller_cat_names.db', 'path': 'db/DBiller_cat_names.db', 'is_db': True},
+        {'group': 'catalog', 'name': 'catalog files', 'path': 'resources/puzzles/catalog', 'is_db': False},
+        {'group': 'db', 'name': 'chia log archive', 'path': 'db/chia_log', 'is_db': False},
+    ]
+    ordered = [r['name'] for r in sorted(rows, key=WDB.storage_name_sort_key)]
+    assert ordered == [
+        'DBiller_cat_names.db',
+        'DBiller_tails.db',
+        'chia log archive',
+        'git clones',
+        'user files',
+        'logs',
+        'catalog files',
+        'blockchain DB',
+    ]
+
+
+def test_chia_storage_rows_and_free_space_thresholds(tmp_path, monkeypatch):
+    monkeypatch.setattr(CONF, 'MAINTENANCE_FILE', tmp_path / 'maintenance.json')
+    folder = tmp_path / 'db'
+    folder.mkdir()
+    bc = tmp_path / 'chia' / 'db' / 'blockchain_v2_mainnet.sqlite'
+    bc.parent.mkdir(parents=True)
+    bc.write_bytes(b'x' * 1000)
+    Path(f'{bc}-wal').write_bytes(b'w' * 250)
+    Path(f'{bc}-shm').write_bytes(b's' * 50)
+    monkeypatch.setattr(CONF, 'blockchain_db_path', str(bc))
+    monkeypatch.setattr(WDB, 'STORAGE_FOLDERS', ())
+    monkeypatch.setattr(WDB, 'chia_storage_entries', lambda: [('chia', 'blockchain DB', bc)])
+    rows = WDB.storage_rows(folder, include_chia=True)
+    assert len(rows) == 1
+    assert rows[0]['group'] == 'chia' and rows[0]['name'] == 'blockchain DB'
+    assert rows[0]['is_db'] is False and rows[0]['size'] == 1300
+    assert WDB.disk_free_bytes(tmp_path) > 0
+    assert WDB.FREE_SPACE_RED == 10_000_000_000
+    assert WDB.FREE_SPACE_YELLOW == 50_000_000_000
+
+
+def test_storage_group_step_scales_per_group():
+    import src.SCREENStiller as SCREENS
+    assert SCREENS.storage_group_step(None, 100) is None
+    assert SCREENS.storage_group_step(0, 100) is None
+    assert SCREENS.storage_group_step(-100, 100) is None
+    assert SCREENS.storage_group_step(50, 0) is None
+    assert SCREENS.storage_group_step(100, 100) == SCREENS.STORAGE_TAG_STEPS - 1
+    assert SCREENS.storage_group_step(1, 10_000) == 0
+    mid = SCREENS.storage_group_step(25, 100)
+    assert 0 < mid < SCREENS.STORAGE_TAG_STEPS - 1
+    assert SCREENS.storage_group_step(10, 100) <= mid <= SCREENS.storage_group_step(75, 100)
+
+
+def test_cache_keep_policies_and_last_opened(tmp_path):
+    path = tmp_path / 'cache.db'
+    conn = WDB.get_connection(path)
+    WDB.create_cache_blockchain_db(conn)
+    now = 1_800_000_000
+    ph_wl, ph_old, ph_new = b'\x01' * 32, b'\x02' * 32, b'\x03' * 32
+    WDB.insert_cache_address_info(conn, ph_wl, 10, 100, 1, 1, 0, 0, last_opened=now - 90 * DAY)
+    WDB.insert_cache_address_info(conn, ph_old, 10, 100, 1, 1, 0, 0, last_opened=now - 45 * DAY)
+    WDB.insert_cache_address_info(conn, ph_new, 10, 100, 1, 1, 0, 0, last_opened=now - 5 * DAY)
+    # refreshing address info preserves last_opened
+    WDB.insert_cache_address_info(conn, ph_old, 11, 200, 2, 1, 0, 0, last_opened=now)
+    saved = conn.execute("SELECT last_opened FROM cached_address_info WHERE puzzle_hash = ?;", (ph_old,)).fetchone()[0]
+    assert saved == now - 45 * DAY
+
+    assert WDB.cache_addresses_to_delete(conn, 'everything', days=30, watchlist={ph_wl}, now=now) == []
+    assert set(WDB.cache_addresses_to_delete(conn, 'watchlist', watchlist={ph_wl}, now=now)) == {ph_old, ph_new}
+    assert set(WDB.cache_addresses_to_delete(conn, 'except_watchlist', watchlist={ph_wl}, now=now)) == {ph_old, ph_new}
+    assert WDB.cache_addresses_to_delete(conn, 'unused', days=30, watchlist={ph_wl}, now=now) == [ph_old]
+    assert WDB.delete_cache_addresses(conn, [ph_old]) == 1
+    left = {bytes(r[0]) for r in conn.execute("SELECT puzzle_hash FROM cached_address_info;")}
+    assert left == {ph_wl, ph_new}
+    conn.close()
+
+
+def test_splash_keep_protects_watched_except_all(tmp_path):
+    path = tmp_path / 'splash.db'
+    conn = WDB.splash_connection(path)
+    now = 1_800_000_000
+    rows = [
+        ('d_active', 'o1', now, now, 1, 'active', now, 0),
+        ('d_old', 'o2', now - 60 * DAY, now - 60 * DAY, 1, 'expired', now - 60 * DAY, 0),
+        ('d_watched', 'o3', now - 60 * DAY, now - 60 * DAY, 1, 'expired', now - 60 * DAY, 1),
+    ]
+    conn.executemany(
+        "INSERT INTO splash_offers (offer_digest, offer, first_seen, last_seen, sightings, status, ended_at, keep) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?);", rows)
+    conn.commit()
+    stats = WDB.splash_storage_stats(conn, keep='active', days=30)
+    assert stats['total'] == 3 and stats['watched'] == 1 and stats['except_watchlist'] == 2 and stats['to_delete'] == 1
+    assert WDB.delete_splash_offers(conn, 'days', now=now, days=30) == 1
+    left = {r[0] for r in conn.execute("SELECT offer_digest FROM splash_offers;")}
+    assert left == {'d_active', 'd_watched'}
+    assert WDB.delete_splash_offers(conn, 'except_watchlist', now=now, days=30) == 1
+    assert {r[0] for r in conn.execute("SELECT offer_digest FROM splash_offers;")} == {'d_watched'}
+    assert WDB.delete_splash_offers(conn, 'all', now=now, days=30) == 1
+    assert conn.execute("SELECT COUNT(*) FROM splash_offers;").fetchone()[0] == 0
+    conn.close()
+
+
+def test_button_tone_classification():
+    import src.SCREENStiller as SCREENS
+    for label in ('start', 'start services', 'resume', 'install', 'refresh', 'build', 'assemble'):
+        assert SCREENS._button_tone(label) == 'ok'
+    for label in ('restart', 'restart services', 'rescan all'):
+        assert SCREENS._button_tone(label) == 'warning'
+    for label in ('stop', 'stop services', 'uninstall', 'delete now: 5', 'clear except watchlist', 'clear the whole DB'):
+        assert SCREENS._button_tone(label) == 'danger'

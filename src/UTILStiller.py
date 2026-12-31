@@ -91,12 +91,12 @@ def service_status(job: str):
 
 class OwnerLock:
     """The owner of a job that one process at a time does on the DBs (a live scanner, the chia
-    log archive): an flock on db/<name>.lock, which goes with the process when it ends. The
+    log archive): an flock on db/runtime/<name>.lock, which goes with the process when it ends. The
     others try again at each round, so a job goes on in roto when the service stops, and the
     other way round. The owner writes its pid and role in the file, for the status lines"""
 
     def __init__(self, name: str, folder=None):
-        self.path = Path(folder or CONF.DB_FOLDER) / f'{name}.lock'
+        self.path = Path(folder or (CONF.DB_FOLDER / 'runtime')) / f'{name}.lock'
         self.file = None
 
     def take(self) -> bool:

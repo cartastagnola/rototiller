@@ -309,6 +309,7 @@ def save_reload_path(screenState: ScreenState):
     """ctrl-r: the path to the screen shown (under the quit banner, its screen) in CONF.RELOAD_FILE"""
     scope = screenState.quit_from or screenState.activeScope
     try:
+        CONF.RELOAD_FILE.parent.mkdir(parents=True, exist_ok=True)
         CONF.RELOAD_FILE.write_text(json.dumps(reload_path(scope)))
     except OSError as e:
         logging(debug_logger, "DEBUG", f"RELOAD path not saved: {e}")
@@ -568,7 +569,7 @@ def interFace(stdscr):
         logging(debug_logger, "DEBUG", f"NODE STATE {DB_SB}' initialized successfully.")
         conn.close()
 
-        ### background services (enabled in db/settings.json; delayed until first-start setup is confirmed) ###
+        ### background services (enabled in db/user/settings.json; delayed until first-start setup is confirmed) ###
         if not first_setup:
             SERVICES.start_enabled_services()
 

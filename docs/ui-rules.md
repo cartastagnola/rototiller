@@ -29,6 +29,8 @@ one with `ELEMENTS.create_tag(scr, screenState, x, y, text, kind)`: the kind giv
 | `not known` | the type cannot be known yet: `no spent coin`, `...` | `gray` on `tab_soft` (`tag_not_known`) |
 | `held by` | who holds it: `in vault`, `pool contract` | dark on `light_azure` (`tag_held`) |
 | `flag` | something to notice, last: `hinted` | dark on `yellow_bee` (`header`) |
+| `ok` | healthy / good state: `free 120 GB` | white on `chia_green` (`xch`) |
+| `danger` | critical state: `free 4.2 GB` | white on `red` (`error_white`) |
 
 Only the title is green. A tag that does not fit goes on its own row under the title (the long
 `value`), or is left out. The work in the background is never a tag, nor a status beside the title:
@@ -724,6 +726,7 @@ color in a new role, is a decision of the user: ask first.
 | What enter does in a name banner | white on green, bold (`xch`, rule 21: `save address >`) |
 | Rows a screen points out, in a table | dark on `white`, the whole row (`filter_match`, `TableLook.marked_rows`: the lines of a reorg in the live log) |
 | Confirm button | `red`, cancel green, when it deletes (rule 5); `orange_ee`, cancel green, dark text, when it loses nothing (quit) |
+| Action buttons (storage, services) | `chia_green` + white (start / resume / install / refresh / build / assemble), `yellow_bee` + dark text (restart / rescan / policy & timing dropdowns), `red` + white (stop / delete / clear / uninstall); disabled buttons stay muted gray |
 | Graph bars | `azure_up` (up) and `white_down` (down) |
 | Title of a sub menu | `mid_gray` (`menu_title`) |
 | Hint of an empty text field (rule 9) | `mid_gray` on the field background |

@@ -88,7 +88,7 @@ _EXISTING_SERVICE_DBS = ('DBiller_puzzles.db', 'DBiller_prices.db', 'DBiller_tai
 
 
 def service_enabled(key: str, default: bool = True) -> bool:
-    """Whether a service group is enabled in db/settings.json."""
+    """Whether a service group is enabled in db/user/settings.json."""
     return bool(CONF.load_setting(key, default))
 
 
@@ -107,7 +107,7 @@ def needs_first_start_setup(db_folder=None, settings_file=None) -> bool:
 
 
 def start_enabled_services():
-    """Start the background jobs enabled in db/settings.json (plus the lightweight reorg preload)."""
+    """Start the background jobs enabled in db/user/settings.json (plus the lightweight reorg preload)."""
     import src.CHIALOGtiller as CHIALOG
     import src.SCANtiller as SCAN
     import src.PRICEtiller as PRICE
@@ -478,7 +478,7 @@ SPLASH_MANAGER = SplashManager()
 
 
 # EXPLORING: services (internal/services.md)
-SERVICE_LOCK = 'services'  # db/services.lock: held by the service process (LAUNCHtiller services)
+SERVICE_LOCK = 'services'  # db/runtime/services.lock: held by the service process (LAUNCHtiller services)
 SERVICE_LOG = Path('logs') / 'services.log'  # the output of a service started by roto
 
 

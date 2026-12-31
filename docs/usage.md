@@ -53,10 +53,10 @@ intro
     │   ├── catalog & index                 tabs: CATALOG (refresh / build / assemble / stop), PUZZLE INDEX (start / stop / restart), CATS (refresh)
     │   └── setup wizard                    2-page checkbox wizard (background services + optional historical chain scans); opens automatically on brand-new installs
     └── storage                             the space roto uses, and its maintenance (being explored)
-        ├── disk use                        every DB and folder: size, reclaimable space, last compacting; the last daily maintenance and its result; c compacts a DB
-        ├── cache blockchain DB             addresses saved in the cache DB, their size; clear the whole cache
-        ├── spend bundles DB                the bundles by status, the keep policy, delete now, clear the whole DB
-        └── Splash offers DB                the saved offers by status, the keep policy, delete now, clear the whole DB
+        ├── disk use overview               every DB, folder, and Chia DB: free space, size, 7d growth, reclaimable space, last compacting; sort with s/S (name groups by folder); c compacts a DB
+        ├── cache blockchain DB             addresses saved in the cache DB, their size and last opened; keep policy, clear except watchlist, clear the whole DB
+        ├── spend bundles DB                the bundles by status, keep policy, delete now, clear except watch later, clear the whole DB
+        └── Splash offers DB                the saved offers by status, keep policy, delete now, clear except watchlist, clear the whole DB
 ```
 
 **services** is a submenu with a screen for each group of jobs (tabbed screens use `←`/`→` to switch
@@ -164,7 +164,7 @@ price, the volume of the last 24 hours, 30 days and year, the trades, the last t
 
 ### CAT watchlist
 
-CATs → watchlist: the CSV file `db/cat_watchlist.csv`, like the coin watchlist: an asset id, a name and
+CATs → watchlist: the CSV file `db/user/cat_watchlist.csv`, like the coin watchlist: an asset id, a name and
 notes on each line, lines starting with `#` ignored. `w` in all CATs adds one, or edit the file. The
 table shows the name, the ticker from the name sources, the last price, the 30-day XCH volume and the 30-day volume of the most traded non-XCH pair;
 `Enter` on a row opens the CAT view, `d` deletes the entry (after a confirmation). A line
@@ -432,7 +432,7 @@ The viewer reloads automatically when the node reports a new block.
 The **watchlist** menu of full node holds two lists: **addresses** (this section) and
 **coins** (the [coin watchlist](#coin-watchlist)).
 
-The address watchlist is the CSV file `db/address_watchlist.csv`. Each line holds an address, a
+The address watchlist is the CSV file `db/user/address_watchlist.csv`. Each line holds an address, a
 name and notes; lines starting with `#` are ignored. Notes with commas need single quotes.
 
 ```csv
@@ -570,7 +570,7 @@ coin watchlist (a banner for its name and notes, as `w` in the address viewer).
 
 ## Coin watchlist
 
-The **coins** item of the watchlist menu: the CSV file `db/coin_watchlist.csv`, like the address watchlist: a coin id, a name and notes
+The **coins** item of the watchlist menu: the CSV file `db/user/coin_watchlist.csv`, like the address watchlist: a coin id, a name and notes
 on each line, lines starting with `#` ignored. `w` in a coin record adds one, or edit the file;
 `Enter` on a row opens its coin record. A line that is not a coin id is shown in red.
 
